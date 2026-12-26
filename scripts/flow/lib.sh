@@ -220,6 +220,16 @@ BODY_JQ_DEFS='
     | gsub("(?<m><!--[\\s\\S]*?(-->|\\z))"; "\(.m | blank)");
 '
 
+# pr_issue <body>: the issue number of a PR description: `Closes #<n>`, else `Part of #<n>`, at a
+# line start in the visible text before the first `## ` heading (all of it without one). Prints
+# nothing when there is none. Needs jq.
+pr_issue() {
+  printf '%s' "$1" | jq -Rrs "$BODY_JQ_DEFS"'
+    visible | gsub("\r"; "") | split("\n") | (map(test("^## ")) | index(true)) as $h
+    | (if $h == null then . else .[:$h] end) | join("\n")
+    | [capture("(^|\n)Closes #(?<n>[0-9]+)").n, capture("(^|\n)Part of #(?<n>[0-9]+)").n] | first // empty'
+}
+
 # set_box <Label> [suffix]: reads a PR description on stdin and prints it with the
 # last visible "- [ ] <Label><suffix>" box ticked (the one gate-status reads; see
 # BODY_JQ_DEFS; the suffix defaults to " approved"). If that box is already ticked
@@ -360,12 +370,13 @@ own_steps() {
 
 # step_names <a> <b> <merge> [<git diff option>...]: the files of one step. A merge edited by hand
 # also lists its conflicting files: a conflict can be resolved to exactly the tree git left.
+# Fails when git cannot read them: an empty list would mean "nothing to review".
 step_names() {
   local a=$1 b=$2 merge=$3
   shift 3
-  git -c core.quotePath=false diff --name-only --no-renames "$@" "$a" "$b"
+  git -c core.quotePath=false diff --name-only --no-renames "$@" "$a" "$b" || return 1
   # auto_merge returns 1 for a conflict; under pipefail that would fail the caller's pipe.
-  [ "$merge" = - ] || { auto_merge "$merge^1" "$merge^2" || true; } | tail -n +2
+  [ "$merge" = - ] || { auto_merge "$merge^1" "$merge^2" || [ $? = 1 ]; } | tail -n +2
 }
 
 # own_names <from> <to> [<git diff option>...]: the files of all steps.
@@ -374,7 +385,7 @@ own_names() {
   shift 2
   steps=$(own_steps "$from" "$to") || return 1
   while read -r a b merge; do
-    [ -z "$a" ] || step_names "$a" "$b" "$merge" "$@"
+    [ -z "$a" ] || step_names "$a" "$b" "$merge" "$@" || exit 1
   done <<<"$steps" | LC_ALL=C sort -u
 }
 
@@ -383,18 +394,19 @@ own_lines() {
   local steps a b merge
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
-    [ -z "$a" ] || git diff --numstat --no-renames "$a" "$b"
+    [ -z "$a" ] || git diff --numstat --no-renames "$a" "$b" || exit 1
   done <<<"$steps" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }'
 }
 
 # same_work <from> <to>: succeeds when <to> is <from>, or a later commit with no own edit between
 # other than merges of main that need no review.
 same_work() {
-  local steps a b merge
+  local steps a b merge hand
   [ -n "$1" ] && [ -n "$2" ] || return 1
   [ "$1" != "$2" ] || return 0
   git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
-  [ -z "$(hand_merges "$1" "$2")" ] || return 1
+  hand=$(hand_merges "$1" "$2") || return 1
+  [ -z "$hand" ] || return 1
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
     [ "$merge" != - ] || git diff --quiet "$a" "$b" || return 1
@@ -403,14 +415,15 @@ same_work() {
 
 # hand_merges <from> <to>: the merges of main that were edited by hand and need a review.
 hand_merges() {
-  local steps a b merge own skip
+  local steps a b merge own skip files
   # In such a merge only reports and the ticks of the branch's own change need no review.
   own=$(git symbolic-ref -q --short HEAD || true)
   skip="^(\.agents/reports/${own:+|openspec/changes/${own//./\\.}/tasks\.md\$})"
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
     [ -n "$a" ] && [ "$merge" != - ] || continue
-    if step_names "$a" "$b" "$merge" | grep -vE "$skip" >/dev/null; then printf '%s\n' "$merge"; fi
+    files=$(step_names "$a" "$b" "$merge") || return 1
+    if [ -n "$files" ] && grep -vE "$skip" <<<"$files" >/dev/null; then printf '%s\n' "$merge"; fi
   done <<<"$steps"
 }
 
@@ -426,11 +439,12 @@ only_bookkeeping() {
   [ -z "$bad" ] || return 1
   while read -r a b merge; do
     [ -n "$a" ] && [ "$merge" = - ] || continue
-    bad=$({
-      git diff --name-only --no-renames --diff-filter=d "$a" "$b" |
-        grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" || true
-      git diff --name-only --no-renames --diff-filter=D "$a" "$b" | grep -vE '^openspec/changes/' || true
-    })
+    bad=$(
+      kept=$(git diff --name-only --no-renames --diff-filter=d "$a" "$b") &&
+        gone=$(git diff --name-only --no-renames --diff-filter=D "$a" "$b") || exit 1
+      [ -z "$kept" ] || grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" <<<"$kept" || true
+      [ -z "$gone" ] || grep -vE '^openspec/changes/' <<<"$gone" || true
+    ) || return 1
     [ -z "$bad" ] || return 1
   done <<<"$steps"
 }
@@ -462,6 +476,20 @@ base_conflict() {
   return "$rc"
 }
 
+# warn_conflict <pr base> <base in the state block, or "">: the conflict warning of pr-draft and
+# pr-ready, on stderr. Returns base_conflict's status (1 is a conflict); never stops the caller.
+warn_conflict() {
+  local out rc=0
+  out=$(base_conflict "$1") || rc=$?
+  case $rc in
+    0) ;;
+    1) echo "warning: the branch conflicts with $1 in: $(printf '%s' "$out" | tr '\n' ' '). $(conflict_help "$1" "$2")" >&2 ;;
+    2) echo "warning: could not read origin/$1, conflicts were not checked" >&2 ;;
+    *) echo "warning: $out; conflicts were not checked" >&2 ;;
+  esac
+  return "$rc"
+}
+
 # conflict_help <pr base> <base in the state block, or "">: what to do about a conflict.
 conflict_help() {
   if [ "$1" != main ] || { [ -n "$2" ] && [ "$2" != main ]; }; then
@@ -471,11 +499,19 @@ conflict_help() {
   fi
 }
 
+# The jq filter that picks the run to read out of `gh run list`, shared by ci_read and ci-watch.
+# shellcheck disable=SC2016 # jq variables
+LIVE_RUN_JQ='map(select(.conclusion != "cancelled")) as $live
+  | map(. as $run | select(.conclusion != "cancelled"
+      or ($live | any(.databaseId > $run.databaseId or .createdAt == $run.createdAt) | not)))
+  | sort_by([.createdAt, .databaseId]) | last // empty'
+
 # ci_read <pr> <sha>: prints one line `<bucket>\t<job>` per CI job of the head, in the
 # buckets gh pr checks used (pass, fail, pending, skipping). It reads the newest
 # `pull_request` run of ci.yml for the sha (a workflow_dispatch run is not considered).
-# A cancelled run is skipped when a non-cancelled run has a higher id (it was superseded),
-# and a createdAt tie goes to the higher id.
+# A cancelled run is skipped when a non-cancelled run has a higher id or the same createdAt (it
+# was superseded); a later cancelled run with a higher id counts. Any other createdAt tie goes to
+# the higher id.
 # No run, or a run expected after the PR's latest ready_for_review event or after the
 # optional <since> (UTC, 2006-01-02T15:04:05Z) and not listed yet, gives the single line
 # `pending<TAB>ci-ok`; the timeline can list the ready event late, so pr-ready passes the
@@ -485,12 +521,9 @@ conflict_help() {
 ci_read() {
   local pr=$1 sha=$2 since=${3:-} run id status created ready jobs
   local map='if (.conclusion // "") == "" then "pending" elif .conclusion == "success" then "pass" elif .conclusion == "skipped" then "skipping" else "fail" end'
-  # shellcheck disable=SC2016 # $live is a jq variable
   run=$(gh run list --workflow ci.yml --commit "$sha" --event pull_request \
     --json databaseId,status,conclusion,createdAt \
-    --jq '(map(select(.conclusion != "cancelled") | .databaseId) | max // 0) as $live
-      | map(select(.conclusion != "cancelled" or .databaseId > $live))
-      | sort_by([.createdAt, .databaseId]) | last // empty
+    --jq "$LIVE_RUN_JQ"'
       | [.databaseId, .status, .createdAt] | @tsv') ||
     { echo "could not read the CI runs (gh run list failed)" >&2; return 1; }
   ready=$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/timeline" \
@@ -782,6 +815,26 @@ commit_of() {
   git rev-parse --verify -q "$1^{commit}" 2>/dev/null || true
 }
 
+# The milestone of the issues that main-red and main-flaky file.
+RED_MILESTONE="15 Red main"
+
+# red_milestone: sets red_milestone_args to `--milestone <name>` when the open milestone exists,
+# else to nothing and says why. The first call reads; later calls keep its answer.
+red_milestone_args=()
+red_milestone_read=""
+red_milestone() {
+  local out
+  [ -z "$red_milestone_read" ] || return 0
+  red_milestone_read=1
+  if ! out=$(retry gh api "repos/{owner}/{repo}/milestones?state=open&per_page=100" 2>/dev/null); then
+    printf "could not read the milestones: new issues get no milestone\n"
+  elif jq -e --arg m "$RED_MILESTONE" 'any(.[]; .title == $m)' >/dev/null 2>&1 <<<"$out"; then
+    red_milestone_args=(--milestone "$RED_MILESTONE")
+  else
+    printf "milestone '%s' not found: new issues get no milestone\n" "$RED_MILESTONE"
+  fi
+}
+
 # Reduces a test name to [A-Za-z0-9_.$ -]: other characters (a display name starts with `[` here) become a space.
 reduce_name() {
   tr -c 'A-Za-z0-9_.$ \n-' ' ' | tr -s ' ' | sed -E 's/^ //; s/ +$//' | cut -c1-150
@@ -809,7 +862,8 @@ test_name() {
 
 # report_tests <vitest|e2e> <report> [<status>]: the failed tests of a JSON report, one object per
 # line: {name, project, error, file, title}; {"outside": true} is an error that belongs to no
-# file. For e2e <status> is `unexpected` (default) or `flaky` (failed, then passed on the retry).
+# file. For e2e <status> is `unexpected` (default) or `flaky` (failed, then passed on the retry);
+# the spec folder of an e2e name is the last part of the report's `.config.rootDir` (`e2e` without it).
 # Fails when the report is unreadable.
 report_tests() {
   local kind=$1 file=$2 status=${3:-unexpected}
@@ -825,8 +879,9 @@ report_tests() {
           | {name: $file, project: "", error: (.message | clean)})' "$file"
   else
     jq -c --arg status "$status" "$clean"'
-      def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == $status)
-          | {name: (["e2e/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
+      ((.config.rootDir // "") | split("/") | map(select(. != "")) | last // "e2e") as $dir
+      | def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == $status)
+          | {name: ([$dir + "/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
              error: ([.results[]? | .error.message // empty] | first | clean),
              file: $spec.file, title: ($titles + [$spec.title] | join(" "))}),
         (.suites[]? | walk_suites($titles + [.title]));

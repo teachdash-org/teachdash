@@ -33,7 +33,7 @@ Closes #
 
 ## Decisions to check
 
-<!-- Two parts in the block body: "Engineer must look" (access, API behaviour, a deviation from the issue, a changed approved test), then "Routine". -->
+<!-- Two parts in the block body: "Engineer must look" (access, API behaviour, a deviation from the issue, a changed approved test), then "Routine". Points that are not filed as issues go under the heading "Not filed" (`openspec/workflow.md`, "Follow-up issues"). -->
 
 <!-- block:decisions -->
 <!-- /block -->

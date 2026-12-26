@@ -98,6 +98,26 @@ tasks.withType<Test>().configureEach {
 	}
 }
 
+// llmCheck asks a real model (see "Test runs" in openspec/workflow.md): run by hand, never part of test, build or CI.
+tasks.test {
+	useJUnitPlatform { excludeTags("llm") }
+}
+
+tasks.register<Test>("llmCheck") {
+	description = "Runs translation and import against a real model and prints the passes per case"
+	group = "verification"
+	testClassesDirs = sourceSets.test.get().output.classesDirs
+	classpath = sourceSets.test.get().runtimeClasspath
+	useJUnitPlatform { includeTags("llm") }
+	maxParallelForks = 1
+	systemProperty("teachdash.llmCheck", "true")
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+		exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+	}
+}
+
 spotless {
 	java {
 		target("src/main/**/*.java", "src/test/**/*.java")

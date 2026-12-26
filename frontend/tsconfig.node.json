@@ -8,7 +8,9 @@
     "e2e",
     "e2e-smoke",
     "vite.config.ts",
+    "vite.late.config.ts",
     "vitest-vm-setup.ts",
+    "vitest-late-setup.ts",
     "playwright.config.ts",
     "playwright.smoke.config.ts",
     "stack-env.ts"

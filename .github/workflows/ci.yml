@@ -221,6 +221,9 @@ jobs:
         run: scripts/check-scenario-coverage.sh
       - run: scripts/test-scenario-coverage.sh
       - run: scripts/test-ci-retry-download.sh
+      # The same version as scripts/flow/change-start (the flow tests compare them).
+      - name: Validate main specs
+        run: npx -y @fission-ai/openspec@1.15.0 validate --specs
       - name: LLM bridge
         run: python3 -I scripts/test-llm-bridge.py
       - name: Migration order
@@ -466,10 +469,19 @@ jobs:
         working-directory: frontend
         run: |
           npx --no-install playwright install chromium
-      - name: Run the mail smoke specs
+      # The step name and the report's artifact name are read by scripts/flow/main-red and main-flaky.
+      - name: Run Playwright
         timeout-minutes: 8
         working-directory: frontend
         run: npx --no-install playwright test --config playwright.smoke.config.ts
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ github.run_attempt }}-e2e-mail
+          path: frontend/test-results/test-report.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Playwright output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -538,8 +550,8 @@ jobs:
   e2e-flaky:
     continue-on-error: true
     runs-on: ubuntu-latest
-    needs: e2e
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.e2e.result != 'skipped' }}
+    needs: [e2e, e2e-mail]
+    if: ${{ !cancelled() && github.event_name == 'push' && (needs.e2e.result != 'skipped' || needs.e2e-mail.result != 'skipped') }}
     timeout-minutes: 5
     permissions:
       contents: read

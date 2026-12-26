@@ -23,6 +23,11 @@ another teacher, student, and someone deactivated or removed.
 {{snippet:re-review}}
 {{snippet:tooling-change}}
 
+For a change with a MODIFIED requirement, run `scripts/flow/spec-dropped <change>` and check
+each line it prints: it is a sentence of the main spec that the new block deletes, and one the
+change does not mean to delete is a finding. When the call is refused, do not work around it:
+say `spec-dropped: not run` and compare each MODIFIED requirement with the main spec by reading.
+
 Ask:
 - **Access:** who should lose or gain access? Can they keep it another way, such as
   acting first and then being removed, or holding a link, password or session?
@@ -45,4 +50,4 @@ A finding's place is the spec reference, and it names a concrete failure scenari
 Mark each finding as one of:
 - **Fix in spec** (`fix-in-spec`): the right answer is clear. A finding inside the scope of the change is never `issue`.
 - **Engineer decision** (`engineer-decision`): there is a real trade-off, or it changes scope.
-- **Issue** (`issue`): real, but outside the scope of this change.
+- **Issue** (`issue`): real, but outside the scope of this change. It does not block; whether anything is filed is `openspec/workflow.md`, "Follow-up issues".

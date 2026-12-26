@@ -56,9 +56,8 @@ pr_author=$(retry gh pr view "$pr" --json author --jq .author.login) || retry_ex
 [ "$pr_head" = "$branch" ] || die "the PR head is '$pr_head', the branch is '$branch'"
 [ "$pr_state" = OPEN ] || die "PR #$pr is $pr_state, not open"
 [ "$pr_base" != "$branch" ] || die "the branch $branch is the parent (base) branch of the PR"
-rx_issue='Closes #([0-9]+)'
-[[ $body =~ $rx_issue ]] || die "the PR description has no 'Closes #<issue>'"
-issue=${BASH_REMATCH[1]}
+issue=$(pr_issue "$body") || die "could not read the PR description"
+[ -n "$issue" ] || die "the PR description has no 'Closes #<issue>' or 'Part of #<issue>'"
 [ "$(state_get "$state_file" "$issue" change || true)" = "$branch" ] || die "the state file block of issue #$issue is not for the change $branch"
 upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) || die "the branch has no upstream, push it first"
 [ "$upstream" = "origin/$branch" ] || die "the upstream is '$upstream', expected origin/$branch"

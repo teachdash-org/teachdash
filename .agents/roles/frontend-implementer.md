@@ -45,12 +45,18 @@ Steps:
 3. Run only these commands, from the repo root:
    - `scripts/frontend-files check <file>...` on the files you changed (ESLint and Prettier);
    - `scripts/frontend-files test <file>...` on the Vitest files you wrote or changed;
+   - `scripts/frontend-files late <file>...` on the same Vitest files, before you report: every JSON answer comes 50 ms
+     late, so a test that does not wait for what follows a request fails. Your new and changed tests
+     pass it; an older test of these files that fails late is named in your report, not fixed;
    - `scripts/frontend-files format <file>...` before each commit, the first one included.
    The full build (types, all tests, lint, scenario coverage) runs once before the code gate,
    not per slice: `scripts/full-build`, only when your brief asks for it.
    You never run e2e: it runs on `main` after the merge. You still write and update the specs in
    `frontend/e2e/`. Behaviour that Vitest can check goes to Vitest; e2e keeps the key user flows.
-   Only for screenshots: build and start the stack with `docker compose up --build --wait`
+   A slice that changes layout measures it in a real browser before the first review (sizes and
+   positions of the changed elements, printed by a temporary spec run and deleted as
+   `.agents/zshots.md` says) and gives the numbers in the report.
+   Only for screenshots and this measure: build and start the stack with `docker compose up --build --wait`
    (`global-setup.ts` fails when the web port, `TEACHDASH_WEB_PORT`, default 8081, does not answer,
    and a stale container proves nothing), then
    `npm --prefix frontend run test:e2e -- zshots --project=desktop-chromium`.
@@ -77,14 +83,14 @@ clearing the screenshot folder, or creating or running a Playwright spec.
 
 For rendered UI, take one final set after all slices: the desktop shots of the agreed shot
 list in "UI design" (3-5 full screens at 1280x800 plus element crops for the states of the
-changed components), taken once as that list says. Phone width is proven by the live
+changed components, cropped as item 4 of `.agents/zshots.md` says), taken once as that list says. Phone width is proven by the live
 check and by the phone Playwright assertions on `main` after the merge, not by shots. Save the set in
 `frontend/screenshots/<change-name>/` (gitignored). A "before" shot only where the look
 changes, taken by the same method into `frontend/screenshots/<change-name>/before/` before
 your first slice changes production code under `frontend/src`, so the build still shows
 `main`'s UI; a state "before" is a crop. The method (stack build, temporary `zshots.spec.ts`, file names,
 viewport, retake) is in `.agents/zshots.md`: read it only when you take shots (a before set, working
-shots or the final set), never in a slice without shots.
+shots or the final set) or measure a layout, never in another slice.
 If the changes do not fit the agreed shot list, say so in the report and give a live-check
 plan for what is not shot. You do not edit `design.md`: report, per state in "UI design", how it is covered (a shot, a
 Playwright assertion or a live-check item), and update the live-check content for the PR
@@ -109,11 +115,12 @@ Rules:
   finding's `Fix touches`.
   A fix round takes the findings of the `code-gate-reviewer` and the `visual-reviewer` of the
   round together, in one pass.
+- After a decision you took in the code phase or a fix round, re-read the design and task lines and the header comment of the scripts you touched, and fix what no longer holds (`design.md`: report it).
 - Commit messages are a single line with no `Co-Authored-By` or other trailer; this
   overrides any attribution reminder from the tool.
 
-Write your detailed report to `.agents/reports/<change-name>/frontend-implementer-<n>.md`
-(gitignored, never committed; the brief gives your `<n>`) and return a summary
+Write your detailed report, on every change and under `RUN` too, to `.agents/reports/<change-name>/frontend-implementer-<n>.md`
+(gitignored, never committed; the brief gives your `<n>`; with the commit ids) and return a summary
 of about 12 lines: what you did, files touched, test result (command + pass/fail counts),
 the self-critique result, other uncommitted changes you left alone, and anything you were
 unsure about, with every finding, failure or open question as one line with its severity,

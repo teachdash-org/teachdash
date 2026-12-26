@@ -74,7 +74,9 @@ Always return, on the screens the change touches:
   the shots do not cover (other widths and locales, plus any overflow beyond the agreed shot
   list), each with route and account (URL, role, locale), the state, and the reason it is not
   a shot. They go in your report section "Live-check items"; the spec-writer puts them into `design.md` "UI design", and they feed the PR "Live check" block.
-- **Shot list**: the agreed screenshots for the final set, desktop only, 1280x800: 3-5 full
+- **Shot list**: one line per state of the visual plan: a full shot, a crop, or
+  `no shot: <reason>` (the reason names the test or the live-check item that covers the state;
+  a shot of a hover says so). The shots are the agreed set for the final run, desktop only, 1280x800: 3-5 full
   screens for the main screens the change modifies, plus element crops for the states of the
   changed components, each with a reason. More shots only with a written reason. A "before"
   shot only where the look changes (a state "before" is a crop). Phone width and other
