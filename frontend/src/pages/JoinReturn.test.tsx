@@ -537,6 +537,22 @@ test('[web-auth/R16-S1] What a link stores', async () => {
   // then
   expect(stored()).toBe('{"path":"/join","token":"abc"}')
   expect(JSON.stringify({ ...localStorage })).not.toContain('abc')
+  expect(JSON.stringify(window.history.state)).not.toContain('abc')
+})
+
+test('[web-auth/R16-S1] A token with URL characters comes back unchanged', async () => {
+  // given
+  backend()
+  open('/join#token=a%26b%2Bc')
+
+  // when
+  await followAndLogin(await accountLink())
+
+  // then
+  expect(await screen.findByRole('button', { name: joinButton })).toBeTruthy()
+  expect(address()).toBe('/join#token=a%26b%2Bc')
+  const body = String((calls('join-links/preview')[1][1] as RequestInit).body)
+  expect(JSON.parse(body)).toEqual({ token: 'a&b+c' })
 })
 
 test('[web-auth/R16-S2] A value that is not allowed is dropped', async () => {
@@ -681,6 +697,13 @@ test('[web-auth/R16-S6] Storage that throws changes nothing else', async () => {
     backend()
     const view = open()
     const link = await accountLink()
+    // The failed write must not leave the value of an older link behind.
+    if (method === 'setItem') {
+      sessionStorage.setItem(
+        'returnTo',
+        JSON.stringify({ path: '/join', token: 'older-fake-token' }),
+      )
+    }
     if (method !== 'removeItem') breakStorage(method)
 
     // when

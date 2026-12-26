@@ -326,6 +326,16 @@ const signIns = {
     fetchMock.mockResolvedValueOnce(json(second))
     return auth.verifyEmail('tok')
   },
+  'a join answered 200': () => {
+    fetchMock.mockResolvedValueOnce(json({ id: '2' }))
+    fetchMock.mockResolvedValueOnce(json(second))
+    return auth.joinWithLink('tok', {
+      name: 'Bob',
+      email: 'bob@example.com',
+      nativeLanguage: 'en',
+      password: 'fake-password',
+    })
+  },
 }
 const signInWays = Object.keys(signIns) as (keyof typeof signIns)[]
 
