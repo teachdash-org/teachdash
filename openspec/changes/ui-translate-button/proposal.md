@@ -61,6 +61,10 @@ Orchestrator, read from the code (delegated run):
 - D35 (F10) It does cover it: the button and the popover from 64rem share `watchSelectionPosition` in `translateAnchor.ts`, so the observer goes there, once, for both. The design says so and R1-S29 gets one line: the open popover from 64rem is placed again too. Its placement rule does not change (D12). F10 is so fixed in this change and nothing goes under "Not filed" for it.
 - D36 (F5) Besides the words "to the button or item" in R4, R4-S5 gets one line: Tab out while the button is gone (the item was read again) puts focus on the item. This is today's behaviour; it gets a Vitest case.
 
+### Decisions of the code phase (orchestrator, delegated run)
+
+- D37 A bar change that keeps the sum of the bar heights exactly the same does not place the button again until a scroll or resize. Accepted, no code: a bar that replaces another writes the root's style twice in between (each bar's cleanup and mount), so the button is placed again; only two shown bars that resize against each other by the same amount in one frame stay unnoticed, and no pair of bars does that.
+
 ### Research angles
 
 One angle, a `frontend-researcher` pass on the open points of the clarify step (what the button covers, small windows and the keyboard, what a field is, every path that returns focus, `tabindex="-1"` in marked text, the dock on a phone, existing tests). Conclusion: D1-D11 are buildable with no new token, component, copy or i18n key; the button needs its own "above first / docked" placement while the popover keeps today's; Escape and close alone change the focus path; Tab needs one more condition. The open design questions it raised are decided in D12-D23.
