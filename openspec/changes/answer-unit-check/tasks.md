@@ -40,7 +40,7 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
   - Shapes: `assertCompleteAndUnits` for an item not checked automatically (units given, `complete` false: free text, photo, voice, unchecked test) and for a checked one (a unit property dropped, `complete` false on a full answer); an accepted text outside `units[].acceptedAnswers` in the seven type tests R3-S1 and R4-S1; unit values in R2-S1, R8-S1, R9-S1; units left out of homework/R4-S2, homework/R7-S1 and one read of R32-S3
   - R32-S1: `complete` dropped from `countByLesson`, each `GroupResultsRepository` query and `findStudentList`, one at a time
 
-- [ ] 3.6 After the code gate review: payloads compared in content (T7, answers/R31-S43, one case per optional field, with and without unit state), a stored row that cannot be read is a 500 with ids only (T8, a guard in `AnswersLogTest`), items/R15-S13 with five properties in `ItemAnswersSuggestedTest` (T6). Verify: the tests are red without the change, each case of S43 with the raw comparison
+- [x] 3.6 After the code gate review: payloads compared in content (T7, answers/R31-S43, one case per optional field, with and without unit state), a stored row that cannot be read is a 500 with ids only (T8, a guard in `AnswersLogTest`), items/R15-S13 with five properties in `ItemAnswersSuggestedTest` (T6). Verify: the tests are red without the change, each case of S43 with the raw comparison
 
 ## 4. E2E specs (frontend/)
 

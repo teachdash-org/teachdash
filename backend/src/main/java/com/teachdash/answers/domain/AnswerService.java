@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Service
@@ -182,14 +184,15 @@ public class AnswerService {
 
 	private <P> Submitted overwrite(CheckedSubmit<P> submit, List<Unit> sent, List<Unit> none, StoredRow row) {
 		// A count and a value belong to a unit of the stored payload only while the item still has that payload.
-		boolean same = submit.storedPayload().equals(mapper.readTree(row.snapshot()).get("payload"));
-		List<Unit> previous = same ? submit.units(mapper.readTree(row.answer())) : none;
+		boolean same = content(submit.storedPayload())
+				.equals(content(mapper.readTree(row.snapshot()).path("payload")));
+		List<Unit> previous = same ? fromStored(submit, () -> submit.units(mapper.readTree(row.answer()))) : none;
 		boolean correctRow = AnswerResult.CORRECT.code().equals(row.result());
 		Map<String, UnitState> state = new LinkedHashMap<>();
 		if (same) {
 			state = row.unitAttempts() == null
 					? UnitState.ofOldRow(previous, correctRow)
-					: UnitState.read(mapper, row.unitAttempts());
+					: fromStored(submit, () -> UnitState.read(mapper, row.unitAttempts()));
 		}
 		UnitMerge merge = submit.merge(sent, previous, state);
 		List<FieldErrorDetail> usedTwice = merge.usedOnceErrors(submit.type());
@@ -216,6 +219,10 @@ public class AnswerService {
 
 	/** The response for a stored row, its units being those of the payload it was stored with. */
 	private <P> Submitted submitted(CheckedSubmit<P> submit, StoredRow row) {
+		return fromStored(submit, () -> response(submit, row));
+	}
+
+	private <P> Submitted response(CheckedSubmit<P> submit, StoredRow row) {
 		P payload = mapper.convertValue(mapper.readTree(row.snapshot()).get("payload"), submit.type().payloadClass());
 		List<Unit> units = submit.type().units(payload, mapper.readTree(row.answer()), submit.context());
 		List<AnswerUnit> views = null;
@@ -225,6 +232,46 @@ public class AnswerService {
 					false);
 		}
 		return new Submitted(submit.item().id(), row.result(), row.submittedAt(), row.complete(), views);
+	}
+
+	/**
+	 * Reads stored data of the row. A failure is rethrown with ids only, no cause: the stored values may be corrupt
+	 * and must not reach the response or the log.
+	 */
+	private static <T> T fromStored(CheckedSubmit<?> submit, Supplier<T> read) {
+		try {
+			return read.get();
+		}
+		catch (RuntimeException e) {
+			throw new IllegalStateException(
+					"Corrupt answer of item " + submit.item().id() + " of student " + submit.studentId());
+		}
+	}
+
+	/**
+	 * The payload without the members that say the same as no member. A save writes out defaults, such as
+	 * {@code "unchecked": false}, and that must not restart the counts. List elements stay, so no unit moves.
+	 */
+	private JsonNode content(JsonNode node) {
+		if (node instanceof ObjectNode object) {
+			ObjectNode kept = mapper.createObjectNode();
+			object.properties().forEach(member -> {
+				JsonNode value = member.getValue();
+				boolean absent = value.isNull()
+						|| value.isBoolean() && !value.booleanValue()
+						|| value.isArray() && value.isEmpty();
+				if (!absent) {
+					kept.set(member.getKey(), content(value));
+				}
+			});
+			return kept;
+		}
+		if (node instanceof ArrayNode array) {
+			ArrayNode elements = mapper.createArrayNode();
+			array.forEach(element -> elements.add(content(element)));
+			return elements;
+		}
+		return node;
 	}
 
 	private Instant now() {
