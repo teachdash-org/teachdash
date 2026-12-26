@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -184,9 +183,8 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 		String trace = ThrowableProxyUtil.asString(new ThrowableProxy(failure));
 		assertFalse(trace.contains(EXCEPTION), trace);
 
-		// and when the next attempt fails with a class of its own
-		doThrow(new UnsupportedOperationException(EXCEPTION)).when(analyser)
-				.analyse(any(), any(), anyInt(), any(), any());
+		// and when the next attempt fails with a class of its own, below the analyser, which replaces it
+		doThrow(new UnsupportedOperationException(EXCEPTION)).when(llm).complete(any());
 		when(ctx.attempt()).thenReturn(2);
 		ListAppender<ILoggingEvent> appender = new ListAppender<>();
 		appender.start();

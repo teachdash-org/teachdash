@@ -149,6 +149,32 @@ class ImportDraftLockTest extends ImportDraftRaceTestBase {
 		assertEquals("0 drafts, 0 jobs", draftsAndJobs());
 	}
 
+	/** The lesson goes while the post waits for this row: the post reads it under the lock. */
+	private void assertPostRefusesALessonDeletedBehind(String select, Desk desk, UUID row) throws SQLException {
+		Future<Response> post;
+		try (HeldLock lock = hold(select, row)) {
+			post = postBehind(lock, new HashSet<>(), desk, desk.course(), desk.lesson());
+			lock.execute("delete from lessons where id = ?", desk.lesson());
+			lock.commit();
+		}
+		assertEquals("404 NOT_FOUND", answer(post));
+		assertEquals("0 drafts, 0 jobs", draftsAndJobs());
+	}
+
+	@Test
+	@DisplayName("Draft lock: POST locks the course")
+	void postLocksTheCourse() throws SQLException {
+		Desk a = desk("a@example.com", 1);
+		assertPostRefusesALessonDeletedBehind(COURSE_ROW, a, a.course());
+	}
+
+	@Test
+	@DisplayName("Draft lock: POST locks the lesson")
+	void postLocksTheLesson() throws SQLException {
+		Desk a = desk("a@example.com", 1);
+		assertPostRefusesALessonDeletedBehind(LESSON_ROW, a, a.lesson());
+	}
+
 	@Test
 	@DisplayName("Draft lock: the page start waits for the import row and does nothing for a deleted import")
 	void thePageStartWaitsForTheImport() throws SQLException {
@@ -246,6 +272,29 @@ class ImportDraftLockTest extends ImportDraftRaceTestBase {
 		// then
 		assertEquals("404 NOT_FOUND", answer(read));
 		assertEquals("0 drafts, 1 jobs", draftsAndJobs());
+	}
+
+	@Test
+	@DisplayName("Draft lock: settle leaves a dead draft whose import it did not lock")
+	void settleLeavesADraftOfAnImportItDidNotLock() throws SQLException {
+		// given a dead draft of the posted import, and a live draft of another import in the posted lesson
+		Desk a = desk("a@example.com", 1);
+		Draft dead = deadDraft(a);
+		Desk other = another(a, 1);
+		Draft late = draft(other).pages(PageSpec.pending(1)).insert();
+
+		// when its job fails after settle's first read, which chose the imports to lock
+		Future<Response> post;
+		try (HeldLock user = hold(USER_ROW, a.teacher())) {
+			post = postBehind(user, new HashSet<>(), a, a.course(), other.lesson());
+			user.execute("update jobs set status = 'failed', finished_at = now() where id = ?", late.jobId());
+			user.commit();
+		}
+
+		// then
+		assertEquals("409 DRAFT_RUNNING", answer(post));
+		assertEquals("failed", draftRow(dead.id()).status());
+		assertEquals("queued", draftRow(late.id()).status());
 	}
 
 	@Test

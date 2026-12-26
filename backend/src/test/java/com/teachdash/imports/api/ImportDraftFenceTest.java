@@ -2,6 +2,11 @@ package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -10,14 +15,20 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 
 import com.teachdash.answers.support.HeldLock;
 import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.ImportDraftRaceTestBase;
+import com.teachdash.jobs.domain.JobContext;
+import com.teachdash.jobs.domain.JobHandler;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The parts of the fence of a run (design D-5), one at a time, in the callback, in the page save and in the page fail. The scenarios
@@ -26,6 +37,9 @@ import com.teachdash.imports.support.ImportDraftRaceTestBase;
  */
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
 class ImportDraftFenceTest extends ImportDraftRaceTestBase {
+
+	@Autowired
+	private List<JobHandler> handlers;
 
 	/** One thing that no longer is the run's. */
 	private enum Change {
@@ -66,6 +80,33 @@ class ImportDraftFenceTest extends ImportDraftRaceTestBase {
 		NotToStart(String sql) {
 			this.sql = sql;
 		}
+	}
+
+	@Test
+	@DisplayName("Fence of a run: each crop extends the lease and stops a run that may not write any more")
+	void theCropsAreCutUnderTheLeaseAndTheFence() {
+		// given two failed blocks, and a draft taken over while the lease is extended after the first crop
+		Desk a = desk("a@example.com", 1);
+		Draft draft = draft(a).pages(PageSpec.pending(1)).insert();
+		willAnalyse(analysisOf(failedBlock(0, cropRect(0, 0.5), "theory", "NOTHING_RECOGNISED"),
+				failedBlock(1, cropRect(0.5, 0.5), "theory", "NOTHING_RECOGNISED")));
+		JobContext ctx = mock(JobContext.class);
+		when(ctx.jobId()).thenReturn(draft.jobId());
+		when(ctx.attempt()).thenReturn(1);
+		when(ctx.payload())
+				.thenReturn(JsonMapper.builder().build().readTree("{\"draftId\":\"" + draft.id() + "\"}"));
+		doAnswer(call -> {
+			apply(Change.ANOTHER_JOB, draft);
+			return null;
+		}).when(ctx).extendLease();
+
+		// when
+		handlers.stream().filter(one -> DRAFT_JOB.equals(one.type())).findFirst().orElseThrow().handle(ctx);
+
+		// then once: the second crop's check finds the other job
+		verify(ctx, times(1)).extendLease();
+		assertEquals(List.of(), partsOf(a.lesson()), "parts");
+		assertEquals(List.of(PageSpec.running(1)), draftPages(draft.id()));
 	}
 
 	@ParameterizedTest
