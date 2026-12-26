@@ -15,6 +15,7 @@ import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { formatLongDate } from '../ui/formatLongDate'
 import type { IconName } from '../ui/icons'
+import { ImportUpload } from '../ui/ImportUpload'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
@@ -82,6 +83,7 @@ export function ImportsPage() {
     retry,
     reloading,
     reload,
+    reloadFirstPage,
     isReading,
     drop,
     listArea,
@@ -96,6 +98,8 @@ export function ImportsPage() {
   })
 
   const statusName = (status: ImportStatus) => t(`imports.status.${status}`)
+  const importPath = (id: string) =>
+    `/teacher/imports/${encodeURIComponent(id)}${keptSearch(searchParams)}`
 
   const [compared, setCompared] = useState(items)
   if (items !== compared) {
@@ -217,7 +221,7 @@ export function ImportsPage() {
               if (link) links.set(item.id, link)
               else links.delete(item.id)
             }}
-            to={`/teacher/imports/${encodeURIComponent(item.id)}${keptSearch(searchParams)}`}
+            to={importPath(item.id)}
           >
             {date}
           </TextLink>
@@ -275,6 +279,18 @@ export function ImportsPage() {
         }
       />
       <PageContent ref={content}>
+        <ImportUpload
+          limits={limits.limits}
+          limitsFailed={limits.failed}
+          reloadLimits={limits.reload}
+          chooseRef={chooseButton}
+          importPath={importPath}
+          onStored={() => {
+            // The file may be on the server now: page 1 shows it, newest first.
+            reloadFirstPage()
+            void limits.reload()
+          }}
+        />
         <StatusMessage tone="success">
           {message && !message.gone ? message.text : undefined}
         </StatusMessage>

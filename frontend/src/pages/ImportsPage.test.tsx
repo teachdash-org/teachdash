@@ -1,6 +1,7 @@
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -14,6 +15,7 @@ import { App } from '../App'
 import '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
+import uploadStyles from '../ui/ImportUpload.module.css'
 import badgeStyles from '../ui/StatusBadge.module.css'
 import { waitForFocus } from '../test-focus'
 import { statusTexts } from '../test-status'
@@ -140,9 +142,37 @@ function open(path = '/teacher/imports') {
 }
 
 const heading = () => screen.getByRole('heading', { level: 1 })
-// Where focus goes when its place is gone. "Choose file" comes with the upload part; while
-// there is no such button the h1 takes its place.
-const home = heading
+// Where focus goes when its place is gone; while there is no such button, or it is
+// disabled, the h1 takes its place.
+const home = () =>
+  screen.getByRole('button', { name: en.imports.upload.choose })
+
+// Picks a PDF and leaves its upload unanswered.
+async function startUpload() {
+  const input = await waitFor(() => {
+    const field = document.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(field).toBeTruthy()
+    return field!
+  })
+  fireEvent.change(input, {
+    target: { files: [new File(['%PDF-1.7'], 'page.pdf')] },
+  })
+  await screen.findByRole('progressbar')
+  expect((home() as HTMLButtonElement).disabled).toBe(true)
+}
+
+class HeldXhr {
+  upload = {}
+  open() {}
+  setRequestHeader() {}
+  send() {}
+  abort() {}
+}
+
+const WITH_PDF = {
+  ...LIMITS,
+  types: [{ contentType: 'application/pdf', maxBytes: 10_000_000 }],
+}
 
 function time(iso: string, language = 'en') {
   return new Intl.DateTimeFormat(language, {
@@ -253,7 +283,8 @@ describe('the list', () => {
     open()
 
     // The page's own "Loading…", not the one of the session read before it.
-    await screen.findByRole('heading', { name: en.imports.title })
+    // The limits are answered too: the upload part has a "Loading…" of its own.
+    await screen.findByRole('button', { name: en.imports.upload.choose })
     expect(screen.getByText(en.ui.loading)).toBeTruthy()
     await act(async () => answer.resolve(page([])))
     expect(await screen.findByText(en.imports.list.empty)).toBeTruthy()
@@ -452,13 +483,16 @@ describe('delete', () => {
   })
 
   test.each([
-    ['the limits read', () => json(LIMITS), () => home()],
-    ['the limits failed', () => problem(500, 'INTERNAL_ERROR'), heading],
+    ['the limits read', () => json(LIMITS), false, () => home()],
+    ['the limits failed', () => problem(500, 'INTERNAL_ERROR'), false, heading],
+    ['an upload running', () => json(WITH_PDF), true, heading],
   ])(
     '[web-import/R2-S4] after the only row is deleted, with %s, focus is not left on the body',
-    async (_case, limits, target) => {
+    async (_case, limits, uploading, target) => {
+      vi.stubGlobal('XMLHttpRequest', HeldXhr)
       const remove = server([rows[0]], { limits })
       open()
+      if (uploading) await startUpload()
       await remove(rows[0])
       fireEvent.click(confirm())
       expect(await screen.findByText(en.imports.list.empty)).toBeTruthy()
@@ -510,31 +544,40 @@ describe('delete', () => {
     },
   )
 
-  test('[web-import/R2-S7] deleting the last row of the last page shows page 1', async () => {
-    let left = Array.from({ length: 21 }, (_, at) => item(at + 1))
-    const last = left[20]
-    backend({
-      list: (number) =>
-        page(left.slice(number * 20, number * 20 + 20), left.length),
-      remove: () => {
-        left = left.slice(0, 20)
-        return new Response(null, { status: 204 })
-      },
-    })
-    open('/teacher/imports?courseId=c1&page=2')
-    await findLinkOf(last)
-    const entries = window.history.length
-    fireEvent.click(deleteOf(last))
-    fireEvent.click(confirm())
+  test.each([
+    ['', false, () => home()],
+    [' during an upload', true, heading],
+  ])(
+    '[web-import/R2-S7] deleting the last row of the last page%s shows page 1',
+    async (_case, uploading, target) => {
+      vi.stubGlobal('XMLHttpRequest', HeldXhr)
+      let left = Array.from({ length: 21 }, (_, at) => item(at + 1))
+      const last = left[20]
+      backend({
+        limits: () => json(WITH_PDF),
+        list: (number) =>
+          page(left.slice(number * 20, number * 20 + 20), left.length),
+        remove: () => {
+          left = left.slice(0, 20)
+          return new Response(null, { status: 204 })
+        },
+      })
+      open('/teacher/imports?courseId=c1&page=2')
+      await findLinkOf(last)
+      if (uploading) await startUpload()
+      const entries = window.history.length
+      fireEvent.click(deleteOf(last))
+      fireEvent.click(confirm())
 
-    await findLinkOf(left[0])
-    expect(window.location.search).toBe('?courseId=c1')
-    // Replaced, not pushed.
-    expect(window.history.length).toBe(entries)
-    expect(screen.queryByText(en.imports.list.empty)).toBeNull()
-    expect(statusTexts()).toContain(en.imports.list.deleted)
-    await waitForFocus(home)
-  })
+      await findLinkOf(left[0])
+      expect(window.location.search).toBe('?courseId=c1')
+      // Replaced, not pushed.
+      expect(window.history.length).toBe(entries)
+      expect(screen.queryByText(en.imports.list.empty)).toBeNull()
+      expect(statusTexts()).toContain(en.imports.list.deleted)
+      await waitForFocus(target)
+    },
+  )
 })
 
 describe('following a processing row', () => {
@@ -610,6 +653,35 @@ describe('following a processing row', () => {
       expect(listReads()).toHaveLength(4)
     },
   )
+
+  test('[web-import/R2-S8] no read is sent while another read of the list is running', async () => {
+    let answer: () => Answer = () => page([waiting, done])
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    backend({
+      list: () => answer(),
+      remove: () => new Response(null, { status: 204 }),
+    })
+    open()
+    await pass(0)
+
+    // The read after a delete is held, over the time a poll is due.
+    const slow = held()
+    answer = () => slow.promise
+    fireEvent.click(deleteOf(done))
+    fireEvent.click(
+      screen.getByRole('button', { name: en.imports.delete.confirm }),
+    )
+    await pass(0)
+    expect(listReads()).toHaveLength(2)
+    await pass(10_000)
+    expect(listReads()).toHaveLength(2)
+
+    answer = () => page([waiting])
+    await act(async () => slow.resolve(page([waiting])))
+    await pass(3000)
+    expect(listReads()).toHaveLength(3)
+  })
 
   test('[web-import/R2-S8] a read that drops the focused row hands the focus on', async () => {
     let items = [waiting, done]
@@ -704,5 +776,845 @@ describe('following a processing row', () => {
     await setHidden(false)
 
     expect(listReads()).toHaveLength(1)
+  })
+})
+
+describe('the upload', () => {
+  const MB = 1024 * 1024
+  const SERVER_LIMITS = {
+    types: [
+      { contentType: 'image/jpeg', maxBytes: 10 * MB },
+      { contentType: 'image/png', maxBytes: 10 * MB },
+    ],
+    quotaBytes: 200 * MB,
+    usedBytes: 12 * MB,
+    maxImports: 100,
+    usedImports: 3,
+    retentionDays: 14,
+  }
+  const PDF_LIMITS = {
+    ...SERVER_LIMITS,
+    types: [
+      ...SERVER_LIMITS.types,
+      { contentType: 'application/pdf', maxBytes: 30 * MB },
+      { contentType: 'image/x-unknown', maxBytes: MB },
+    ],
+  }
+  const limitsAnswer = () => json(SERVER_LIMITS)
+  const empty = () => page([])
+
+  class FakeXhr {
+    static sent: FakeXhr[] = []
+    aborted = false
+    status = 0
+    responseText = ''
+    contentType = 'application/json'
+    body!: FormData
+    upload = { onprogress: null as ((event: unknown) => void) | null }
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    onloadend: (() => void) | null = null
+    open() {}
+    setRequestHeader() {}
+    getResponseHeader() {
+      return this.contentType
+    }
+    send(body: FormData) {
+      this.body = body
+      FakeXhr.sent.push(this)
+    }
+    abort() {
+      this.aborted = true
+    }
+    part() {
+      return this.body.get('file') as File
+    }
+  }
+
+  const answer = (xhr: FakeXhr, status: number, body: unknown, type = '') =>
+    act(async () => {
+      xhr.status = status
+      xhr.contentType =
+        type || (status < 300 ? 'application/json' : 'application/problem+json')
+      xhr.responseText = typeof body === 'string' ? body : JSON.stringify(body)
+      xhr.onload?.()
+    })
+  const stored = (xhr: FakeXhr, id = 'n1') =>
+    answer(xhr, 201, { id, sizeBytes: 3 })
+
+  // The browser's decoder and canvas, which jsdom does not have. A test may hold either
+  // step or set the encoded size.
+  const imaging = {
+    decode: () => Promise.resolve({ width: 100, height: 100 }),
+    encodedBytes: 3,
+    hold: false,
+    release: [] as (() => void)[],
+  }
+
+  beforeEach(() => {
+    FakeXhr.sent = []
+    imaging.decode = () => Promise.resolve({ width: 100, height: 100 })
+    imaging.encodedBytes = 3
+    imaging.hold = false
+    imaging.release = []
+    vi.stubGlobal('XMLHttpRequest', FakeXhr)
+    vi.stubGlobal('createImageBitmap', () => imaging.decode())
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: () => {},
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      (done, type) => {
+        const give = () =>
+          done(new Blob([new Uint8Array(imaging.encodedBytes)], { type }))
+        if (imaging.hold) imaging.release.push(give)
+        else give()
+      },
+    )
+  })
+
+  const SIGNATURES = {
+    jpeg: [0xff, 0xd8, 0xff, 0xd9],
+    png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    gif: [...'GIF89a'].map((c) => c.charCodeAt(0)),
+    webp: [...'RIFF0000WEBP'].map((c) => c.charCodeAt(0)),
+    pdf: [...'%PDF-1.7'].map((c) => c.charCodeAt(0)),
+    text: [...'hello'].map((c) => c.charCodeAt(0)),
+  }
+
+  function file(
+    kind: keyof typeof SIGNATURES,
+    name: string,
+    size = 0,
+    type = '',
+  ) {
+    const bytes = new Uint8Array(Math.max(size, SIGNATURES[kind].length))
+    bytes.set(SIGNATURES[kind])
+    return new File([bytes], name, { type })
+  }
+  const jpeg = (name = 'page.jpg') => file('jpeg', name, 0, 'image/jpeg')
+
+  const t = (text: string, values: Record<string, string> = {}) =>
+    Object.entries(values).reduce(
+      (out, [key, value]) => out.replace(`{{${key}}}`, value),
+      text,
+    )
+  const upload = en.imports.upload
+  const errors = en.imports.errors
+  const choose = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: upload.choose })
+  const zone = () => choose().parentElement!
+  const input = () =>
+    document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const cancel = () => screen.getByRole('button', { name: upload.cancel })
+  const statuses = () => statusTexts().map(plain)
+
+  async function ready(path = '/teacher/imports') {
+    const view = open(path)
+    await screen.findByRole('button', { name: upload.choose })
+    return view
+  }
+
+  const settle = () =>
+    act(() => new Promise<void>((done) => setTimeout(done, 20)))
+
+  async function pick(...files: File[]) {
+    choose().focus()
+    fireEvent.change(input(), { target: { files } })
+    await settle()
+  }
+
+  async function paste(files: File[], target: Element = document.body) {
+    const event = createEvent.paste(target, { clipboardData: { files } })
+    fireEvent(target, event)
+    await settle()
+    return event
+  }
+
+  const transfer = (files: File[]) => ({
+    types: ['Files'],
+    files,
+    dropEffect: 'uninitialized',
+  })
+
+  async function drop(files: File[], target: Element = zone()) {
+    const data = transfer(files)
+    const over = createEvent.dragOver(target, { dataTransfer: data })
+    fireEvent(target, over)
+    const effect = (over as DragEvent).dataTransfer!.dropEffect
+    const dropped = createEvent.drop(target, { dataTransfer: data })
+    fireEvent(target, dropped)
+    await settle()
+    return { over, dropped, effect }
+  }
+
+  const alertWrapper = (text: string) => {
+    const alert = screen.getByRole('alert')
+    expect(plain(alert.textContent)).toBe(plain(text))
+    const wrapper = alert.closest('[tabindex="-1"]')!
+    expect(document.activeElement).toBe(wrapper)
+    return wrapper
+  }
+  const noRetry = () =>
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+
+  test('[web-import/R1-S3] the page shows the upload area, the limits and the way back to the lesson', async () => {
+    setWide(true)
+    backend({ list: empty, limits: limitsAnswer })
+    await ready('/teacher/imports?courseId=c1&lessonId=l1')
+
+    expect(heading().textContent).toBe(en.imports.title)
+    expect(choose().className).toContain('primary')
+    expect(within(zone()).getByText(upload.hint)).toBeTruthy()
+    const text = plain(screen.getByRole('main').textContent)
+    expect(text).toContain('JPEG or PNG, up to 10 MB.')
+    expect(text).toContain('Used: 12 MB of 200 MB, 3 of 100 files')
+    expect(text).toContain('Files are deleted after 14 days.')
+    expect(
+      screen.getByRole('link', { name: en.imports.back }).getAttribute('href'),
+    ).toBe('/teacher/courses/c1/lessons/l1')
+    expect(document.querySelector('[aria-current="page"]')).toBeNull()
+  })
+
+  test('[web-import/R1-S3] at 360 px the title bar leads back to the lesson', async () => {
+    backend({ list: empty, limits: limitsAnswer })
+    await ready('/teacher/imports?courseId=c1&lessonId=l1')
+
+    expect(screen.getByText(en.imports.backParent)).toBeTruthy()
+    fireEvent.click(document.querySelector('[data-frame-back]')!)
+    expect(window.location.pathname).toBe('/teacher/courses/c1/lessons/l1')
+  })
+
+  test.each(['/teacher/imports', '/teacher/imports?courseId=c1'])(
+    '[web-import/R1-S3] %s has no way back',
+    async (path) => {
+      backend({ list: empty, limits: limitsAnswer })
+      for (const wide of [true, false]) {
+        setWide(wide)
+        await ready(path)
+        expect(screen.queryByRole('link', { name: en.imports.back })).toBeNull()
+        expect(document.querySelector('[data-frame-back]')).toBeNull()
+        cleanup()
+      }
+    },
+  )
+
+  test.each(['STUDENT', 'ADMIN', 'signed out'])(
+    '[web-import/R1-S3] %s does not get the page',
+    async (role) => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === '/api/me' && role !== 'signed out'
+            ? json({ ...teacher, role })
+            : problem(url === '/api/me' ? 401 : 404, 'X'),
+        ),
+      )
+      open()
+      await waitFor(() =>
+        expect(window.location.pathname).not.toBe('/teacher/imports'),
+      )
+      expect(
+        screen.queryByRole('heading', { name: en.imports.title }),
+      ).toBeNull()
+      expect(requests('GET', /imports/)).toHaveLength(0)
+    },
+  )
+
+  test('[web-import/R1-S4] while the limits load or after they fail there is no control, and "Try again" shows it', async () => {
+    const first = held()
+    let limits: () => Answer = () => first.promise
+    backend({ list: () => page([item(1)]), limits: () => limits() })
+    open()
+    await findLinkOf(item(1))
+
+    expect(screen.getByText(en.ui.loading)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: upload.choose })).toBeNull()
+
+    await act(async () => first.resolve(problem(500, 'INTERNAL_ERROR')))
+    expect(screen.getByRole('alert').textContent).toBe(upload.limitsFailed)
+    expect(screen.queryByText(en.ui.loading)).toBeNull()
+    expect(input()).toBeNull()
+    expect(screen.getByRole('table')).toBeTruthy()
+    await paste([jpeg()])
+    await drop([jpeg()], screen.getByRole('alert'))
+    expect(FakeXhr.sent).toHaveLength(0)
+
+    // A retry that fails too keeps the alert and its button.
+    limits = () => problem(500, 'INTERNAL_ERROR')
+    const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+    retry.focus()
+    fireEvent.click(retry)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe(upload.limitsFailed)
+    expect(document.activeElement).toBe(retry)
+
+    limits = limitsAnswer
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: upload.choose })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await waitForFocus(choose)
+  })
+
+  test.each([
+    [
+      'JPEG and PNG',
+      SERVER_LIMITS,
+      'image/jpeg,image/png',
+      'JPEG or PNG, up to 10 MB.',
+    ],
+    [
+      'PDF and an unknown type',
+      PDF_LIMITS,
+      'image/jpeg,image/png,application/pdf',
+      'JPEG or PNG up to 10 MB, PDF up to 30 MB.',
+    ],
+  ])(
+    '[web-import/R1-S5] with %s listed the picker offers the known types',
+    async (_case, limits, accept, line) => {
+      backend({ list: empty, limits: () => json(limits) })
+      await ready()
+
+      expect(input().accept).toBe(accept)
+      expect(plain(screen.getByRole('main').textContent)).toContain(line)
+    },
+  )
+
+  test('[web-import/R1-S7] the upload shows its preparing and progress states', async () => {
+    backend({ list: empty, limits: limitsAnswer })
+    await ready()
+    imaging.hold = true
+    imaging.encodedBytes = 2 * MB
+
+    await pick(jpeg())
+    const preparing = t(upload.preparing, { name: 'page.jpg' })
+    const uploading = t(upload.uploading, { name: 'page.jpg' })
+    expect(screen.getByText(preparing)).toBeTruthy()
+    expect(choose().disabled).toBe(true)
+    expect(document.activeElement).toBe(cancel())
+    expect(statuses()).toEqual([uploading])
+
+    await act(async () => imaging.release[0]())
+    await settle()
+    expect(screen.queryByText(preparing)).toBeNull()
+    expect(screen.getByText('page.jpg')).toBeTruthy()
+    expect(plain(screen.getByRole('main').textContent)).toContain('2 MB')
+    act(() =>
+      FakeXhr.sent[0].upload.onprogress!({
+        lengthComputable: true,
+        loaded: 1,
+        total: 2,
+      }),
+    )
+    const bar = screen.getByRole<HTMLProgressElement>('progressbar', {
+      name: t(upload.progressName, { name: 'page.jpg' }),
+    })
+    expect(bar.value).toBe(50)
+    expect(cancel()).toBeTruthy()
+    expect(choose().disabled).toBe(true)
+    expect(document.activeElement).toBe(cancel())
+    expect(statuses()).toEqual([uploading])
+  })
+
+  const forty = Array.from({ length: 41 }, (_, at) => item(at + 1))
+  const paged = (number: number) =>
+    page(forty.slice(number * 20, number * 20 + 20), 41)
+
+  test.each(['upload part', 'back link', 'row link'])(
+    '[web-import/R1-S8] after a 201 the list shows page 1 with "Open", focus from the %s',
+    async (from) => {
+      setWide(true)
+      backend({ list: paged, limits: limitsAnswer })
+      await ready('/teacher/imports?courseId=c1&lessonId=l1&page=2')
+      await findLinkOf(forty[20])
+      await pick(jpeg())
+      const elsewhere =
+        from === 'back link'
+          ? screen.getByRole('link', { name: en.imports.back })
+          : from === 'row link'
+            ? linkOf(forty[20])
+            : undefined
+      elsewhere?.focus()
+
+      await stored(FakeXhr.sent[0])
+      await findLinkOf(forty[0])
+
+      expect(statuses()).toContain(
+        `${t(upload.uploaded, { name: 'page.jpg' })} ${upload.open}`,
+      )
+      expect(
+        screen.getByRole('link', { name: upload.open }).getAttribute('href'),
+      ).toBe('/teacher/imports/n1?courseId=c1&lessonId=l1')
+      expect(window.location.pathname).toBe('/teacher/imports')
+      expect(window.location.search).toBe('?courseId=c1&lessonId=l1')
+      expect(limitReads()).toHaveLength(2)
+      await waitForFocus(
+        from === 'back link'
+          ? screen.getByRole('link', { name: en.imports.back })
+          : choose(),
+      )
+    },
+  )
+
+  test.each(['preparing', 'sending'])(
+    '[web-import/R1-S9] "Cancel" while %s stops the upload and reads page 1 again',
+    async (step) => {
+      backend({ list: paged, limits: limitsAnswer })
+      await ready('/teacher/imports?page=2')
+      await findLinkOf(forty[20])
+      imaging.hold = step === 'preparing'
+      await pick(jpeg())
+
+      fireEvent.click(cancel())
+      if (step === 'preparing') {
+        await act(async () => imaging.release[0]())
+        await settle()
+        expect(FakeXhr.sent).toHaveLength(0)
+      } else {
+        expect(FakeXhr.sent[0].aborted).toBe(true)
+        await stored(FakeXhr.sent[0])
+      }
+
+      await findLinkOf(forty[0])
+      expect(statuses()).toContain(upload.canceled)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.queryByRole('link', { name: upload.open })).toBeNull()
+      expect(window.location.search).toBe('')
+      expect(limitReads()).toHaveLength(2)
+      await waitForFocus(choose)
+    },
+  )
+
+  test('[web-import/R1-S9] "Cancel" while the limits are read after a 409 shows no error', async () => {
+    let limits: () => Answer = limitsAnswer
+    backend({ list: empty, limits: () => limits() })
+    await ready()
+    await pick(jpeg())
+    const late = held()
+    limits = () => late.promise
+    await answer(FakeXhr.sent[0], 409, { code: 'IMPORT_QUOTA_EXCEEDED' })
+    expect(choose().disabled).toBe(true)
+
+    limits = limitsAnswer
+    fireEvent.click(cancel())
+    await act(async () => late.resolve(json(SERVER_LIMITS)))
+    await settle()
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(statuses()).toContain(upload.canceled)
+  })
+
+  test.each(['preparing', 'sending', 'reading the limits after a 409'])(
+    '[web-import/R1-S9] leaving while %s stops the upload and leaves nothing behind',
+    async (step) => {
+      setWide(true)
+      let limits: () => Answer = limitsAnswer
+      backend({ list: empty, limits: () => limits() })
+      await ready('/teacher/imports?courseId=c1&lessonId=l1')
+      imaging.hold = step === 'preparing'
+      await pick(jpeg())
+      const late = held()
+      if (step.startsWith('reading')) {
+        limits = () => late.promise
+        await answer(FakeXhr.sent[0], 409, { code: 'IMPORT_QUOTA_EXCEEDED' })
+      }
+
+      fireEvent.click(screen.getByRole('link', { name: en.imports.back }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(window.location.pathname).toBe('/teacher/courses/c1/lessons/l1')
+      const reads = [listReads().length, limitReads().length]
+
+      if (step === 'preparing') {
+        await act(async () => imaging.release[0]())
+      } else if (step === 'sending') {
+        expect(FakeXhr.sent[0].aborted).toBe(true)
+        await stored(FakeXhr.sent[0])
+      } else {
+        await act(async () => late.resolve(json(SERVER_LIMITS)))
+      }
+      await settle()
+
+      expect(FakeXhr.sent).toHaveLength(step === 'preparing' ? 0 : 1)
+      expect([listReads().length, limitReads().length]).toEqual(reads)
+
+      limits = limitsAnswer
+      cleanup()
+      await ready()
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(statuses()).not.toContain(upload.canceled)
+    },
+  )
+
+  test.each([
+    ['a screenshot', () => file('png', '', 0, 'image/png'), 'image/png'],
+    ['a copied image', () => jpeg('copy.jpg'), 'image/jpeg'],
+  ])(
+    '[web-import/R1-S10] pasting %s uploads it at once',
+    async (_case, make, type) => {
+      backend({ list: empty, limits: limitsAnswer })
+      await ready()
+
+      const event = await paste([make()])
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(FakeXhr.sent).toHaveLength(1)
+      expect(FakeXhr.sent[0].part().type).toBe(type)
+      expect(FakeXhr.sent[0].part().name).toBe('upload')
+    },
+  )
+
+  test('[web-import/R1-S10] a pasted screenshot is called screenshot, and a text file is refused', async () => {
+    backend({ list: empty, limits: limitsAnswer })
+    await ready()
+
+    await paste([file('png', '', 0, 'image/png')])
+    expect(screen.getByText('screenshot.png')).toBeTruthy()
+    await stored(FakeXhr.sent[0])
+
+    await paste([file('text', 'notes.txt', 0, 'text/plain')])
+    expect(screen.getByRole('alert').textContent).toBe(errors.type)
+    expect(FakeXhr.sent).toHaveLength(1)
+  })
+
+  test.each(['plain text', 'in a text field', 'with a dialog open'])(
+    '[web-import/R1-S10] a paste %s is left alone',
+    async (where) => {
+      backend({ list: () => page([item(1)]), limits: limitsAnswer })
+      await ready()
+      await findLinkOf(item(1))
+      let target: Element = document.body
+      const field = document.createElement('input')
+      if (where === 'in a text field') {
+        document.body.append(field)
+        target = field
+      }
+      if (where === 'with a dialog open') {
+        fireEvent.click(deleteOf(item(1)))
+        target = screen.getByRole('dialog')
+      }
+
+      const event = await paste(where === 'plain text' ? [] : [jpeg()], target)
+      field.remove()
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(FakeXhr.sent).toHaveLength(0)
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(statuses()).toEqual([])
+    },
+  )
+
+  test('[web-import/R1-S10] leaving the page removes the paste listener', async () => {
+    backend({ list: empty, limits: limitsAnswer })
+    const view = await ready()
+    view.unmount()
+
+    const event = await paste([jpeg()])
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(FakeXhr.sent).toHaveLength(0)
+  })
+
+  test('[web-import/R1-S11] a file over the area highlights it and a drop uploads at once', async () => {
+    backend({ list: empty, limits: limitsAnswer })
+    await ready()
+    const area = zone()
+
+    fireEvent.dragEnter(area, { dataTransfer: transfer([]) })
+    expect(area.className).toContain(uploadStyles.over)
+    fireEvent.dragLeave(area, { dataTransfer: transfer([]) })
+    expect(area.className).not.toContain(uploadStyles.over)
+    fireEvent.dragEnter(area, { dataTransfer: transfer([]) })
+
+    const { effect, dropped } = await drop([jpeg()])
+
+    expect(effect).toBe('copy')
+    expect(dropped.defaultPrevented).toBe(true)
+    expect(area.className).not.toContain(uploadStyles.over)
+    expect(FakeXhr.sent).toHaveLength(1)
+  })
+
+  test.each([
+    ['shown', limitsAnswer],
+    ['loading', () => new Promise<Response>(() => {})],
+    ['failed', () => problem(500, 'INTERNAL_ERROR')],
+  ])(
+    '[web-import/R1-S11] a drop elsewhere, the limits %s, is cancelled and sends nothing',
+    async (_case, limits) => {
+      backend({ list: empty, limits })
+      const view = open()
+      await screen.findByText(en.imports.list.empty)
+
+      const { over, dropped, effect } = await drop([jpeg()], heading())
+
+      expect(over.defaultPrevented).toBe(true)
+      expect(dropped.defaultPrevented).toBe(true)
+      expect(effect).toBe('none')
+      expect(FakeXhr.sent).toHaveLength(0)
+
+      view.unmount()
+      const after = await drop([jpeg()], document.body)
+      expect(after.over.defaultPrevented).toBe(false)
+      expect(after.dropped.defaultPrevented).toBe(false)
+    },
+  )
+
+  test.each([
+    ['dropped', (files: File[]) => drop(files)],
+    ['pasted', (files: File[]) => paste(files)],
+  ])(
+    '[web-import/R1-S12] of two files %s together only the first is sent',
+    async (_case, give) => {
+      backend({ list: empty, limits: limitsAnswer })
+      await ready()
+
+      await give([jpeg('first.jpg'), file('png', 'second.png')])
+
+      expect(FakeXhr.sent).toHaveLength(1)
+      expect(screen.getByText('first.jpg')).toBeTruthy()
+      expect(statuses()).toContain(upload.oneFile)
+
+      await stored(FakeXhr.sent[0])
+      expect(statuses()).toContain(upload.oneFile)
+      await pick(jpeg())
+      expect(statuses()).not.toContain(upload.oneFile)
+    },
+  )
+
+  test.each([
+    ['dropped', 'preparing', (files: File[]) => drop(files)],
+    ['pasted', 'preparing', (files: File[]) => paste(files)],
+    ['dropped', 'sending', (files: File[]) => drop(files)],
+    ['pasted', 'sending', (files: File[]) => paste(files)],
+  ])(
+    '[web-import/R1-S12] a file %s while another is %s is not sent',
+    async (_case, step, give) => {
+      backend({ list: empty, limits: limitsAnswer })
+      await ready()
+      imaging.hold = step === 'preparing'
+      await pick(jpeg('first.jpg'))
+
+      await give([jpeg('second.jpg')])
+
+      expect(statuses()).toContain(upload.oneFile)
+      if (step === 'preparing') {
+        expect(imaging.release).toHaveLength(1)
+        await act(async () => imaging.release[0]())
+        await settle()
+      }
+      expect(FakeXhr.sent).toHaveLength(1)
+      expect(FakeXhr.sent[0].aborted).toBe(false)
+      expect(screen.getByText('first.jpg')).toBeTruthy()
+    },
+  )
+
+  test.each([
+    ['a GIF', () => file('gif', 'a.gif'), SERVER_LIMITS, errors.type],
+    ['a WebP', () => file('webp', 'a.webp'), SERVER_LIMITS, errors.type],
+    ['a PDF', () => file('pdf', 'a.pdf'), SERVER_LIMITS, errors.type],
+    ['a text .jpg', () => file('text', 'a.jpg'), SERVER_LIMITS, errors.type],
+    ['a GIF', () => file('gif', 'a.gif'), PDF_LIMITS, errors.typePdf],
+    ['a broken JPEG', jpeg, SERVER_LIMITS, errors.unreadable],
+  ])(
+    '[web-import/R1-S13] %s is refused before sending (%#)',
+    async (_case, make, limits, text) => {
+      backend({ list: empty, limits: () => json(limits) })
+      await ready()
+      imaging.decode = () => Promise.reject(new Error('cannot decode'))
+
+      await pick(make())
+
+      expect(FakeXhr.sent).toHaveLength(0)
+      const wrapper = alertWrapper(text)
+      expect(
+        wrapper.compareDocumentPosition(zone()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      noRetry()
+
+      imaging.decode = () => Promise.resolve({ width: 10, height: 10 })
+      await pick(jpeg())
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
+
+  test.each([
+    ['a 12 MB JPEG re-encoded to 2 MB', 'jpeg', 12 * MB, 2 * MB, undefined],
+    ['a PNG re-encoded to the limit', 'png', 0, 10_485_760, undefined],
+    ['a PNG one byte above it', 'png', 0, 10_485_761, '10 MB'],
+    ['a PDF of 31 MB', 'pdf', 31 * MB, 0, '30 MB'],
+  ] as const)(
+    '[web-import/R1-S14] the size of what would be sent is checked: %s',
+    async (_case, kind, size, encoded, limit) => {
+      backend({ list: empty, limits: () => json(PDF_LIMITS) })
+      await ready()
+      imaging.encodedBytes = encoded
+
+      await pick(file(kind, `big.${kind}`, size))
+
+      if (limit === undefined) {
+        expect(FakeXhr.sent).toHaveLength(1)
+        expect(screen.queryByRole('alert')).toBeNull()
+      } else {
+        expect(FakeXhr.sent).toHaveLength(0)
+        alertWrapper(t(errors.tooLarge, { limit }))
+      }
+    },
+  )
+
+  test.each([
+    ['415', 415, { code: 'UNSUPPORTED_FILE_TYPE' }, '', errors.type],
+    [
+      '413 with a limit',
+      413,
+      { code: 'FILE_TOO_LARGE', limitBytes: 5_242_880 },
+      '',
+      t(errors.tooLarge, { limit: '5 MB' }),
+    ],
+    [
+      'a bare 413',
+      413,
+      '<html></html>',
+      'text/html',
+      t(errors.tooLarge, { limit: '10 MB' }),
+    ],
+  ])(
+    '[web-import/R1-S15] %s from the server is said, with no "Try again"',
+    async (_case, status, body, type, text) => {
+      backend({ list: empty, limits: limitsAnswer })
+      await ready()
+      await pick(jpeg())
+
+      await answer(FakeXhr.sent[0], status, body, type)
+
+      alertWrapper(text)
+      noRetry()
+    },
+  )
+
+  test.each([
+    [
+      'the count is full',
+      () => json({ ...SERVER_LIMITS, usedImports: 100 }),
+      'You already have 100 of 100 files. Delete files you no longer need.',
+    ],
+    [
+      'the space is full',
+      () => json({ ...SERVER_LIMITS, usedBytes: 199 * MB, usedImports: 7 }),
+      'No space left: 199 MB of 200 MB used. Delete files you no longer need.',
+    ],
+    [
+      'the read fails',
+      () => problem(500, 'INTERNAL_ERROR'),
+      'No space left. The limit is 200 MB and 100 files. Delete files you no longer need.',
+    ],
+  ])(
+    '[web-import/R1-S16] after a 409, when %s, the limits are read again and say so',
+    async (_case, again, text) => {
+      let limits: () => Answer = limitsAnswer
+      backend({ list: empty, limits: () => limits() })
+      await ready()
+      await pick(jpeg())
+      limits = again
+
+      await answer(FakeXhr.sent[0], 409, {
+        code: 'IMPORT_QUOTA_EXCEEDED',
+        limitBytes: 209_715_200,
+      })
+
+      alertWrapper(text)
+      noRetry()
+      expect(limitReads()).toHaveLength(2)
+    },
+  )
+
+  test('[web-import/R1-S16] a full quota in the limits refuses no pick', async () => {
+    backend({
+      list: empty,
+      limits: () =>
+        json({ ...SERVER_LIMITS, usedImports: 100, usedBytes: 200 * MB }),
+    })
+    await ready()
+
+    await pick(jpeg())
+
+    expect(FakeXhr.sent).toHaveLength(1)
+  })
+
+  test.each([
+    ['a network error', (xhr: FakeXhr) => act(async () => xhr.onerror!())],
+    ['a 500', (xhr: FakeXhr) => answer(xhr, 500, { code: 'INTERNAL_ERROR' })],
+    [
+      'a CSRF 403',
+      (xhr: FakeXhr) => answer(xhr, 403, { code: 'CSRF_INVALID' }),
+    ],
+    ['a 201 that is no import', (xhr: FakeXhr) => answer(xhr, 201, 'ok')],
+  ])(
+    '[web-import/R1-S17] after %s page 1 is read again and "Try again" sends the same bytes',
+    async (name, fail) => {
+      backend({ list: paged, limits: limitsAnswer })
+      await ready('/teacher/imports?page=2')
+      await findLinkOf(forty[20])
+      await pick(jpeg())
+
+      await fail(FakeXhr.sent[0])
+
+      alertWrapper(name === 'a network error' ? errors.network : errors.generic)
+      await findLinkOf(forty[0])
+      expect(window.location.search).toBe('')
+      expect(limitReads()).toHaveLength(2)
+
+      // Not prepared again.
+      imaging.decode = () => Promise.reject(new Error('decoded twice'))
+      const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+      retry.focus()
+      fireEvent.click(retry)
+      await settle()
+
+      expect(FakeXhr.sent).toHaveLength(2)
+      const bytes = (xhr: FakeXhr) => xhr.part().arrayBuffer()
+      expect(new Uint8Array(await bytes(FakeXhr.sent[1]))).toEqual(
+        new Uint8Array(await bytes(FakeXhr.sent[0])),
+      )
+      expect(screen.getByRole('progressbar')).toBeTruthy()
+      expect(document.activeElement).toBe(cancel())
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
+
+  test('[web-import/R1-S18] the upload part reads in Russian', async () => {
+    await i18next.changeLanguage('ru')
+    backend({ list: empty, limits: limitsAnswer })
+    open()
+    const copy = ru.imports.upload
+    const button = await screen.findByRole('button', { name: copy.choose })
+    const main = () => plain(screen.getByRole('main').textContent)
+    for (const text of [
+      'Импорт из файла',
+      'Выбрать файл',
+      'Перетащите файл сюда или вставьте снимок экрана',
+      'JPEG или PNG, до 10 МБ.',
+      'Занято: 12 МБ из 200 МБ, файлов: 3 из 100',
+      'Файлы удаляются через 14 дней.',
+    ]) {
+      expect(main()).toContain(text)
+    }
+    const give = async () => {
+      button.focus()
+      fireEvent.change(input(), { target: { files: [jpeg('стр.jpg')] } })
+      await settle()
+    }
+
+    await give()
+    await stored(FakeXhr.sent[0])
+    expect(screen.getByRole('link', { name: 'Открыть' })).toBeTruthy()
+
+    imaging.encodedBytes = 11 * MB
+    await give()
+    expect(plain(screen.getByRole('alert').textContent)).toBe(
+      'Файл больше 10 МБ',
+    )
+    // No Latin word is left but the names of the formats.
+    expect(main().replace(/JPEG|PNG|jpg/g, '')).not.toMatch(/[A-Za-z]/)
   })
 })

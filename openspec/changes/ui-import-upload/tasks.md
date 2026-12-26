@@ -16,9 +16,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 3. Upload (frontend/)
 
-- [ ] 3.1 The shared paste and drop helpers out of `MediaUpload.tsx` (its tests pass unchanged); `ui/ImportUpload` with the limits states, accept list, preparing, progress, cancel and success. Vitest: [web-import/R1-S3], [web-import/R1-S4], [web-import/R1-S5], [web-import/R1-S7], [web-import/R1-S8], [web-import/R1-S9]
-- [ ] 3.2 Paste, drop and one file at a time. Vitest: [web-import/R1-S10], [web-import/R1-S11], [web-import/R1-S12]
-- [ ] 3.3 The refusals and failures of the table in `design.md`, and the Russian copy. Vitest: [web-import/R1-S13], [web-import/R1-S14], [web-import/R1-S15], [web-import/R1-S16], [web-import/R1-S17], [web-import/R1-S18]
+- [x] 3.1 The shared paste and drop helpers out of `MediaUpload.tsx` (its tests pass unchanged); `ui/ImportUpload` with the limits states, accept list, preparing, progress, cancel and success. Vitest: [web-import/R1-S3], [web-import/R1-S4], [web-import/R1-S5], [web-import/R1-S7], [web-import/R1-S8], [web-import/R1-S9]
+- [x] 3.2 Paste, drop and one file at a time. Vitest: [web-import/R1-S10], [web-import/R1-S11], [web-import/R1-S12]
+- [x] 3.3 The refusals and failures of the table in `design.md`, and the Russian copy. Vitest: [web-import/R1-S13], [web-import/R1-S14], [web-import/R1-S15], [web-import/R1-S16], [web-import/R1-S17], [web-import/R1-S18]
 
 ## 4. The viewer (frontend/)
 
