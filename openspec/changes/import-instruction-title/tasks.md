@@ -29,8 +29,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 6. Checks
 
-- [ ] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs", name a case that got worse and say whether the passage was lost
-- [ ] 6.2 Run `scripts/full-build` once, before the first code gate request
+- [x] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs", name a case that got worse and say whether the passage was lost. Result on dab843404: 34 cases, all 3/3; the passage was kept
+- [x] 6.2 Run `scripts/full-build` once, before the first code gate request. Result on dab843404: green
 
 ## Workflow follow-up
 

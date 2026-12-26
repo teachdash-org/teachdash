@@ -72,6 +72,13 @@ Requirements: ADDED `content-import` R23 (instruction as title). MODIFIED R6 (re
 - T1. The prompt tests (R23-S1, R11-S12) look for the phrases of design.md "The prompt (D12)" and "Layout prompt (D13-D15)", compared with every run of white space as one space. Pass 2 uses that wording.
 - T2. R23-S8 also asserts that the accepted response has the marked title, whole and cut. Without it the scenario passes while no title exists at all. It adds a check and changes no THEN.
 
+#### Code phase (decided by the main agent on the engineer's delegation)
+
+- C1. The cut of D4 is at the last space below index 199, as the issue says ("the last space before 199"). No test pins this bound: a cut that also takes a space at index 199 gives another valid title of 200 units, and the tests stay green. Not added, since it would change an approved test for a difference no user can call wrong.
+- C2. The prompt asks for a passage "listed before the exercise wherever it is printed", but the server orders blocks by position (R20). A passage printed after its exercise is therefore saved after it. R20 is not changed; the teacher can move the item.
+- C3. `llmCheck` case (c) accepts the task line as the exercise's title, or in a theory block when the exercise has no title. A made-up title does not pass.
+- C4. Open PRs looked at again before the code gate: #1320 changes R10 only. #1315 changes the same call in `PageSaver` (`createDrafted`, title still null there): whoever merges second keeps both the title and the `suggested` flag.
+
 ### Research angles
 
 None agreed: the run is unattended and the orchestrator read the code and the specs (`clarify.md`), no researcher was needed.
