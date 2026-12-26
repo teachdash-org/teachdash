@@ -272,6 +272,20 @@ function press(target: HTMLButtonElement) {
 }
 const settle = () => act(async () => {})
 
+// Chrome takes focus off a button that is disabled while its write runs; jsdom neither does
+// that nor blurs a disabled button.
+function dropFocus(target: HTMLButtonElement) {
+  const { disabled } = target
+  target.disabled = false
+  target.blur()
+  target.disabled = disabled
+  expect(document.activeElement).toBe(document.body)
+}
+function pressInChrome(target: HTMLButtonElement) {
+  press(target)
+  dropFocus(target)
+}
+
 // The alert stands right after the row of the pressed button.
 const under = (target: HTMLElement) =>
   target.closest(`.${followStyles.row}`)!.nextElementSibling?.textContent
@@ -410,7 +424,7 @@ test('[web-live-lesson/R10-S5] A write in progress', async () => {
     const elsewhere = button('End live lesson')
     if (moved) elsewhere.focus()
     // Chrome takes focus off a button that is disabled.
-    else pressed.blur()
+    else dropFocus(pressed)
     await write.release()
 
     expect(focus1()).toBe(pressed)
@@ -458,7 +472,7 @@ test('[web-live-lesson/R10-S8] The part or item has changed', async () => {
     })
     await running(['p1'])
 
-    press(focus1())
+    pressInChrome(focus1())
     await waitFor(() => expect(alerts()).toEqual([CHANGED]))
 
     expect(reads()).toHaveLength(1)
@@ -480,7 +494,7 @@ test('[web-live-lesson/R10-S8] The part or item has changed', async () => {
   // A refused "Clear" whose state read finds nothing set.
   backend({ put: () => problem(404, 'NOT_FOUND') })
   await running(['p1', 'i1'])
-  press(clear()!)
+  pressInChrome(clear()!)
   await waitFor(() => expect(alerts()).toEqual([CHANGED]))
   expect(clear()).toBeNull()
   expect(underHead()).toBe(CHANGED)
@@ -496,7 +510,7 @@ test('[web-live-lesson/R10-S9] A write that fails otherwise', async () => {
     backend({ put, get })
     await running(['p2'])
 
-    press(focus1())
+    pressInChrome(focus1())
     await waitFor(() => expect(alerts()).toEqual([FAILED]))
 
     expect(under(focus1())).toBe(FAILED)
@@ -718,14 +732,14 @@ test('[web-live-lesson/R10-S17] By keyboard', async () => {
   // A native button in the tab order: Enter is its click.
   expect(focus1().tagName).toBe('BUTTON')
   expect(focus1().tabIndex).toBe(0)
-  press(focus1())
+  pressInChrome(focus1())
   await settle()
   expect(writes()).toEqual([{ partId: 'p1', itemId: 'i1' }])
   expect(document.activeElement).toBe(focus1())
 
   expect(clear()!.tagName).toBe('BUTTON')
   expect(clear()!.tabIndex).toBe(0)
-  press(clear()!)
+  pressInChrome(clear()!)
   await settle()
   expect(writes()[1]).toEqual({ partId: null, itemId: null })
   expect(document.activeElement).toBe(title())
@@ -808,13 +822,24 @@ test('[web-live-lesson/R10-S20] "Clear" disappears while it has focus', async ()
     FakeEventSource.instances = []
   }
 
+  // Focus was on no control: it is not taken to the h1.
+  backend()
+  await running(['p1', 'i1'])
+  expect(document.activeElement).not.toBe(title())
+  const before = document.activeElement
+  changed(null, null)
+  expect(document.activeElement).toBe(before)
+  cleanup()
+  fetchMock.mockReset()
+  FakeEventSource.instances = []
+
   // Its own write, with the event first; Chrome takes focus off the disabled button.
   for (const other of [false, true]) {
     const write = held()
     backend({ put: write.route })
     await running(['p1', 'i1'])
     press(clear()!)
-    button('Sending…').blur()
+    dropFocus(button('Sending…'))
     if (other) bring1().focus()
 
     changed(null, null)
