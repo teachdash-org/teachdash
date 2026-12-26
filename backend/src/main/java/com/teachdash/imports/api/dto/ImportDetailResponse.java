@@ -18,5 +18,6 @@ public record ImportDetailResponse(
 		@JsonInclude(JsonInclude.Include.NON_NULL) Integer pagesRendered,
 		@JsonInclude(JsonInclude.Include.NON_NULL) String failureCode,
 		Instant createdAt,
-		Instant expiresAt) {
+		Instant expiresAt,
+		String fileName) {
 }

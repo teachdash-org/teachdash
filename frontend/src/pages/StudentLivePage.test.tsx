@@ -2896,3 +2896,49 @@ test('[web-live-lesson/R6-S24] a field that a send disabled keeps its focus at a
   expect(reads()).toBe(3)
   expect(document.activeElement).toBe(focused)
 })
+
+test('[web-item-test/R7-S12] an unchecked item on the live page reads "Send" and, while held, "Sending…"', async () => {
+  const put = gate(() =>
+    Response.json({
+      result: 'unchecked',
+      submittedAt: '2026-03-02T09:05:00Z',
+      locked: false,
+    }),
+  )
+  await running({
+    [LESSON]: lesson('l1', 'Прошедшее время', [
+      {
+        id: 'i1',
+        type: 'test',
+        title: 'Выбор',
+        content: {
+          unchecked: true,
+          questions: [
+            {
+              text: 'Что выбрать?',
+              multiple: false,
+              options: [{ text: 'чай' }, { text: 'кофе' }],
+            },
+          ],
+        },
+      },
+      freeText('i2', 'Мой вечер'),
+    ]),
+    [`${LESSON}/items/i1/answer`]: put.route,
+  })
+  await bodiesRead(ANSWERS, 2)
+  const button = within(item('Выбор')).getByRole('button', {
+    name: en.studentLesson.send,
+  })
+
+  fireEvent.click(button)
+
+  await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'))
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+  expect(
+    within(item('Выбор')).getByRole('button', {
+      name: en.studentLesson.sending,
+    }),
+  ).toBe(button)
+  await put.release()
+})

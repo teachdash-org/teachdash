@@ -126,6 +126,15 @@ class LiveStateApiTest extends LiveEventApiTest {
 		}
 	}
 
+	/** Until the second keepalive and for a second, the stream gets one content-changed and no other event. */
+	private void assertOnlyContentChanged(SseStream stream) {
+		List<String> events = readQuiet(stream).stream()
+				.filter(Event.class::isInstance)
+				.map(item -> ((Event) item).name() + " " + ((Event) item).data())
+				.toList();
+		assertEquals(List.of("content-changed {}"), events);
+	}
+
 	/** 400 VALIDATION_FAILED with an errors entry on exactly these fields. */
 	private static void assertInvalid(Response response, String... fields) {
 		response.then().statusCode(400).body("code", equalTo("VALIDATION_FAILED"));
@@ -667,15 +676,21 @@ class LiveStateApiTest extends LiveEventApiTest {
 
 		// when teacher A deletes "Exercise 3", then "Writing", then "Quiz 1"
 		Response item = teacher.delete(itemPath(english, reading, exercise3));
+		// then each delete in the session's lesson sends content-changed only, read before the next one
+		item.then().statusCode(204);
+		assertOnlyContentChanged(owner);
+		assertOnlyContentChanged(anna);
 		Response part = teacher.delete(partPath(english, writing));
+		part.then().statusCode(204);
+		assertOnlyContentChanged(owner);
+		assertOnlyContentChanged(anna);
 		Response quizDelete = teacher.delete("/api/teacher/courses/" + english.course() + "/lessons/" + perfect
 				+ "/parts/" + grammar + "/items/" + quiz);
 
-		// then each delete succeeds, no stream holds a state-changed, and the state is still "Reading" and "Exercise 2"
-		item.then().statusCode(204);
-		part.then().statusCode(204);
+		// and the last delete succeeds, no stream holds an event of it, and the state is still "Reading" and "Exercise 2"
 		quizDelete.then().statusCode(204);
-		assertNoStateChanged(owner, anna);
+		assertOpenAndQuiet(owner);
+		assertOpenAndQuiet(anna);
 		assertStored(session, reading, exercise2, storedAt);
 	}
 

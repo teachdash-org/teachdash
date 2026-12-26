@@ -9,12 +9,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
+import com.teachdash.common.LessonContentChanged;
 import com.teachdash.lessons.persistence.LessonRepository;
 
 @Service
@@ -28,6 +30,8 @@ public class LessonService {
 
 	private final Clock clock;
 
+	private final ApplicationEventPublisher events;
+
 	private final int maxPerCourse;
 
 	LessonService(
@@ -35,11 +39,13 @@ public class LessonService {
 			LessonRepository lessons,
 			LessonCopier copier,
 			Clock clock,
+			ApplicationEventPublisher events,
 			@Value("${teachdash.lessons.max-per-course}") int maxPerCourse) {
 		this.users = users;
 		this.lessons = lessons;
 		this.copier = copier;
 		this.clock = clock;
+		this.events = events;
 		this.maxPerCourse = maxPerCourse;
 	}
 
@@ -99,6 +105,7 @@ public class LessonService {
 		if (lessons.updateTitle(lessonId, courseId, teacherId, title, now) == 0) {
 			throw ApiException.notFound();
 		}
+		events.publishEvent(new LessonContentChanged(lessonId));
 		return lessons.findByIdInCourse(lessonId, courseId, teacherId).orElseThrow(ApiException::notFound);
 	}
 

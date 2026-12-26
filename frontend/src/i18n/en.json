@@ -1547,9 +1547,19 @@
     "test": {
       "label": "Questions",
       "hint": "Add {{minQuestions}} to {{maxQuestions}} questions. Each has {{minOptions}} to {{maxOptions}} options: mark the correct ones. A question is up to {{textLength}} characters, an option up to {{optionLength}}.",
+      "hintUnchecked": "Add {{minQuestions}} to {{maxQuestions}} questions. Each has {{minOptions}} to {{maxOptions}} options. A question is up to {{textLength}} characters, an option up to {{optionLength}}.",
+      "unchecked": "No right answers",
+      "uncheckedDescription": "Students choose options and you check their answers. No option is marked as correct.",
+      "uncheckedDialog": {
+        "title": "Turn on “No right answers”?",
+        "body": "The correct marks and the limit of attempts are removed. Students who already answered may then see the results of their checked answers.",
+        "cancel": "Cancel",
+        "confirm": "Turn on"
+      },
       "questionHeading": "Question {{number}}",
       "questionName": "Question {{number}}, text",
       "multiple": "Several answers are correct",
+      "multipleUnchecked": "Several options can be chosen",
       "correctHeading": "Correct",
       "optionHeading": "Option",
       "optionName": "Question {{question}}, option {{number}}",
@@ -1594,6 +1604,7 @@
       },
       "result": {
         "perQuestion": "Result per question",
+        "perQuestionAnswers": "Answer per question",
         "yourAnswer": "Your answer: {{answer}}",
         "noAnswer": "No answer",
         "rightAnswer": "Right answer: {{answer}}",

@@ -14,13 +14,13 @@ and by keyboard.
 
 ### Requirement: R1 The Multiple choice type and its questions editor
 
-The client SHALL register the item type `test` ("Multiple choice", short name "Test") as the fifth registry entry (after Matching), in the picker group "Questions" (before Matching in the picker). Its `Editor` lists 1 to 25 questions, each with a text, the checkbox "Several answers are correct" and 2 to 10 options (a radio or checkbox mark, a text, Remove). It emits `{questions}` on each change, never on mount, and stores texts as typed. A new item opens as a draft.
+The client SHALL register the item type `test` ("Multiple choice", short name "Test") as the fifth registry entry (after Matching), in the picker group "Questions" (before Matching in the picker). Its `Editor` lists 1 to 25 questions, each with a text, the checkbox "Several answers are correct" and 2 to 10 options (a mark, a text, Remove; no mark while the item is unchecked, R7). It emits `{questions, unchecked}` on each change, never on mount, texts as typed. A new item opens as a draft.
 
 #### Scenario: web-item-test/R1-S1 The test entry
 - **GIVEN** the application's registry, the UI language `en` and in a second run `ru` (unit tests of the entry)
 - **WHEN** the entry of the code `test` is read and its functions are called
 - **THEN** it is the fifth entry of the registry (index 4), after Theory, gap fill, the list choice and Matching, which stays the fourth entry (web-item-matching R1), and the picker lists it before Matching because the picker takes its order from the catalogue, its names are the keys `items.types.test.short`, `.full` and `.description` of the catalogue ("Test", "Multiple choice", "Questions with one or more right options."; «Тест», «Тест с вариантами», «Вопросы с одним или несколькими верными вариантами.»), and its icon is `tTest`
-- **AND** `initialPayload("en")` and `initialPayload("ru")` return `null`, and `draftPayload("en")` and `draftPayload("ru")` return `{"questions": [{"text": "", "multiple": false, "options": [{"text": "", "correct": false}, {"text": "", "correct": false}]}]}`, a new object on each call
+- **AND** `initialPayload("en")` and `initialPayload("ru")` return `null`, and `draftPayload("en")` and `draftPayload("ru")` return `{"questions": [{"text": "", "multiple": false, "options": [{"text": "", "correct": false}, {"text": "", "correct": false}]}], "unchecked": false}`, a new object on each call
 - **AND** the entry has an `AnswerResult`, no `answerBody` and no `check`: the student's answer and result are the requirements R5 and R6 of this capability (#533)
 
 #### Scenario: web-item-test/R1-S2 The editor is a labelled group of question blocks with named controls
@@ -53,7 +53,7 @@ The client SHALL register the item type `test` ("Multiple choice", short name "T
 #### Scenario: web-item-test/R1-S5 Typing emits the questions as typed, mounting emits nothing
 - **GIVEN** the editor of R1-S2 over a saved item with no unsaved changes (a component test)
 - **WHEN** it mounts, then the teacher types "s" at the end of the text of option 1 of question 1 and deletes it again, then replaces that option's text with `go ` (a trailing space), types a line break and a second line into the text of question 1, and sets option 2 of question 1 to `go`
-- **THEN** the mount calls no `onChange` and the note reads "Saved" with "Discard" disabled; each typed or deleted character calls `onChange` once with `{"questions": [...]}` holding every question as `{"text", "multiple", "options": [{"text", "correct"}]}` in order, `multiple` and `correct` always booleans, so after the first "s" the note reads "Unsaved changes", and after the deletion the payload equals the saved one, the note reads "Saved" and "Discard" is disabled again
+- **THEN** the mount calls no `onChange` and the note reads "Saved" with "Discard" disabled; each typed or deleted character calls `onChange` once with `{"questions": [...], "unchecked": false}` holding every question as `{"text", "multiple", "options": [{"text", "correct"}]}` in order, `multiple` and `correct` always booleans, so after the first "s" the note reads "Unsaved changes", and after the deletion the payload equals the saved one, the note reads "Saved" and "Discard" is disabled again
 - **AND** the texts are stored as typed: `go ` with its space, the line break kept, the same text in two options allowed to be typed (R2-S2 marks it at Save), with nothing trimmed, case-folded or normalised, and no question or option is dropped or reordered by typing
 
 #### Scenario: web-item-test/R1-S6 A mark is a radio, or a checkbox when several answers are correct or several marks stand, and the payload stays consistent
@@ -122,7 +122,7 @@ The client SHALL register the item type `test` ("Multiple choice", short name "T
 - **WHEN** the teacher activates the entry "Multiple choice", types "Which word is a verb?" into the question, `run ` (a trailing space) and `table` into the two options, marks the first option, and presses "Save" once
 - **THEN** after the pick no request of any kind has been sent, the editor shows one question with two empty options, the counters "Questions: 1 of 25" and "Options: 2 of 10", the no-correct line of R1-S9, "Remove question" and both "Remove option" buttons disabled, and the muted preview line "Appears here after you save the item." stands in place of the box (web-content-items R15-S1, R15-S2)
 - **AND** at 1280 CSS px the part holds one row "Test, Not saved yet" with `?item=new`; at 360 CSS px no draft row is shown, since the outline is not shown (R15-S3), and `?item=new` is in the address
-- **AND** after "Save" exactly one `POST` is sent with the body `{"type": "test", "payload": {"questions": [{"text": "Which word is a verb?", "multiple": false, "options": [{"text": "run ", "correct": true}, {"text": "table", "correct": false}]}]}}` and no `title` key (R16-S1), the trailing space of "run " kept
+- **AND** after "Save" exactly one `POST` is sent with the body `{"type": "test", "payload": {"questions": [{"text": "Which word is a verb?", "multiple": false, "options": [{"text": "run ", "correct": true}, {"text": "table", "correct": false}]}], "unchecked": false}}` and no `title` key (R16-S1), the trailing space of "run " kept
 - **AND** the answer 201 gives the new id in the address, the note "Saved", the preview box with the View, and focus on the editor heading (R16-S2); at 1280 CSS px the part holds exactly one row "Test, Which word is a verb?" with the new id, and at 360 CSS px the editor view stays (R16-S3), and after the title bar's back button the outline shows that one row
 
 #### Scenario: web-item-test/R1-S15 Discarding an edited test draft sends nothing, against the real backend
@@ -206,9 +206,9 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save before any request
 - **AND** when the next Save starts the Editor receives `errors` `{}`, so every message and mark is gone before the check runs, and comes back only if the check or the backend finds an error again; an input with no message shown has no `aria-invalid`, and no message has `role="alert"` or is a live region
 
 #### Scenario: web-item-test/R2-S11 An error the Editor cannot place falls back to the banner
-- **GIVEN** an item with unsaved changes and two valid questions, and the `PATCH` answered (a stubbed response) 400 `VALIDATION_FAILED` with `[{"field": "payload.questions[9].text", "code": "REQUIRED"}]` in the first run (a question index the sent payload does not have), with `[{"field": "payload.questions[0].extra", "code": "UNKNOWN_FIELD"}]` in the second, with `[{"field": "payload", "code": "INVALID_FORMAT"}]` (a NUL or a lone surrogate) in the third, and with `[{"field": "payload.questions[0].options[0].text", "code": "REQUIRED"}, {"field": "payload.questions[0].options[0]", "code": "REQUIRED"}]` (two keys for one input) in the fourth (a component test)
+- **GIVEN** an item with unsaved changes and two valid questions, and the `PATCH` answered (a stubbed response) 400 `VALIDATION_FAILED` with `[{"field": "payload.questions[9].text", "code": "REQUIRED"}]` in the first run (a question index the sent payload does not have), with `[{"field": "payload.questions[0].extra", "code": "UNKNOWN_FIELD"}]` in the second, with `[{"field": "payload", "code": "INVALID_FORMAT"}]` (a NUL or a lone surrogate) in the third, and with `[{"field": "payload.questions[0].options[0].text", "code": "REQUIRED"}, {"field": "payload.questions[0].options[0]", "code": "REQUIRED"}]` (two keys for one input) in the fourth, and with `[{"field": "payload.unchecked", "code": "INVALID_TYPE"}]` in the fifth (a component test)
 - **WHEN** the teacher presses "Save"
-- **THEN** in the first three runs the Editor shows no message for the key, no input is marked, and the footer banner "Some of the entered values are not valid." is shown with focus on "Save", as web-content-items R7-S13 says
+- **THEN** in the first three runs and the fifth the Editor shows no message for the key, no input is marked, and the footer banner "Some of the entered values are not valid." is shown with focus on "Save", as web-content-items R7-S13 says
 - **AND** in the fourth run one input is marked for two keys and the banner is added beside its message (web-content-items R7-S14: fewer marked inputs than keys), focus on that input, the redundancy accepted as for the matching editor
 
 #### Scenario: web-item-test/R2-S12 Twenty-five blank questions keep the footer reachable
@@ -341,7 +341,7 @@ The "How students see it" box and the lesson preview page SHALL show the `View` 
 
 ### Requirement: R5 The student sends a test answer
 
-The `View` of `test` SHALL be controlled by `answer`, `onAnswer`, `disabled` and `errors` over `number[][]`, the option indexes picked in each question (`[]` for none). It reports the fitted array on mount, the entry sends it as `{answer: value}` with no `check`, a question is a `<fieldset disabled>` while busy or held, a single-choice question has a "Clear choice" button, and a 400 at `answer[i]` marks that question's fieldset with a message.
+The `View` of `test` SHALL be controlled by `answer`, `onAnswer`, `disabled` and `errors` over `number[][]`, the option indexes picked in each question (`[]` for none). It reports the fitted array on mount, the entry sends it as `{answer: value}` with no `check`, a question is a `<fieldset disabled>` while busy or held, a single-choice question has a "Clear choice" button, and a 400 at `answer[i]` marks that question's fieldset with a message. An unchecked item's button reads "Send" (R7).
 
 #### Scenario: web-item-test/R5-S1 The controlled View shows the answer by option index and reports the fitted array
 - **GIVEN** the `View` of a test content of three questions (a radio question of 3 options, a checkbox question of 3 options, a radio question of 2 options) with `onAnswer` given (a component test), UI language `en`, and in a second run `ru`
@@ -408,7 +408,7 @@ The `View` of `test` SHALL be controlled by `answer`, `onAnswer`, `disabled` and
 
 ### Requirement: R6 The result and the stored answer of a test item
 
-A test item SHALL give the student no result rows. After a result each question is marked in place (web-student-content R5): single choice on the picked option, or at the legend with no pick; several answers at the legend only, options unmarked; a wrong question with "Right answer: ..." under its options. After a reload the stored picks are checked; a changed item has the frame's note and no marks. The teacher's results page draws one stacked `ui/ResultRows` row per question.
+A test item SHALL give the student no result rows. After a result each question is marked in place (web-student-content R5): single choice on the picked option, or at the legend with no pick; several answers at the legend only, options unmarked; a wrong question with "Right answer: ..." under its options. A changed item has the frame's note and no marks. The teacher's results page draws one stacked `ui/ResultRows` row per question, with no mark when `marks` is null (R7).
 
 #### Scenario: web-item-test/R6-S1 A correct result has a row for every question
 - **GIVEN** a lesson page with a test item (question 1 radio "Which word is a verb?" with "run" right; question 2 checkbox "Pick the colours" with "red" and "blue" right), an answer sent with "run", "red" and "blue", UI language `en`, and in a second run `ru` with a Russian item (a component test over a stubbed lesson, and a browser test over the real backend)
@@ -473,3 +473,154 @@ A test item SHALL give the student no result rows. After a result each question 
 - **AND** the pick removes the mark of the first question and "Clear choice" brings it back; unchecking removes the mark and right answer of the third and checking the same option again brings them back, in whatever order the options were pressed
 - **AND** in the second run question 2 shows its message and no mark, the others keep theirs
 - **AND** in the third run every radio and checkbox row has `--opacity-disabled`, a marked row whole with its icon (R5-S4), and keeps its mark, while the legend icons and the right-answer lines are not dimmed
+
+### Requirement: R7 A test item with no right answers in the editor, for the student and for the teacher
+
+The test editor SHALL have the checkbox "No right answers" for the whole item. While it is on, no option is or shows as correct, and every save sends `unchecked` true, or false when off (import region draft excepted). Attempts controls show only when neither draft nor saved item is unchecked; a hidden limit is neither unsaved nor sent. The student sends with "Send" and sees "Waiting for the teacher" with no marks; the teacher sees the chosen options per question, unmarked.
+
+#### Scenario: web-item-test/R7-S1 The checkbox "No right answers" stands between Title and the questions
+- **GIVEN** a saved test item with no `unchecked` property holding the question "What do you like to do on a free day?" (options "read", "cook", "walk", none marked), UI language `en`, and in a second run a Russian course and the UI language `ru` with «Как вы проводите свободный день?» («читаю», «готовлю», «гуляю») (a component test)
+- **WHEN** the editor is shown
+- **THEN** between the Title field and the group "Questions" stands one native checkbox "No right answers" («Без правильных ответов»), unchecked, described (`aria-describedby`) by a muted `--text-small` line "Students choose options and you check their answers. No option is marked as correct." («Ученики выбирают варианты, а вы проверяете ответы. Ни один вариант не отмечается как правильный.»)
+- **AND** the questions of this item, which has no `unchecked`, look and behave as R1 says
+
+#### Scenario: web-item-test/R7-S2 Every save of a test item sends `unchecked` as a boolean
+- **GIVEN** a component test over the lesson page with stubbed requests and, one per run: (a) a stored item with no `unchecked`, only its title changed; (b) a stored item with `unchecked` null, only its title changed; (c) a stored unchecked item, only its title changed; (d) a stored item with no marks and no limit, the checkbox turned on; (e) a stored unchecked item, the checkbox turned off; (f) a new draft filled and saved; (g) a new draft with the checkbox turned on and saved
+- **WHEN** the teacher presses "Save"
+- **THEN** the one request's `payload.unchecked` is `false` in (a), (b), (e) and (f) and `true` in (c), (d) and (g), in every run a JSON boolean, never absent and never null
+- **AND** in (c), (d) and (g) every option is sent with `correct` false
+
+#### Scenario: web-item-test/R7-S3 A stored item without the flag does not become unsaved by itself
+- **GIVEN** a saved item with no `unchecked` property, and in a second run one with `unchecked` null, with no marks and no limit (a component test)
+- **WHEN** it is opened, then a letter is typed into an option and deleted again, then the checkbox "No right answers" is turned on and off again
+- **THEN** on opening the note reads "Saved" and "Discard" is disabled
+- **AND** after the deletion, and after the checkbox is off again, the note reads "Saved", "Discard" is disabled and leaving the item asks nothing
+- **AND** the test entry's `normalisePayload` returns the same object each time it is given the same payload object, with or without the flag (a unit test), so the preview is not updated by a render alone
+
+#### Scenario: web-item-test/R7-S4 With nothing to remove the checkbox goes on at once
+- **GIVEN** a saved item with no option marked, no stored limit and nothing typed in "Number of attempts", and in a second run a new draft with no option marked (a component test)
+- **WHEN** the teacher clicks "No right answers"
+- **THEN** no dialog opens, the checkbox is checked and keeps focus, `onChange` is called once with `unchecked` true, and no request is sent
+
+#### Scenario: web-item-test/R7-S5 Turning it on over a marked option or a limit asks first
+- **GIVEN** a saved test item, UI language `en` and in a second set of runs `ru`, one run each for: (a) one marked option and no limit; (b) no mark and a stored limit 2; (c) no mark, no stored limit and "3" chosen in "Number of attempts", not saved (a component test)
+- **WHEN** the teacher clicks "No right answers"
+- **THEN** in every run a modal dialog named "Turn on “No right answers”?" («Включить «Без правильных ответов»?») opens with the body "The correct marks and the limit of attempts are removed. Students who already answered may then see the results of their checked answers." («Отметки правильных вариантов и ограничение числа попыток будут удалены. Тогда уже ответившие ученики могут увидеть результаты своих проверенных ответов.») as its description
+- **AND** its buttons are "Cancel" («Отмена»), secondary, first and focused, then the danger "Turn on" («Включить»), and the dialog's close button
+- **AND** while it is open the checkbox is unchecked, `onChange` is not called and no request is sent
+
+#### Scenario: web-item-test/R7-S6 Cancel changes nothing and confirming removes the marks and the typed limit
+- **GIVEN** the dialog of R7-S5 over an item with a marked option and a stored limit 2 with "3" chosen and not saved (a component test)
+- **WHEN** the teacher in one run presses "Cancel", in a second run Escape, in a third the close button, and in a fourth "Turn on"
+- **THEN** in the first three runs the dialog closes, the checkbox is unchecked and focused, the marks stay, the select still shows "3" and `onChange` was not called
+- **AND** in the fourth run the checkbox is checked and focused, `onChange` is called once with `unchecked` true and every `correct` false, the typed limit is back to the stored 2 and the settings form holds no unsaved value, and no request of any kind is sent
+- **AND** focus is never on `<body>`
+
+#### Scenario: web-item-test/R7-S7 "Discard" restores the marks and the flag
+- **GIVEN** an item with a marked option and the stored limit 2, the checkbox turned on through the dialog and not saved (a component test)
+- **WHEN** the teacher presses "Discard" and then "Discard changes"
+- **THEN** the checkbox is unchecked, the stored mark is back, "Number of attempts" shows "2", the note reads "Saved", and no request was sent
+
+#### Scenario: web-item-test/R7-S8 What the editor hides while it is on, and what turning it off brings back
+- **GIVEN** a saved item with a radio question and a question with "Several answers are correct" checked, each with a marked option, UI language `en` and in a second run `ru` (a component test)
+- **WHEN** the checkbox is turned on through the dialog, then turned off; and in a further run "Several answers are correct" of a question with two marked options is switched off first (the "kept" line of R1-S8 shows), then the checkbox is turned on and off
+- **THEN** while on, no question has a mark radio or checkbox, the headings "Correct" and "Option", "Clear correct option", the no-correct line or the "kept" line of R1-S8; each option row is its text input and "Remove option", and no question group is described by a missing line
+- **AND** while on, the group's hint reads "Add 1 to 25 questions. Each has 2 to 10 options. A question is up to 500 characters, an option up to 100." («Добавьте от 1 до 25 вопросов. В каждом от 2 до 10 вариантов. Длина вопроса до 500 символов, варианта до 100.») and each question's multiple checkbox reads "Several options can be chosen" («Можно выбрать несколько вариантов»), still checked for the second question only and usable
+- **AND** turning it off asks nothing; the marks come back as controls with no option marked, the no-correct line shows, the labels and hint of R1-S2 return and `multiple` of both questions is what it was, also after it was changed while on
+- **AND** in the further run neither the "kept" line nor its hidden status comes back after the checkbox is off, since turning it on removed the marks the line spoke of
+
+#### Scenario: web-item-test/R7-S9 The check before Save still refuses what it refused
+- **GIVEN** an unchecked item, one run with a blank option and one with a repeated option text, and one valid run with no marks (a component test)
+- **WHEN** the teacher presses "Save"
+- **THEN** in the first two runs no request is sent and the message of R2-S1 or R2-S2 shows under the input
+- **AND** in the third run one request is sent and no message asks for a correct option
+
+#### Scenario: web-item-test/R7-S10 The attempts select and preview line need both the draft and the saved item checked
+- **GIVEN** a saved checked item with a mark, the stored limit 2 and the hint "Look", and a component test over the lesson page with stubbed saves whose answers hold `maxAttempts` null after the first Save
+- **WHEN** the checkbox is turned on and confirmed, "Save" is pressed, the checkbox is turned off, "Save" is pressed again; and in a further run the checkbox is turned on and off again with no Save
+- **THEN** while the draft is unchecked and after the first Save there is no select "Number of attempts" and no line "Attempt 1 of N" in the preview; the settings form reads "Hint", "Save hint", keeps "Look" and sends only the hint
+- **AND** after the checkbox is turned off, before the second Save, both are still absent; after the second Save the select is back with "No limit" and there is no attempt line until a limit is chosen
+- **AND** in the further run the select returns at once showing the stored "2" with "Attempt 1 of 2", and no `PUT` or `DELETE` of attempts is sent in any run
+
+#### Scenario: web-item-test/R7-S11 Saving an unchecked item with a typed limit leaves nothing unsaved, against the real backend
+- **GIVEN** the real backend, a test item with a marked option and the stored limit 2, "3" chosen and not saved
+- **WHEN** the teacher turns "No right answers" on, confirms, presses "Save", and reloads the page
+- **THEN** the item is saved with `unchecked` true, no option correct and `maxAttempts` null, the note reads "Saved" and choosing another item asks nothing
+- **AND** after the reload the checkbox is checked and there is no "Number of attempts"
+
+#### Scenario: web-item-test/R7-S12 An unchecked item's button reads "Send"
+- **GIVEN** a student's lesson page with an unchecked test item and a checked one (a component test over stubbed requests, `PUT` held), UI language `en` and `ru`, and in a further run the unchecked item on the homework page
+- **WHEN** the student presses the button of the unchecked item with nothing chosen
+- **THEN** before the press it reads "Send" («Отправить») and the checked item's "Check"; while held it reads "Sending…" («Отправка…»), is disabled with `aria-busy="true"`, and one `PUT` with `{"answer": [[]]}` for its one question was sent
+- **AND** in a further run on the live lesson page (a component test over stubbed requests) the button of the unchecked item reads "Send" and, while held, "Sending…", and on the homework page it keeps the label "Save" it has today
+
+#### Scenario: web-item-test/R7-S13 After sending, the student waits for the teacher and sees no marks
+- **GIVEN** a student's lesson with an unchecked test item of a radio and a several-options question, English content and in a second run Russian content (a component test over the lesson page with stubbed requests, and a browser test over the real backend)
+- **WHEN** the student picks "read" and, in the second question, two options, presses "Send", reloads, changes a pick and presses "Send" again
+- **THEN** after each send the item line reads "Waiting for the teacher" («Ждёт проверки учителем») and is announced once, the picks stay checked, no option or legend is marked, no "Right answer" line and no result list is shown, and "Send" stays
+- **AND** after the reload the stored picks are checked with the same line, and "Answer again" is offered as for any waiting answer
+
+#### Scenario: web-item-test/R7-S14 The teacher sees the chosen options, one row per question, with no mark
+- **GIVEN** a stored answer to an unchecked item of three questions, `[[0], [0, 2], []]` with `marks` and `acceptedAnswers` null (a component test of the `AnswerResult`; a browser test over the teacher's results page), UI language `en` and `ru`
+- **WHEN** it is shown
+- **THEN** an ordered list named "Answer per question" («Ответ по каждому вопросу») holds three stacked rows: the question text in weight 600 and "Your answer: read", "Your answer: read and walk" joined as in R6-S1, and "No answer" («Нет ответа»), with no mark icon, no hidden word "Correct" or "Not correct" and no "Right answer" line
+- **AND** the homework review and the live answers panel draw the same rows, since they use the same component
+
+#### Scenario: web-item-test/R7-S15 A verdict keeps the unmarked rows
+- **GIVEN** the answer of R7-S14 with the teacher's verdict `correct`, and in a second run `wrong`, `marks` and `acceptedAnswers` still null (a component test over `AnswerResultItem`)
+- **WHEN** it is shown
+- **THEN** the item line reads "Correct", or "Not correct", and the rows of R7-S14 are unchanged, with no mark and no right answer
+
+#### Scenario: web-item-test/R7-S16 A snapshot from before the switch, a changed item and rows that do not line up
+- **GIVEN** component tests of the `AnswerResult` with: (a) a checked answer sent before the item became unchecked, with its marks, accepted answers and snapshot; (b) through `AnswerResultItem`, given as `payload` the snapshot of an unchecked answer with null `marks`, which picked an option the present item no longer has; (c) null `marks` with an accepted list; (d) marks with null `acceptedAnswers`; (e) null both with an `answer` of another length than the questions
+- **WHEN** each is rendered
+- **THEN** (a) draws the marked rows of R6-S2 with "Result per question", and (b) draws unmarked rows with the texts of the snapshot, that of the dropped option among them
+- **AND** (c), (d) and (e) render nothing, and on the student page a changed item keeps the note of R6-S7
+
+#### Scenario: web-item-test/R7-S17 An item stored as unchecked opens with nothing about correct answers
+- **GIVEN** a stored test item with `unchecked` true, a radio question and a question with "Several answers are correct" checked, no option marked, a hint "Look" and, as a stubbed state the backend never stores, `maxAttempts` 2, UI language `en` and in a second run `ru` (a component test over the lesson page)
+- **WHEN** the item is opened and nothing is pressed
+- **THEN** the checkbox "No right answers" is checked, no question has a mark radio or checkbox, the headings "Correct" and "Option", "Clear correct option" or the no-correct line, the group's hint is the one of R7-S8, each multiple checkbox reads "Several options can be chosen" («Можно выбрать несколько вариантов»), and the note reads "Saved"
+- **AND** the settings form is headed "Hint" with "Save hint" and no select "Number of attempts", and the preview has "Show hint" and no line "Attempt 1 of 2"
+
+#### Scenario: web-item-test/R7-S18 A limit save that answers after the checkbox is on leaves nothing hidden unsaved
+- **GIVEN** a saved checked item with no option marked and the stored limit 2, "3" chosen, "Save hint and attempts" pressed and its `PUT` held (a component test over the lesson page)
+- **WHEN** the teacher turns "No right answers" on, presses "Turn on", the `PUT` is answered with `maxAttempts` 3, "Save hint" is pressed with the hint untouched, then "Save", answered with `unchecked` true and `maxAttempts` null, and then the teacher turns the checkbox off and presses "Save" again
+- **THEN** after the `PUT` answer the settings form reads no unsaved value and "Save hint" sends no request
+- **AND** after the first "Save" the note reads "Saved" and choosing another item would ask nothing; after the second "Save" the select reads "No limit"
+- **AND** no `PUT` or `DELETE` of attempts is sent after the first one
+- **AND** in a further run the checkbox is turned off right after the `PUT` answer, before any "Save": the select shows "2" and the form reads an unsaved value, so what is unsaved is visible
+- **AND** in another run the held `PUT` and then the list read fail: while the checkbox is on the form reads no unsaved value and "Save hint" sends no attempts request
+
+#### Scenario: web-item-test/R7-S19 An item saved as unchecked elsewhere drops the typed limit
+- **GIVEN** a saved checked item with no option marked and the stored limit 2, "3" chosen and not saved (a component test over the lesson page)
+- **WHEN** the listed item becomes one saved as unchecked by another tab (`unchecked` true, `maxAttempts` null, as the stubbed answer of the "Hidden from students" call), then "Save hint" is pressed, then a hint is typed and "Save hint" pressed again
+- **THEN** the select is gone, the settings form reads no unsaved value and leaving the item asks nothing, and the first press sends no request
+- **AND** the second press sends only the hint, and after the checkbox is turned off and "Save" pressed the select reads "No limit", never "3"
+
+### Requirement: R8 The unchecked test item in Russian, on phones and by keyboard
+
+The checkbox, its dialog, the unchecked student view and the teacher's rows SHALL be in the UI language, English or Russian, work by keyboard alone with focus never lost, and fit 360 CSS px without horizontal scroll, long texts wrapping and never clamped.
+
+#### Scenario: web-item-test/R8-S1 Every new string exists in English and Russian
+- **GIVEN** the bundles `en` and `ru` and the new keys of the checkbox, its description, the dialog, the hint, the multiple checkbox and the rows' list (a unit test)
+- **WHEN** they are read
+- **THEN** each key has a non-empty text in both, the dialog body in `en` is "The correct marks and the limit of attempts are removed. Students who already answered may then see the results of their checked answers."
+- **AND** in every new Russian text a one-letter word is followed by U+00A0
+
+#### Scenario: web-item-test/R8-S2 The editor and dialog work by keyboard
+- **GIVEN** a saved item with a marked option, in Chromium and in WebKit (a browser test), UI language `en`
+- **WHEN** the teacher tabs from Title, presses Space on "No right answers", then Escape, then Space again, Tab and Enter
+- **THEN** the checkbox is the next stop after Title and before the first question's text; Space opens the dialog with focus on "Cancel"; Escape closes it with focus on the checkbox, unchecked
+- **AND** Tab goes to "Turn on" and Enter turns it on with focus on the checkbox, checked, and the Tab order of a question is its text, "Several options can be chosen", then each option's input and "Remove option"
+
+#### Scenario: web-item-test/R8-S3 The editor and dialog fit a phone
+- **GIVEN** an item with a marked option and long question and option texts, one of 100 letters with no space, at 360 CSS px, UI language `ru` (a browser test, `phone-chrome` and `phone-safari`)
+- **WHEN** the dialog is opened, confirmed and the editor is read
+- **THEN** the dialog's texts wrap and its buttons are reachable, the description wraps, the option rows stay one line each, and the page has no horizontal scroll
+- **AND** the focused checkbox is not hidden by the sticky footer or the tab bar
+
+#### Scenario: web-item-test/R8-S4 The student view and the teacher's rows fit a phone
+- **GIVEN** an unchecked test item with long option texts, one of 100 letters with no space, answered, the student's lesson page and the teacher's results page at 360 CSS px, UI language `en` and `ru` (a browser test)
+- **WHEN** both pages are shown
+- **THEN** "Send" is full width, the waiting line and the rows wrap, texts are never clamped, and neither page has a horizontal scroll

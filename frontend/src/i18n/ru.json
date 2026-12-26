@@ -1593,9 +1593,19 @@
     "test": {
       "label": "Вопросы",
       "hint": "Добавьте от {{minQuestions}} до {{maxQuestions}} вопросов. В\u00a0каждом от {{minOptions}} до {{maxOptions}} вариантов: отметьте верные. Длина вопроса до {{textLength}} символов, варианта до {{optionLength}}.",
+      "hintUnchecked": "Добавьте от {{minQuestions}} до {{maxQuestions}} вопросов. В\u00a0каждом от {{minOptions}} до {{maxOptions}} вариантов. Длина вопроса до {{textLength}} символов, варианта до {{optionLength}}.",
+      "unchecked": "Без правильных ответов",
+      "uncheckedDescription": "Ученики выбирают варианты, а\u00a0вы проверяете ответы. Ни один вариант не отмечается как правильный.",
+      "uncheckedDialog": {
+        "title": "Включить «Без правильных ответов»?",
+        "body": "Отметки правильных вариантов и\u00a0ограничение числа попыток будут удалены. Тогда уже ответившие ученики могут увидеть результаты своих проверенных ответов.",
+        "cancel": "Отмена",
+        "confirm": "Включить"
+      },
       "questionHeading": "Вопрос {{number}}",
       "questionName": "Вопрос {{number}}, текст",
       "multiple": "Верно несколько ответов",
+      "multipleUnchecked": "Можно выбрать несколько вариантов",
       "correctHeading": "Верный",
       "optionHeading": "Вариант",
       "optionName": "Вопрос {{question}}, вариант {{number}}",
@@ -1640,6 +1650,7 @@
       },
       "result": {
         "perQuestion": "Результат по вопросам",
+        "perQuestionAnswers": "Ответ по каждому вопросу",
         "yourAnswer": "Ваш ответ: {{answer}}",
         "noAnswer": "Нет ответа",
         "rightAnswer": "Правильный ответ: {{answer}}",

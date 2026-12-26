@@ -140,34 +140,35 @@ public class ImportService {
 			throw ApiException.required("file");
 		}
 		byte[] head = readHead(file);
+		String fileName = ImportFileName.clean(file.getOriginalFilename());
 		// The image signatures come first: an image that holds the PDF marker stays an image.
 		if (sniffer.signatureType(head).filter(IMAGE_TYPES::contains).isPresent()) {
-			return uploadImage(teacherId, file, head);
+			return uploadImage(teacherId, file, head, fileName);
 		}
 		if (hasPdfMarker(head)) {
-			return uploadPdf(teacherId, file);
+			return uploadPdf(teacherId, file, fileName);
 		}
 		throw ApiException.unsupportedFileType();
 	}
 
-	private ImportFile uploadImage(UUID teacherId, MultipartFile file, byte[] head) {
+	private ImportFile uploadImage(UUID teacherId, MultipartFile file, byte[] head, String fileName) {
 		String contentType = sniffer.sniff(head, file)
 				.map(MediaSniffer.Match::contentType)
 				.orElseThrow(ApiException::unsupportedFileType);
 		int[] dimensions = readDimensions(file);
 		requireAllowed(teacherId, file.getSize(), imageMaxBytes);
 		String key = ImportStorage.newKey();
-		ImportFile saved = newImport(teacherId, contentType, store(key, file), key, ImportFile.READY);
+		ImportFile saved = newImport(teacherId, contentType, store(key, file), key, ImportFile.READY, fileName);
 		ImportPage page = new ImportPage(saved.id(), 1, dimensions[0], dimensions[1], key, saved.sizeBytes());
 		insert(saved, () -> imports.insert(saved, page));
 		return saved;
 	}
 
 	/** The PDF is not parsed here: the render job reads it. */
-	private ImportFile uploadPdf(UUID teacherId, MultipartFile file) {
+	private ImportFile uploadPdf(UUID teacherId, MultipartFile file, String fileName) {
 		requireAllowed(teacherId, file.getSize(), pdfMaxBytes);
 		String key = ImportStorage.newKey();
-		ImportFile saved = newImport(teacherId, PDF, store(key, file), key, ImportFile.PROCESSING);
+		ImportFile saved = newImport(teacherId, PDF, store(key, file), key, ImportFile.PROCESSING, fileName);
 		insert(saved, () -> {
 			UUID jobId = jobs.enqueue(
 					ImportRenderHandler.TYPE, Map.of("importId", saved.id().toString()), clock.instant());
@@ -194,7 +195,12 @@ public class ImportService {
 	}
 
 	private ImportFile newImport(
-			UUID teacherId, String contentType, FileStorage.Stored stored, String key, String status) {
+			UUID teacherId,
+			String contentType,
+			FileStorage.Stored stored,
+			String key,
+			String status,
+			String fileName) {
 		return new ImportFile(
 				UUID.randomUUID(),
 				teacherId,
@@ -204,7 +210,8 @@ public class ImportService {
 				key,
 				status,
 				null,
-				clock.instant().truncatedTo(ChronoUnit.MILLIS));
+				clock.instant().truncatedTo(ChronoUnit.MILLIS),
+				fileName);
 	}
 
 	/** Runs the inserts of a new import under the teacher's lock; a rolled back transaction also removes its bytes. */

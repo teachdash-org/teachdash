@@ -221,7 +221,11 @@ for (const run of [
     const mediaId = ((await uploaded.json()) as { id: string }).id
     await expect(replace(page, run.lang)).toBeVisible()
     if (run.script !== '') await scriptField(page, run.lang).fill(run.script)
-    if (run.hidden) await hideBox(page, run.lang).check()
+    // the box starts ticked; only the run that shows its script unticks it
+    await expect(hideBox(page, run.lang)).toBeChecked()
+    if (run.script !== '' && !run.hidden) {
+      await hideBox(page, run.lang).uncheck()
+    }
 
     const sent: unknown[] = []
     page.on('request', (request) => {

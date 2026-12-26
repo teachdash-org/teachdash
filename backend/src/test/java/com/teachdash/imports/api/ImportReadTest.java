@@ -39,21 +39,25 @@ class ImportReadTest extends ImportApiTest {
 		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
 		TestClient teacher = loggedInAs("a@example.com");
 		ImportRow imported = createImport(teacherA, ImportFixtures.jpeg(20, 10), "image/jpeg", 20, 10);
+		jdbc.sql("update import_files set file_name = 'lesson 3.jpg' where id = :id")
+				.param("id", imported.id())
+				.update();
 
 		// when teacher A requests the import
 		Response response = teacher.get(IMPORTS + "/" + imported.id());
 
-		// then the response is 200 with exactly id, status ready, pageCount 1, pages [{n 1, width 20, height 10}], createdAt, expiresAt
+		// then the response is 200 with exactly id, status ready, pageCount 1, pages [{n 1, width 20, height 10}], createdAt, expiresAt, fileName
 		assertEquals(200, response.statusCode());
-		assertEquals(Set.of("id", "status", "pageCount", "pages", "createdAt", "expiresAt"),
+		assertEquals(Set.of("id", "status", "pageCount", "pages", "createdAt", "expiresAt", "fileName"),
 				response.jsonPath().getMap("$").keySet());
+		assertEquals("lesson 3.jpg", response.jsonPath().getString("fileName"));
 		assertEquals(imported.id().toString(), response.jsonPath().getString("id"));
 		assertEquals("ready", response.jsonPath().getString("status"));
 		assertEquals(1, response.jsonPath().getInt("pageCount"));
 		assertEquals(List.of(Map.of("n", 1, "width", 20, "height", 10)), response.jsonPath().getList("pages"));
 		assertTrue(response.jsonPath().getString("createdAt") != null);
 		assertTrue(response.jsonPath().getString("expiresAt") != null);
-		// and no storage key, file name, sha256 or teacher id appears
+		// and no storage key, sha256 or teacher id appears
 		String body = response.asString();
 		assertFalse(body.contains(imported.storageKey()));
 		assertFalse(body.contains(imported.sha256()));
@@ -134,6 +138,9 @@ class ImportReadTest extends ImportApiTest {
 		TestClient teacherBClient = loggedInAs("b@example.com");
 		ImportRow imported = createImport(teacherA, ImportFixtures.png(10, 10, 200), "image/png", 10, 10);
 		ImportRow ofB = createImport(teacherB, ImportFixtures.jpeg(12, 12), "image/jpeg", 12, 12);
+		jdbc.sql("update import_files set file_name = 'secret.png' where id = :id")
+				.param("id", imported.id())
+				.update();
 		String unknown = UUID.randomUUID().toString();
 
 		// when teacher B requests the detail and the page image of I, the same for an unknown id, and lists
@@ -151,6 +158,9 @@ class ImportReadTest extends ImportApiTest {
 		assertEquals(withoutInstance(unknownImage), withoutInstance(image));
 		assertNotEquals("image/png", image.contentType());
 		assertFalse(withoutInstance(image).toString().contains(imported.id().toString()));
+		// and no file name of I
+		assertFalse(detail.asString().contains("secret.png"), detail.asString());
+		assertFalse(image.asString().contains("secret.png"), image.asString());
 		// and the list holds only the import of teacher B with total 1
 		assertEquals(200, list.statusCode());
 		assertEquals(List.of(ofB.id().toString()), list.jsonPath().getList("items.id"));
