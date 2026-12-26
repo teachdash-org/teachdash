@@ -637,9 +637,17 @@ test.each([
   '[web-import/R10-S4] %s only loses the parameter',
   async (_, over, from, to, shown) => {
     backend(over)
+    const address = `/teacher/imports/i1${from}`
+    const replaced = vi.spyOn(window.history, 'replaceState')
 
-    await open(`/teacher/imports/i1${from}`)
+    await open(address)
 
+    // One write of the address, besides what the router writes as it starts.
+    expect(
+      replaced.mock.calls
+        .map(([, , url]) => url)
+        .filter((url) => url && url !== address),
+    ).toEqual([`/teacher/imports/i1${to}`])
     expect(window.location.search).toBe(to)
     expect(document.body.textContent).toContain(shown)
     expect(modeStarted()).toBe(false)
