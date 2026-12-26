@@ -31,11 +31,11 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 ## 5. After the last slice
 
-- [ ] 5.1 One `scripts/full-build`, green, scenario coverage included.
+- [x] 5.1 One `scripts/full-build`, green, scenario coverage included.
 - [x] 5.2 Final shots of design.md "Shot list" (1 to 10) (`.agents/zshots.md`), "before" crops from `main`; verify the files exist and no temporary spec is committed.
-- [ ] 5.3 PR block "Live check" from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
-- [ ] 5.4 PR block "Decisions to check" (`scripts/flow/pr-block decisions <file>`): the **Engineer must look** items of proposal.md "Clarifications" and the answers to Q-A and Q-B; verify the description holds it.
-- [ ] 5.5 The PR description has `Closes #944`; verify with `gh pr view`.
+- [x] 5.3 PR block "Live check" from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
+- [x] 5.4 PR block "Decisions to check" (`scripts/flow/pr-block decisions <file>`): the **Engineer must look** items of proposal.md "Clarifications" and the answers to Q-A and Q-B; verify the description holds it.
+- [x] 5.5 The PR description has `Closes #944`; verify with `gh pr view`.
 
 ## Workflow follow-up
 
