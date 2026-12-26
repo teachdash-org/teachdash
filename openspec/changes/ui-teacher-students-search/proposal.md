@@ -121,6 +121,16 @@ agent. No tests gate (frontend change).
   to the search field, browser Back included (R11-S33; decided by the main agent on the engineer's
   delegation).
 
+- **T1** Existing tests changed in the code phase (run decisions; engineer must look). No assertion
+  is dropped and no THEN of a scenario changes beyond the approved deltas.
+  - `StudentsPage.test.tsx`, "A two-page student list shows every row": now shows one page and
+    reaches the next through the pager, because the page no longer loads the full list (R1, R11).
+  - `StudentsPage.test.tsx`, R3-S12 second run, and e2e `students.spec.ts`, R2-S1, R6-S2 and R7-S3:
+    the Tab walk gains the search field (K1, R11-S15).
+  - `StudentsBulk.test.tsx`, R10-S6 "Nothing added keeps the badges and the removal message": the
+    mock lists the new students before the add is submitted, as the backend does; its 404 for a
+    just created student would end the pin (K2).
+
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
 - **K1** Deltas, all in `web-teacher-students`: ADDED R11; MODIFIED R1 (its text says "the
