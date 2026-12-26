@@ -296,3 +296,5 @@ Desktop 1280x800, `en`.
 9. Crop: panel "Loading…". Reason: a state of the new panel that no other shot shows.
 10. Crop: panel read-failed banner above kept entries. Reason: the only place a banner and answers stand together, without the summary lines.
 11. Crop: kept panel with "… is no longer in this live lesson.". Reason: a new neutral banner, apart from the ended state of shot 4.
+12. Crop: panel after a failed first read, nothing below the banner. Reason: the visual review found the state on no list.
+13. Crop: the item counter of an item with no title. Reason: as 12; there the counter row comes first.

@@ -31,7 +31,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 ## 7. E2e and verification
 
 - [x] 7.1 Add two tests to `frontend/e2e/liveLesson.spec.ts`, editing none: `[web-live-lesson/R7-S10]` (360 px, `ru`, long Cyrillic name, answered free-text item, no side scroll on the list, the detail and the editor) and `[web-live-lesson/R9-S16]` (session through the API, wait for "Answered: 0 of 1", answer through the student's API, wait for "Answered: 1 of 1", open and mark by keyboard with `.focus()` and Enter). Own users, each step waits for the state it reads, no macOS font or focus behaviour, all 3 projects. Verify with `scripts/frontend-files check` and one more reading; the first run is on `main`.
-- [x] 7.2 Take the final shots of design.md "Shot list" (1 to 11), after the stack build has exited successfully.
+- [x] 7.2 Take the final shots of design.md "Shot list" (1 to 13), after the stack build has exited successfully.
 - [x] 7.3 Put the live-check block (design.md "Live-check items") in the PR, with the departures to check: "Answered: n of m" for the issue's "n/m", and the change of R3.
 - [x] 7.4 Compare the scenarios with what was built (spec corrections in one commit) and check that R7-S1 to S10, R8-S1 to S14, R9-S1 to S20 and R3-S1 to S17 each have a test.
 - [x] 7.5 Run `scripts/full-build` once, before the code gate request. Ran on `e458a179a`: checks, coverage and bridge green; not green on this Mac: the backend group (no Java runtime) and 2 tests of `MoveItem.test.tsx`, a file this change does not touch (5 s timeouts under load; the same file fails on `main` on the same machine). CI ran the backend and Vitest groups green on that commit.

@@ -225,6 +225,7 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 - **AND** "Save" answered 404, with the read of `b` that follows also 404, keeps the text, shows the generic error and sends no session read
 - **AND** "Back to students" and then "Discard changes" shows the list, with focus on the heading "Students"
 - **AND** in a run where the typed text is cancelled in the editor instead, the panel stays until "Back to students", which asks nothing
+- **AND** in a run where a later `state` lists `b` again, the status is gone and the panel stays with the typed text
 
 #### Scenario: web-live-lesson/R9-S13 Leaving with typed text asks first
 - **GIVEN** the open panel of `a` with typed comment text
