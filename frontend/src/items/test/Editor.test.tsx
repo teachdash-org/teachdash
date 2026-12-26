@@ -75,6 +75,9 @@ const testEntry: AnyItemTypeEntry = {
   icon: row.icon,
   initialPayload: () => null,
   draftPayload: () => ({ questions: [emptyQuestion()] }),
+  // As the application's entry: a stored item with no `unchecked` is compared as false.
+  normalisePayload: ITEM_TYPES.find((type) => type.code === row.code)!
+    .normalisePayload,
   outlineText: () => '',
   Editor: SpiedEditor,
   project: (payload: unknown) => payload,
@@ -2102,6 +2105,10 @@ test.each([
   {
     run: 'the bare payload',
     errors: [{ field: 'payload', code: 'INVALID_FORMAT' }],
+  },
+  {
+    run: 'the unchecked flag',
+    errors: [{ field: 'payload.unchecked', code: 'INVALID_TYPE' }],
   },
 ])(
   '[web-item-test/R2-S11] An error the Editor cannot place falls back to the banner ($run)',

@@ -519,6 +519,22 @@ function TestAnswerResult({
 
 const TEST = catalogueRowOf('test')
 
+// A stored item may lack `unchecked` or hold null: both are false (web-item-test R7). The
+// result is kept per input object, since the lesson page asks on every render.
+const normalised = new WeakMap<object, TestPayload>()
+
+function normalisePayload(payload: TestPayload): TestPayload {
+  if (!objectOf(payload) || typeof payload.unchecked === 'boolean') {
+    return payload
+  }
+  let result = normalised.get(payload)
+  if (!result) {
+    result = { ...payload, unchecked: payload.unchecked === true }
+    normalised.set(payload, result)
+  }
+  return result
+}
+
 export const testEntry: ItemTypeEntry<TestPayload, TestContent, TestAnswer> = {
   code: TEST.code,
   autoChecked: true,
@@ -537,7 +553,10 @@ export const testEntry: ItemTypeEntry<TestPayload, TestContent, TestAnswer> = {
         ],
       },
     ],
+    unchecked: false,
   }),
+  normalisePayload,
+  attemptsApply: (payload) => payload?.unchecked !== true,
   outlineText,
   Editor: TestEditor,
   project,

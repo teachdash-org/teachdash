@@ -658,7 +658,9 @@ function ItemPreview({
         <View content={content} lang={lang} />
         <HintPreview
           hint={settings.hint}
-          maxAttempts={entry.autoChecked ? settings.maxAttempts : null}
+          maxAttempts={
+            entry.autoChecked && !settings.hidden ? settings.maxAttempts : null
+          }
         />
       </div>
     </div>
@@ -827,7 +829,9 @@ export function EditorPane({
                   // The item form is keyed by the item's id too.
                   key={`settings:${view.item.id}`}
                   settings={view.settings}
-                  autoChecked={entry.autoChecked === true}
+                  autoChecked={
+                    entry.autoChecked === true && !view.settings.hidden
+                  }
                   lang={view.lang}
                   gone={view.gone ?? false}
                   onSave={actions.onSettingsSave}

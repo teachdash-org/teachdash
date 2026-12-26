@@ -118,6 +118,12 @@ type EntryCommon<P, C, A> = {
   // The teacher checks the answer, not the backend at once: the submit button reads "Send",
   // not "Check".
   teacherChecked?: true
+  // The payload as the draft holds and compares it, so that an optional flag a stored item
+  // lacks is no change. It returns the same object each time it is given the same object.
+  normalisePayload?: (payload: P) => P
+  // Whether an item with this payload takes a limit of attempts; absent means it does. Asked
+  // only of an `autoChecked` type.
+  attemptsApply?: (payload: P) => boolean
   // Answerable types only.
   AnswerResult?: ComponentType<AnswerResultProps<C, A>>
 }

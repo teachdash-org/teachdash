@@ -118,10 +118,30 @@ function resolveField<F extends SettingsField>(
   return { base: item[field], typed: typedOf(field, item[field]) }
 }
 
+// The limit of an item whose saved payload takes none: the listed one, with no mark of a call.
+function listedLimit(
+  current: FieldState<'maxAttempts'>,
+  item: Item,
+): FieldState<'maxAttempts'> {
+  const { maxAttempts } = item
+  return current.base === maxAttempts &&
+    current.typed === maxAttempts &&
+    !current.sent &&
+    !current.unknown
+    ? current
+    : { base: maxAttempts, typed: maxAttempts }
+}
+
 // The same object when nothing changes.
-function resolve(state: SettingsState | undefined, item: Item): SettingsState {
+function resolve(
+  state: SettingsState | undefined,
+  item: Item,
+  stored: boolean,
+): SettingsState {
   if (!state) return fromItem(item)
-  const maxAttempts = resolveField(state, 'maxAttempts', item)
+  const maxAttempts = stored
+    ? listedLimit(state.maxAttempts, item)
+    : resolveField(state, 'maxAttempts', item)
   const hint = resolveField(state, 'hint', item)
   return maxAttempts === state.maxAttempts && hint === state.hint
     ? state
@@ -132,14 +152,19 @@ function resolve(state: SettingsState | undefined, item: Item): SettingsState {
 // apart from its draft (web-content-items R25, R33). `selectedId` and `item` are as
 // `useItemDraft` takes them: with the item not listed (a part reloading) there is nothing to
 // show and the typed values stay; another selection drops them.
+//
+// An item may take no limit (web-item-test R7). While `hidden` (its draft or its saved payload
+// takes none) the limit is not unsaved, so it is not sent. While `stored` (the saved one takes
+// none) the limit also follows the listed item, so nothing typed before returns.
 export function useItemSettings(
   selectedId: string | undefined,
   item: Item | undefined,
+  { hidden = false, stored: storedTakesNone = false } = {},
 ): ItemSettings | undefined {
   const [stored, setStored] = useState<SettingsState>()
   const listed = item && item.id === selectedId ? item : undefined
   const mine = stored && stored.itemId === selectedId ? stored : undefined
-  const current = listed ? resolve(mine, listed) : mine
+  const current = listed ? resolve(mine, listed, storedTakesNone) : mine
   // Adjusted while rendering, so the stored state is always the one shown and the functions
   // below apply to it as it is.
   if (current !== stored) setStored(current)
@@ -152,7 +177,7 @@ export function useItemSettings(
     )
   }
   const changed = {
-    maxAttempts: fieldChanged(current, 'maxAttempts'),
+    maxAttempts: !hidden && fieldChanged(current, 'maxAttempts'),
     hint: fieldChanged(current, 'hint'),
   }
   return {

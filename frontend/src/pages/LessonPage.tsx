@@ -1140,23 +1140,30 @@ function LessonView({
   const openGone = goneItem?.itemId === selectedItemId ? goneItem : undefined
   // The draft of the selected item: kept while the item reloads, dropped when the selection
   // changes (design.md decision 2); kept in the gone state while no part lists the item.
+  const openItem = draftSelected
+    ? draftItem
+    : selection?.kind === 'found'
+      ? selection.item
+      : openGone?.shown.item
   const itemDraft = useItemDraft(
     selectedItemId,
-    draftSelected
-      ? draftItem
-      : selection?.kind === 'found'
-        ? selection.item
-        : openGone?.shown.item,
+    openItem,
+    (item) =>
+      entryFor(item.type, itemTypes)?.normalisePayload?.(item.payload) ??
+      item.payload,
   )
+  // Whether the item takes a limit of attempts, asked of its saved and its edited payload.
+  const takesLimit = (payload: unknown) =>
+    openItem === undefined ||
+    (entryFor(openItem.type, itemTypes)?.attemptsApply?.(payload) ?? true)
+  const storedTakesNone = !takesLimit(openItem?.payload)
+  const limitHidden =
+    storedTakesNone || (!!itemDraft && !takesLimit(itemDraft.payload))
   // The number of attempts and the hint typed for the same item, apart from its draft.
-  const itemSettings = useItemSettings(
-    selectedItemId,
-    draftSelected
-      ? draftItem
-      : selection?.kind === 'found'
-        ? selection.item
-        : openGone?.shown.item,
-  )
+  const itemSettings = useItemSettings(selectedItemId, openItem, {
+    hidden: limitHidden,
+    stored: storedTakesNone,
+  })
   // The item whose settings are being saved, and the run of that save, `left` as `saveRun`'s.
   const [savingSettings, setSavingSettings] = useState<string>()
   const settingsRun = useRef<{ itemId: string; left: boolean }>(undefined)
@@ -1290,6 +1297,7 @@ function LessonView({
     maxAttempts: itemSettings.maxAttempts,
     hint: itemSettings.hint,
     storedMaxAttempts: itemSettings.base.maxAttempts,
+    hidden: limitHidden,
     onMaxAttempts: (maxAttempts) => {
       setSettingsSaved(undefined)
       itemSettings.setMaxAttempts(maxAttempts)
