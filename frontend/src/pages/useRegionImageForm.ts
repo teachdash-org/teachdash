@@ -140,8 +140,9 @@ export function useRegionImageForm({
       error &&
       (error.status === 404 || isNotReady(error))
     ) {
+      let status
       try {
-        await readImport()
+        status = await readImport()
       } catch (readError) {
         const failedRead: ImageOutcome = {
           kind: 'failed',
@@ -152,7 +153,8 @@ export function useRegionImageForm({
         say(imageFailure(failedRead, 'form'))
         return
       }
-      // A state other than ready ends the mode, and with it the form and what it says.
+      // Any other state says itself why, in the place of the form.
+      if (status !== 'ready') return
     }
     const captionTooLong =
       step === 'create' &&

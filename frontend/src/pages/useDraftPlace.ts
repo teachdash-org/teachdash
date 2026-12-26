@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { listLessons, type ListedLesson } from '../api/lessons'
 import { listParts, type Part } from '../api/parts'
@@ -57,6 +57,15 @@ export function useDraftPlace(
   const partsSeq = useRef(0)
   // The read after a 404 failed: "Try again" reads the same way, choosing nothing.
   const unread = useRef(false)
+
+  // A list that answers after the page is left is stale: nothing is read after it.
+  useEffect(
+    () => () => {
+      lessonsSeq.current++
+      partsSeq.current++
+    },
+    [],
+  )
 
   function keep(next: Choice) {
     chosen.current = next

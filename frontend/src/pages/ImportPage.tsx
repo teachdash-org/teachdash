@@ -46,7 +46,7 @@ import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
-import { alreadySaved } from './regionMessages'
+import { alreadySaved, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
@@ -557,7 +557,8 @@ function Viewer({ id }: { id: string }) {
 
   function closeImageForm() {
     imageForm.close()
-    setFocusOn({ to: 'asImage' })
+    // With no course left there is no "Save as image" to go back to.
+    setFocusOn({ to: courses.length > 0 ? 'asImage' : 'surface' })
   }
 
   function chooseCourse(next: string) {
@@ -624,6 +625,25 @@ function Viewer({ id }: { id: string }) {
             announced. */}
         <StatusMessage tone="success">
           {unavailable ? savedMessage : undefined}
+        </StatusMessage>
+        {/* The form that says why an image save failed closes with the mode. */}
+        <StatusMessage tone="danger">
+          {unavailable && imageForm.alert
+            ? t(
+                imageForm.alert.key,
+                messageValues(imageForm.alert, i18n.resolvedLanguage),
+              )
+            : undefined}
+        </StatusMessage>
+        <StatusMessage tone="neutral">
+          {unavailable && imageForm.note ? (
+            <>
+              {t(imageForm.note.key, imageForm.note.values)}{' '}
+              <TextLink to={imageForm.note.to} target="_blank">
+                {t('imports.region.open')}
+              </TextLink>
+            </>
+          ) : undefined}
         </StatusMessage>
         {gone ? (
           <>

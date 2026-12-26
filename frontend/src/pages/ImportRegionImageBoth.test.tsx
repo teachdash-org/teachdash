@@ -869,6 +869,21 @@ describe('saving the image with its exercise', () => {
     },
   )
 
+  test('[web-import/R12-S12] an image deleted since is not said to be saved', async () => {
+    const state = server()
+    await open()
+    await imageOnly(state)
+    state.items.p1 = []
+
+    await press(save())
+
+    expect(sent(state)).toEqual(['read p1', 'exercise p1'])
+    expect(statusTexts().join()).toContain(en.imports.region.saved)
+    expect(statusTexts().join()).not.toContain(
+      en.imports.region.image.bothSaved,
+    )
+  })
+
   test.each([49, 50])(
     '[web-import/R12-S13] with the image saved, a part of %i items',
     async (count) => {

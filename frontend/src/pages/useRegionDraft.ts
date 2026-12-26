@@ -218,7 +218,7 @@ export function useRegionDraft({
       setSaving(false)
       setDraft(undefined)
       setSaved({
-        ...(!savedImage
+        ...(!savedImage || savedImage.absent
           ? { key: 'imports.region.saved' }
           : savedImage.inChosenPart
             ? { key: 'imports.region.image.bothSaved' }

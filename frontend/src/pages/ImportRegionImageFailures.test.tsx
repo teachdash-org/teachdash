@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import i18next from 'i18next'
+import { StrictMode } from 'react'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { App } from '../App'
@@ -623,6 +624,25 @@ describe('a refused region or a gone file in the form', () => {
     },
   )
 
+  test('[web-import/R13-S5] a crop 404 after the import is found gone adds no alert', async () => {
+    const state = server()
+    const crop = held()
+    state.crop.push(() => crop.promise)
+    await open()
+    await form()
+    await press(saveImage())
+    state.importRead.push(
+      () => problem(404),
+      () => problem(404),
+    )
+    await reloadImport()
+
+    await answer(crop, problem(404))
+
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(alert()).toBeNull()
+  })
+
   test.each([
     { crop: 404, read: importAs('ready'), text: copy.errors.generic },
     {
@@ -867,6 +887,21 @@ describe('the lesson or part is gone', () => {
     expect(queryButton(copy.save)).toBeNull()
   })
 
+  test('[web-import/R13-S8] "Cancel" with no course left gives focus to the selection', async () => {
+    const state = server()
+    state.courses = [state.courses[0]]
+    await open()
+    await form()
+    state.read.push(() => problem(404))
+    state.lessonReads.push(() => problem(404))
+    await press(saveImage())
+
+    await press(button(en.imports.region.cancel))
+
+    expect(queryButton(copy.asImage)).toBeNull()
+    await waitForFocus(surface)
+  })
+
   test('[web-import/R13-S8] "Try again" that finds the course gone focuses "Course"', async () => {
     const state = server()
     await open()
@@ -918,6 +953,52 @@ describe('the lesson or part is gone', () => {
     await press(button(en.items.editor.discard))
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
+})
+
+describe('a list that answers after the page is left', () => {
+  test.each(['save', 'choice'] as const)(
+    '[web-import/R12-S14] no parts are read after the %s asked for the lessons',
+    async (by) => {
+      const state = server()
+      const lessons = held()
+      window.history.pushState({}, '', PATH)
+      render(
+        <StrictMode>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </StrictMode>,
+      )
+      fireEvent.load(await screen.findByRole('img'))
+      if (by === 'save') {
+        await draft()
+        state.read.push(() => problem(404))
+        state.lessonReads.push(() => lessons.promise)
+        await press(save())
+      } else {
+        await marked()
+        state.lessonReads.push(() => lessons.promise)
+        choose(courseSelect(), 'c1')
+        await press(button(copy.asImage))
+        // With one lesson it is chosen by itself, and its parts are read.
+        state.lessons = [L1]
+      }
+      const partReads = () =>
+        fetchMock.mock.calls.filter(([url]) => /\/parts$/.test(String(url)))
+          .length
+      const before = partReads()
+
+      // Browser "Back" leaves without a question.
+      await act(async () => {
+        window.history.pushState({}, '', '/teacher/imports')
+        fireEvent.popState(window)
+      })
+      expect(window.location.pathname).not.toBe(PATH)
+      await answer(lessons, json(state.lessons))
+
+      expect(partReads()).toBe(before)
+    },
+  )
 })
 
 describe('the words and the life of a failure', () => {
@@ -1041,6 +1122,58 @@ describe('a save that ends after the import turned not ready', () => {
     expect(screen.getByText(copy.saved, { exact: false })).toBeTruthy()
     expect(
       screen.getByRole('link', { name: en.imports.region.open }),
+    ).toBeTruthy()
+  })
+})
+
+describe('a save that fails after the import is gone', () => {
+  test('[web-import/R11-S9] the failure is still said', async () => {
+    const state = server()
+    const create = held()
+    state.image.push(() => create.promise)
+    await open()
+    await form()
+    await press(saveImage())
+    state.importRead.push(() => problem(404))
+    await reloadImport()
+
+    await answer(create, problem(500))
+
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(alertText()).toBe(copy.maybeSaved)
+  })
+
+  test('[web-import/R11-S9] a caption left out is still said', async () => {
+    const state = server()
+    const read = held()
+    state.image.push(lost)
+    await open()
+    await form('A caption')
+    await press(saveImage())
+    state.read.push(() => read.promise)
+    await press(saveImage())
+    state.importRead.push(() => problem(404))
+    await reloadImport()
+
+    await answer(
+      read,
+      json([
+        {
+          id: 'img1',
+          type: 'image',
+          position: 1,
+          payload: { mediaId: media(1) },
+        },
+      ]),
+    )
+
+    expect(
+      screen.getByText(copy.captionNotAdded.replace('{{part}}', 'Warm-up'), {
+        exact: false,
+      }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: new RegExp(en.imports.region.open) }),
     ).toBeTruthy()
   })
 })

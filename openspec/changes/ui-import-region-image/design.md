@@ -213,6 +213,8 @@ Desktop 1280x800, drawn pages and invented texts.
 | crop `image-form-no-course` | lesson and part empty and disabled |
 | crop `image-fallback-alone` | the fallback button alone under the banner (`NOTHING_RECOGNISED`) |
 | crop `image-busy` | busy and disabled set |
+| crop `setup-requesting` | "Save as image" disabled beside the busy "Get draft" |
+| crop `draft-busy` | the disabled checkbox while a draft saves |
 | crop `image-quota` | alert with the limit, focused |
 | crop `draft-needs-two` | footer banner |
 | crop `draft-image-already` | status line in place of the checkbox, with the exercise error |

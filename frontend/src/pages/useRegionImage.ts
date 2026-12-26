@@ -20,8 +20,14 @@ export type ImageFlow = { kind: 'form'; caption: string } | { kind: 'draft' }
 
 export type ImageOutcome =
   // The image is in the part (form) or the course (draft). `already` when no create of this
-  // press or of an unanswered one before it made it known.
-  | (SavedImage & { kind: 'saved'; already: boolean; inChosenPart: boolean })
+  // press or of an unanswered one before it made it known. `absent` when the chosen part, read
+  // by this press, no longer holds the image saved there.
+  | (SavedImage & {
+      kind: 'saved'
+      already: boolean
+      inChosenPart: boolean
+      absent?: boolean
+    })
   // An unanswered create turned out to have saved it in another part than the chosen one.
   | (SavedImage & { kind: 'elsewhere' })
   | (SavedImage & { kind: 'captionNotAdded' })
@@ -175,6 +181,7 @@ export function useRegionImage(importId: string) {
         kind: 'saved',
         already: !found,
         inChosenPart: known.place.partId === target.partId,
+        absent: known.place.partId === target.partId && !item,
         ...known,
       }
     }

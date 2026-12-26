@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Choice } from '../ui/Choice'
+import { ChoiceHint } from '../ui/ChoiceGroup'
 import { DraftNotice } from '../ui/DraftNotice'
 import { EditorPane } from '../ui/EditorPane'
 import { StatusMessage } from '../ui/StatusMessage'
@@ -121,11 +122,9 @@ export function ImportRegionDraft({
                 {t('imports.region.image.also')}
               </Choice>
               {draft.answersPrinted ? (
-                <div id={hintId}>
-                  <Text noMargin>
-                    {t('imports.region.image.answersPrinted')}
-                  </Text>
-                </div>
+                <ChoiceHint id={hintId}>
+                  {t('imports.region.image.answersPrinted')}
+                </ChoiceHint>
               ) : null}
             </div>
           )}
