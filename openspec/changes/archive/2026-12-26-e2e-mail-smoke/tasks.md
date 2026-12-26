@@ -30,6 +30,6 @@
 
 ## Workflow follow-up
 
-- [ ] Code review gate, on the head after task 4.4
-- [ ] Archive the change in the same PR
+- [x] Code review gate, on the head after task 4.4
+- [x] Archive the change in the same PR
 - [ ] Mark the PR ready for the final code owner review
