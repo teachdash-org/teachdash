@@ -11,7 +11,7 @@ Read design.md first. A slice runs only the tests it wrote or changed. Every new
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend
 
@@ -27,7 +27,7 @@ Read design.md first. A slice runs only the tests it wrote or changed. Every new
 
 ## 5. Integration
 
-- [ ] 5.1 `scripts/full-build` is green; `scripts/check-scenario-coverage.sh` passes; the five data checks of design.md are read again against the code
+- [x] 5.1 `scripts/full-build` is green; `scripts/check-scenario-coverage.sh` passes; the five data checks of design.md are read again against the code
 
 ## Workflow follow-up
 
