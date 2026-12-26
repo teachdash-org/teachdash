@@ -4,7 +4,7 @@
 
 `AnswerService.submit` validates the whole value, checks it, and `AnswerRepository.upsert` overwrites the row in one statement that also counts the attempt. Per-unit checking needs the stored row before anything is decided, so the row is locked, read, merged in Java and updated. All stays in the one submit transaction.
 
-No new dependency. Flyway migration: `V56__answer_unit_attempts.sql`.
+No new dependency. Flyway migration: `V57__answer_unit_attempts.sql`.
 
 ## Units per type
 
@@ -141,7 +141,7 @@ By homework status: `new` and `returned` rows as above; `on review` and `complet
 
 | race | lock that orders them | outcome |
 |---|---|---|
-| two submits, row stored | the row lock of the conflict clause | the second merges on the first's result: both values, both counts |
+| two submits, row stored | the row lock of the conflict clause; for a submit that inserts nothing (nothing filled in, or a matching value sent twice) the `for update` of the read | the second merges on the first's result: both values, both counts |
 | two submits, no row | the unique index: the second insert waits, then takes the conflict path | the same |
 | the same gap twice | row lock | same value: one attempt; different: two, the later stored; never beyond `attemptsMax` |
 | submit and teacher reset or restart | row lock (the delete waits, or the insert finds no row) | row gone, or a new row from the sent value alone |
