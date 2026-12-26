@@ -19,6 +19,7 @@ Rejected: a column on `items` (a migration, plus copy, share and snapshot code f
 ### `ItemType.autoChecked(P payload)`
 A default method returning `autoChecked()`. `test` returns `false` for `unchecked` true. The no-argument method stays (answers R8-S14 reads it).
 - Verdict: `AnswerVerdictRepository.lockAnswer` also selects `item_snapshot`; the service converts `snapshot.payload` to the type's class and asks. The snapshot, not the item: an old checked answer of a now unchecked item stays 409, and an unchecked answer of a now checked item can still get a verdict.
+- Both conversions are wrapped as `AnswerReadService.project` does: a failure is an `IllegalStateException` with ids only, no cause and no stored value (a conversion message can quote it). A snapshot with no payload, or a `null` one, throws the same exception before `autoChecked` is asked: 500, as the answer reads do.
 - Limit `PUT`/`DELETE`: `ItemRepository.Locked` also carries the stored payload of the row locked `FOR UPDATE`.
 Rejected: a type-level `false` for `test` (verdicts on checked answers, no attempt limit); a type-level `true` kept for unchecked items (their answers could never leave the waiting list).
 
@@ -39,7 +40,7 @@ Rejected: keeping the number and ignoring it (submit, R20 hiding, the student pr
 | # | Point | Covered by |
 |---|---|---|
 | 1 | Malformed, misplaced, repeated flag | R5-S2, R5-S3 |
-| 2 | Marked options with the flag | R5-S4; `false` stored: R5-S1 |
+| 2 | Marked options with the flag | R5-S4; `false` stored: R5-S1, R5-S10, R5-S11 |
 | 3 | Flag switched with answers present | R5-S9, R5-S10 |
 | 4 | Attempt limit, refused and stale saves, races | R5-S11, R5-S12, R5-S13 |
 | 5 | Hint | R5-S6 |
@@ -49,7 +50,7 @@ Rejected: keeping the number and ignoring it (submit, R20 hiding, the student pr
 | 9 | Waiting list, verdict, comment | R5-S8, R5-S9 |
 | 10 | Other teachers and roles | R5-S17 |
 | 11 | Limits and answer shape | R5-S7 |
-| 12 | Logs | No scenario: no new log statement and none changes. The edit and the submit log no text today; the verdict's no-content rule is answers R10-S15, which the change does not touch (a snapshot is converted, never logged; a failed conversion is a 500 whose message holds no stored value, checked at review) |
+| 12 | Logs | No scenario: no new log statement and none changes. The edit and the submit log no text today; the verdict's no-content rule is answers R10-S15, which the change does not touch. The verdict and limit conversions are wrapped ("`ItemType.autoChecked(P payload)`"): their 500 logs ids only, checked at review |
 | 13 | Items without the flag, corrupt payload | Every existing scenario of item-test, answers and items stays unchanged; the corrupt `null` option also with the flag: R5-S5, R3-S5 |
 
 ## Risks / Trade-offs
@@ -66,4 +67,4 @@ None. Rollback is a redeploy of the previous version: stored `unchecked` keys ar
 
 ## Existing tests
 
-`ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` call `new TestPayload(...)` and need the second argument (`null`): compile-only edits, no assertion changes. item-test R3-S5 names `new TestPayload(null)`; its THEN is unchanged.
+`ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` call `new TestPayload(...)` and need the second argument (`null`) once pass 2 adds the component: compile-only edits of existing tests, made with it, that change no assertion and weaken nothing. The new tests build no `TestPayload` in Java. item-test R3-S5 names `new TestPayload(null)`; its THEN is unchanged.

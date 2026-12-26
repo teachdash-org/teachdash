@@ -27,8 +27,8 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **AND** for (b) they are exactly `payload.questions[0].options[0].correct` `INVALID_FORMAT`, `...options[1].correct` `INVALID_FORMAT`, `...options[1].text` `INVALID_FORMAT`, `...options[2]` `REQUIRED` and `payload.questions[1]` `REQUIRED`, in this order; for (c) exactly `...options[0].correct` `REQUIRED`; the last add is 201; the item keeps its payload and `version` 1
 
 #### Scenario: item-test/R5-S5 The student view says `unchecked: true` only for an unchecked item
-- **GIVEN** the `test` type (unit level) with the English and the Russian free-day question of R5-S1, each payload with `unchecked` `true`, `false`, `null` and absent, and an unchecked payload with a `null` option
-- **WHEN** `studentView` is called and the view serialised with the application's JSON mapper
+- **GIVEN** the `test` type (unit level) and JSON payloads: the English and the Russian free-day question of R5-S1, each with `unchecked` `true`, `false`, `null` and absent, and an unchecked one with a `null` option
+- **WHEN** each payload is read with the application's JSON mapper, `studentView` is called and the view serialised with it
 - **THEN** with `true` the object has the keys `questions`, `unchecked` in this order and `unchecked` is `true`; otherwise it has only `questions`; no view has a `correct` key; the `null` option throws `IllegalStateException` with no stored text in its message
 
 #### Scenario: item-test/R5-S6 A submit is `unchecked` with no marks, and the hint works as before, in English and Russian
@@ -44,7 +44,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 
 #### Scenario: item-test/R5-S8 The teacher checks an unchecked answer: verdict, take back and comment
 - **GIVEN** teacher A, a student with a submitted answer to an unchecked Russian `test` item
-- **WHEN** teacher A reads the waiting list (answers R14), sets the verdict `correct`, then `wrong`, takes it back, and adds the comment "Хороший ответ" (answers R21), with the list and the student's answers read after each step
+- **WHEN** teacher A reads the waiting list (answers R14), sets the verdict `correct`, then `wrong`, takes it back, and adds the comment "Хороший ответ" (answers R12), with the list and the student's answers read after each step
 - **THEN** the list holds the answer with `itemType` "test", leaves it out while a verdict stands and holds it again after the take-back; every write is 204
 - **AND** the student reads `correct`, `wrong`, `unchecked` and then the comment, always with `marks` and `acceptedAnswers` null
 
@@ -56,7 +56,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 
 #### Scenario: item-test/R5-S10 Switching the flag off keeps an unchecked answer open for a verdict
 - **GIVEN** an unchecked `test` item with the options "да" and "нет", answered `[[0]]` by a student
-- **WHEN** teacher A edits it without `unchecked` and with "да" correct, both read the answer, teacher A reads the waiting list and sets `wrong`, the student submits `[[0]]` again, and teacher A sends a verdict
+- **WHEN** teacher A edits it with `"unchecked": false` and "да" correct, both read the answer, teacher A reads the waiting list and sets `wrong`, the student submits `[[0]]` again, and teacher A sends a verdict
 - **THEN** the old entry is `unchecked` with null `marks` and `itemChanged` true, is in the list and takes the verdict (204)
 - **AND** the resubmit is 200 `correct` with `marks` ["correct"], and the new verdict is 409 `ANSWER_AUTO_CHECKED`
 
@@ -66,7 +66,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **THEN** they are 400, 409 `VERSION_CONFLICT` (the limit stays 2 after both) and 200 with `version` 2 and `maxAttempts` null
 - **AND** Anna's old entry now shows its `marks` and `acceptedAnswers`, and Борис submits again with 200 `unchecked`
 - **AND** `PUT` attempts 3 is 400 `INVALID_FORMAT` at `maxAttempts`; `DELETE` is 200 and changes nothing
-- **AND** after a save without `unchecked` `maxAttempts` is still null, `PUT` 3 is 200, and a further ordinary edit keeps 3
+- **AND** after a save with `"unchecked": false` `maxAttempts` is still null, `PUT` 3 is 200, and a further save without `unchecked` keeps 3
 
 #### Scenario: item-test/R5-S12 A submit racing the save that switches the flag on follows the order
 - **GIVEN** two checked `test` items with `maxAttempts` 2, each with a student's one wrong answer
@@ -240,7 +240,7 @@ A `test` payload SHALL follow items R2. Questions 1 to 25 (text up to 500), opti
 - **THEN** the three views are equal and the three JSON strings are identical, the first question has `multiple` `true` and the second `false` in all of them, and nothing in a view tells which option is correct, or how many
 
 ### Requirement: R4 A student answers a test item with the selected option indexes per question and is checked per question
-The type `test` SHALL be answerable, and auto-checked unless unchecked (R5), through answers R2 with `{answer: [[int]|null]}`: per question the 0-based indexes selected, `[]` or `null` if none. Unless unchecked, a question is `correct` iff the selected set equals its `correct` options. An index is a JSON integer in `int` range, else `INVALID_TYPE`; out of range, a repeat, or two without `multiple` true is `INVALID_FORMAT`. One error per question, with the count errors (R2-S9).
+The type `test` SHALL be answerable, and auto-checked unless unchecked (R5), through answers R2 with `{answer: [[int]|null]}`: per question the 0-based indexes selected, `[]` or `null` if none. Unless unchecked, `null` (accepted) is `wrong`, and a question is `correct` iff the selected set equals its `correct` options. An index is a JSON integer in `int` range, else `INVALID_TYPE`; out of range, a repeat, or two without `multiple` true is `INVALID_FORMAT`. One error per question (R2-S9).
 
 #### Scenario: item-test/R4-S1 A fully correct answer is correct in any index order, and the student reads its marks and accepted answers
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with a lesson open for her holding the test item "Quiz" with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread"), "Capital of France?" (no `multiple`; "Paris" correct, "Rome", "Oslo") and "What do you think?" (no correct option; "Yes", "No")
