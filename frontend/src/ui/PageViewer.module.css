@@ -39,6 +39,11 @@
   min-width: 0;
 }
 
+/* A status region with nothing to say takes no gap of the column. */
+.aside > [role='status']:empty {
+  position: absolute;
+}
+
 /* A failed image's banner fills the column; the area of an image hugs it. */
 .area:has([role='alert']) {
   align-self: stretch;
@@ -65,5 +70,15 @@
     grid-template-columns:
       var(--thumbnail-width) minmax(0, 1fr)
       minmax(0, min(var(--editor-column-min), 40%));
+  }
+
+  /* A draft beside its page: two equal columns, the second a row, so a sticky pane in it keeps
+     its own height. */
+  .viewer.split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .split .aside {
+    flex-direction: row;
   }
 }

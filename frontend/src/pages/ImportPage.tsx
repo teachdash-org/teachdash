@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,10 +39,13 @@ import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
+import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
+import { useRegionDraft } from './useRegionDraft'
+import { useRegionLeave } from './useRegionLeave'
 import { useRegionLists } from './useRegionLists'
 
 // The failures with a text of their own; any other code, or none, reads as unknown.
@@ -96,6 +100,27 @@ function Viewer({ id }: { id: string }) {
   const [pickedCourse, setPickedCourse] = useState('')
   const [missing, setMissing] = useState(NOTHING_MISSING)
   const reads = useRegionLists(selecting)
+  const regionDraft = useRegionDraft({
+    address: {
+      lessonId: searchParams.get('lessonId'),
+      partId: searchParams.get('partId'),
+    },
+    onCourseGone: reads.dropCourse,
+    onSaved: () => {
+      setRegion(null)
+      setFocusAfter({ to: 'surface' })
+    },
+  })
+  const { draft, saving } = regionDraft
+  const { guard, dialog, askDiscard } = useRegionLeave({
+    open: draft !== undefined,
+    saving,
+    onDiscard: () => {
+      regionDraft.discard()
+      setAnnouncement('')
+      setFocusOn({ to: 'get' })
+    },
+  })
   const pageTooSmallId = useId()
   const helpId = useId()
   const regionErrorId = useId()
@@ -208,6 +233,7 @@ function Viewer({ id }: { id: string }) {
     setRegionPage(current)
     setRegion(null)
     setMissing(NOTHING_MISSING)
+    regionDraft.clearSaved()
   }
 
   const writePage = useCallback(
@@ -261,6 +287,7 @@ function Viewer({ id }: { id: string }) {
     setRegion(null)
     setMissing(NOTHING_MISSING)
     extraction.reset()
+    regionDraft.clearSaved()
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -280,6 +307,8 @@ function Viewer({ id }: { id: string }) {
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
+  const toList = (event: MouseEvent<HTMLAnchorElement>) =>
+    void guard.guardClick(event, () => void navigate(list))
   const shown = pages[current - 1]
   const label = t('imports.viewer.pageOf', { page: current, pages: count })
   const failure = FAILURES.find((code) => code === detail?.failureCode)
@@ -310,6 +339,7 @@ function Viewer({ id }: { id: string }) {
   function changeRegion(rect: Rect | null) {
     setRegion(rect)
     if (rect) setMissing((before) => ({ ...before, region: false }))
+    regionDraft.clearSaved()
   }
 
   function getDraft() {
@@ -322,10 +352,24 @@ function Viewer({ id }: { id: string }) {
       courseSelect.current?.focus()
     } else {
       setAnnouncement('')
+      regionDraft.clearSaved()
+      const course = courses.find((entry) => entry.id === courseId)!
       void extraction.start(
         id,
         { courseId, rect: toFractions(region, shown), type },
-        () => setAnnouncement(t('imports.region.ready')),
+        (extracted) => {
+          regionDraft.open(extracted, {
+            id: course.id,
+            title: course.title,
+            lang: course.targetLanguage ?? course.instructionLanguage,
+          })
+          const ready = t('imports.region.ready')
+          setAnnouncement(
+            extracted.answerSource === 'suggested'
+              ? `${ready} ${t('imports.region.suggested')}`
+              : ready,
+          )
+        },
       )
       setFocusOn({ to: 'cancel' })
     }
@@ -355,7 +399,9 @@ function Viewer({ id }: { id: string }) {
     <Page layout="full">
       {wide && !gone ? (
         <PageContent>
-          <BackLink to={list}>{t('imports.backToList')}</BackLink>
+          <BackLink to={list} onClick={toList}>
+            {t('imports.backToList')}
+          </BackLink>
         </PageContent>
       ) : null}
       <PageHeader
@@ -367,7 +413,8 @@ function Viewer({ id }: { id: string }) {
             ? undefined
             : {
                 label: t('imports.listParent'),
-                onClick: () => void navigate(list),
+                onClick: (event) =>
+                  guard.leave(() => void navigate(list), event.currentTarget),
                 avoidBelow: content,
               }
         }
@@ -387,7 +434,9 @@ function Viewer({ id }: { id: string }) {
               {t('imports.viewer.notAvailable')}
             </Text>
             <Text>
-              <TextLink to={list}>{t('imports.backToList')}</TextLink>
+              <TextLink to={list} onClick={toList}>
+                {t('imports.backToList')}
+              </TextLink>
             </Text>
           </>
         ) : !detail ? (
@@ -417,13 +466,14 @@ function Viewer({ id }: { id: string }) {
           </StatusMessage>
         ) : null}
       </PageContent>
-      {shown ? (
+      {shown || draft ? (
         <PageViewer
-          label={label}
+          label={shown ? label : ''}
+          split={draft !== undefined}
           areaRef={area}
           onKeyDown={onKeyDown}
           thumbnails={
-            count > 1 ? (
+            count > 1 && !draft ? (
               <PageThumbnails
                 pages={pages}
                 current={current}
@@ -433,40 +483,62 @@ function Viewer({ id }: { id: string }) {
             ) : undefined
           }
           toolbar={
-            <>
-              {count > 1 ? (
-                <Pager
-                  page={current}
-                  pages={count}
-                  previousRef={previousButton}
-                  nextRef={nextButton}
-                  onPrevious={() => select(current - 1, 'previous')}
-                  onNext={() => select(current + 1, 'next')}
-                />
-              ) : null}
-              <Button
-                ref={modeButton}
-                variant="secondary"
-                disabled={selecting ? requesting : pageTooSmall}
-                ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
-                reserveLabel={t(
-                  selecting ? 'imports.region.start' : 'imports.region.done',
-                )}
-                onClick={toggleSelecting}
-              >
-                {t(selecting ? 'imports.region.done' : 'imports.region.start')}
-              </Button>
-              {pageTooSmall ? (
-                <div id={pageTooSmallId}>
-                  <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
-                </div>
-              ) : null}
-            </>
+            draft ? null : (
+              <>
+                {count > 1 ? (
+                  <Pager
+                    page={current}
+                    pages={count}
+                    previousRef={previousButton}
+                    nextRef={nextButton}
+                    onPrevious={() => select(current - 1, 'previous')}
+                    onNext={() => select(current + 1, 'next')}
+                  />
+                ) : null}
+                <Button
+                  ref={modeButton}
+                  variant="secondary"
+                  disabled={selecting ? requesting : pageTooSmall}
+                  ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
+                  reserveLabel={t(
+                    selecting ? 'imports.region.start' : 'imports.region.done',
+                  )}
+                  onClick={toggleSelecting}
+                >
+                  {t(
+                    selecting ? 'imports.region.done' : 'imports.region.start',
+                  )}
+                </Button>
+                {pageTooSmall ? (
+                  <div id={pageTooSmallId}>
+                    <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
+                  </div>
+                ) : null}
+              </>
+            )
           }
-          noTabStop={selecting}
+          noTabStop={selecting || !shown}
           aside={
-            selecting
-              ? byWidth(wide, [
+            draft ? (
+              <ImportRegionDraft
+                state={regionDraft}
+                draft={draft}
+                phone={!wide}
+                onDiscard={askDiscard}
+              />
+            ) : selecting ? (
+              [
+                <StatusMessage key="saved" tone="success">
+                  {regionDraft.saved ? (
+                    <>
+                      {t('imports.region.saved')}{' '}
+                      <TextLink to={regionDraft.saved}>
+                        {t('imports.region.open')}
+                      </TextLink>
+                    </>
+                  ) : undefined}
+                </StatusMessage>,
+                ...byWidth(wide, [
                   <Fragment key="setup">
                     <ImportRegionSetup
                       reads={reads}
@@ -509,40 +581,44 @@ function Viewer({ id }: { id: string }) {
                       <Text>{t('imports.region.help')}</Text>
                     </RegionHelp>
                   </Fragment>,
-                ])
-              : undefined
+                ]),
+              ]
+            ) : undefined
           }
         >
-          <PageImage
-            key={`${current}-${attempt}`}
-            src={src(shown.n)}
-            width={shown.width}
-            height={shown.height}
-            alt={label}
-            onRetry={() => void retry('area')}
-            retrying={retrying}
-          >
-            {selecting && !pageTooSmall ? (
-              <RegionSelect
-                page={current}
-                size={shown}
-                ref={surface}
-                region={region}
-                readOnly={requesting}
-                onChange={changeRegion}
-                onAnnounce={setAnnouncement}
-                onEnter={() => getButton.current?.focus()}
-                onLeave={() => {
-                  stopSelecting()
-                  modeButton.current?.focus()
-                }}
-                describedBy={describedBy}
-              />
-            ) : null}
-          </PageImage>
+          {shown ? (
+            <PageImage
+              key={`${current}-${attempt}`}
+              src={src(shown.n)}
+              width={shown.width}
+              height={shown.height}
+              alt={label}
+              onRetry={() => void retry('area')}
+              retrying={retrying}
+            >
+              {selecting && !pageTooSmall ? (
+                <RegionSelect
+                  page={current}
+                  size={shown}
+                  ref={surface}
+                  region={region}
+                  readOnly={requesting || draft !== undefined}
+                  onChange={changeRegion}
+                  onAnnounce={setAnnouncement}
+                  onEnter={() => getButton.current?.focus()}
+                  onLeave={() => {
+                    stopSelecting()
+                    modeButton.current?.focus()
+                  }}
+                  describedBy={describedBy}
+                />
+              ) : null}
+            </PageImage>
+          ) : null}
         </PageViewer>
       ) : null}
       <LiveStatus message={announcement} />
+      {dialog}
     </Page>
   )
 }

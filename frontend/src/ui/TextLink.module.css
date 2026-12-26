@@ -2,3 +2,14 @@
   color: var(--color-accent);
   text-underline-offset: var(--underline-offset);
 }
+
+.hidden {
+  position: absolute;
+  inline-size: var(--size-visually-hidden);
+  block-size: var(--size-visually-hidden);
+  margin: calc(-1 * var(--size-visually-hidden));
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

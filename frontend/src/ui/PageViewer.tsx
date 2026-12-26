@@ -12,6 +12,7 @@ export function PageViewer({
   onKeyDown,
   aside,
   noTabStop,
+  split,
   children,
 }: {
   thumbnails?: ReactNode
@@ -26,6 +27,8 @@ export function PageViewer({
   aside?: ReactNode
   // For a page area that has a tab stop of its own inside; a script can still focus it.
   noTabStop?: boolean
+  // From 64rem the two columns are equal, and the second holds a pane of its own height.
+  split?: boolean
   children: ReactNode
 }) {
   // Safari gives a clicked button no focus, and the arrow keys need focus in here.
@@ -36,6 +39,7 @@ export function PageViewer({
   const classes = [styles.viewer]
   if (thumbnails) classes.push(styles.withThumbnails)
   if (aside) classes.push(styles.withAside)
+  if (split) classes.push(styles.split)
 
   return (
     <div

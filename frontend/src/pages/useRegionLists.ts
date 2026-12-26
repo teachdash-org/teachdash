@@ -53,5 +53,16 @@ export function useRegionLists(open: boolean) {
     return loaded
   }
 
-  return { lists, failed, retrying, retry }
+  // A course that a later request found gone.
+  const dropCourse = useCallback((courseId: string) => {
+    setLists(
+      (current) =>
+        current && {
+          ...current,
+          courses: current.courses.filter((course) => course.id !== courseId),
+        },
+    )
+  }, [])
+
+  return { lists, failed, retrying, retry, dropCourse }
 }

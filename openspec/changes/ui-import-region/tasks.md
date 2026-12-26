@@ -17,10 +17,10 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 3. The draft and Save (frontend/)
 
-- [ ] 3.1 The draft in `EditorPane` (`partTitle` optional), beside the page from 64rem as in design "Draft layout" (flex parent, no CSS change of the pane) and `phone` view below, at every width the editor's top brought to the window's top, the suggestion banner in `notice` and in the announcement, arrows and controls hidden. Vitest (`pages/ImportRegionDraft.test.tsx`): [web-import/R6-S1], [web-import/R6-S2]; the `EditorPane` tests pass unchanged
-- [ ] 3.2 Lesson and part pickers as their own component (design "What later changes may rely on"), in the `notice` slot, the choice kept for the next draft of the course, focus after "Try again" and "Check again", `TextLink` `target` with the hidden hint, no lesson and no part. Vitest: [web-import/R6-S3], [web-import/R6-S4]
-- [ ] 3.3 Save and its failures with their focus, fields inert while saving (`lockWhileSaving`), the reads after a 404, the unknown outcome with `bannerAction`, "Item saved." and when it goes. Vitest: [web-import/R6-S5], [web-import/R6-S6], [web-import/R6-S7], [web-import/R6-S8]
-- [ ] 3.4 Discard, the leave guard with its other text while saving (`leaveSavingBody`), the draft kept over a width change and a 404. Vitest: [web-import/R6-S9], [web-import/R6-S10]
+- [x] 3.1 The draft in `EditorPane` (`partTitle` optional), beside the page from 64rem as in design "Draft layout" (flex parent, no CSS change of the pane) and `phone` view below, at every width the editor's top brought to the window's top, the suggestion banner in `notice` and in the announcement, arrows and controls hidden. Vitest (`pages/ImportRegionDraft.test.tsx`): [web-import/R6-S1], [web-import/R6-S2]; the `EditorPane` tests pass unchanged
+- [x] 3.2 Lesson and part pickers as their own component (design "What later changes may rely on"), in the `notice` slot, the choice kept for the next draft of the course, focus after "Try again" and "Check again", `TextLink` `target` with the hidden hint, no lesson and no part. Vitest: [web-import/R6-S3], [web-import/R6-S4]
+- [x] 3.3 Save and its failures with their focus, fields inert while saving (`lockWhileSaving`), the reads after a 404, the unknown outcome with `bannerAction`, "Item saved." and when it goes. Vitest: [web-import/R6-S5], [web-import/R6-S6], [web-import/R6-S7], [web-import/R6-S8]
+- [x] 3.4 Discard, the leave guard with its other text while saving (`leaveSavingBody`), the draft kept over a width change and a 404. Vitest: [web-import/R6-S9], [web-import/R6-S10]
 - [ ] 3.5 Check the layout in the running app with a draft open, from 64rem in a window 720 px high and at 50rem: record what the footer does and report it for the PR block "Decisions to check"; 64rem stays and no spec changes
 
 ## 4. Failures and copy (frontend/)

@@ -751,6 +751,17 @@
       "cancel": "Cancel",
       "canceled": "Request canceled.",
       "ready": "The draft is ready.",
+      "suggested": "The model proposed the answers. Check them before you save.",
+      "noPart": "This lesson has no parts.",
+      "addPart": "Add a part in the lesson",
+      "addLesson": "Add a lesson in the course",
+      "checkAgain": "Check again",
+      "saved": "Item saved.",
+      "open": "Open the item",
+      "maybeSaved": "The item may have been saved. Check the lesson before you save again.",
+      "openLesson": "Open the lesson",
+      "discardBody": "The draft is not saved and will be lost.",
+      "leaveSavingBody": "The item is being saved and may already be in the lesson.",
       "errors": {
         "generic": "The draft could not be made. Try again."
       }
