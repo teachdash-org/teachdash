@@ -86,14 +86,14 @@ export function LiveStudentAnswers({
 
   const failed = entry?.failed ?? false
   const answers = entry?.answers
-  const summary =
-    answers && !failed
-      ? countAnswers(
-          numbered,
-          [studentId],
-          new Map([[studentId, entry]]),
-        ).students.get(studentId)
-      : undefined
+  // Only of `ready`: nothing while loading, nor after a failed read.
+  const summary = answers
+    ? countAnswers(
+        numbered,
+        [studentId],
+        new Map([[studentId, entry]]),
+      ).students.get(studentId)
+    : undefined
 
   return (
     <LiveAnswersPanel
