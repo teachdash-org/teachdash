@@ -226,6 +226,19 @@ export function useDraftPlace(
     void loadLessons(courseId, wanted)
   }
 
+  // Drops the held choice and the lists that are still read, so that the next `open()` takes
+  // the address.
+  function forget() {
+    lessonsSeq.current++
+    partsSeq.current++
+    chosen.current = undefined
+    unread.current = false
+    setChoice(undefined)
+    setGone(undefined)
+    setLessons(LOADING)
+    setParts(LOADING)
+  }
+
   const lessonId =
     choice && holds(lessons, choice.lessonId) ? choice.lessonId : ''
   const partId =
@@ -239,6 +252,7 @@ export function useDraftPlace(
     partId,
     gone,
     open,
+    forget,
     reread,
     chooseLesson(next: string) {
       if (!choice) return

@@ -31,6 +31,8 @@ const BUSY_KEYS = [
   'live.start.starting',
   'live.start.opening',
   'imports.region.getting',
+  'imports.pages.submitting',
+  'imports.pages.stopping',
   'studentLookup.searching',
   'studentLookup.sending',
 ]

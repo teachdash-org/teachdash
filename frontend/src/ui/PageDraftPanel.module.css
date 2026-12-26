@@ -1,0 +1,112 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+}
+
+/* An empty status region takes no gap. */
+.panel > [role='status']:empty {
+  position: absolute;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+}
+
+.line,
+.counts,
+.failure {
+  margin: 0;
+}
+
+.line {
+  font-variant-numeric: tabular-nums;
+}
+
+.stop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-inline);
+}
+
+.stop > [role='alert'] {
+  align-self: stretch;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-block);
+}
+
+.group,
+.images {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-inline);
+}
+
+.image {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-adjacent);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.closed {
+  display: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  padding-block: var(--space-group);
+}
+
+.row + .row {
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+}
+
+.counts,
+.failure {
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+.counts {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.failure {
+  color: var(--color-danger-text);
+}

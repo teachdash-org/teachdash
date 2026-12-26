@@ -13,6 +13,7 @@ export function PageThumbnails({
   src,
   onSelect,
   mark,
+  revealAgain,
 }: {
   pages: readonly ThumbnailPage[]
   current: number
@@ -20,6 +21,8 @@ export function PageThumbnails({
   onSelect: (n: number) => void
   // What else stands in a page's slot, after its button.
   mark?: (n: number) => ReactNode
+  // A change of it scrolls to the current page again, as when the slots change size.
+  revealAgain?: string
 }) {
   const { t } = useTranslation()
   const wide = useIsWide()
@@ -79,7 +82,7 @@ export function PageThumbnails({
       window.removeEventListener('resize', onResize)
       observer?.disconnect()
     }
-  }, [wide, current])
+  }, [wide, current, revealAgain])
 
   return (
     <div ref={box} className={styles.box}>

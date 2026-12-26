@@ -7,3 +7,7 @@
 .spaced {
   margin-top: var(--space-block);
 }
+
+.spacedAfter {
+  margin-bottom: var(--space-block);
+}

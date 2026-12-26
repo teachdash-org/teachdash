@@ -63,6 +63,9 @@ async function mockImport(
       },
     }),
   )
+  await page.route(/\/api\/teacher\/imports\/i1\/drafts$/, (route) =>
+    route.fulfill({ json: { drafts: [], draftedPages: [] } }),
+  )
   await page.route(/\/api\/teacher\/imports\/i1\/pages\/1\/image$/, (route) =>
     route.fulfill({ contentType: 'image/png', body: picture }),
   )

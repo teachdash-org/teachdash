@@ -2,6 +2,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -19,10 +20,12 @@ import {
 } from 'react-router'
 import { ApiError } from '../api/client'
 import { getImport, pageImageUrl, type ImportDetail } from '../api/imports'
+import { MAX_DRAFT_PAGES } from '../api/pageDrafts'
 import { CATALOGUE } from '../items/catalogue'
 import { entryFor } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
+import { Choice } from '../ui/Choice'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { FieldError } from '../ui/FieldError'
 import { focusUnmoved } from '../ui/focusUnmoved'
@@ -30,6 +33,12 @@ import { formatLongDate } from '../ui/formatLongDate'
 import { PAGE_PATTERN } from '../ui/listQuery'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageContent } from '../ui/Page'
+import {
+  DraftPageBadge,
+  PageDraftPanel,
+  type DraftPanelRow,
+  type PanelPart,
+} from '../ui/PageDraftPanel'
 import { PageHeader } from '../ui/PageHeader'
 import { PageImage } from '../ui/PageImage'
 import { Pager } from '../ui/Pager'
@@ -37,17 +46,33 @@ import { PageThumbnails } from '../ui/PageThumbnails'
 import { PageViewer } from '../ui/PageViewer'
 import { toFractions, tooSmall, type Rect } from '../ui/regionGeometry'
 import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
+import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { explainFailure, offersImage } from './extractionFailure'
+import {
+  ImportPagesDialog,
+  type StartChoice,
+  type StartRefusal,
+} from './ImportPagesDialog'
 import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
-import { keptSearch } from './importShared'
+import { keptSearch, lessonPath } from './importShared'
+import {
+  failureKey,
+  finishedPages,
+  isDraftActive,
+  isFollowed,
+  rowFailure,
+  rowState,
+  stopCode,
+} from './pageDraftMessages'
 import { alreadySaved, closedFailure, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
+import { usePageDrafts } from './usePageDrafts'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
 import { useRegionImage } from './useRegionImage'
@@ -94,11 +119,20 @@ function Viewer({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0)
   // Where focus goes when the control that had it is gone.
   const [focusAfter, setFocusAfter] = useState<{
-    to: 'heading' | 'area' | 'surface'
+    to: 'heading' | 'area' | 'surface' | 'pages'
   }>()
   // What the request gives focus to once it is there.
   const [focusOn, setFocusOn] = useState<{
-    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course' | 'surface'
+    to:
+      | 'get'
+      | 'cancel'
+      | 'alert'
+      | 'asImage'
+      | 'course'
+      | 'surface'
+      | 'choose'
+      | 'pages'
+      | 'panel'
   }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
@@ -110,6 +144,50 @@ function Viewer({ id }: { id: string }) {
   // A course was found gone: none is chosen until the teacher does.
   const [courseLost, setCourseLost] = useState(false)
   const [missing, setMissing] = useState(NOTHING_MISSING)
+  // The mode that chooses pages for a lesson, and the pages ticked in it.
+  const [choosing, setChoosing] = useState(false)
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
+  // "Choose a lesson" was pressed with nothing ticked.
+  const [noneTicked, setNoneTicked] = useState(false)
+  // The open dialog of the chosen pages, with the button its "Cancel" goes back to.
+  const [draftDialog, setDraftDialog] = useState<{
+    opener: HTMLButtonElement | null
+  }>()
+  // Whether the rows of the panel are unfolded, below 64rem.
+  const [rowsOpen, setRowsOpen] = useState(false)
+  const pageDrafts = usePageDrafts(
+    id,
+    !gone && detail?.status === 'ready',
+    detail?.pages.length ?? 0,
+    {
+      // The region mode and an open draft hide the panel, so nothing is said of it.
+      onProgress: (done, total) => {
+        if (selecting || draft) return
+        setAnnouncement(t('imports.pages.processed', { done, total }))
+      },
+      // The panel's own banner says the end.
+      onEnded: () => {
+        if (selecting || draft) return
+        setAnnouncement('')
+        if (document.activeElement === stopButton.current) {
+          setFocusOn({ to: 'panel' })
+        }
+      },
+      // The button goes with the answer; focus the teacher moved stays.
+      onStopped: () => {
+        if (stopButton.current && focusUnmoved(stopButton.current)) {
+          setFocusOn({ to: 'panel' })
+        }
+      },
+      onMissing: draftMissing,
+      onClosed: () => {
+        const panel = panelHeading.current?.parentElement
+        if (panel?.contains(document.activeElement)) {
+          setFocusAfter({ to: 'pages' })
+        }
+      },
+    },
+  )
   const reads = useRegionLists(selecting)
   const image = useRegionImage(id)
   const regionDraft = useRegionDraft({
@@ -157,6 +235,8 @@ function Viewer({ id }: { id: string }) {
   })
   const pageTooSmallId = useId()
   const helpId = useId()
+  const blockedId = useId()
+  const noneId = useId()
   const regionErrorId = useId()
   const surface = useRef<HTMLDivElement>(null)
   const typeSelect = useRef<HTMLSelectElement>(null)
@@ -172,6 +252,11 @@ function Viewer({ id }: { id: string }) {
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const modeButton = useRef<HTMLButtonElement>(null)
+  const pagesButton = useRef<HTMLButtonElement>(null)
+  const chooseButton = useRef<HTMLButtonElement>(null)
+  const panelHeading = useRef<HTMLHeadingElement>(null)
+  const stopButton = useRef<HTMLButtonElement>(null)
+  const carriedPart = useRef<PanelPart>(undefined)
   // The pager button that may have to hand its focus on after a page change.
   const handOff = useRef<PagerButton>(undefined)
   const left = useRef(new AbortController())
@@ -243,6 +328,9 @@ function Viewer({ id }: { id: string }) {
         heading: heading.current,
         area: area.current,
         surface: surface.current ?? area.current,
+        pages: pagesButton.current?.disabled
+          ? area.current
+          : pagesButton.current,
       }[focusAfter.to]
       target?.focus()
     }
@@ -259,6 +347,9 @@ function Viewer({ id }: { id: string }) {
       course: imageCourseSelect,
       // There is no selection until the page image has loaded.
       surface: surface.current ? surface : area,
+      choose: chooseButton,
+      pages: pagesButton,
+      panel: panelHeading,
     }[focusOn.to]
     target.current?.focus()
   }, [focusOn, imageCourseSelect])
@@ -297,9 +388,12 @@ function Viewer({ id }: { id: string }) {
     [setSearchParams],
   )
 
+  const wantsSelect = searchParams.get('select') === '1'
+
+  // With `select=1` the same address write removes the wrong page.
   useEffect(() => {
-    if (wrong) writePage(1)
-  }, [wrong, writePage])
+    if (wrong && !wantsSelect) writePage(1)
+  }, [wrong, wantsSelect, writePage])
 
   function select(page: number, pressed?: PagerButton) {
     if (requesting || imageSaving) return
@@ -361,6 +455,11 @@ function Viewer({ id }: { id: string }) {
     setFocusAfter({ to: 'heading' })
   }
 
+  if ((choosing || draftDialog) && unavailable) {
+    endChoosing()
+    setFocusAfter({ to: 'heading' })
+  }
+
   // The import as it is now, shown by the viewer.
   async function readImportAgain(signal: AbortSignal) {
     try {
@@ -372,6 +471,22 @@ function Viewer({ id }: { id: string }) {
       if (!signal.aborted) setGone(true)
       return 'gone' as const
     }
+  }
+
+  // Whether the import of a draft that was not found is still there.
+  async function draftMissing() {
+    const { signal } = left.current
+    const focused = document.activeElement !== document.body
+    let status
+    try {
+      status = await readImportAgain(signal)
+    } catch {
+      return false
+    }
+    if (signal.aborted) return false
+    if (status === 'ready') return true
+    if (focused) setFocusAfter({ to: 'heading' })
+    return false
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -388,6 +503,173 @@ function Viewer({ id }: { id: string }) {
     }
     event.preventDefault()
     select(current + (event.key === 'ArrowLeft' ? -1 : 1))
+  }
+
+  const selectable = pages
+    .map((page) => page.n)
+    .filter((n) => !pageDrafts.draftedPages.has(n))
+  const chosenPages = selectable.filter((n) => ticked.has(n))
+  const atLimit = chosenPages.length >= MAX_DRAFT_PAGES
+  // Nothing more can be ticked: "Select all" reads "Clear".
+  const allTicked =
+    chosenPages.length > 0 &&
+    chosenPages.length >= Math.min(selectable.length, MAX_DRAFT_PAGES)
+  // Only the reasons with a text of their own.
+  const blockedReason =
+    pageDrafts.blocked === 'unknown' ? undefined : pageDrafts.blocked
+
+  function changeTicked(next: ReadonlySet<number>) {
+    setTicked(next)
+    setNoneTicked(false)
+    setAnnouncement('')
+  }
+
+  function tick(page: number, checked: boolean) {
+    const next = new Set(chosenPages)
+    if (checked) next.add(page)
+    else next.delete(page)
+    changeTicked(next)
+  }
+
+  function startChoosing() {
+    clearSaved()
+    // One page has no strip to choose from: the dialog takes it.
+    if (count < 2) {
+      setAnnouncement('')
+      setDraftDialog({ opener: pagesButton.current })
+      return
+    }
+    changeTicked(new Set())
+    setChoosing(true)
+    setFocusOn({ to: 'choose' })
+  }
+
+  // Closes the dialog and the select mode.
+  function endChoosing() {
+    setDraftDialog(undefined)
+    setChoosing(false)
+    changeTicked(new Set())
+  }
+
+  function stopChoosing() {
+    endChoosing()
+    setFocusOn({ to: 'pages' })
+  }
+
+  function chooseLesson() {
+    if (chosenPages.length > 0) {
+      // The dialog keeps these pages; a tick of a page drafted meanwhile is dropped.
+      changeTicked(new Set(chosenPages))
+      setDraftDialog({ opener: chooseButton.current })
+      return
+    }
+    setNoneTicked(true)
+    setAnnouncement(t('imports.pages.none'))
+  }
+
+  // The pages the dialog sends. A later list of drafted pages does not shorten them: only a
+  // start refused for drafted pages does.
+  const dialogPages = pages
+    .map((page) => page.n)
+    .filter((n) => count === 1 || ticked.has(n))
+
+  function cancelDialog() {
+    if (pageDrafts.showFound()) {
+      endChoosing()
+      setFocusOn({ to: 'panel' })
+    } else {
+      setDraftDialog(undefined)
+    }
+  }
+
+  async function startDraft({
+    courseId,
+    lessonId,
+    title,
+    lang,
+  }: StartChoice): Promise<StartRefusal | undefined> {
+    const chosen = dialogPages
+    const outcome = await pageDrafts.start(
+      { courseId, lessonId, pages: chosen },
+      { title, lang },
+    )
+    switch (outcome.kind) {
+      case 'left':
+        return
+      case 'started':
+        endChoosing()
+        setAnnouncement(t('imports.pages.running'))
+        setFocusOn({ to: 'panel' })
+        return
+      case 'draftRunning':
+        return 'DRAFT_RUNNING'
+      case 'notReady':
+        return 'notReady'
+      case 'notFound':
+        try {
+          const status = await readImportAgain(left.current.signal)
+          // A file that is gone or not ready closes the dialog by itself.
+          return status === 'ready' ? 'targetGone' : undefined
+        } catch {
+          return 'start'
+        }
+      case 'pagesTaken': {
+        const { draftedPages } = outcome
+        if (!draftedPages) return 'start'
+        const remaining = chosen.filter((n) => !draftedPages.includes(n))
+        if (remaining.length > 0) {
+          setTicked(new Set(remaining))
+          return 'PAGE_ALREADY_DRAFTED'
+        }
+        endChoosing()
+        setAnnouncement(t('imports.pages.errors.PAGE_ALREADY_DRAFTED'))
+        if (pageDrafts.showFound()) setFocusOn({ to: 'panel' })
+        else setFocusAfter({ to: 'pages' })
+        return
+      }
+      default:
+        return 'start'
+    }
+  }
+
+  async function retryDrafts() {
+    if (await pageDrafts.retry()) setFocusAfter({ to: 'pages' })
+  }
+
+  const shownDraft = pageDrafts.shown?.draft
+  // Changes when the slots of the thumbnails get another size, but not with each read.
+  const slotsChange = [
+    choosing,
+    pageDrafts.draftedPages.size > 0,
+    shownDraft !== undefined,
+  ].join()
+
+  function pageMark(n: number) {
+    // The pages of a draft that is still read show its state, but for those a stop left out.
+    const page =
+      !choosing && shownDraft && isFollowed(shownDraft)
+        ? shownDraft.pages.find((entry) => entry.n === n)
+        : undefined
+    const state = page && rowState(shownDraft!, page)
+    if (state && state !== 'notAdded') return <DraftPageBadge state={state} />
+    if (pageDrafts.draftedPages.has(n)) {
+      return (
+        <StatusBadge tone="success" icon="check">
+          {t('imports.pages.status.done')}
+        </StatusBadge>
+      )
+    }
+    if (!choosing) return null
+    const checked = chosenPages.includes(n)
+    return (
+      <Choice
+        type="checkbox"
+        ariaLabel={t('imports.pages.check', { n })}
+        checked={checked}
+        disabled={!checked && atLimit}
+        onChange={(next) => tick(n, next)}
+      />
+    )
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
@@ -592,6 +874,168 @@ function Viewer({ id }: { id: string }) {
     if (pageTooSmall) area.current?.focus()
   }
 
+  // The course shown before an address with `select=1` came.
+  const courseBefore = useRef('')
+  useEffect(() => {
+    if (!wantsSelect) courseBefore.current = courseId
+  }, [wantsSelect, courseId])
+
+  // "Convert by region": `select=1` is removed, and starts the mode where it can.
+  const takeSelect = useEffectEvent(() => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous)
+        params.delete('select')
+        if (wrong) params.delete('n')
+        return params
+      },
+      { replace: true },
+    )
+    // What is open stays, also a course that was only taken from the address.
+    if (selecting) {
+      if (courseBefore.current) setPickedCourse(courseBefore.current)
+      return
+    }
+    if (gone || detail?.status !== 'ready' || wrong || pageTooSmall) return
+    clearSaved()
+    if (choosing || draftDialog) endChoosing()
+    setSelecting(true)
+    setPickedCourse(searchParams.get('courseId') ?? '')
+    setCourseLost(false)
+    regionDraft.place.forget()
+    setFocusOn({ to: 'surface' })
+  })
+  // A processing import waits.
+  const readForSelect =
+    gone || (detail !== undefined && detail.status !== 'processing')
+  useEffect(() => {
+    if (wantsSelect && readForSelect) takeSelect()
+  }, [wantsSelect, readForSelect])
+
+  // Where a page with image items is converted into an item of the drafted lesson.
+  function convertPath(page: number, ids: Record<string, string>) {
+    const params = new URLSearchParams({
+      n: String(page),
+      ...ids,
+      select: '1',
+    })
+    return `/teacher/imports/${encodeURIComponent(id)}?${params}`
+  }
+
+  function closePanel() {
+    pageDrafts.close()
+    setFocusAfter({ to: 'pages' })
+  }
+
+  function draftPanel() {
+    const view = pageDrafts.shown
+    // The region mode and an open draft have no panel.
+    if (!view || selecting || draft) return undefined
+    const { draft: read, place, status } = view
+    const active = isDraftActive(status)
+    const lessonGone =
+      place === 'gone' ||
+      (read?.pages.some((page) => page.failureCode === 'LESSON_DELETED') ??
+        false)
+    const rows: DraftPanelRow[] =
+      read?.pages.map((page) => {
+        const state = rowState(read, page)
+        const failure = rowFailure(read, page)
+        return {
+          n: page.n,
+          state,
+          counts:
+            state === 'done'
+              ? {
+                  items: page.items.saved,
+                  images: page.items.asImage,
+                  failed: page.items.failed,
+                }
+              : undefined,
+          failure: failure && t(failure),
+        }
+      }) ?? []
+    const code = read && stopCode(read)
+    const finished = read !== undefined && !isFollowed(read)
+    const added =
+      read?.pages.filter((page) => rowState(read, page) === 'done') ?? []
+    const { courseId, lessonId } = view
+    const result =
+      finished && !lessonGone && added.length > 0
+        ? {
+            lessonPath: lessonPath(
+              new URLSearchParams({ courseId, lessonId }),
+            )!,
+            images: added
+              .filter((page) => page.imageItemIds.length > 0)
+              .map((page) => ({
+                n: page.n,
+                images: page.imageItemIds.length,
+                to: convertPath(page.n, {
+                  courseId,
+                  lessonId,
+                  partId: page.partId!,
+                }),
+              })),
+          }
+        : undefined
+    const total = (of: 'saved' | 'asImage' | 'failed') =>
+      added.reduce((sum, page) => sum + page.items[of], 0)
+    return (
+      <PageDraftPanel
+        lesson={lessonGone ? undefined : place}
+        gone={lessonGone}
+        ended={!active}
+        queued={status === 'queued'}
+        progress={
+          active && read
+            ? { done: finishedPages(read), total: read.pages.length }
+            : undefined
+        }
+        rows={rows}
+        stopped={status === 'cancelled'}
+        stillReading={
+          status === 'cancelled' ? pageDrafts.stillReading : undefined
+        }
+        alert={code && t(failureKey(code))}
+        summary={
+          status === 'done' && read
+            ? {
+                done: added.length,
+                total: read.pages.length,
+                items: total('saved'),
+                images: total('asImage'),
+                failed: total('failed'),
+              }
+            : undefined
+        }
+        result={result}
+        onClose={finished ? closePanel : undefined}
+        stop={
+          active || view.stopping
+            ? {
+                busy: view.stopping,
+                failed: view.stopFailed,
+                onStop: () => void pageDrafts.stop(),
+              }
+            : undefined
+        }
+        rowsOpen={rowsOpen}
+        onToggleRows={() => setRowsOpen((open) => !open)}
+        foldRows={!wide}
+        headingRef={panelHeading}
+        stopRef={stopButton}
+        carry={carriedPart}
+      />
+    )
+  }
+  const panel = draftPanel()
+
+  // After the panel has taken it, or is gone for good.
+  useLayoutEffect(() => {
+    carriedPart.current = undefined
+  })
+
   return (
     <Page layout="full">
       {wide && !gone ? (
@@ -675,6 +1119,14 @@ function Viewer({ id }: { id: string }) {
         <StatusMessage tone="neutral">
           {processing ? t('imports.viewer.processing') : undefined}
         </StatusMessage>
+        {!gone && detail?.status === 'ready' && pageDrafts.loadFailed ? (
+          <ErrorWithRetry
+            message={t('imports.pages.loadFailed')}
+            retryVariant="secondary"
+            onRetry={() => void retryDrafts()}
+            busy={pageDrafts.retrying}
+          />
+        ) : null}
         {processing && detail.pagesRendered !== undefined ? (
           <Text>
             {t('imports.viewer.pagesSoFar', { count: detail.pagesRendered })}
@@ -686,6 +1138,7 @@ function Viewer({ id }: { id: string }) {
           </StatusMessage>
         ) : null}
       </PageContent>
+      {!wide && shown && panel ? <PageContent>{panel}</PageContent> : null}
       {shown || draft ? (
         <PageViewer
           label={shown ? label : ''}
@@ -699,6 +1152,8 @@ function Viewer({ id }: { id: string }) {
                 current={current}
                 src={src}
                 onSelect={(page) => select(page)}
+                mark={pageMark}
+                revealAgain={slotsChange}
               />
             ) : undefined
           }
@@ -715,29 +1170,116 @@ function Viewer({ id }: { id: string }) {
                     onNext={() => select(current + 1, 'next')}
                   />
                 ) : null}
-                <Button
-                  ref={modeButton}
-                  variant="secondary"
-                  disabled={
-                    selecting ? requesting || imageSaving : pageTooSmall
-                  }
-                  ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
-                  reserveLabel={t(
-                    selecting ? 'imports.region.start' : 'imports.region.done',
-                  )}
-                  onClick={toggleSelecting}
-                >
-                  {t(
-                    selecting ? 'imports.region.done' : 'imports.region.start',
-                  )}
-                </Button>
-                {pageTooSmall ? (
-                  <div id={pageTooSmallId}>
-                    <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
-                  </div>
-                ) : null}
+                {choosing ? (
+                  <>
+                    <Text noMargin>
+                      {t('imports.pages.selected', {
+                        selected: chosenPages.length,
+                      })}
+                    </Text>
+                    <Button
+                      variant="secondary"
+                      reserveLabel={t(
+                        allTicked
+                          ? 'imports.pages.selectAll'
+                          : 'imports.pages.clear',
+                      )}
+                      onClick={() =>
+                        changeTicked(
+                          new Set(
+                            allTicked
+                              ? []
+                              : selectable.slice(0, MAX_DRAFT_PAGES),
+                          ),
+                        )
+                      }
+                    >
+                      {t(
+                        allTicked
+                          ? 'imports.pages.clear'
+                          : 'imports.pages.selectAll',
+                      )}
+                    </Button>
+                    <Button
+                      ref={chooseButton}
+                      ariaDescribedBy={noneTicked ? noneId : undefined}
+                      onClick={chooseLesson}
+                    >
+                      {t('imports.pages.choose')}
+                    </Button>
+                    <Button variant="quiet" onClick={stopChoosing}>
+                      {t('imports.pages.cancel')}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      ref={modeButton}
+                      variant="secondary"
+                      disabled={
+                        selecting ? requesting || imageSaving : pageTooSmall
+                      }
+                      ariaDescribedBy={
+                        pageTooSmall ? pageTooSmallId : undefined
+                      }
+                      reserveLabel={t(
+                        selecting
+                          ? 'imports.region.start'
+                          : 'imports.region.done',
+                      )}
+                      onClick={toggleSelecting}
+                    >
+                      {t(
+                        selecting
+                          ? 'imports.region.done'
+                          : 'imports.region.start',
+                      )}
+                    </Button>
+                    {pageTooSmall ? (
+                      <div id={pageTooSmallId}>
+                        <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
+                      </div>
+                    ) : null}
+                    {selecting ? null : (
+                      <>
+                        <Button
+                          ref={pagesButton}
+                          variant="secondary"
+                          disabled={pageDrafts.blocked !== undefined}
+                          ariaDescribedBy={
+                            blockedReason ? blockedId : undefined
+                          }
+                          onClick={startChoosing}
+                        >
+                          {t('imports.pages.start')}
+                        </Button>
+                        {blockedReason ? (
+                          <div id={blockedId}>
+                            <Text noMargin>
+                              {t(`imports.pages.${blockedReason}`, {
+                                n: pageDrafts.stillReading,
+                              })}
+                            </Text>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </>
+                )}
               </>
             )
+          }
+          note={
+            choosing ? (
+              <>
+                {noneTicked ? (
+                  <FieldError id={noneId}>{t('imports.pages.none')}</FieldError>
+                ) : null}
+                {atLimit ? (
+                  <Text noMargin>{t('imports.pages.limit')}</Text>
+                ) : null}
+              </>
+            ) : undefined
           }
           noTabStop={selecting || !shown}
           aside={
@@ -829,6 +1371,8 @@ function Viewer({ id }: { id: string }) {
                   </Fragment>,
                 ]),
               ]
+            ) : wide ? (
+              panel
             ) : undefined
           }
         >
@@ -867,6 +1411,18 @@ function Viewer({ id }: { id: string }) {
         </PageViewer>
       ) : null}
       <LiveStatus message={announcement} />
+      {draftDialog ? (
+        <ImportPagesDialog
+          address={{
+            courseId: searchParams.get('courseId'),
+            lessonId: searchParams.get('lessonId'),
+          }}
+          pageCount={dialogPages.length}
+          opener={draftDialog.opener}
+          onCancel={cancelDialog}
+          onStart={startDraft}
+        />
+      ) : null}
       {dialog}
     </Page>
   )
