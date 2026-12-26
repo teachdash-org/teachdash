@@ -24,7 +24,7 @@ New, all of this change's own:
 |---|---|
 | `pages/useLiveFollow.ts` | teacher: shown state, write, refusals, announcement |
 | `pages/useFollowTeacher.ts` | student: held and applied state, following, jump, announcement |
-| `ui/FollowActions.tsx` (+ css) | one quiet follow row with its badge and failure banner, and its spacing |
+| `ui/FollowActions.tsx` (+ css) | one quiet follow row with its badge and failure banner, and its spacing; the head's "Clear" beside the given buttons |
 | `ui/FollowMark.tsx` (+ css) | the highlight and its badge |
 | `ui/FollowBar.tsx` (+ css) | the student's bottom bar |
 
@@ -60,7 +60,7 @@ The hook keeps the latest state tagged with its session id (`state-changed` take
 
 - "The place differs" means differs from `followed`; with no `followed` yet (following turned off before the first state), any target differs.
 - When "Go" has focus and a teacher's event removes it, focus goes to the "Following the teacher" checkbox with `preventScroll: true`. At the end of the session the `h1` rule of R6 applies instead.
-- The move is `scrollIntoView({ block: 'start', behavior: 'instant' })`, run in a layout effect after the highlight and its badge are in the page. Anchors have `scroll-margin-block: var(--space-group)`. Only "Go" calls `focus({ preventScroll: true })`.
+- The move is `scrollIntoView({ block: 'start', behavior: 'instant' })`. A teacher's change moves in a layout effect, after the highlight and its badge are in the page; the checkbox and "Go" move in their own handlers, where the page already highlights the target. Anchors have `scroll-margin-block: var(--space-group)`. Only "Go" calls `focus({ preventScroll: true })`.
 - A part's anchor is its `h2` (`Section` `id`, which already makes it a focus target); an item's is its block, with `tabIndex={-1}`. The highlighted item block has `role="group"`, named by the item's `{{place}}` string (its title, else part and item number).
 - `aria-current="true"` sits on the marked block itself: an item's block, a part's `h2`. On the student's page the accent bar, fill and badge are on that same block. The teacher's page has no accent bar: its badge stands in the follow row beside the block.
 - The follow state is reset with the session id. A lesson read again keeps it, so nothing moves.
@@ -114,7 +114,7 @@ Desktop: the existing columns. 360 px: head buttons and follow rows wrap, the ba
 | State | Teacher | Student |
 |---|---|---|
 | session loading, failed or not found | no follow control | no bar, no highlight |
-| lesson loading, failed, not found or without parts | no "Bring students here", "Focus" or mark; "Clear" while a place is set | no bar, no highlight while the lesson is not shown |
+| lesson loading, failed, not found or without parts | no "Bring students here", "Focus" or mark; "Clear" while a place is set | no bar, no highlight (a shown lesson with no parts has no bar either) |
 | no live lesson | - | no bar, no highlight |
 | before the first `state` | buttons usable, no badge, no "Clear" | bar with the checkbox only |
 | empty (nothing set) | no badge, no "Clear" | checkbox only, no highlight |
@@ -153,7 +153,7 @@ Desktop: the existing columns. 360 px: head buttons and follow rows wrap, the ba
 - Focus order: the head's "Clear" (when shown), then "End live lesson"; in each part its row after the heading; each item's row directly before its block, so before the title and the content. Student: the bar after the lesson, checkbox then button.
 - Keyboard: native buttons and checkbox, no key handlers.
 - `aria-current="true"` on the marked block; badge words, never colour alone. Names contain the visible words (`bringFor`, `focusFor`). `aria-disabled` keeps focus; `busy` disables natively and focus is put back unless moved (a "Clear" that is gone gives it to the `h1`).
-- One new `LiveStatus` per page, in the page before its text changes, cleared before the same text is said again. Failures are `role="alert"` banners.
+- One new `LiveStatus` per page, in the page before its text changes, cleared before the same text is said again (the teacher's at each press; the student's is emptied and, for the same text only, set again 100 ms later). Failures are `role="alert"` banners.
 - Focus after actions: "Go" puts it on the target; an automatic move never moves it; a removed "Clear", and any control removed by the end of the session, gives it to the `h1`; a "Go" removed by a teacher's event gives it to the checkbox, without scrolling.
 - The highlighted item block is a `group` named by its title, or by part and item number.
 - The bar's height is reserved and a focused control is scrolled clear of it ("Bar"), so it hides none.
