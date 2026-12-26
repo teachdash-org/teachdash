@@ -18,7 +18,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
 - [x] 1.4 Upload, read and access: `content-import/R1-S23`, `R1-S24`, `R4-S1`, `R4-S2`,
   `R5-S18`, and the changed tests of design D-13; add `teachdash.import.pdf-max-bytes=1500` and
   `render.repair.enabled=false` to the test profile; verify each fails at its THEN
-- [ ] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`, `R5-S22`; verify
+- [x] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`, `R5-S22`; verify
   each fails at its THEN
 - [ ] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`,
   `S21`; verify each fails at its THEN

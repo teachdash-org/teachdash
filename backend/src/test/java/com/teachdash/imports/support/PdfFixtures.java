@@ -153,6 +153,14 @@ public final class PdfFixtures {
 		return pageOfSize(14400, 1);
 	}
 
+	/** R4-S5: the {@link #huge()} page, then the {@link #thin()} one, in one file. */
+	public static byte[] hugeAndThin() {
+		return build(document -> {
+			page(document, 14400, 14400);
+			page(document, 14400, 1);
+		});
+	}
+
 	public static byte[] square200() {
 		return pageOfSize(200, 200);
 	}
