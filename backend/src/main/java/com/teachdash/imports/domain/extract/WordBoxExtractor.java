@@ -65,7 +65,7 @@ class WordBoxExtractor implements ItemExtractor {
 
 	@Override
 	public int valuesCut(JsonNode item) {
-		return joinedExtraWords(item).map(words -> Math.max(0, words.size() - MAX_EXTRA_WORDS)).orElse(0);
+		return joinedExtraWords(item).map(words -> (int) words.stream().skip(MAX_EXTRA_WORDS).count()).orElse(0);
 	}
 
 	/** The extra words without repeats and without the answers of the gaps; empty for a wrong shape. */

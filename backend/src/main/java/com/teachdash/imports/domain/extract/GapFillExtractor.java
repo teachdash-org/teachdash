@@ -60,7 +60,7 @@ class GapFillExtractor implements ItemExtractor {
 		return item.path("pieces")
 				.valueStream()
 				.flatMap(piece -> joinedAnswers(piece).stream())
-				.mapToInt(answers -> Math.max(0, answers.size() - MAX_ANSWERS))
+				.mapToInt(answers -> (int) answers.stream().skip(MAX_ANSWERS).count())
 				.sum();
 	}
 
