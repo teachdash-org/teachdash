@@ -2,14 +2,14 @@
 
 ### Requirement: R7 Answer counters per item and per participant
 
-A running page SHALL number each answerable item it renders and show how many listed participants answered it, and on each participant's row how many of those items the student answered and how many are correct, not correct and to check. `unchecked` SHALL count as to check, never as not correct. A student whose answers are not loaded SHALL NOT count as unanswered. With no such item or no participant there SHALL be no answer read, count or "Answers" button.
+A running page SHALL show, for each answerable item it renders, its place among the shown items of its part and how many listed participants answered it, and on each participant's row how many of those items the student answered and how many are correct, not correct and to check. `unchecked` SHALL count as to check, never as not correct. A student not loaded SHALL NOT count as unanswered. With no such item or no participant there SHALL be no answer read, count or "Answers" button.
 
 #### Scenario: web-live-lesson/R7-S1 Counters on the items and on the rows
 - **GIVEN** the setup that every scenario of R7, R8 and R9 has unless it says otherwise: the setup of web-live-lesson/R2-S1, with a part «Разминка» that holds, in order, a theory item, a gap-fill item, a free-text item «Мой день», a hidden true-false item and a true-false item
-- **AND** "item 1", "item 2" and "item 3" are the gap-fill, the free-text and the shown true-false item; "the answers of" a student is `GET /api/teacher/courses/c1/students/{studentId}/lessons/l1/answers`, where `a` is «Анна Петрова» and `b` is «Борис Ёлкин»
-- **AND** the answers of `a` hold item 1 `correct` and item 2 `unchecked`, and those of `b` hold item 1 `wrong`
+- **AND** "item 2", "item 3" and "item 4" are the gap-fill, the free-text and the shown true-false item; "the answers of" a student is `GET /api/teacher/courses/c1/students/{studentId}/lessons/l1/answers`, where `a` is «Анна Петрова» and `b` is «Борис Ёлкин»
+- **AND** the answers of `a` hold item 2 `correct` and item 3 `unchecked`, and those of `b` hold item 2 `wrong`
 - **WHEN** the lesson is read, `state` arrives and both reads answer
-- **THEN** under their titles the three items show "Item 1", "Item 2" and "Item 3" with "Answered: 2 of 2", "Answered: 1 of 2" and "Answered: 0 of 2"
+- **THEN** under their titles the three items show "Item 2", "Item 3" and "Item 4" (the theory item is first in the part, the hidden one is not counted) with "Answered: 2 of 2", "Answered: 1 of 2" and "Answered: 0 of 2"
 - **AND** the row of «Анна Петрова» shows "Answered: 2 of 3", "Correct 1", "Not correct 0", "To check 1" and a button "Answers" named "Answers: Анна Петрова"
 - **AND** the row of «Борис Ёлкин» shows "Answered: 1 of 3", "Correct 0", "Not correct 1" and "To check 0"
 - **AND** the theory item and the hidden item have no number and no counter
@@ -43,22 +43,22 @@ A running page SHALL number each answerable item it renders and show how many li
 - **THEN** no read of answers is sent, and there is no item number, counter, row count or "Answers" button
 
 #### Scenario: web-live-lesson/R7-S7 The items of a part fail to load
-- **GIVEN** a second part with one gap-fill item, and an items request of the first part that fails
+- **GIVEN** a second part «Практика» with one gap-fill item, and an items request of the first part that fails
 - **WHEN** every items request has ended and the reads of the answers answer
 - **THEN** the second part's item is "Item 1", and the rows count "of 1"
-- **AND** after a successful "Try again" of the first part, its items are "Item 1" to "Item 3", the second part's item is "Item 4" and the rows count "of 4", with no further read of answers
+- **AND** after a successful "Try again" of the first part, its items are "Item 2" to "Item 4", the second part's item is still "Item 1" and the rows count "of 4", with no further read of answers
 - **AND** while an items request is still pending, no item shows a number and no row shows counts
 
 #### Scenario: web-live-lesson/R7-S8 A student who is not loaded is not counted as unanswered
 - **GIVEN** the read of `b` answers 500
 - **WHEN** both reads have ended
-- **THEN** item 1 shows "Answered: 1 of 2" and "Not loaded: 1", and item 3 shows "Answered: 0 of 2" and "Not loaded: 1"
+- **THEN** item 2 shows "Answered: 1 of 2" and "Not loaded: 1", and item 4 shows "Answered: 0 of 2" and "Not loaded: 1"
 - **AND** after a successful retry "Not loaded" is gone
 
 #### Scenario: web-live-lesson/R7-S9 The counters in Russian
 - **GIVEN** the UI is in Russian and the read of `b` answers 500
 - **WHEN** the reads have ended
-- **THEN** the page reads «Элемент 1», «Ответили: 1 из 2», «Не загружено: 1», «Отвечено: 2 из 3», «Верно 1», «Неверно 0», «На проверку 1» and «Ответы», the button named «Ответы: Анна Петрова»
+- **THEN** the page reads «Элемент 2», «Ответили: 1 из 2», «Не загружено: 1», «Отвечено: 2 из 3», «Верно 1», «Неверно 0», «На проверку 1» and «Ответы», the button named «Ответы: Анна Петрова»
 
 #### Scenario: web-live-lesson/R7-S10 Counters and answers on a phone
 - **GIVEN** a window 360 CSS px wide, the UI in Russian, the real application, a student with a long Cyrillic name without spaces and an answered free-text item
@@ -67,7 +67,7 @@ A running page SHALL number each answerable item it renders and show how many li
 
 ### Requirement: R8 Answers are updated by the events of the session
 
-The page SHALL read each listed student's answers at the first `state`, or when the connection is lost before it, re-read only the student an `answer-saved` names, and all after a restore: one read per student at a time, four in all, failed after 20 s. An event during a read SHALL give one more read, and an older result SHALL NOT replace a newer one. A new answer named by an event SHALL be announced once, with no answer text. Answers SHALL NOT be logged.
+The page SHALL read each listed student's answers at the first `state`, or when the connection is lost before it, re-read only the student an `answer-saved` names, and all after a restore: one read per student at a time, four in all, failed after 20 s. An event during a read SHALL give one more read, and an older result SHALL NOT replace a newer one. A new answer named by an event SHALL be announced once, without answer text; a newer event may replace it. Answers SHALL NOT be logged.
 
 #### Scenario: web-live-lesson/R8-S1 The first reads
 - **WHEN** the session and the lesson are read and no `state` has arrived
@@ -83,9 +83,9 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 
 #### Scenario: web-live-lesson/R8-S3 One event re-reads one student and is announced
 - **GIVEN** the reads have answered, the answers of `b` empty
-- **WHEN** `answer-saved` `{"studentId":"b","itemId":"<item 1>"}` arrives and the read of `b` answers with item 1
+- **WHEN** `answer-saved` `{"studentId":"b","itemId":"<item 2>"}` arrives and the read of `b` answers with item 2
 - **THEN** one read of `b` is sent and none of `a`
-- **AND** item 1 and the row of «Борис Ёлкин» show the new counts, and a status region that was already in the page reads "Борис Ёлкин answered item 1."
+- **AND** item 2 and the row of «Борис Ёлкин» show the new counts, and a status region that was already in the page reads "Борис Ёлкин answered item 2 in “Разминка”."
 - **AND** an `answer-saved` of a student who is not listed sends no read
 
 #### Scenario: web-live-lesson/R8-S4 Events during a read and in a burst
@@ -106,9 +106,9 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 - **AND** when a later `answer-saved` read of `b` has answered and the aborted read then answers, the later answers stay shown
 
 #### Scenario: web-live-lesson/R8-S7 Several new answers, and a repeated text
-- **WHEN** two `answer-saved` events of `b` for items 1 and 3 are covered by one applied read
+- **WHEN** two `answer-saved` events of `b` for items 2 and 4 are covered by one applied read
 - **THEN** the region reads "Борис Ёлкин: new answers: 2."
-- **AND** when `b` later sends item 1 anew twice, the region is emptied at each event and "Борис Ёлкин answered item 1." is written after each read
+- **AND** when `b` later sends item 2 anew twice, the region is emptied at each event and "Борис Ёлкин answered item 2 in “Разминка”." is written after each read
 
 #### Scenario: web-live-lesson/R8-S8 What is not announced
 - **GIVEN** the reads have answered
@@ -139,17 +139,23 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 
 #### Scenario: web-live-lesson/R8-S13 A new answer in Russian is announced
 - **GIVEN** the UI is in Russian
-- **WHEN** one new answer of `b` to item 1 arrives, and later two new ones in one read
-- **THEN** the region reads «Борис Ёлкин: получен ответ на элемент 1.» and then «Борис Ёлкин: новые ответы: 2.»
+- **WHEN** one new answer of `b` to item 2 arrives, and later two new ones in one read
+- **THEN** the region reads «Борис Ёлкин: получен ответ на элемент 2 в части «Разминка».» and then «Борис Ёлкин: новые ответы: 2.»
+
+#### Scenario: web-live-lesson/R8-S14 An answer sent during the first read
+- **GIVEN** the first read of `b` is pending
+- **WHEN** `answer-saved` of `b` for item 2 arrives, the first read answers already holding that answer, and the one further read answers the same
+- **THEN** the region reads "Борис Ёлкин answered item 2 in “Разминка”." once
+- **AND** in a run where the first read does not hold it and the further one does, the region reads the same
 
 ### Requirement: R9 A teacher opens a participant's answers
 
-"Answers" SHALL show that student's answers to the lesson in place of the list, with the results page's review controls; re-reads SHALL keep typed text and focus. A failed read SHALL affect that student only, with a retry. A student gone from the session SHALL leave the list, keeping a panel with unsent text. Leaving that text SHALL ask first. Focus SHALL NOT be left on `<body>`.
+"Answers" SHALL show that student's answers to the lesson, under their part titles, in place of the list, with the results page's review controls; re-reads SHALL keep typed text and focus. A failed read SHALL affect that student only, with a retry. A student gone from the session SHALL leave the list, keeping a panel with unsent text. Leaving that text by the page's controls or closing the tab SHALL ask first. Focus SHALL NOT be left on `<body>`.
 
 #### Scenario: web-live-lesson/R9-S1 Opening a participant's answers
-- **GIVEN** the answers of `a` hold item 1 `correct`, item 2 `unchecked` with the text «Я читал» and the hidden item
+- **GIVEN** the answers of `a` hold item 2 `correct`, item 3 `unchecked` with the text «Я читал» and the hidden item
 - **WHEN** the teacher presses "Answers: Анна Петрова"
-- **THEN** the panel shows, in place of the list, a "Back to students" button, an `h2` «Анна Петрова», "Answered: 2 of 3" with the three counts, and the three entries as web-course-students R6 to R8, R14 and R15 show them, under `h3` headings, those of items 1 and 2 starting "1." and "2.", the hidden one with no number and with "Hidden from students"
+- **THEN** the panel shows, in place of the list, a "Back to students" button, an `h2` «Анна Петрова», "Answered: 2 of 3" with the three counts, and an `h3` «Разминка» with the three entries under it as web-course-students R6 to R8, R14 and R15 show them, under `h4` headings, those of items 2 and 3 starting "2." and "3.", the hidden one with no number and with "Hidden from students"
 - **AND** focus is on the `h2`, no further read of answers is sent, and the lesson and its counters stay
 
 #### Scenario: web-live-lesson/R9-S2 Back to the list, by keyboard
@@ -159,20 +165,20 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 - **AND** activating "Back to students", a native button reached by Tab, shows the list with focus on "Answers: Анна Петрова"
 
 #### Scenario: web-live-lesson/R9-S3 An answer waiting for check
-- **GIVEN** the open panel of `a` with item 2 `unchecked`
+- **GIVEN** the open panel of `a` with item 3 `unchecked`
 - **THEN** its entry says "Waiting for the teacher", and her row counts it under "To check" and not under "Not correct"
 - **WHEN** the teacher presses "Mark correct" there
 - **THEN** one `PUT` of the verdict is sent with the entry's `submittedAt`, `a` alone is read again, her counts change to "Correct 2" and "To check 0", and the answer region stays empty also after the `answer-saved` that follows
 
 #### Scenario: web-live-lesson/R9-S4 A re-read keeps the typed comment and the focus
-- **GIVEN** the teacher types a comment on item 2 in the open panel, the caret in the middle of the text
-- **WHEN** `answer-saved` of `a` arrives and the read holds a newer `submittedAt` of item 2 and a new item 3
-- **THEN** the panel shows both, with "The student sent a new answer" on item 2, and the text, the focus and the caret are as before
+- **GIVEN** the teacher types a comment on item 3 in the open panel, the caret in the middle of the text
+- **WHEN** `answer-saved` of `a` arrives and the read holds a newer `submittedAt` of item 3 and a new item 4
+- **THEN** the panel shows both, with "The student sent a new answer" on item 3, and the text, the focus and the caret are as before
 - **AND** an `answer-saved` of `b` changes nothing in the panel
 
 #### Scenario: web-live-lesson/R9-S5 An answer is removed while the teacher is in it
-- **GIVEN** focus is in the comment field of item 2
-- **WHEN** a re-read of `a` no longer holds item 2
+- **GIVEN** focus is in the comment field of item 3
+- **WHEN** a re-read of `a` no longer holds item 3
 - **THEN** the panel shows "This answer no longer exists. The list has been updated." as an alert, and focus is on the `h2`
 - **AND** in a run where focus and typed text are elsewhere, the entry goes with no message and focus does not move
 
@@ -181,6 +187,7 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 - **WHEN** the teacher opens the answers of `b`
 - **THEN** the panel shows "Back to students", the `h2` and "Loading…"
 - **AND** when the read answers an empty list, it shows "No answers yet."
+- **AND** in a run where that first read answers 500 instead, the panel shows "The answers could not be loaded." with "Try again" and neither "Loading…", "No answers yet." nor the two summary lines
 
 #### Scenario: web-live-lesson/R9-S7 A read fails for one student
 - **GIVEN** the read of `a` answers 500 and that of `b` succeeds
@@ -191,8 +198,8 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 #### Scenario: web-live-lesson/R9-S8 A re-read fails while the panel is open
 - **GIVEN** the open panel of `a` with typed comment text
 - **WHEN** a re-read of `a` answers 500
-- **THEN** the entries and the typed text stay, "The answers could not be loaded." with "Try again" stands above the entries, and item 1 counts her under "Not loaded: 1"
-- **AND** a successful "Try again" removes the error, with focus on the `h2` unless the teacher moved it
+- **THEN** the entries and the typed text stay, "The answers could not be loaded." with "Try again" stands above the entries in place of the two summary lines, and item 2 counts her under "Not loaded: 1"
+- **AND** a successful "Try again" removes the error and shows the summary lines, with focus on the `h2` unless the teacher moved it
 
 #### Scenario: web-live-lesson/R9-S9 A 404 for a student still in the session
 - **GIVEN** the reads of `a` and `b` answer 404
@@ -214,14 +221,14 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 #### Scenario: web-live-lesson/R9-S12 The open participant leaves while a comment is typed
 - **GIVEN** the open panel of `b` with typed comment text
 - **WHEN** a later `state` carries `a` only
-- **THEN** the panel stays with the typed text and a neutral status "Борис Ёлкин is no longer in this live lesson.", with no read of `b`
-- **AND** "Save" answered 404 keeps the text and shows the generic error
+- **THEN** the panel stays with the typed text and a neutral status "Борис Ёлкин is no longer in this live lesson.", and the change sends no read of `b`
+- **AND** "Save" answered 404, with the read of `b` that follows also 404, keeps the text, shows the generic error and sends no session read
 - **AND** "Back to students" and then "Discard changes" shows the list, with focus on the heading "Students"
 - **AND** in a run where the typed text is cancelled in the editor instead, the panel stays until "Back to students", which asks nothing
 
 #### Scenario: web-live-lesson/R9-S13 Leaving with typed text asks first
 - **GIVEN** the open panel of `a` with typed comment text
-- **WHEN** in separate runs the teacher activates "Back to students", the back link, the title bar's back button under 64rem and a link of the navigation rail
+- **WHEN** in separate runs the teacher activates "Back to students", the back link, the title bar's back button under 64rem and a link of the navigation rail, each a control of the page
 - **THEN** each asks "Discard changes?" with "The unsaved comment will be lost."
 - **AND** "Keep editing" keeps the panel and the text and returns focus to that control, and "Discard changes" goes where the control leads
 - **AND** closing or reloading the tab gets the browser's question
@@ -242,6 +249,32 @@ The page SHALL read each listed student's answers at the first `state`, or when 
 - **WHEN** the student sends an answer through the API
 - **THEN** without a reload the item reads "Answered: 1 of 1" and the row "To check 1"
 - **AND** when the teacher activates "Answers" by keyboard and then "Mark correct", the row reads "Correct 1" after "Back to students"
+
+#### Scenario: web-live-lesson/R9-S17 A focused row control is replaced or removed
+- **GIVEN** the list shown and focus on "Answers: Анна Петрова"
+- **WHEN** a re-read of `a` after `answer-saved` answers 500
+- **THEN** focus is on "Try again: Анна Петрова"
+- **AND** when a later `answer-saved` read of `a` succeeds while that button has the focus, focus is on "Answers: Анна Петрова"
+- **AND** when instead a read of `a` answers 404 and the session read no longer lists her, the row goes and focus is on the heading "Students"
+- **AND** in runs where focus is elsewhere at the change, it does not move
+
+#### Scenario: web-live-lesson/R9-S18 A focused panel control or the dialog's opener is removed
+- **GIVEN** the open panel of `a` with typed comment text, a failed re-read and focus on its "Try again"
+- **WHEN** an `answer-saved` read of `a` succeeds
+- **THEN** the error is gone and focus is on the `h2`
+- **AND** when the teacher activates the back link, `ended` arrives with "Discard changes?" open and the teacher presses "Keep editing", focus is on the `h1`, and so in a run with the title bar's back button under 64rem
+
+#### Scenario: web-live-lesson/R9-S19 Entries under their parts
+- **GIVEN** a second part «Практика» with a free-text item, the first part's items read failed, and answers of `a` that hold item 2 and the item of «Практика»
+- **WHEN** the teacher opens her answers and types a comment on the entry of item 2
+- **THEN** the entry of item 2, whose part the page does not know, stands before the part titles under an `h3` with no number, and an `h3` «Практика» holds the other entry under an `h4` starting "1."
+- **AND** after a successful "Try again" of the first part, an `h3` «Разминка» precedes «Практика» and holds the entry of item 2 under an `h4` starting "2.", with the typed text kept
+
+#### Scenario: web-live-lesson/R9-S20 A save for a student who has left
+- **GIVEN** the open panel of `b` with typed comment text and a later `state` that carries `a` only
+- **WHEN** "Save" answers 204 and the one read of `b` that follows answers with the comment
+- **THEN** the editor closes, the saved comment and "Saved." are shown, no session read is sent and the panel stays until "Back to students"
+- **AND** in a run with no such `state`, `b` still listed, "Save" answers 204, the read of `b` answers 404 and the session read answers with `endedAt`, the ended state is shown with the panel, "Saved." is shown and no button of the entry is pending
 
 ## MODIFIED Requirements
 

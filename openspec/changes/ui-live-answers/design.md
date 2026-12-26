@@ -29,24 +29,27 @@ See proposal.md. Paths are relative to `frontend/src/`. Decision numbers are tho
 - **Timeout.** Each read has its own `AbortController` and a 20 s `setTimeout` from its start, not from its queueing. A timeout is a failure.
 - **Failure.** `failed` is set and the last `answers` are kept. A student with `failed` set counts under "Not loaded" and in no numerator, and their row shows the error: rows and counters agree. The panel keeps showing the kept entries. A later successful read, an event's included, clears it.
 - **Restore.** `onRestored` asks for a read of every listed student. When it follows the very `state` that started the reads, coalescing makes that one extra read each, which is harmless.
-- **Row writes.** `reread(studentId)` is the `reread` of `useRowReview`. It resolves at the end of the first read that starts after the call (never one already in flight), with `ok` or `failed`.
+- **Row writes.** `reread(studentId)` is the `reread` of `useRowReview`. It resolves at the end of the first read that starts after the call (never one already in flight), with `ok` or `failed`; no row stays pending. It reads and applies for a departed student too, one who has left the list while their panel is kept: closing the lesson removes a participant while reads and review writes still succeed. That student's entry stays in the store until the panel closes.
 - **End and unmount.** Unmount aborts everything. The end of the session aborts and drops every read that no row action waits for, and no event or restore starts one afterwards. `reread` still reads its one student, so a comment can be saved in a kept panel (decision 8).
-- **404.** A read answered 404 asks the page to check the session: one `GET` of the session shared by all 404s that arrive while it runs. No longer listed: the student leaves the list (the page applies the session's participants). 404 or `endedAt`: the ended state. Still listed, or the check failed: an ordinary failed read (decision 17). For a student who has left the session while their panel is kept, `reread` sends nothing and resolves `ok`, so a write that answered 404 shows the generic error (decision 9).
+- **404.** A read answered 404 asks the page to check the session: one `GET` of the session shared by all 404s that arrive while it runs. No longer listed: the student leaves the list (the page applies the session's participants). 404 or `endedAt`: the ended state. Still listed, or the check failed: an ordinary failed read (decision 17), and a waiting `reread` resolves `failed`. When the check ends the session or finds the student gone, a waiting `reread` resolves `ok`. For a departed student, and after the end, a 404 makes no session check and resolves `ok`: a saved write then shows "Saved.", and a write that answered 404 shows the generic error (decision 9).
 
 ### New answers and the announcement
 
 - An `answer-saved` adds its `itemId` to the student's named items and empties the answer region.
 - When a result is applied over an earlier one, each named item that now has a new entry or a newer `submittedAt` is reported and removed from the names. Names the result does not show wait for the read that started after their event, and are dropped when that read ends.
-- A failed read, a "Try again", a restore and a first load drop the names and report nothing. A verdict or a comment keeps `submittedAt`, a reset or restart removes the entry: neither is reported.
-- The page reports only items it numbers (rendered and answerable). One message per applied read: the item form for one item, the count form for more. It is written into a second `LiveStatus` in `LiveHead` (an optional prop, so the student page is unchanged). The region was emptied at the event, so a repeated text is read again.
+- The first load keeps the names: an `answer-saved` while a student's first read is queued or in flight is kept, and there is no earlier result to compare with. The applied read that started after the event reports each named item it holds an entry for.
+- A failed read, a "Try again" and a restore drop the names and report nothing. Without a name nothing is reported, so a first load with no event is silent. A verdict or a comment keeps `submittedAt`, a reset or restart removes the entry: neither is reported.
+- The page reports only items it numbers (rendered and answerable). One message per applied read: the item form, with the part's title, for one item; the count form for more. It is written into a second `LiveStatus` in `LiveHead` (an optional prop, so the student page is unchanged). The region was emptied at the event, so a repeated text is read again. There is no queue: a newer message or event replaces or clears the text.
 
 ### Counts
 
-A pure function over the preview's parts, the item types and the store gives: the ordered answerable item ids (their index is the item number), per item the answered count and the "not loaded" count, per student answered, correct, wrong and unchecked. Entries whose `itemId` is not among those ids are ignored (decision 11). Nothing is computed until every part's items read has settled; a failed part gives no ids until its retry succeeds (decision 18). A counter shows its text once every listed student's first read has ended.
+A pure function over the preview's parts, the item types and the store gives: the ordered answerable item ids; per item its part, its number (its place among the shown items of that part, theory included, from 1; #507 counts the same way) and the answered count and the "not loaded" count, per student answered, correct, wrong and unchecked. Entries whose `itemId` is not among those ids are ignored (decision 11). Nothing is computed until every part's items read has settled; a failed part gives no ids until its retry succeeds, which changes totals and no number of another part (decisions 18, 22). A part always has a title (the backend requires one, `parts` R1 and R3), so headings and the announcement need no fallback. A counter shows its text once every listed student's first read has ended.
 
 ### Extraction from the results page
 
-`pages/AnswerList.tsx` takes what both pages share: the `results.map` block with its five callbacks, the "answer gone" handling and keep-row-in-place. The host gives the answers, the `reread`, the ids, `lang`, the heading level, an optional number per item, `onUnsaved`, and the element that scrolls (or none, for the window). Because the data source must call `beforeApply` before it applies a read, the extracted part gives that callback to the host before the data is rendered, and reports "answer gone" and the focus request to the host, which places the alert and names the heading (the results page: its `h1`; the panel: its `h2`).
+`pages/AnswerList.tsx` takes what both pages share: the `results.map` block with its five callbacks, the "answer gone" handling and keep-row-in-place. The host gives the answers, the `reread`, the ids, `lang`, the heading level, an optional number per item, optional part headings (for the panel), `onUnsaved`, and the element that scrolls (or none, for the window). Because the data source must call `beforeApply` before it applies a read, the extracted part gives that callback to the host before the data is rendered, and reports "answer gone" and the focus request to the host, which places the alert and names the heading (the results page: its `h1`; the panel: its `h2`).
+
+**Grouping in the panel.** Part headings and entries are siblings of one flat keyed list (heading key: part id; entry key: item id), not entries nested in a part's section: an entry whose part arrives with a "Try again" then moves without a remount, and its typed text stays. A part heading is a `Section` with level 3 and no children, shown only for a part that has entries; parts stand in lesson order, entries in the read's order. An entry's heading is level 4 and its number is the item's number in its part; a hidden item keeps its part and has no number. An entry whose part the page does not know (a failed part, or an item added after the load) stands before the first part heading, at level 3 and with no number: there it reads as belonging to no part.
 
 The to-check list, the course read, the back links and the `#answer-` anchor stay in the results page. The results page's DOM and behaviour do not change: `StudentResultsPage.test.tsx`, `StudentResultsReview.test.tsx`, `StudentResultsPageAttempts.test.tsx` and `useStudentResults.test.tsx` pass with no edit.
 
@@ -54,19 +57,20 @@ The to-check list, the course read, the back links and the `#answer-` anchor sta
 
 | Piece | What it does |
 |---|---|
-| `ui/LiveItemTools.tsx` | The teacher's block of an answerable item: a wrapping flex row (`gap: var(--space-button-gap)`) that holds the counter. #507 appends its item button to this row; its controls are not specified here (decision 20). |
-| `pages/LiveStudentAnswers.tsx` | The detail: "Back to students", the `h2`, the two summary lines, the status and error banners, `AnswerList`. The direct child of the `aside`, so from 59rem it is the sticky scroll box. |
+| `ui/LiveItemTools.tsx` | The teacher's block of an item: a wrapping flex row (`gap: var(--space-group)`, a control after the text not touching it) that holds the counter first ("Item n" and "Answered", `--space-group` apart). #507's "Focus" button goes after the counter in the same row; `--space-button-gap` is only between controls. Its controls are not specified here (decision 20). |
+| `pages/LiveStudentAnswers.tsx` | The detail: "Back to students", the `h2`, the two summary lines (only while the answers are loaded and the latest read did not fail), the status and error banners, `AnswerList` with part headings. The direct child of the `aside`, so from 59rem it is the sticky scroll box. |
 | `ui/LiveParticipants.tsx` | A third block per row (counts and "Answers", or "Loading…", or the error). Its `h2` can take focus (`tabIndex={-1}`). |
 | `ui/StateList.tsx` | An optional full-width `detail` per item. `AllStudentsDialog` passes none. |
 | `ui/ProgressCounts.tsx` | An optional list of the counts to show; default all four. |
-| `ui/Section.tsx`, `ui/AnswerResultItem.tsx` | An optional heading level (default 2); the panel uses 3. |
-| `pages/LessonParts.tsx`, `ui/LessonItemView.tsx`, `ui/LessonItem.tsx` | An optional `itemMeta(itemId)` / `meta` shown after the `h3`, outside `ItemBoundary`. Not passed by the preview and the student pages, whose DOM does not change. #507 adds its own part-level prop beside `headingRef`; this change adds no part slot. |
+| `ui/Section.tsx`, `ui/AnswerResultItem.tsx` | An optional heading level (default 2); the panel uses 3 for a part title and 4 for an entry (3 for an entry with no known part). Level 4 is `--text-base`, `--weight-strong`, `--line-height`; a level 4 block follows a part heading at `--space-group`. Level 2 and 3 look as today. |
+| `pages/LessonParts.tsx`, `ui/LessonItemView.tsx`, `ui/LessonItem.tsx` | An optional `itemExtra(item, partId)` on `LessonParts`, passed through as `extra` and shown after the `h3` (first when untitled), outside `ItemBoundary` and `Translatable`. Not passed by the preview and the student pages, whose DOM does not change. The names are those of #507's design: one slot for both changes, and the PR that lands second reuses it (decision 25). This change adds no part slot. |
 
 ### Selection, the end and leaving
 
 - The page holds the selected participant as `{studentId, name}` (the name outlives a session read that no longer lists them). Component state, not the URL (decision 2).
 - The unsaved flag is `useUnsavedDrafts` in the page, handed to the panel; `useDraftLeaveGuard` asks for the rail, the menu and a tab close. "Back to students", the back link, the title bar's back button and "Go to the lesson" go through `guard.leave` or `guard.guardClick`.
 - At the moment the session ends, or the selected participant leaves the list: with unsaved text the panel is latched as kept, and stays until "Back to students", also after a save; without, it is closed. The panel keeps its place in the tree, so the editor is not remounted.
+- Browser Back and Forward are not guarded (#666, `ui/LeaveGuard.tsx`); the guard covers the page's own controls and a tab close.
 
 ### Existing tests and e2e specs that change
 
@@ -91,12 +95,13 @@ New Vitest scenarios go in `pages/LiveTeacherAnswers.test.tsx` (`FakeEventSource
 ## Risks / Trade-offs
 
 - [30 reads failing at once give 30 alerts] -> accepted (decision 6); a quieter line would be a new banner variant.
-- [Two students' reads applied in the same tick: one message replaces the other] -> accepted; the counts are right.
+- [A newer event or a second student's read replaces or clears the announcement] -> accepted, no queue (R8 allows it); the counts are right.
+- [Another tab of the teacher marks an answer during its first read: it is announced as answered] -> accepted; there is no earlier result to tell it apart.
 - [A save whose re-read fails shows the row's banner and the panel's] -> either "Try again" reads again and both go.
 - [A resubmission raises the row alert also on an untouched row] -> kept (decision 14).
 - [At 1024-1279 px the panel is `--side-panel-min`; matching, sort and picture results may be cramped] -> wraps; a live-check item.
 - [A removed participant sends no event] -> they stay until the next `state` or their next 404, as in #504.
-- [Lesson content is read once] -> an edit shows after a reload; numbers follow the loaded lesson (decision 18).
+- [Lesson content is read once] -> an edit shows after a reload; numbers follow the loaded lesson (decisions 18, 22).
 
 ## Migration Plan
 
@@ -119,8 +124,8 @@ D, B and X ids are those of the UI research report; the decisions on D and B are
 |      | <Lesson title>     (h1)     | Анна Петрова [v] |    |   <Lesson title>        |
 |      | ...                         | Answered: 2 of 3 |    | ...                     |
 |      | <part heading>              | v1  x0  o1       |    | <item title>            |
-|      | <item title>                | Answers          |    | Item 1  Answered: 2 of 2|
-|      | Item 1   Answered: 2 of 2   | ---------------- |    | <item>                  |
+|      | <item title>                | Answers          |    | Item 2  Answered: 2 of 2|
+|      | Item 2   Answered: 2 of 2   | ---------------- |    | <item>                  |
 |      | <item>                      | Борис ...        |    | ----------------------- |
 |      |                             |                  |    | Students (rows)         |
 
@@ -129,7 +134,8 @@ A participant open (the panel only):
 | Анна Петрова       (h2)  |
 | Answered: 2 of 3         |
 | v1  x0  o1               |
-| 1. <title>         (h3)  |
+| <part title>       (h3)  |
+| 2. <title>         (h4)  |
 | result, answer, buttons  |
 ```
 
@@ -143,8 +149,8 @@ One column under `59rem` of `main`, the panel beside the text from `59rem` (X1, 
 | No answerable item or no participant | none | name, badge | none |
 | Loading a student | number, empty line | "Loading…", "Answers" | "Back to students", `h2`, "Loading…" |
 | Nothing answered | "Answered: 0 of n" | "Answered: 0 of m", three zeros | "No answers yet." |
-| Loaded | "Answered: k of n" | counts, "Answers" | entries |
-| One read failed | adds "Not loaded: 1" | error banner and "Try again" | error above the kept entries |
+| Loaded | "Answered: k of n" | counts, "Answers" | the two summary lines, entries under their part titles |
+| One read failed | adds "Not loaded: 1" | error banner and "Try again" | error above the kept entries, no summary lines and no "No answers yet."; a failed first read: "Back to students", `h2`, the error |
 | Retry pending | unchanged | button `aria-disabled`, keeps focus | same |
 | Connection lost | values stay | values stay | stays, nothing disabled |
 | Restored | updates in place, no "Loading…" | same | same |
@@ -170,43 +176,44 @@ New object `live.answers` in `en.json` and `ru.json`.
 | `live.answers.openFor` | Answers: {{name}} | Ответы: {{name}} |
 | `live.answers.back` | Back to students | К списку учеников |
 | `live.answers.loadFailed` | The answers could not be loaded. | Не удалось загрузить ответы. |
-| `live.answers.announce` | {{name}} answered item {{n, number}}. | {{name}}: получен ответ на элемент {{n, number}}. |
+| `live.answers.announce` | {{name}} answered item {{n, number}} in “{{part}}”. | {{name}}: получен ответ на элемент {{n, number}} в части «{{part}}». |
 | `live.answers.announceMany` | {{name}}: new answers: {{count, number}}. | {{name}}: новые ответы: {{count, number}}. |
 | `live.answers.left` | {{name}} is no longer in this live lesson. | {{name}}: ученика больше нет в этом онлайн-уроке. |
 
-In `ru` a one-letter word is followed by U+00A0. The panel's result line keeps "Waiting for the teacher" as on the results page; the row says "To check". Reused: `ui.loading`, `ui.tryAgain`, `lessonResults.empty`, `lessonResults.review.*` (with `tryAgainFor` as the retry's name and `discardBody` in the dialog), `courseStudents.title`, `items.hidden.label`, `errors.generic`.
+In `ru` a one-letter word is followed by U+00A0. `{{part}}` is the part's title. The panel's part headings are the titles themselves, with no new key. The panel's result line keeps "Waiting for the teacher" as on the results page; the row says "To check". Reused: `ui.loading`, `ui.tryAgain`, `lessonResults.empty`, `lessonResults.review.*` (with `tryAgainFor` as the retry's name and `discardBody` in the dialog), `courseStudents.title`, `items.hidden.label`, `errors.generic`.
 
 ### A11y (focus order, keyboard, aria)
 
 - D-focus. Open: focus to the student-name `h2` (`tabIndex={-1}`), the panel scrolled to its top (narrow: the heading scrolled into view). "Back to students": focus to that participant's "Answers" button (its "Try again" when the row shows an error; the list heading when the participant is gone). Changing participant goes through the list, so it is those two steps. Re-read: focus and caret stay. A selected answer reset while focus is in it: focus to the panel `h2` with the "no longer exists" alert. A participant who leaves with no draft while focus is in the panel: the list heading. A successful row retry: "Answers"; a successful panel retry: the `h2`; both only when the person did not move focus.
+- D-focus swaps, whatever read causes them (a press, an event, a restore), and only when the removed element had the focus: "Answers" replaced by the row's error: that row's "Try again"; "Try again" replaced by success: that row's "Answers"; the row gone: the list heading; the panel's error gone: the panel `h2`; the control that opened "Discard changes?" gone because the session ended (back link, title bar back), at "Keep editing": the `h1`.
 - X1 stacking as above. X2 a re-read moves no focus; a removed focused control hands focus to a named target, never `<body>`. X3 old values stay while a re-read runs; no spinner or skeleton; "Loading…" only for a first load. X4 counts are icon or word, never colour alone; `tabular-nums`; numbers through `Intl.NumberFormat`. X5 no key handler and no Escape for the panel: it is not a dialog, menu or picker. X6 no new token, radius, shadow or dependency.
 - Order: the lesson, then the panel. Detail: "Back to students", then the entries' controls. Every action is a native button or link.
 - Regions: the answer region (above) is apart from the connection region. A participant who left is announced there when the panel closes; a kept panel says it in its own neutral status, so each text stands in one region. Error banners are `role="alert"`. Presence changes are not announced.
-- Panel content carries the course's `lang`; names and counts are in the UI language. Item headings in the panel are `h3` under the `h2` name.
+- Panel content carries the course's `lang`; names and counts are in the UI language. Heading order in the panel: `h2` name, `h3` part title, `h4` entry; the part title carries the course's `lang`.
 
 ### Components and tokens
 
-Reused: `HomeworkLayout`, `LiveHead`, `LiveParticipants`, `StateList` (+ detail), `ProgressCounts` (+ counts option), `LessonParts` / `LessonItemView` / `LessonItem` (+ slot), `Section` and `AnswerResultItem` (+ heading level), `AnswerReview`, `ErrorWithRetry`, `LiveStatus`, `StatusMessage`, `StatusBadge`, `Button` (with the `chevLeft` icon), `DiscardChangesDialog`. New: `pages/LiveStudentAnswers`, `pages/AnswerList`, `ui/LiveItemTools`. New tokens, radius, shadow, icon: none.
+Reused: `HomeworkLayout`, `LiveHead`, `LiveParticipants`, `StateList` (+ detail), `ProgressCounts` (+ counts option), `LessonParts` / `LessonItemView` / `LessonItem` (+ `itemExtra` / `extra`), `Section` (+ heading level, also the panel's part headings) and `AnswerResultItem` (+ heading level), `AnswerReview`, `ErrorWithRetry`, `LiveStatus`, `StatusMessage`, `StatusBadge`, `Button` (with the `chevLeft` icon), `DiscardChangesDialog`. New: `pages/LiveStudentAnswers`, `pages/AnswerList`, `ui/LiveItemTools`. New tokens, radius, shadow, icon: none.
 
 ### Visual plan
 
 **Running, list open, desktop (1280x800)**
 
 - Primary: the lesson (`--text-reading`), unchanged. Secondary: the participant panel (`--side-panel-now`, 24rem here, `--color-background`, divider). Tertiary: the item counters.
-- Item: title, then one row "Item 3" + "Answered: 2 of 5": `--text-small`, `--line-height-small`, `--color-text-muted`, `tabular-nums`, `--space-group` between the two texts, wraps, `--space-group` below. No box, badge or icon. No title: the row is first.
+- Item: title, then one row "Item 3" (the place in its part) + "Answered: 2 of 5": `--text-small`, `--line-height-small`, `--color-text-muted`, `tabular-nums`, `--space-group` between the two texts, wraps, `--space-group` below. No box, badge or icon. No title: the row is first.
 - Participant row: name `--text-base`; badge as today; "Answered: 3 of 8" `--text-small` muted; counts via `ProgressCounts` small (success, danger, neutral tones with icon + word); "Answers" muted button, start-aligned on the text edge. Lines `--space-adjacent`, button `--space-inline` above, rows `--space-group` with `--color-divider`.
 - Count and counter lines keep their height before data arrives, so nothing jumps.
 
 **Student detail, desktop**
 
-- Order: "Back to students" (quiet, `chevLeft`); `h2` name (`--text-large` 600); the two summary lines; then `AnswerResultItem` blocks with `h3` headings "3. <title>", `--space-section` apart, verdict buttons secondary, comment as on the results page. One scroll box, `--space-page` by `--space-block` padding (existing).
+- Order: "Back to students" (quiet, `chevLeft`); `h2` name (`--text-large` 600); the two summary lines; then per part an `h3` part title (`--text-large` 600, wraps) and its `AnswerResultItem` blocks with `h4` headings "3. <title>" (`--text-base` 600), the first `--space-group` under the part title, blocks and parts `--space-section` apart, verdict buttons secondary, comment as on the results page. One scroll box, `--space-page` by `--space-block` padding (existing).
 - Primary inside the panel: each answer and its verdict pair. No primary-filled button except the comment's "Save".
 
 **States**
 
 - Nothing answered: rows "Answered: 0 of 8" with three zeros; counters "Answered: 0 of 5"; detail "No answers yet.".
 - Loading a student: row "Loading…"; detail heading + "Loading…"; counter line empty until every first read has ended.
-- One read failed: row banner + secondary "Try again" (full panel width, button below at its own width); others unchanged; counter adds "Not loaded: 1"; open detail keeps rows, banner above them.
+- One read failed: row banner + secondary "Try again" (full panel width, button below at its own width); others unchanged; counter adds "Not loaded: 1"; open detail keeps its entries, banner above them in place of the summary lines; after a failed first read the detail is the back button, the heading and the banner.
 - Connection lost: existing neutral notice below the `h1`; all values stay, nothing dimmed. Restored: values update in place, no "Loading…".
 - Ended: today's ended state; with a draft, the detail panel stays beside it. Removed participant: neutral banner in the kept panel.
 - No participants and no answerable item: see "States per screen".
@@ -285,3 +292,6 @@ Desktop 1280x800, `en`.
 6. Crop: item counter with "Not loaded: 1".
 7. Crop: detail with "No answers yet.".
 8. Crop: connection-lost notice above kept counts. Reason for the fourth crop: the issue names this state.
+9. Crop: panel "Loading…". Reason: a state of the new panel that no other shot shows.
+10. Crop: panel read-failed banner above kept entries. Reason: the only place a banner and answers stand together, without the summary lines.
+11. Crop: kept panel with "… is no longer in this live lesson.". Reason: a new neutral banner, apart from the ended state of shot 4.
