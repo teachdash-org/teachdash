@@ -42,7 +42,7 @@ export function StudentLessonParts({
   onRemove,
   removedSaves,
   partExtra,
-  itemExtra,
+  itemBadge,
   anchorOf,
   current,
 }: {
@@ -77,7 +77,7 @@ export function StudentLessonParts({
   removedSaves?: ReadonlyMap<string, string>
   // After a part's heading, and before an item's title.
   partExtra?: (partId: string) => ReactNode
-  itemExtra?: (itemId: string) => ReactNode
+  itemBadge?: (itemId: string) => ReactNode
   // Gives a part's heading or an item's block an id to scroll to and focus.
   anchorOf?: (kind: 'part' | 'item', id: string) => string
   // The block marked as the current place; an item's block is a group of this name.
@@ -105,7 +105,7 @@ export function StudentLessonParts({
           anchorId={anchorOf?.('item', item.id)}
           current={marked}
           groupName={marked ? current.name : undefined}
-          badge={itemExtra?.(item.id)}
+          badge={itemBadge?.(item.id)}
           // An entry with an `AnswerResult` is answerable: its form is the answer frame.
           frame={(entry) => (
             <AnswerFrame

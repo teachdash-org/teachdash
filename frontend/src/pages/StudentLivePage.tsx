@@ -694,7 +694,7 @@ export function StudentLivePage() {
             <FollowMark kind="part">{t('live.follow.teacherHere')}</FollowMark>
           ) : null
         }
-        itemExtra={(itemId) =>
+        itemBadge={(itemId) =>
           follow.target?.kind === 'item' && follow.target.id === itemId ? (
             <FollowMark kind="item">{t('live.follow.teacherHere')}</FollowMark>
           ) : null

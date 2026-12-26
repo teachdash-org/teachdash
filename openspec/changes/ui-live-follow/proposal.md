@@ -92,5 +92,5 @@ None.
 - `frontend/src`: the two live pages, the two lesson-part renders (optional slots), the item block, new hooks and `ui` components, the live API file, `en.json`, `ru.json`.
 - The `Page` component gets optional handlers, so the student's page can keep a focused control clear of the bar.
 - Existing tests that change, THEN unchanged (D4, D19): the press loop of `[web-live-lesson/R2-S10]`, and the status-region lists of `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` (`['', '']` becomes `['', '', '']`, and `['', '', '', '']` with #506's answer region, D25).
-- #506 changes the same teacher page in parallel; whoever merges second rebases.
+- #506 changes the same teacher page in parallel; this change merged `main` (D25).
 - Uses the existing `PUT` and `GET /api/teacher/live-sessions/{id}/state` and the `state` and `state-changed` events. No dependency, no migration.
