@@ -20,8 +20,12 @@ import type { Lang } from '../items/registry'
 import type { StoredChange } from '../ui/AnswerFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { FollowBar } from '../ui/FollowBar'
+import { FollowMark } from '../ui/FollowMark'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { TOUCH_RELEASE_EVENTS, useKeepFieldClear } from '../ui/keepFieldClear'
 import { LiveHead } from '../ui/LiveHead'
+import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageIntro } from '../ui/Page'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -30,6 +34,7 @@ import { TitleBar } from '../ui/TitleBar'
 import { useDebouncedCallback } from '../ui/useDebouncedCallback'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
+import { anchorOf, useFollowTeacher } from './useFollowTeacher'
 import { useStudentLesson } from './useStudentLesson'
 
 const SESSION_URL = 'student/live-session'
@@ -420,15 +425,31 @@ export function StudentLivePage() {
     [sessionId],
   )
 
+  // A lesson with no parts has nothing to follow to.
+  const shownParts =
+    loaded.status === 'ready' && loaded.lesson.parts.length > 0
+      ? loaded.lesson.parts
+      : null
+  const follow = useFollowTeacher({
+    sessionId: session?.id,
+    parts: shownParts,
+    ended,
+  })
+  // A focused control must not stay under the follow bar (web-live-lesson R11-S21).
+  const main = useRef<HTMLElement>(null)
+  const fieldClear = useKeepFieldClear(main, TOUCH_RELEASE_EVENTS, 'controls')
+
   const running = session !== undefined && !ended
   const stream = useLiveStream(
     running ? `${SESSION_URL}/events` : null,
     {
       state: (data) => {
+        follow.stateArrived(data)
         setTeacherConnected(data.presence.teacherConnected)
         if (data.sessionId !== session?.id) void readSession('again')
         trigger()
       },
+      'state-changed': follow.stateChanged,
       'answer-updated': () => {
         updates.current += 1
         trigger()
@@ -540,7 +561,12 @@ export function StudentLivePage() {
   }
 
   return (
-    <Page layout="lesson">
+    <Page
+      layout="lesson"
+      ref={main}
+      onFocus={fieldClear.onFocus}
+      onPointerDown={fieldClear.onPointerDown}
+    >
       {running && wide ? (
         <BackLink to={courseLink}>
           {t('studentLesson.back', { course: courseTitle })}
@@ -661,7 +687,28 @@ export function StudentLivePage() {
         readOwn={readOwn}
         onRemove={onRemove}
         removedSaves={removedSaves}
+        anchorOf={anchorOf}
+        current={follow.target}
+        partExtra={(partId) =>
+          follow.target?.kind === 'part' && follow.target.id === partId ? (
+            <FollowMark kind="part">{t('live.follow.teacherHere')}</FollowMark>
+          ) : null
+        }
+        itemExtra={(itemId) =>
+          follow.target?.kind === 'item' && follow.target.id === itemId ? (
+            <FollowMark kind="item">{t('live.follow.teacherHere')}</FollowMark>
+          ) : null
+        }
       />
+      <LiveStatus message={follow.announcement} />
+      {shownParts && !ended ? (
+        <FollowBar
+          following={follow.following}
+          onFollowing={follow.setFollowing}
+          away={follow.away}
+          onGo={follow.goToTeacher}
+        />
+      ) : null}
     </Page>
   )
 }
