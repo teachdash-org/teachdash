@@ -160,7 +160,7 @@ valid for this change only; on a conflict `design-code.md` wins
 en, 1280x800.
 
 Full:
-1. Editor, saved unchecked item, switch on, with preview and hint form (main new state).
+1. Editor, saved unchecked item, switch on, with preview and hint form (main new state); two shots, because it does not fit one viewport.
 2. Editor, confirm dialog over an item with a mark and a limit.
 3. Student lesson after sending: picks, waiting line, "Send".
 4. Teacher results page: unchecked item with two answered and one unanswered question.
