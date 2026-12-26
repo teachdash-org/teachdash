@@ -2,7 +2,7 @@
 
 ### Requirement: R1 The teacher adds an Audio item, uploads its file and edits the script
 
-The client SHALL register the type `audio`. The Editor SHALL show the upload control first (pick or drop, no paste), then the uploaded file in a native player, "Script (optional)" and the checkbox "Hide the script from students", and send `{mediaId, script?, scriptHidden?}` with a blank script and an unticked box left out, and no flag without a script. With no stored flag and a blank script the box opens ticked. "Replace audio" uploads a new file and swaps the id; a running upload disables Save.
+The client SHALL register the type `audio`. The Editor SHALL show the upload control first (pick or drop, no paste), then the file in a native player, "Script (optional)" and the checkbox "Hide the script from students", and send `{mediaId, script?, scriptHidden?}` with a blank script and an unticked box left out, and no flag without a script. With no stored flag, the box opens ticked only for a blank script. "Replace audio" uploads a new file and swaps the id; a running upload disables Save.
 
 #### Scenario: web-item-audio/R1-S1 The registry entry of the type
 - **GIVEN** the application's registry (a unit test), the UI language `en` and in a second run `ru`
@@ -107,19 +107,20 @@ The client SHALL register the type `audio`. The Editor SHALL show the upload con
   - `errors.script.TOO_LONG`: "The script is longer than {{max}} characters. Shorten it." / «Текст записи длиннее {{max}}␣символов. Сократите его.»
 - **AND** the `ru` texts follow the Russian rules of the design code (formal «вы», imperatives for messages, ё written as ё, U+00A0 between a number and its unit), no other `items.audio` key exists, and the group name and the player name reuse `media.upload.labelAudio` and `items.types.audio.full` ("Audio file" / «Аудиофайл», "Audio" / «Аудио»)
 
-#### Scenario: web-item-audio/R1-S15 A stored item with a blank script opens ticked and unchanged
-- **GIVEN** a stored audio item (a component test over a stubbed API) with `{"mediaId": "<F1>"}`, and in a second run with `{"mediaId": "<F1>", "scriptHidden": true}`
+#### Scenario: web-item-audio/R1-S15 A stored item opens unchanged, ticked with no script and unticked with a script and no flag
+- **GIVEN** a stored audio item (a component test over a stubbed API) with `{"mediaId": "<F1>"}`, in a second run with `{"mediaId": "<F1>", "scriptHidden": true}`, and in a third run with `{"mediaId": "<F1>", "script": "Old script"}`
 - **WHEN** the teacher opens it
-- **THEN** the checkbox is ticked, the footer reads "Saved" and no write request is sent
+- **THEN** the checkbox is ticked in the first two runs and unticked in the third, and in every run the footer reads "Saved" and no write request is sent
 - **AND** in the first run a script "Hello" typed and saved sends a `PATCH` whose payload has exactly `mediaId`, `script` and `"scriptHidden": true`
 - **AND** in the second run a letter typed into the script and deleted leaves the note "Unsaved changes", and "Save" sends a `PATCH` whose payload has exactly `mediaId`
+- **AND** in the third run an edited script, saved, sends a `PATCH` whose payload has `mediaId` and `script` and no `scriptHidden` key
 
 #### Scenario: web-item-audio/R1-S16 Unticking with a blank script is not saved
-- **GIVEN** an audio draft with an uploaded file and a blank script, and in a second run a stored item `{"mediaId": "<F1>"}` (a component test over a stubbed API)
+- **GIVEN** an audio draft with an uploaded file and a blank script, in a second run a stored item `{"mediaId": "<F1>"}`, and in a third run a draft with no file yet (a component test over a stubbed API)
 - **WHEN** the teacher unticks the box
 - **THEN** the box stays unticked, no write request is sent, and the footer note stays "Not saved yet" (in the second run "Saved")
-- **AND** a script "Hello" typed next and saved sends a payload with `mediaId` and `script` and no `scriptHidden` key
-- **AND** in a third run the draft is saved with the box unticked and the script still blank: the payload has exactly `mediaId`, the box stays unticked, and when the teacher opens another item and then this one again, the box is ticked
+- **AND** a file then uploaded with the id F9 (in the first two runs through "Replace audio", in the third as the first file) leaves the box unticked, and a script "Hello" typed next and saved sends a payload with `mediaId` F9 and `script` and no `scriptHidden` key
+- **AND** in a fourth run the draft of the first run is saved with the box unticked and the script still blank: the payload has exactly `mediaId`, the box stays unticked, and when the teacher opens another item and then this one again, the box is ticked
 
 #### Scenario: web-item-audio/R1-S17 The box reads ticked after the window crosses 64rem
 - **GIVEN** the lesson page at 64rem and wider with an audio draft with an uploaded file and a blank script, the box untouched, and in a second run unticked (a component test)

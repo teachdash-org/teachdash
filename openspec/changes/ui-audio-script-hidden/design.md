@@ -93,7 +93,7 @@ No new component, token or string. One screen: the audio item editor (lesson pag
 - Same, teacher, `en` and `ru`, 360 px: the ticked box and label stack and wrap, no horizontal scroll. Not a shot: phone width (R1-S13 on the phone projects covers the layout).
 - Same, teacher, `en`: keyboard only, Tab from the script to the box, Space unticks and ticks, then "Save". Not a shot: interaction.
 - Same, teacher, `en`: with a file uploaded and no script, narrow the window below 64rem and back: the box is still ticked. Not a shot: state across widths.
-- `/student/courses/<c>/lessons/<l>`, student, `en`: an item saved with the default shows the player and no transcript. Not a shot: existing look (R3-S2).
+- `/student/courses/<c>/lessons/<l>`, student, `en`: an item with a typed script, saved with the box left ticked, in an open lesson, shows the player and no transcript. Not a shot: existing look (R3-S2).
 
 ### Shot list
 
