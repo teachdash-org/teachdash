@@ -10,15 +10,14 @@
   ID; refused words are seeded in the cache and the provider call count is checked. A test with
   several cases collects all case failures (`assertAll`), so one run shows exactly which cases a
   break turns red. Verify: S14-S18, S23 (at "unbreakable"), S25 (at the joined word) and S26
-  fail on an assertion in the THEN step; S19-S22 and S27-S35 pass (negative and "stays accepted"
+  S31 (at "reading") fail on an assertion in the THEN step; S19-S22, S27-S30 and S32-S35 pass (negative and "stays accepted"
   cases, proven in 3.3).
 - [ ] 1.3 Add `translation/domain/RenderedTextTest` for `translation/R1-S24` with the counting
-  `CharSequence` and the hostile patterns: backtick runs of growing length, `$a `, `$$ `, `[`,
-  `[](`, `[a](x "`, `![`, `<`, `*a `, `a* `, `_a `, `*a_ `, `&`, `&#`, `\`, `|`, `- ` lines,
-  `> ` lines, `<a `, `](`, table rows
-  after a header and a delimiter row. No line of a pattern starts with three backticks or
-  tildes, which would make the last paragraph literal. Verify: it
-  fails on the missing "unbreakable".
+  `CharSequence` and the hostile patterns: rows of one and of two backticks, `$a `, `$$ `, `[`,
+  `[](`, `[a](x "`, `![`, `<`, `*a `, `a* `, `_a `, `*a_ `, `&`, `&#`, `\`, `|`, `# ` lines,
+  `- ` lines, `> ` lines, `<a `, `](`, table rows after a header and a delimiter row. No pattern
+  holds three backticks or tildes anywhere, which would make the last paragraph literal. Verify:
+  it fails on the missing "unbreakable".
 - [ ] 1.4 Change `TranslationSelectionTest.aContextThatIsNotInOneStringOfTheItemIsRefused` to the
   new `translation/R1-S8`: the "café" and "unbreakable" refusals and the "un break able" case
   leave it (covered by S15, S14 and S19), the new items and cases enter. Verify: it passes with
@@ -30,15 +29,24 @@
 
 ## 3. Implementation (backend)
 
-- [ ] 3.1 Write `RenderedText` as the design says (groups, shapes, fences, inline pass, pairing, one output) and
+- [ ] 3.1 Write `RenderedText` as the design says (runs, fence signs, headings, shapes, inline pass, pairing, one output) and
   remove the `STUB` mark. Verify: `RenderedTextTest` passes.
 - [ ] 3.2 Add the second form to `TranslationService.requireInItem` for the Markdown fields by
   item type and top-level key, only after no stored string matched; update the comments that
   describe the match. Verify: `TranslationRenderedWordsTest` and `TranslationSelectionTest`
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
-- [ ] 3.3 Prove each negative case can fail: apply the break, see exactly the named cases fail
-  (multi-case tests use `assertAll`), restore, and record break and failure. Cases not named
-  stay green because their text does not reach the broken rule.
+- [ ] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
+  nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every
+  shape, exclusion, link form, emphasis, entity, escape and line break, and compares the Java
+  reducer with the page's text (the repo's markdown-it with the rules of
+  `frontend/src/ui/contentMarkdown.ts`, read by the rules of `translateText.ts`, the new-tab hint
+  as a space). It reports every word of the rendered form that is neither a word of the stored
+  form nor of the page's text, and for information the strings reduced per shape and the joined
+  words of the page that the reducer misses. Fix each found word and add it as a test case.
+  Verify: no such word, every shape count above zero; seed, counts and result are in the report
+  and the PR block "Proofs".
+- [ ] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
+  tests use `assertAll`), restore, and record break and failure.
   - Another string: match the words of all strings joined into one list. Red: S8's two
     statements.
   - Hidden text: build the second form from the stored payload of every item type instead of the
@@ -47,61 +55,61 @@
     "zqaddress" and "zqimage", S23's third step.
   - Underscore: drop every `_`. Red: S8 "snakecase", S22 "underscore".
   - Digits: drop an unpaired `*` between two digits. Red: S8 "23".
-  - Lone asterisk: drop every unpaired `*`. Red: S22 "lone", and the cases that rest on an
-    unpaired `*`: S8 "23", S22 "anks" and "sted", S28 first "unbreak", "bcd", "ped" and "anks"
-    (the setext group is copied).
+  - Lone asterisk: drop every unpaired `*`. Red: S8 "23", S22 "anks", "sted" and "lone", S28
+    first "unbreak", "bcd" (the one without `|-`), "ped" and "anks".
   - S19: check Markdown fields only in the rendered form.
   - S20: render every translatable string, the title included.
   - Code span: reduce its content as text. Red: S21 "codex", S27 "unbreakable".
-  - Fence: reduce the lines of a column-0 fence. Red: S21 "fenced"; S30 and S31 are literal
-    from their first fence line.
+  - Column-0 fence: ignore a fence sign at column 0. Red: S21 "fenced", S31 "undergo",
+    "unfolded" and "untied".
+  - Fence sign place: look for it only at the start of a line (after spaces, `>` and markers) and
+    copy from that line. Red: S30's paragraph.
+  - Fence off column 0: let the next column-0 fence line close it. Red: S30's list item, S31
+    "unbreakable".
+  - Closing run: judge the lines after a closing line. Red: S31 "undergo".
+  - Second fence: ignore a fence sign after a closing line. Red: S31 "unfolded".
+  - Closing indent: accept a closing line with any indent. Red: S31 "untied".
   - Indent: drop the first-line indent condition of a paragraph. Red: S21 "indent", S29
-    "unbreakable"; a table keeps its own condition.
-  - Formula: treat `$` as an ordinary character and drop the `$$` line rule. Red: S21
-    "formula" and "display", S27 "abc".
+    "unbreakable".
+  - Tab: drop the tab search. Red: S29 "unmasked".
+  - Display formula: split a heading line off wherever it stands and search `$$` in each piece.
+    Red: S29 "unmended".
+  - Formula: treat `$` as an ordinary character and drop the `$$` search. Red: S21 "formula" and
+    "display", S27 "abc".
   - Autolink: reduce inside `<scheme:...>`. Red: S21 "autolink".
   - Escape: let an escaped character be a delimiter. Red: S21 "escaped".
   - Entity: let a decoded `*` be a delimiter. Red: S21 "entity".
   - Escaped `&`: resolve escapes first and decode entities in a second pass. Red: S21 "naïve".
-  - Blank line: do not reset the pairing at a blank line (shapes are still judged per group).
+  - Blank line: do not reset the pairing at a blank line (shapes are still judged per run).
     Red: S22 "anks", S28 "anks"; S24 may also fail.
-  - CRLF: split lines at `\n` only. Red: S28 "anks"; S22 has `\n` breaks.
-  - List item: join a marker line with the lines before it. Red: S22 "sted"; S26's lists keep
-    their pairs inside one line.
+  - Line breaks: split lines at `\n` only. Red: S28 "anks".
+  - List item: join a marker line with the lines before it. Red: S22 "sted".
   - Reference link: render `[x][y]` as `x` instead of copying the block. Red: S22 "reference".
   - Entity names: add `zcaron` to the names (red: S22 "koža"); accept an entity without `;`
     (red: S22 "rosé").
   - Two forms: put the words of the rendered form, followed by the stored ones, into one list.
     Red: S23's third step.
-  - Cost: make the code span search forget that it found no closer. Red: S24.
-  - Pipe: end a block at every `|`. Red: S27 "unbreakable" and "abc"; table cells are split
-    already.
+  - Cost: forget that a `$` search found no closer (on paper: with `$a ` every opener reads up to
+    2,000 units, several hundred reads per unit, over the bound of 64). Red: S24.
+  - Pipe: end a block at every `|`. Red: S27 "unbreakable" and "abc".
   - Heading: join a heading line with the lines after it. Red: S28 first "unbreak", S29
-    "unbreakable"; the setext item has no `#` line.
-  - Setext: take `=` out of the copied-line rule. Red: S28 second "unbreak"; no other item has
-    a `===` line.
-  - Line break: end a paragraph block at each line break. Red: S28 "bcd" (and S26 "breaking");
-    the other S28 items have their marks already apart.
-  - Cells: make a table row one block. Red: S28 "ped"; S26's cell has one column.
+    "unbreakable".
+  - Heading elsewhere: let a `#` line be plain. Red: S28 "uses".
+  - Setext: take `=` out of the sign line. Red: S28 second "unbreak" and "artz".
+  - Quoted sign line: read the sign line only on the whole line. Red: S28 "artz".
+  - Table pipe: do not ask a table line to hold `|`. Red: S28 "bcd" (the one with `|-`).
+  - Line break in a block: end a paragraph block at each line break. Red: S28 "bcd" (the one
+    without `|-`); S26 "breaking".
+  - Cells: make a table row one block. Red: S28 "ped".
   - Indented table: drop the indent condition of the table shape. Red: S29 "abc".
-  - List fence: treat a fence after a list marker as a fence that the next column-0 fence line
-    closes. Red: S30; S31 has no list marker.
-  - Quote fence: the same for a fence after `>`. Red: S31; S30 has no `>`.
-  - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32 "unbreakable".
-  - Definition: drop the reference definition rule. Red: S33 "zqaddress", "unbreakable" and
-    "zqquoted"; the other items have no `[...]:` line.
-  - Definition line start: read the `[...]:` rule only after the indent. Red: S33 "zqquoted";
-    the first item's definition has no marker.
-  - Two-line label: drop the rule for a `[` line without `]`. Red: S33 "zqsecond", "zqthird",
-    "zqfourth" and "zqfifth"; the other items have a one-line label.
-  - Label line start: read that rule only after the indent. Red: S33 "zqthird" and "zqfourth";
-    "zqsecond" and "zqfifth" have no `>` or list marker.
-  - Escaped bracket: let an escaped `]` count. Red: S33 "zqfifth"; no other label holds `\]`.
-  - Label: treat a label with a backtick or `$` as a listed link form. Red: S32 "bc"; S32's
-    other item has a plain label.
+  - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32
+    "unbreakable".
+  - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"), with a
+    backslash (red: S32 "a b"), with `<` (red: S32 "ab cd").
+  - Definition: drop the `]:` search. Red: S33, all four words.
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
   - Optional field: render `script` and `text` without the null check. Red: S35 (500).
-- [ ] 3.4 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
+- [ ] 3.5 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
   exit 0.
 
 ## Workflow follow-up

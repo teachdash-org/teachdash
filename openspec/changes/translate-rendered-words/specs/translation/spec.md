@@ -89,7 +89,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **GIVEN** an open theory item holding "un[break](HTTP://x.example)able, [Anna](https://x.example)'s, re[mark](#top)able, under[stand](/a \"a title\")ing."
 - **WHEN** a student sends, each as selection and context: "unbreak able", "Anna 's", "remarkable" and "understanding"
 - **THEN** each answer is 200 with a translation
-- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, the address without white space, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
+- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, backtick, `$`, backslash or `<`, the address without white space, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
 
 #### Scenario: translation/R1-S17 A word split by an image is read with the alt text of the image
 - **GIVEN** an open theory item holding "un![break](https://x.example/p.png)able"
@@ -140,10 +140,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **THEN** each first answer is 200 with a translation, and each second is 400 `VALIDATION_FAILED` with `NOT_IN_ITEM` on `context` and no provider request
 
 #### Scenario: translation/R1-S26 A split word is accepted in the common block shapes
-- **GIVEN** open theory items holding, one each (`\n` is a line break): "We are *not\nbreak*ing it."; "# Un*break*able\nre*ad*ing is fun."; "Look at this:\n- un*lock*ed\n- re*open*ed"; "1. over*look*ed\n2. under*stood*"; "> dis*miss*ed"; and the table "| Word |\n| --- |\n| mis*spell*ed |"
-- **WHEN** a student sends, each as selection and context: "breaking", "Unbreakable", "reading", "unlocked", "reopened", "overlooked", "understood", "dismissed" and "misspelled"
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "We are *not\nbreak*ing it."; "# Un*break*able\n## over*head*\nre*ad*ing is fun."; "Look at this:\n- un*lock*ed\n- re*open*ed"; "1. over*look*ed\n2. under*stood*"; "> dis*miss*ed"; and the table "| Word |\n| --- |\n| mis*spell*ed |"
+- **WHEN** a student sends, each as selection and context: "breaking", "Unbreakable", "overhead", "reading", "unlocked", "reopened", "overlooked", "understood", "dismissed" and "misspelled"
 - **THEN** each answer is 200 with a translation
-- **AND** in general the rendered form covers a paragraph, a list, a quote and a table; a `#` heading line is a block of its own
+- **AND** in general the rendered form covers a paragraph, a list, a quote and a table, each made of the lines between two blank lines; heading lines at the start of such lines are blocks of their own, and the lines after them are judged on their own
 
 #### Scenario: translation/R1-S27 A code span and a formula that hold a pipe stay literal
 - **GIVEN** open theory items holding "`x|un*break*able`" and "$|x| a*b*c$"
@@ -152,37 +152,40 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **AND** in general `|` separates only in a table
 
 #### Scenario: translation/R1-S28 Emphasis is not paired where the page does not pair it
-- **GIVEN** open theory items holding, one each (`\n` is a line break): "# un*break\nable*"; "un*break\n===\nable*"; "*a\nb*c*d"; the table "| *pi | pe*d |\n| --- | --- |"; and "*bl\r\n\r\nank*s", with CRLF line breaks
-- **WHEN** a student sends, each as selection and context: "unbreak" for each of the first two, then "bcd", "ped" and "anks"
+- **GIVEN** open theory items holding, one each (`\n` is a line break, `\r` a lone carriage return): "# un*break\nable*"; "un*break\n===\nable*"; "*a\nb*c*d"; "*a\n|-\nb*c*d"; the table "| *pi | pe*d |\n| --- | --- |"; "*ho\n# us*es"; "> *qu\n> ===\n> art*z"; and "*bl\r\rank*s"
+- **WHEN** a student sends, each as selection and context: "unbreak" for each of the first two, "bcd" for each of the next two, then "ped", "uses", "artz" and "anks"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general lines are matched only as stored when a `#` line stands among them other than at their start, or when one of them, in a quote after its `>`, is made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces and is not the second line of a table
 
-#### Scenario: translation/R1-S29 A code block is not reduced after a heading or in the shape of a table
-- **GIVEN** open theory items holding, one each (`\n` is a line break): "# Words\n    un*break*able"; and "    | a*b*c |\n    | --- |", both lines indented by four spaces
-- **WHEN** a student sends, each as selection and context: "unbreakable" and "abc"
+#### Scenario: translation/R1-S29 A code block or a display formula is not reduced
+- **GIVEN** open theory items holding, one each (`\n` is a line break, `\t` a tab): "# Words\n    un*break*able"; "Words\n\n    | a*b*c |\n    | --- |", the last two lines indented by four spaces; "$$\n# un*mend*ed\n$$"; and "Words\n\n\tun*mask*ed"
+- **WHEN** a student sends, each as selection and context: "unbreakable", "abc", "unmended" and "unmasked"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general lines between two blank lines that hold `$$` or a tab are matched only as stored
 
-#### Scenario: translation/R1-S30 A fence inside a list item leaves the rest of the string literal
-- **GIVEN** an open theory item holding the lines "- ```", "  code", a blank line, "```" and "un*break*able"
-- **WHEN** a student sends "unbreakable" as selection and context
-- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a fence that does not start at column 0 makes the rest of the string literal
+#### Scenario: translation/R1-S30 A fence sign off column 0 leaves the rest of the string literal
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "- ```\n  code\n\n```\n\nun*break*able"; and "x ```un*break*able\n    ```"
+- **WHEN** a student sends "unbreakable" as selection and context on each item
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general three backticks or tildes in a row, anywhere but at column 0 of the first line after a blank line or the start of the string, make those lines and the rest of the string literal
 
-#### Scenario: translation/R1-S31 A fence inside a quote leaves the rest of the string literal
-- **GIVEN** an open theory item holding the lines "> ```", "> code", a blank line, "```" and "un*break*able"
-- **WHEN** a student sends "unbreakable" as selection and context
-- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+#### Scenario: translation/R1-S31 A fence reaches as far as the page surely ends it
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "> ```\n> code\n\n```\n\nun*break*able"; "```\ncode\n```\nun*der*go\n\nre*ad*ing"; "```\ncode\n```\n```\n\nun*fold*ed"; and "```\n    ```\n\nun*tie*d"
+- **WHEN** a student sends, each as selection and context: "unbreakable", "undergo", "reading", "unfolded" and "untied", each on its item
+- **THEN** "reading" is answered 200 with a translation; each other answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]` with no provider request for it
+- **AND** in general a fence at column 0 of the first line after a blank line or the start of the string is literal up to its closing line and, after it, up to the next blank line; the closing line is indented at most 3 spaces; without one, or with another fence sign right after it before a blank line, the rest of the string is literal
 
 #### Scenario: translation/R1-S32 A block with a link form outside the list is not reduced
-- **GIVEN** open theory items holding "un*break*able [home](<https://zqaddress.example>)" and "un[a`b](/x)c`d"
-- **WHEN** a student sends, each as selection and context: "unbreakable" and "bc"
+- **GIVEN** open theory items holding, one each: "un*break*able [home](<https://zqaddress.example>)"; "un[a`b](/x)c`d"; "![a\](zq) b"; and "[<ab:](q)> cd"
+- **WHEN** a student sends, each as selection and context: "unbreakable", "bc", "a b" and "ab cd"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored; a link label or alt text with a backtick or `$` makes such a `](`
+- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored; a link label or alt text with a backtick, `$`, a backslash or `<` makes such a `](`
 
 #### Scenario: translation/R1-S33 A reference definition adds no words
-- **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; "See this.\n\n[r\ns]: /zq*se*cond"; "See this.\n\n> [q]: /zq*qu*oted"; "See this.\n\n> [r\n> s]: /zq*th*ird"; "See this.\n\n- [r\n  s]: /zq*fo*urth"; and "See this.\n\n[r\]\ns]: /zq*fi*fth"
-- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable" on the first item, and on the others, in order, "zqsecond", "zqquoted", "zqthird", "zqfourth" and "zqfifth"
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; "See this.\n\n[r\ns]: /zq*se*cond"; and "See this.\n\n> [q]: /zq*qu*oted"
+- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable" on the first item, "zqsecond" on the second and "zqquoted" on the third
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a group is matched only as stored when a line, read after its indent, `>` marks and list markers, starts like `[...]:`, or starts with `[` and has no unescaped `]`
+- **AND** in general lines between two blank lines that hold `]:` are matched only as stored
 
 #### Scenario: translation/R1-S34 A link title is not part of the rendered form
 - **GIVEN** an open theory item holding "un*break*able [home](/a \"zqtitle\")"

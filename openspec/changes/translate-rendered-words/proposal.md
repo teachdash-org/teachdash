@@ -11,7 +11,9 @@ D1-D8 are decided by the main agent on the engineer's delegation, except D1, whi
 issue. D9-D18 are decided by the change-orchestrator in the clarify phase on the engineer's
 delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 exact. D19-D26 are
 decided by the change-orchestrator after spec-critic round 1; D19 replaces the block rule of D12.
-D27-D29 answer the questions of the fix round (main agent, on the engineer's delegation).
+D27-D29 answer the questions of the fix round (main agent, on the engineer's delegation). D31-D38
+are decided by the change-orchestrator on the main agent's proposal after spec-critic round 2, D39
+by the main agent on the engineer's delegation; D39 wins over D37 where they differ.
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -83,7 +85,7 @@ D27-D29 answer the questions of the fix round (main agent, on the engineer's del
   provider call count 0. The design has a table "what stays refused": class, scenario, reason.
   For D5: `un*break*able [home](https://zqaddress.example)` with the context "unbreakable
   zqaddress" is refused, while each word alone is accepted in its own form.
-- D19 (replaces D12's block rule; F1, F2, F3, F6) The reducer is no block parser. It works on groups and has a closed list of shapes; a group of any other shape is copied unchanged, so the answer is today's. Neither splitting nor joining lines "in doubt" is safe: a wrong split of `*a` / `b*c*d` pairs the wrong asterisks and accepts "bcd". Only leaving the whole group unchanged is safe.
+- D19 (replaced by D31-D33 and D39, its fence rule included; replaces D12's block rule; F1, F2, F3, F6) The reducer is no block parser. It works on groups and has a closed list of shapes; a group of any other shape is copied unchanged, so the answer is today's. Neither splitting nor joining lines "in doubt" is safe: a wrong split of `*a` / `b*c*d` pairs the wrong asterisks and accepts "bcd". Only leaving the whole group unchanged is safe.
   - A group is a run of lines between blank lines. A line `#` to `######` plus a space, indented at most 3 spaces, is a block of its own and ends the group before it and starts a new one after it.
   - Shapes that are reduced:
     1. *Paragraph*: the first line is indented at most 3 spaces and no line starts with a block marker. One block, over its line breaks.
@@ -101,9 +103,32 @@ D27-D29 answer the questions of the fix round (main agent, on the engineer's del
 - D25 Price of D19 and D20, named as limits in the design (today's refusal for a split word in these places): nested lists indented 4 or more or mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right under a paragraph line, everything after a code block inside a list or a quote, blocks with a reference link, with a link address holding brackets, or with `<tag>`-like text.
 - D26 With D19 and D20 there is no bracket stack and no retried link search: a link form that fails ends the work on its block. D15's bound and test stay.
 - D27 (answers Q1 of spec-writer-2; decided by the main agent on the engineer's delegation) A link label or an image alt text that holds a backtick or `$` is a link form outside the closed list of D20: the whole block is copied unchanged.
-- D28 (its wording is replaced by D30) (answers Q2 of spec-writer-2; same) A group with a line that starts with `[` (at most 3 spaces before it) and has no `]` on that line is copied unchanged, so a reference definition with a label over two lines never enters the second form.
+- D28 (replaced by D31 and D32) (answers Q2 of spec-writer-2; same) A group with a line that starts with `[` (at most 3 spaces before it) and has no `]` on that line is copied unchanged, so a reference definition with a label over two lines never enters the second form.
 - D29 The two additions of spec-writer-2 stay: a table's lines are indented at most 3 spaces; `\r\n` and `\r` are line breaks. Both only refuse more.
-- D30 (answers Q3 of spec-writer-2; replaces the wording of D28) The rule of D28 looks at the text of the line after its indent, `>` marks and list markers, and only an unescaped `]` counts. The same reading of the line start holds for the `[...]:` rule.
+- D30 (replaced by D31 and D32; answered Q3 of spec-writer-2) The rule of D28 looks at the text of the line after its indent, `>` marks and list markers, and only an unescaped `]` counts. The same reading of the line start holds for the `[...]:` rule.
+- D31 (replaces D19 with its "group", its heading split and its fence rule; also D28 and D30) The unit is a *run*: the lines between blank lines. A run is reduced only when ALL its lines fit one shape of D33; otherwise the whole run is copied. Nothing is split off a run.
+- D32 Whole-run exclusions are plain searches, with no reading of line starts. A run is copied when it holds, anywhere: `$$`; `]:` (every reference definition has it, also over two lines, in a quote or a list, or with `\]`); a tab; or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (except line 2 of a table). A `$$` formula never spans a blank line in the client's rule, so the run is enough.
+  Three backticks or three tildes in a row, anywhere in a run, are a *fence sign*:
+  - when the FIRST line of the run starts with them at column 0 (and, for backticks, holds no further backtick after that first row of them), everything is copied up to and including the closing line AND the rest of the closing line's run. If that rest holds another fence sign, or there is no closing line, everything to the end of the string is copied;
+  - in any other place, the run from its FIRST line and everything after it, to the end of the string, is copied.
+- D33 The shapes, all on whole runs:
+  1. *Heading*: the run is one line: at most 3 spaces, `#` to `######`, a space. One block.
+  2. *Paragraph*: line 1 is indented at most 3 spaces, and every line is plain. One block, over its line breaks.
+  3. *List*: as in D19, with plain lines allowed before the first marker and after each marker line.
+  4. *Quote*: every line is at most 3 spaces, `>`, an optional space and text. Lines with nothing but spaces after `>` separate parts; each part is a paragraph by rule 2.
+  5. *Table*: line 1 is the header, line 2 the delimiter row; every line, the header included, is plain, is indented at most 3 spaces, holds `|`, holds no `\|` and has as many cells as the delimiter row. Each cell is a block.
+- D34 (F14) The design has ONE table of terms, and the rules use only these terms:
+  - *line break*: `\r\n`, `\n` or `\r`; *blank line*: only spaces and tabs (not Java's `isBlank`);
+  - *marker*: a bullet `-`, `*`, `+`, or 1 to 9 digits with `.` or `)`, each followed by a space or the end of the line;
+  - *plain line*: after its leading spaces it does not start with `#`, `>` or a marker;
+  - *item text*: 1 to 4 spaces after the marker, then text that is not empty and is plain;
+  - *closing line* of a fence: at most 3 spaces, the same character at least as many times as in the opening line, then only spaces or tabs;
+  - *cell*: the line without outer spaces and without one outer `|` at each end, split at every `|`; *delimiter cell*: spaces, an optional `:`, one or more `-`, an optional `:`, spaces.
+- D35 (F13) The label or alt text also holds no backslash and no `<`.
+- D36 What the simpler rule makes unnecessary goes: the "text of a line" reading, `$$…$$` in the inline pass, code spans with three or more backticks (so a closer search has two lengths only), and the cases and breaks that proved only them.
+- D37 Price, added to D25: a heading with text right under it (no blank line), a text line right above a fence (then the rest of the string too), a run with a tab, `$$` or `]:`, and any line that starts with `#` outside a heading run. All give today's refusal.
+- D38 (ends the search for single cases) In pass 2 the implementer runs one differential check, once per state of the reducer: a script in the scratchpad, nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every shape, exclusion, link form, emphasis, entity, escape and line break, and compares the Java reducer with the page's text (the repo's markdown-it with the rules of `frontend/src/ui/contentMarkdown.ts`, read by the rules of `translateText.ts`, the new-tab hint as a space). It reports every word of the second form that is neither a word of the stored form nor of the page's text. The target is none, and a found case is fixed and becomes a test case. It also reports, for information, how many strings were reduced per shape (each above zero, or the check proves nothing) and how many joined words of the page the reducer misses. Seed, counts and result go into the report and the PR block "Proofs".
+- D39 (changes one point of D37; decided by the main agent on the engineer's delegation) A heading with text right under it is common in lessons, so it is not refused as a whole: when the FIRST line of a run is an ATX heading at column 0-3, that line is its own shape and the remaining lines are judged as a run of their own (again starting with a heading, if so). A heading line anywhere else in a run still makes the run copied. The bans on `$$`, `]:`, a tab and three backticks or tildes are checked on the whole run first, so F10 stays closed.
 
 ## Why
 
@@ -114,8 +139,8 @@ Markdown. Where formatting, an entity or an escape splits a word (`**Anna**'s`,
 ## What Changes
 
 - Both translate endpoints also accept words as the reader sees them in the fields shown as
-  Markdown, in the block shapes and link forms of D19 and D20. Everything accepted today stays
-  accepted.
+  Markdown, in the block shapes of D33 and D39 and the link forms of D20 and D35. Everything
+  accepted today stays accepted.
 - `translation/R1-S8` changes: "café" and "unbreakable" from `caf&eacute; un*break*able` are
   accepted now; new refusals take their place.
 
@@ -125,12 +150,8 @@ Out of scope:
 - The stored form already accepts words of a link address or of a formula's source; unchanged.
 - Fields shown literally (titles, wordlist words, gap-fill segments and the rest).
 - Not filed: a word split by a reference link or by a rare HTML5 entity name stays refused.
-- A split word stays refused, as today, in the places of D25: nested lists indented 4 or more or
-  mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right
-  under a paragraph line, everything after a code block inside a list or a quote, blocks with a
-  reference link, with a link address holding brackets, or with `<tag>`-like text; also (D27, D28)
-  blocks whose link label or alt text holds a backtick or `$`, and groups with a line whose text
-  starts with `[` and has no unescaped `]` (D30).
+- A split word stays refused, as today, in the places of D25 and D37 (D39): the full list is
+  "Limits" in design.md.
 
 ## Capabilities
 
