@@ -137,7 +137,14 @@
   white-space: pre-wrap;
   margin-block: var(--space-adjacent);
   margin-inline: var(--space-adjacent);
-  vertical-align: middle;
+  vertical-align: baseline;
+}
+
+/* An empty gap holds only its hidden name, so it has no text to take a baseline from: an empty
+   box gives it the line a filled one has. */
+.gap:has(> .visuallyHidden:only-child)::before {
+  content: '';
+  display: inline-block;
 }
 
 /* A gap with an error or a checked result: a strong edge, the padding reduced by one
