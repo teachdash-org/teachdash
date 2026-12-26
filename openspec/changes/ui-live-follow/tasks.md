@@ -13,14 +13,14 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 2. The student follows (R11, R12)
 
-- [ ] 2.1 Add the optional slots, anchor ids and current block to `StudentLessonParts`; verify that the tests of the student lesson page and of `StudentLivePage` pass with no edit.
-- [ ] 2.2 Add `pages/useFollowTeacher.ts`, the highlight and `ui/FollowBar` and wire them into `StudentLivePage.tsx`, with `useKeepFieldClear` through the new optional `Page` handlers and the scroll margin (design.md "Bar"); verify with the new `pages/StudentLiveFollow.test.tsx` (`scrollIntoView` stubbed): R11-S1 to R11-S15, R11-S20 to R11-S22 (R11-S21: a focused answer field gets `scrollIntoView({ block: 'nearest' })`, and the scroll margin rule is in `Page.module.css`), and the class and reservation side of R11-S16, R11-S17 and R11-S18.
-- [ ] 2.3 Join, reconnect, cleared state and instant moves; verify in the same file: R12-S1 to R12-S9.
-- [ ] 2.4 Verify `styles/cssRules.test.ts` and `scripts/check-design-tokens.mjs` pass with no new token.
+- [x] 2.1 Add the optional slots, anchor ids and current block to `StudentLessonParts`; verify that the tests of the student lesson page and of `StudentLivePage` pass with no edit.
+- [x] 2.2 Add `pages/useFollowTeacher.ts`, the highlight and `ui/FollowBar` and wire them into `StudentLivePage.tsx`, with `useKeepFieldClear` through the new optional `Page` handlers and the scroll margin (design.md "Bar"); verify with the new `pages/StudentLiveFollow.test.tsx` (`scrollIntoView` stubbed): R11-S1 to R11-S15, R11-S20 to R11-S22 (R11-S21: a focused answer field gets `scrollIntoView({ block: 'nearest' })`, and the scroll margin rule is in `Page.module.css`), and the class and reservation side of R11-S16, R11-S17 and R11-S18.
+- [x] 2.3 Join, reconnect, cleared state and instant moves; verify in the same file: R12-S1 to R12-S9.
+- [x] 2.4 Verify `styles/cssRules.test.ts` and `scripts/check-design-tokens.mjs` pass with no new token.
 
 ## 3. E2e
 
-- [ ] 3.1 Add to `e2e/liveLesson.spec.ts`: R11-S19 (teacher and student contexts, session started through the API), R10-S19 (teacher at 360 px, no side scroll) and R11-S16 (student at 360 px in Russian, the bar above the tab bar). Each waits for the state it reads and uses no macOS font or focus behaviour. Written, never run: verify with `scripts/frontend-files check` and one more reading of the file; the first run is on `main`.
+- [x] 3.1 Add to `e2e/liveLesson.spec.ts`: R11-S19 (teacher and student contexts, session started through the API), R10-S19 (teacher at 360 px, no side scroll) and R11-S16 (student at 360 px in Russian, the bar above the tab bar). Each waits for the state it reads and uses no macOS font or focus behaviour. Written, never run: verify with `scripts/frontend-files check` and one more reading of the file; the first run is on `main`.
 
 ## 4. Screenshots
 
