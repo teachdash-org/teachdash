@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -134,6 +135,11 @@ public abstract class ImportRenderTestBase extends ImportCleanupTestBase {
 	}
 
 	protected Future<?> inBackground(Runnable task) {
+		return threads.submit(task);
+	}
+
+	/** As {@link #inBackground}, for work with a result. */
+	protected <T> Future<T> callInBackground(Callable<T> task) {
 		return threads.submit(task);
 	}
 
