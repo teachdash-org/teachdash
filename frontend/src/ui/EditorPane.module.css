@@ -47,6 +47,15 @@
   min-inline-size: 0;
 }
 
+/* From 64rem, the same margin as the phone view's above: the script scroll would set a field
+   that was partly above the pane flush with its top edge and cut the focus ring. `:where`, so
+   that a field with a margin of its own keeps it. */
+@media (min-width: 64rem) {
+  .formColumn :where(input, textarea, select, label) {
+    scroll-margin-block: var(--space-adjacent);
+  }
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);

@@ -60,7 +60,7 @@ Reused: `Button` with its `startEdge` class, `EditorFooter`, `useKeepFieldClear`
 
 ### Visual plan
 
-- **Editor pane, saved item, from 64rem, head wrapped** (`en` at 1280 with the tree; `ru`): hierarchy unchanged: title first; position line, then the muted word buttons last. The "Up" label, type icon, checkbox, fields, footer buttons and both dividers share the column's left edge; the dividers also share its right edge. Density unchanged.
+- **Editor pane, saved item, from 64rem, head wrapped** (`en` at 1280 with the tree; `ru`): hierarchy unchanged: title first; position line, then the muted word buttons last. The "Up" label, type icon, fields, footer buttons and both dividers share the column's left edge; the dividers also share its right edge. The checkbox's label box is on that edge too, its visible box 6 px inside it for the hit target, as on `main`. Density unchanged.
 - **Head on one line** (1440, or 1280 with the tree hidden in `en`): pixel-identical to today.
 - **Footer and settings form, from 64rem:** the surface band is still 4 px wider on each side (it hides the focus ring of a passing field); the 1px line is column wide, sticking or in place. Banner and buttons do not move.
 - **Focused field, from 64rem, keyboard:** with a one-row footer and no banner, a field that fits is wholly visible, not covered by the footer, scrolled to the nearest edge.

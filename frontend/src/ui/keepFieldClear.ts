@@ -49,7 +49,6 @@ export function useKeepFieldClear(
   releaseEvents: readonly (
     'pointerup' | 'pointercancel' | 'click' | 'keydown'
   )[],
-  enabled = true,
   targets: 'fields' | 'controls' = 'fields',
 ) {
   // The field that lost the focus because the window or the tab did: when it gets the focus
@@ -64,7 +63,6 @@ export function useKeepFieldClear(
   // press ended, must not move the page either. A field is scrolled to all the same.
   const byPointer = useRef(false)
   useEffect(() => {
-    if (!enabled) return
     function recordField() {
       const active = document.activeElement
       lostWithWindow.current =
@@ -98,7 +96,7 @@ export function useKeepFieldClear(
         document.removeEventListener(type, release, true),
       )
     }
-  }, [enabled, releaseEvents, rootRef])
+  }, [releaseEvents, rootRef])
   return {
     onFocus(event: FocusEvent<HTMLElement>) {
       const returning = lostWithWindow.current === event.target
