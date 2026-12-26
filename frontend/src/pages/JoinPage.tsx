@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
-import { ApiError, errorMessage } from '../api/client'
+import { ApiError, messageForCode } from '../api/client'
 import { previewJoinLink, type JoinMailed } from '../api/joinLink'
 import { useAuth } from '../auth/AuthProvider'
 import { readToken } from '../auth/linkToken'
@@ -42,10 +42,11 @@ import { useSubmit } from './useSubmit'
 const FROM_JOIN = { fromJoin: true }
 
 // What the link check found. The check starts when the auth status is known.
+// A failure keeps the problem code, so that the message follows a language switch.
 type Check =
   | { kind: 'checking' }
   | { kind: 'invalid' }
-  | { kind: 'failed'; message: string }
+  | { kind: 'failed'; code: string | undefined }
   | { kind: 'ready'; teacher: string }
 
 // A signed-in student's press the backend refused (409): the button gives way to a message.
@@ -184,13 +185,13 @@ function JoinView({
         } else {
           setCheck({
             kind: 'failed',
-            message: errorMessage(failure, t),
+            code: failure instanceof ApiError ? failure.code : undefined,
           })
         }
       },
     )
     return () => controller.abort()
-  }, [token, asks, joined, attempt, t])
+  }, [token, asks, joined, attempt])
 
   // A finished join, also after the retry of a failed session load: open the cabinet.
   useEffect(() => {
@@ -301,7 +302,7 @@ function JoinView({
       case 'failed':
         return (
           <ErrorWithRetry
-            message={check.message}
+            message={messageForCode(check.code)}
             onRetry={retryCheck}
             retryVariant="secondary"
           />

@@ -4,8 +4,8 @@ Frontend only: no "Failing tests" section and no test review. The slice lands it
 
 ## 1. A switch keeps the form (frontend)
 
-- [ ] 1.1 In `src/pages/JoinPage.test.tsx`, after the R7-S27 test, add [web-auth/R7-S28] and [web-auth/R7-S29]. Each waits for the Russian text before it counts requests; S29 asserts the Russian message and button, and in its 410 run the Russian banner. See each fail on the old code, the 410 run too (the extra preview request).
-- [ ] 1.2 The fix in `src/pages/JoinPage.tsx` (design decision 1); both tests and the rest of the file pass.
+- [x] 1.1 In `src/pages/JoinPage.test.tsx`, after the R7-S27 test, add [web-auth/R7-S28] and [web-auth/R7-S29]. Each waits for the Russian text before it counts requests; S29 asserts the Russian message and button, and in its 410 run the Russian banner. See each fail on the old code, the 410 run too (the extra preview request).
+- [x] 1.2 The fix in `src/pages/JoinPage.tsx` (design decision 1); both tests and the rest of the file pass.
 
 ## 2. After the slice
 
