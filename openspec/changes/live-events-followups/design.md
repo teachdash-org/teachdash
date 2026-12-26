@@ -124,6 +124,7 @@ Existing test files that change:
 | `live/api/TeacherOnlyLiveStateApiTest` | R7-S15 is quiet after a hide or clear; now expects `content-changed` | no |
 | `live/api/LiveStateApiTest` | R7-S12 allows no event at all; now only `content-changed` | no |
 | `live/domain/LiveEventListenerShutdownTest` | R6-S11 announces the content change too | yes (WHEN) |
+| `live/domain/InProcessLiveEventHubStateTest`, `InProcessLiveEventHubReconnectStateTest` | their `events` helper skips `ping` with data `{}`, as it skipped the comment | no |
 
 The draft tests filter by name or by heartbeat and need no edit. `items/api/ItemHintTest` holds the
 second test of R13-S14 (the `on review` and `completed` items); it has no live session and no stream,

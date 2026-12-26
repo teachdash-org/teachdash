@@ -74,6 +74,10 @@ Code phase, decided by the main agent on the engineer's delegation:
 - 2026-12-26, before the code gate: #1295 is still open, so hide and show of a part go to part 2 (B3).
   #1297 is merged, so nothing blocks part 2 for the attempt-limit writes; they stay there (B2),
   because this spec was approved without `items` R12.
+- Approved tests changed after pass 2, no assertion lost: the `events` helper of
+  `InProcessLiveEventHubStateTest` and `InProcessLiveEventHubReconnectStateTest` skips `ping`. A tick
+  in the middle of a test was an invisible comment before and is a named event now, so the full build
+  failed once. In `MoveItemLiveTest` only a comment about the order of two events changes (D5).
 
 ## Why
 
