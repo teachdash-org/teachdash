@@ -64,6 +64,7 @@ Orchestrator, read from the code (delegated run):
 ### Decisions of the code phase (orchestrator, delegated run)
 
 - D37 A bar change that keeps the sum of the bar heights exactly the same does not place the button again until a scroll or resize. Accepted, no code: a bar that replaces another writes the root's style twice in between (each bar's cleanup and mount), so the button is placed again; only two shown bars that resize against each other by the same amount in one frame stay unnoticed, and no pair of bars does that.
+- D38 (code gate round 1) F1-F5 are fixed in the change: tests, one CSS comment and the live-check text; the production code does not change. The e2e test of R4-S4 sets the same words again just before Escape and close, because WebKit may drop the selection when the panel takes focus (nobody measured it); both outcomes are right by R4-S4 and R4-S13.
 
 ### Research angles
 

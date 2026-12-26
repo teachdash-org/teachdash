@@ -1417,6 +1417,43 @@ test('[web-translate/R1-S29] A bar that appears places the open popover again', 
   }
 })
 
+test('[web-translate/R1-S29] A bar that moves the button places the open popover beyond its new place', async () => {
+  const bar = liveBar(true)
+  const other = boxes(() => new DOMRect(0, 800 - bar.height(), 1280, 150))
+  const undo = layOut(new DOMRect(100, 700, 80, 20), (element) => {
+    if (element.hasAttribute(BOTTOM_BAR_ATTRIBUTE) && !bar.height()) {
+      return new DOMRect()
+    }
+    // The button itself stands where its box is placed.
+    if (element.tagName === 'BUTTON' && element.textContent === 'Translate') {
+      const [left, top] = at(element.closest('[data-translate-ui]')!).map(
+        (value) => parseFloat(value) || 0,
+      )
+      return new DOMRect(left, top, 100, 40)
+    }
+    return other(element)
+  })
+  try {
+    const { container } = show()
+    open(container)
+    // The button above the words, the popover above the button.
+    expect([floatOfButton().style.top, dialog()!.style.top]).toEqual([
+      '660px',
+      '560px',
+    ])
+
+    // One change of the root's style, the button placed first.
+    await bar.show(150)
+    expect([floatOfButton().style.top, dialog()!.style.top]).toEqual([
+      '610px',
+      '510px',
+    ])
+  } finally {
+    await bar.hide()
+    undo()
+  }
+})
+
 const sentence = {
   segments: [
     { type: 'text', text: 'I like ' },

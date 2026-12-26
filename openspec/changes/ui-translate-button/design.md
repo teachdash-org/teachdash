@@ -104,11 +104,11 @@ Reused: the `secondary` `Button` with `--shadow-overlay`, `--control-height`, `-
 ### Live-check items
 
 - L1. `/student/courses/:courseId/lessons/:lessonId`, student, en, 360x740: docked in the middle of a lesson; jump when the words reach the dock and back. Phone: not shot.
-- L2. Same, ru, 360 and 320: over-limit hint docked and above the words; one row or wrapped, button at the end. Phone and locale: not shot.
+- L2. Same, ru, 360 and 320: over-limit hint docked and above the words; one row or wrapped. Docked, the button and the hint end at the inline end; above the words a wrapped box fills the window and the button stands at its start. Phone and locale: not shot.
 - L3. `/student/homework/:homeworkId`, student, ru, 360: docked above the homework bar; scrolled to "Your answers" so the bar rides up; button never over the tab bar. Scroll state: not shot.
 - L4. `/student/live`, student, en, 1280 and 360: docked or placed with the follow bar, also with "Go to the teacher's place" appearing while the button is shown. Needs two users: not shot.
 - L5. A student page with the live "Join" banner plus a homework bar, 360: dock above both. Needs a running lesson: not shot.
-- L6. Real iOS Safari and Android Chrome: native selection menu and bottom panels against the button (above-selection case above all); tap on close leaves no button. Device only.
+- L6. Real iOS Safari and Android Chrome: native selection menu and bottom panels against the button (above-selection case above all); tap on close leaves no button. WebKit may drop the selection when the panel opens (not measured): then the word selected again offers the button (R4-S13); else it does not (R4-S4). Device only.
 - L7. VoiceOver or NVDA on the lesson: after Escape and close, what is read at the item. Assistive technology only.
 - L8. 1280 at 400% zoom (320 CSS px wide) and a phone pinch zoom: the button is reachable or the loss is known. Not shot.
 - L9. `/teacher/courses/:courseId/lessons/:lessonId/preview`, teacher, ru, 1280: button above the words. Same component: not shot.

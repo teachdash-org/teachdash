@@ -51,6 +51,35 @@ test('[web-translate/R4-S1] A popover by words scrolled below the window stays i
   })
 })
 
+test('[web-translate/R4-S1] The popover stays inside the window at both sides', () => {
+  const left = line(300, 10, 30)
+  const right = line(300, 1200, 1279)
+
+  expect(placeTranslation({ ...popover, end: left, bounds: left }).left).toBe(8)
+  expect(placeTranslation({ ...popover, end: right, bounds: right }).left).toBe(
+    1172,
+  )
+})
+
+test('[web-translate/R4-S1] With no room above the words the popover stays below them, over the bar', () => {
+  const end = line(20)
+
+  expect(
+    placeTranslation({ ...popover, barTop: 60, end, bounds: end }),
+  ).toEqual({ left: 200, top: 44, side: 'below' })
+})
+
+test('[web-translate/R4-S1] A popover that fits on neither side stays inside the window', () => {
+  const end = line(400)
+  const tall = { ...popover, size: { width: 100, height: 700 } }
+
+  expect(placeTranslation({ ...tall, end, bounds: end })).toEqual({
+    left: 200,
+    top: 92,
+    side: 'below',
+  })
+})
+
 test.each([
   // Below would reach the bar: above the words.
   { name: 'flips above the bar', top: 690, expected: 646, side: 'above' },

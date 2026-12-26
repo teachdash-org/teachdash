@@ -683,6 +683,7 @@ test('[web-translate/R4-S3] The button follows its text in the tab order', async
   await expect(formula).toBeFocused()
   await select(counted, 'here')
   await expect(floatOf(button)).toHaveAttribute('data-side', /./)
+  await expect(formula).toBeFocused()
 
   // when
   await page.keyboard.press(tabKey(browserName))
@@ -736,7 +737,9 @@ test('[web-translate/R4-S4] Focus on open, Escape and close', async ({
   )
   await expect(controls.nth(1)).toHaveAccessibleName(en.selectionTranslate.add)
 
-  // and Escape removes both
+  // and Escape removes both. A browser may drop the selection when the panel takes focus,
+  // so the words are selected again just before (R4-S13 covers the dropped one).
+  await select(line, 'apples')
   await page.keyboard.press('Escape')
   await expectDismissed()
   await expectStaysAway('apples')
@@ -745,6 +748,7 @@ test('[web-translate/R4-S4] Focus on open, Escape and close', async ({
   await select(line, 'green')
   await button.click()
   await expect(add).toBeVisible()
+  await select(line, 'green')
   await dialog
     .getByRole('button', { name: en.selectionTranslate.close })
     .click()
