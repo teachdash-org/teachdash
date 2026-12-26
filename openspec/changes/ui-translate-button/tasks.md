@@ -4,7 +4,7 @@ Frontend only: no "Failing tests" section and no test review (D30). Each group l
 
 ## 1. "Before" shots
 
-- [ ] 1.1 Before any production-code change, take the "before" shots of design "Shot list" (S1, S2, S3, S6, S8, S9) by `.agents/zshots.md` (D11); proven by the files existing locally and listed in the report.
+- [x] 1.1 Before any production-code change, take the "before" shots of design "Shot list" (S1, S2, S3, S6, S8, S9) by `.agents/zshots.md` (D11); proven by the files existing locally and listed in the report.
 
 ## 2. Placement of the button
 
