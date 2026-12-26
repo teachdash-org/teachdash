@@ -29,8 +29,8 @@ restyled (#931).
 
 ## 4. Checks and shots
 
-- [ ] 4.1 Take the final shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
-- [ ] 4.2 The live-check items of design.md "UI design" are done and their result recorded
+- [x] 4.1 Take the final shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
+- [x] 4.2 The live-check items of design.md "UI design" that a browser on the development machine can do are done and their result recorded; the screen reader item is not done (no screen reader in the run) and is left to the PR "Live check" block
 - [ ] 4.3 Run `scripts/full-build` once, before the code gate request: Vitest, checks and scenario coverage green
 
 ## Workflow follow-up
