@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -39,7 +40,7 @@ import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
 
-/** media-files R1-S14 to R1-S16: the image header is parsed on the library upload. */
+/** media-files R1-S14 to R1-S17: the image header is parsed on the library upload. */
 class MediaImageHeaderTest extends MediaApiTest {
 
 	private static final String UPLOAD = "/api/teacher/media";
@@ -98,6 +99,8 @@ class MediaImageHeaderTest extends MediaApiTest {
 		refused.put("WebP VP8 width 0", ImageFixtures.webpVp8(0, 16));
 		refused.put("GIF with no logical screen", gifNoScreen);
 		refused.put("GIF width 0", ImageFixtures.gif(0, 5));
+		refused.put("WebP cut in the RIFF header", Arrays.copyOf(ImageFixtures.webpVp8(16, 16), 16));
+		refused.put("WebP cut in the VP8X chunk", Arrays.copyOf(ImageFixtures.webpVp8x(1, 1), 25));
 		long rowsBefore = countRows("media_files");
 
 		// when teacher A uploads each of them to POST /api/teacher/media
@@ -226,5 +229,54 @@ class MediaImageHeaderTest extends MediaApiTest {
 					.findFirst().orElseThrow();
 			assertArrayEquals(files.get(i), storedBytes(row.storageKey()));
 		}
+	}
+
+	@Test
+	@DisplayName("[media-files/R1-S17] Stray bytes between JPEG markers are skipped, up to the end of the file")
+	void strayBytesBetweenJpegMarkersAreSkippedUpToTheEndOfTheFile() {
+		// given a logged-in teacher A and JPEG files with stray bytes between or before their markers
+		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		TestClient teacher = loggedInAs("a@example.com");
+		Map<String, Object> unknownBody = unknownTypeBody(teacher);
+		byte[] app0 = segment(APP0, "JFIF\0".getBytes(StandardCharsets.US_ASCII));
+		byte[] frame = sof(SOF0, 8, 8);
+		byte[] markerZero = { (byte) 0xFF, 0x00 };
+		Map<String, byte[]> accepted = new LinkedHashMap<>();
+		accepted.put("stray bytes 00 11 22 33", jpeg(app0, new byte[] { 0x00, 0x11, 0x22, 0x33 }, frame));
+		accepted.put("FF 00 between the segments", jpeg(app0, markerZero, frame));
+		accepted.put("500 zero bytes", jpeg(app0, new byte[500], frame));
+		accepted.put("FF 00 right after the SOI", jpeg(markerZero, app0, frame));
+		// and a JPEG with no SOFn whose APP0 segment is followed only by non-FF bytes
+		byte[] strayToTheEnd = new byte[200];
+		Arrays.fill(strayToTheEnd, (byte) 0x11);
+		byte[] refused = jpeg(app0, strayToTheEnd);
+
+		// when teacher A uploads each of them to POST /api/teacher/media
+		Response refusedResponse = upload(teacher, "image/jpeg", refused);
+		long rowsAfterRefused = countRows("media_files");
+		List<String> keysAfterRefused = storedKeys();
+		List<String> tempAfterRefused = tempFiles();
+		long usedAfterRefused = usedBytes(teacherA);
+		Map<String, Response> responses = new LinkedHashMap<>();
+		accepted.forEach((name, bytes) -> responses.put(name, upload(teacher, "image/jpeg", bytes)));
+
+		// then the first four are 201 image/jpeg and are stored as uploaded
+		for (Map.Entry<String, Response> entry : responses.entrySet()) {
+			String name = entry.getKey();
+			Response response = entry.getValue();
+			assertEquals(201, response.statusCode(), name);
+			assertEquals("image", response.jsonPath().getString("kind"), name);
+			assertEquals("image/jpeg", response.jsonPath().getString("contentType"), name);
+			MediaRow row = mediaRows().stream()
+					.filter(r -> r.id().toString().equals(response.jsonPath().getString("id")))
+					.findFirst().orElseThrow();
+			assertArrayEquals(accepted.get(name), storedBytes(row.storageKey()), name);
+		}
+		// and the fifth is 415 with the body of an unknown type, nothing stored and usedBytes unchanged by it
+		assertUnsupported("stray bytes to the end of the file", refusedResponse, unknownBody);
+		assertEquals(0, rowsAfterRefused);
+		assertEquals(List.of(), keysAfterRefused);
+		assertEquals(List.of(), tempAfterRefused);
+		assertEquals(0, usedAfterRefused);
 	}
 }

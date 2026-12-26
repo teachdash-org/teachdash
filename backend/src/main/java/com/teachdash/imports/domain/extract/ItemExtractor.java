@@ -27,4 +27,9 @@ public interface ItemExtractor {
 
 	/** The item payload made of {@code item}; empty for a wrong shape. */
 	Optional<Map<String, Object>> payload(JsonNode item);
+
+	/** How many values {@link #payload} leaves out of an accepted {@code item} to keep a limit of the type. */
+	default int valuesCut(JsonNode item) {
+		return 0;
+	}
 }

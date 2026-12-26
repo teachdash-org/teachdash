@@ -4,12 +4,18 @@ import java.util.Map;
 
 /**
  * An accepted answer of the model. {@code payload} is set for {@link Status#OK} only; {@code answerSource} is set for
- * {@code OK} of a type with answers only.
+ * {@code OK} of a type with answers only. {@code valuesCut} counts the values left out of the payload to keep a limit.
  */
 public record ExtractionAnswer(
 		Status status,
 		String answerSource,
-		Map<String, Object> payload) {
+		Map<String, Object> payload,
+		int valuesCut) {
+
+	/** An answer with no value cut. */
+	public ExtractionAnswer(Status status, String answerSource, Map<String, Object> payload) {
+		this(status, answerSource, payload, 0);
+	}
 
 	public enum Status {
 		OK, EMPTY, OTHER_TYPE

@@ -812,6 +812,14 @@ test('[web-item-label-pictures/R7-S4] The thumbnail is its own line, as wide as 
   })
   expect(added.status()).toBe(201)
   const { id } = (await added.json()) as { id: string }
+  // under the default limit of 3 a wrong answer hides the marks and the right answers
+  const unlimited = await teacher.delete(
+    `${parts}/${part.id}/items/${id}/attempts`,
+    {
+      headers,
+    },
+  )
+  expect(unlimited.status()).toBe(200)
   await teacher.dispose()
 
   // one right, one wrong and one blank picture, sent as the student

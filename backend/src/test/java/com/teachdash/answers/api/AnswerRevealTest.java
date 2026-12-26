@@ -80,11 +80,12 @@ class AnswerRevealTest extends StudentHomeworkApiTest {
 				partly, factsUsed, factsCorrect);
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student answers the first two wrong twice and reads, then the homework is completed and they read again
-		for (int i = 0; i < 2; i++) {
-			submit(student, open.course(), open.lesson(), gapUsed, "нет").then().statusCode(200);
-			submit(student, open.course(), open.lesson(), factsUsed, "false", "true").then().statusCode(200);
+		// when the student answers the first two wrong twice, with two different answers, and reads, then the homework is completed and they read again
+		for (String word : List.of("не", "нет")) {
+			submit(student, open.course(), open.lesson(), gapUsed, word).then().statusCode(200);
 		}
+		submit(student, open.course(), open.lesson(), factsUsed, "true", "true").then().statusCode(200);
+		submit(student, open.course(), open.lesson(), factsUsed, "false", "true").then().statusCode(200);
 		List<JsonNode> entryReads = new ArrayList<>();
 		List<JsonNode> homeworkReads = new ArrayList<>();
 		entryReads.add(okEntries(studentReads(student, open.course(), open.lesson()), 6));

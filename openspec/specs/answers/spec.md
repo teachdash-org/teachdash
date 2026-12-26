@@ -1,7 +1,7 @@
 # answers Specification
 
 ## Purpose
-Stores a student's answer to an item of an open lesson, once per student and item, with the result and a snapshot of the item, and checks gap-fill answers automatically. Answers are deleted by the existing cascades: with the item, part, lesson or course, on unassign, on student removal and on teacher deactivation (see student-enrolment R4 and R7, lesson-access and course-assignment), and when their item moves to another lesson (items R11). A student reads their own results of an open lesson, with the accepted answers of what they answered; the teacher reads one own student's results of a lesson, open or closed, with the item as answered. The teacher reads one own assigned student's progress of a course, and the student reads their own, as counts of results per lesson and in total.
+Stores a student's answer to an item of an open lesson, once per student and item, with the result and a snapshot of the item, and checks gap-fill answers automatically. Answers are deleted by the existing cascades: with the item, part, lesson or course, on unassign, on student removal and on teacher deactivation (see student-enrolment R4 and R7, lesson-access and course-assignment), and when their item moves to another lesson (items R11). A student can also restart an item or a lesson, which keeps the answers of items with an attempt limit and of locked homework, and the teacher can reset any answer of an own student. Submits are counted: an attempt limit refuses a further one, a repeat of the same answer to an automatically checked item is not counted, and the accepted answers of a limited item stay hidden from the student while attempts are left. A student reads their own results of an open lesson, with the accepted answers of what they answered; the teacher reads one own student's results of a lesson, open or closed, with the item as answered. The teacher reads one own assigned student's progress of a course, and the student reads their own, as counts of results per lesson and in total.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ The system SHALL keep at most one answer per student and item, with the course, 
 - **THEN** `answers` still has exactly one row for the student and the item, with the new file, the result `unchecked`, `submitted_at` one minute after T1 and no verdict, and `previous_result` `correct` with `previous_submitted_at` equal to T1 (answers R21 sets the rest)
 
 ### Requirement: R2 A student submits an answer to an answerable item of an open lesson
-`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL look the item up in an open lesson (one identical 404 `NOT_FOUND` for any miss, teacher-only or non-answerable), refuse a body over 64 KiB (413), validate the body (400), refuse an item locked by `homework` R6 (409 `HOMEWORK_LOCKED`), then R19 (409 `NO_ATTEMPTS_LEFT`), else 200 `{itemId, result, submittedAt}` only. A refusal changes nothing. Teacher or admin: 403. The lookup locks the access row `FOR SHARE`.
+`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL look the item up in an open lesson (one identical 404 `NOT_FOUND` for any miss), refuse a body over 64 KiB (413), validate it (400), refuse an item locked by `homework` R6 (409 `HOMEWORK_LOCKED`), answer a repeat by R24, then apply R19 (409 `NO_ATTEMPTS_LEFT`), else 200 `{itemId, result, submittedAt}` only. A refusal changes nothing. Teacher or admin: 403. The lookup locks the access row `FOR SHARE`.
 
 #### Scenario: answers/R2-S1 A correct submit returns only the item, the result and the time
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding a gap-fill item with the gaps ("кот") and ("сидит", "лежит"), and the injected clock fixed
@@ -708,7 +708,7 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** it holds both entries with the same properties as before
 
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
-`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer to one answerable item, or all their answers of one open lesson, with 204, also if none is stored; the whole row goes, files as in `item-voice-recording` R2. A locked item (`homework` R6), answered or not, is refused by the item delete with 409 `HOMEWORK_LOCKED`; its answer, and that of a teacher-only item, is kept whole by the lesson delete. Every miss, a teacher-only item included, is the 404 of R2, teacher or admin 403, a race never a 500.
+`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer to one answerable item, or all of one open lesson, with 204, also if none is stored, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps its answer and a teacher-only item's. A miss is the 404 of R2, teacher or admin 403, a race never a 500.
 
 #### Scenario: answers/R15-S1 Deleting one item removes its row with the result, verdict, comment and file links, and nothing else
 - **GIVEN** a logged-in student "Anna Smith" and a student "Boris Black" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for both, holding the voice-recording item "Say hello" and the gap-fill item "Cats", Anna's answer to "Say hello" with a recorded file, the verdict `correct` and the comment "Good", Anna's answer to "Cats", and Boris's answer to "Say hello" with a file
@@ -716,12 +716,12 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** the response is 204 with no body, Anna's row for "Say hello" and its `answer_media` link are gone, Anna's answer to "Cats" and Boris's row and link are unchanged, and the lesson read of the teacher shows no entry for "Say hello" for Anna
 
 #### Scenario: answers/R15-S2 Deleting a lesson removes all the student's answers of that lesson only
-- **GIVEN** a logged-in student "Анна Иванова" and a student "Борис" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, the lessons "Сказки" and "Басни" open for both, each with a gap-fill item and a voice-recording item, Анна's answers to all four items (the voice answers with files, one with a verdict and a comment), Борис's answers to the same items, and Анна's answer in a second course of teacher A
+- **GIVEN** a logged-in student "Анна Иванова" and a student "Борис" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, the lessons "Сказки" and "Басни" open for both, each with a gap-fill item with no attempt limit and a voice-recording item, Анна's answers to all four items (the voice answers with files, one with a verdict and a comment), Борис's answers to the same items, and Анна's answer in a second course of teacher A
 - **WHEN** Анна sends `DELETE .../lessons/{lessonId}/answers` for "Сказки"
 - **THEN** the response is 204, Анна has no row, no `answer_media` link and no file row for the two items of "Сказки", her two answers of "Басни" and her answer in the second course are unchanged, and Борис's four rows are unchanged
 
 #### Scenario: answers/R15-S3 204 when nothing is stored, and on a repeat, on both endpoints
-- **GIVEN** a logged-in student "Anna Smith" assigned to a course of teacher A with a lesson open for her holding a gap-fill item and a theory item, no answer of Anna, and another student's answer to the gap-fill item
+- **GIVEN** a logged-in student "Anna Smith" assigned to a course of teacher A with a lesson open for her holding a gap-fill item with no attempt limit and a theory item, no answer of Anna, and another student's answer to the gap-fill item
 - **WHEN** Anna sends the item `DELETE` for the gap-fill item twice and the lesson `DELETE` twice
 - **THEN** all four responses are 204 with no body, no row has changed, and the other student's answer is unchanged
 
@@ -766,17 +766,17 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** the responses are 204, 204 and 404, and the captured log output contains none of "секретныйключ", "секретныйответ" and "секретныйкомментарий", and no file content, and may contain the ids
 
 #### Scenario: answers/R15-S12 A locked item is refused by the item delete and kept by the lesson delete, with its files
-- **GIVEN** a logged-in student "Anna Smith" and a student "Boris" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for both holding the gap-fill items "Cats", "Dogs" and "Fish" (unanswered) and the voice-recording items "Скажи привет" and "Say bye", Anna's answers to all four (the voice answers with the files F1 for "Скажи привет" and F2 for "Say bye"), Boris's answers to the same items, a homework of Anna with the status `on review` holding "Cats" and "Скажи привет", a homework of Anna with the status `returned` holding "Say bye" with the state `redo`, an `on review` homework of hers holding "Fish", and a lesson "Shut" closed for her holding an answered item of an `on review` homework of hers
+- **GIVEN** a logged-in student "Anna Smith" and a student "Boris" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for both holding the gap-fill items "Cats", "Dogs" and "Fish" (unanswered), none with an attempt limit, and the voice-recording items "Скажи привет" and "Say bye", Anna's answers to all four (the voice answers with the files F1 for "Скажи привет" and F2 for "Say bye"), Boris's answers to the same items, a homework of Anna with the status `on review` holding "Cats" and "Скажи привет", a homework of Anna with the status `returned` holding "Say bye" with the state `redo`, an `on review` homework of hers holding "Fish", and a lesson "Shut" closed for her holding an answered item of an `on review` homework of hers
 - **WHEN** Anna sends the item `DELETE` for "Cats", "Скажи привет", "Fish", the item of "Shut" and "Dogs", and then the lesson `DELETE` for "Greetings"
 - **THEN** the first three are 409 `HOMEWORK_LOCKED` with no `errors` property and change nothing ("Fish" is refused though it has no answer), the item of "Shut" is 404 `NOT_FOUND`, "Dogs" is 204, and the lesson delete is 204; afterwards Anna has the rows of "Cats" and "Скажи привет" with the link and the file F1 unchanged, and no row, link or file for "Dogs" and "Say bye" (F2 goes as in `item-voice-recording` R2), and Boris's four rows and the answer of "Shut" are unchanged
 
 #### Scenario: answers/R15-S13 A teacher-only item cannot be restarted and survives a lesson restart
-- **GIVEN** a student with answers, one of them a voice answer with a file, to a visible and two hidden items of an open Russian lesson, one hidden item also in a `completed` homework
+- **GIVEN** a student with answers, one of them a voice answer with a file, to a visible and two hidden items, none with an attempt limit, of an open Russian lesson, one hidden item also in a `completed` homework
 - **WHEN** the student sends the item `DELETE` for each hidden item and then the lesson `DELETE`
 - **THEN** the item deletes are 404 `NOT_FOUND`, not 409; the lesson delete is 204 and removes only the visible item's answer; the hidden items' rows, links and files are unchanged
 
 #### Scenario: answers/R15-S14 A restart waiting behind a hide keeps the answer
-- **GIVEN** an answered item of an open lesson, in one run for the item `DELETE` and one for the lesson `DELETE`, with the test holding the teacher row `FOR UPDATE`
+- **GIVEN** an answered item with no attempt limit of an open lesson, in one run for the item `DELETE` and one for the lesson `DELETE`, with the test holding the teacher row `FOR UPDATE`
 - **WHEN** the flag `PUT` waits at the row, then the student's delete waits, and the row is released
 - **THEN** the `PUT` is 200, the item delete is 404 and the lesson delete 204, and the answer is still stored
 
@@ -1021,60 +1021,60 @@ The reads of R8 and R9 SHALL give each entry a `previous`: `{result, checkedAt, 
 - **THEN** the English `previous` has `result` `correct`, `checkedAt` set, `comment` null and `commentedAt` null; the Russian `previous` has `result` null, `checkedAt` null, `comment` "Хорошо, но перепиши ёжика" and `commentedAt` set, both with `answerSubmittedAt` equal to the time of the earlier answer; the student's and the teacher's reads give the same `previous` for each
 
 ### Requirement: R19 Submits are counted, and an attempt limit refuses a further one
-The system SHALL count in `attempts` every stored submit of an answer (1 on the first, at most 2147483647); deleting the answer resets it. When the item has `maxAttempts` and the stored answer is `correct` or has `attempts` >= `maxAttempts`, a submit SHALL be 409 `NO_ATTEMPTS_LEFT` and change nothing, checked after `HOMEWORK_LOCKED` (R2) against the current limit. The refusal does not apply to an item whose current homework (`homework` R6) is `returned` with the item `redo`.
+The system SHALL count in `attempts` every stored submit (1 on the first, at most 2147483647); a repeat (R24) stores nothing. Deleting the answer resets it (limited items: R23). When the item has `maxAttempts` and the stored answer is `correct` or has `attempts` >= `maxAttempts`, a submit that is no repeat SHALL be 409 `NO_ATTEMPTS_LEFT` and change nothing, checked after `HOMEWORK_LOCKED` (R2) against the current limit. A `redo` item of a `returned` current homework (`homework` R6) is exempt.
 
 #### Scenario: answers/R19-S1 Every stored submit is counted, also without a limit, and an edit keeps the count
 - **GIVEN** a logged-in student with an open English lesson holding a gap-fill item (gap ("cat")) with no limit
-- **WHEN** the student submits ["dog"], ["dog"] again, ["cat"] and ["cat"] again, reading the answers (R8) after each, then teacher A edits the item's payload and reads the results (R9), and the student submits once more
+- **WHEN** the student submits ["dog"], ["cow"], ["cat"] and ["hen"], reading the answers (R8) after each, then teacher A edits the item's payload and reads the results (R9), and the student submits once more
 - **THEN** every submit is 200, the R8 entry has `attempts` 1, 2, 3 and 4 with `maxAttempts` null, the R9 entry has `attempts` 4 after the edit, and after the last submit `attempts` is 5
 
 #### Scenario: answers/R19-S2 A submit after the last attempt is refused and changes nothing
-- **GIVEN** a Russian gap-fill item (gap ("кот")) with `maxAttempts` 2, answered wrong twice by a student, the teacher's comment on the answer, and the student's and the teacher's streams open on an active session
-- **WHEN** the student submits ["кот"], and then ["пёс"]
+- **GIVEN** a Russian gap-fill item (gap ("кот")) with `maxAttempts` 2, answered wrong twice by a student, the second time with ["пёс"], the teacher's comment on the answer, and the student's and the teacher's streams open on an active session
+- **WHEN** the student submits ["кот"], and then ["кит"]
 - **THEN** both are 409 `NO_ATTEMPTS_LEFT` with no `errors` property, the row is unchanged (answer, result, `submitted_at`, `attempts` 2, comment and `previous_*`), and no stream receives `answer-saved` or `answer-updated`
 
 #### Scenario: answers/R19-S3 With a limit a correct answer takes no further submit
-- **GIVEN** English gap-fill items with a student: "One" with `maxAttempts` 5, "Two" with no limit
-- **WHEN** the student submits the correct answer to both, then submits to both again; teacher A then sets `maxAttempts` 10 on "Two" and the student submits to it again
+- **GIVEN** English gap-fill items (gap ("cat", "kitty")) with a student: "One" with `maxAttempts` 5, "Two" with no limit
+- **WHEN** the student submits "cat" to both, then "kitty" to both; teacher A then sets `maxAttempts` 10 on "Two" and the student submits "cat" to it
 - **THEN** "One" refuses the second submit with 409 `NO_ATTEMPTS_LEFT` although attempts are left; "Two" accepts it (`attempts` 2) and refuses the third with 409 after the limit is set
 
 #### Scenario: answers/R19-S4 The other refusals come before the attempt limit
 - **GIVEN** a student whose answers have used up `maxAttempts` 1 on gap-fill items: one open, one in an `on review` homework, one then made teacher-only, one in a lesson then closed
-- **WHEN** the student submits to the open item a body of 65537 bytes, then `{"answer": 5}`, then a valid answer, and submits a valid answer to each of the other three; teacher A submits to the open item
+- **WHEN** the student submits to the open item a body of 65537 bytes, then `{"answer": 5}`, then a valid answer other than the stored one, and submits such an answer to each of the other three; teacher A submits to the open item
 - **THEN** the responses are 413 `FILE_TOO_LARGE`, 400 `VALIDATION_FAILED` and 409 `NO_ATTEMPTS_LEFT`, then 409 `HOMEWORK_LOCKED`, 404 `NOT_FOUND` and 404 `NOT_FOUND`, and 403 `FORBIDDEN`; every row is unchanged
 
 #### Scenario: answers/R19-S5 The current limit counts, not the one at the time of an answer
 - **GIVEN** a gap-fill item with no limit, answered wrong twice by a student
-- **WHEN** the student submits a wrong answer after each of these: teacher A sets `maxAttempts` 2, raises it to 3, lowers it to 1, clears it
+- **WHEN** the student submits a new wrong answer after each of these: teacher A sets `maxAttempts` 2, raises it to 3, lowers it to 1, clears it
 - **THEN** the responses are 409 `NO_ATTEMPTS_LEFT`, 200, 409 and 200, and the row ends with `attempts` 4
 
 #### Scenario: answers/R19-S6 Deleting the answer resets the count
-- **GIVEN** a student who has used up `maxAttempts` 1 on five gap-fill items, each in its own open lesson, the lesson of the fifth having a second part
-- **WHEN** the student restarts the first item and the lesson of the second, teacher A resets the third item and the lesson of the fourth and moves the fifth to the second part, and the student submits to each; teacher A then moves the fifth to another open lesson and the student submits there
+- **GIVEN** a student with five gap-fill items, each in its own open lesson, the lesson of the fifth having a second part: the first two with no limit, each answered twice, the other three with `maxAttempts` 1, used up
+- **WHEN** the student restarts the first item and the lesson of the second, teacher A resets the third item and the lesson of the fourth and moves the fifth to the second part, and the student submits a new answer to each; teacher A then moves the fifth to another open lesson and the student submits there
 - **THEN** the first four submits are 200 with `attempts` 1, the fifth is 409 `NO_ATTEMPTS_LEFT` after the move inside the lesson and 200 with `attempts` 1 after the move to another lesson
 
 #### Scenario: answers/R19-S7 An item to redo in a returned homework takes submits until the homework is sent again
 - **GIVEN** a `returned` homework of a student with two Russian gap-fill items in the state `redo`: "Раз" with `maxAttempts` 1 and a used-up wrong answer, "Два" with `maxAttempts` 3 and a correct answer; and a third, "Три", in `redo` with `maxAttempts` 3 and one wrong answer
-- **WHEN** the student reads the answers (R8) and the homework, submits twice to "Раз" and "Два", restarts "Раз" and submits to it twice, then sends the homework and submits to both
-- **THEN** the first four submits are 200 and the counter goes on (3 for "Раз", 3 for "Два"), after the restart the two are 200 with `attempts` 1 and 2, and after the send both are 409 `HOMEWORK_LOCKED`; in both reads before the submits "Раз" has `acceptedAnswers` and `marks` as the snapshot gives them and "Три" has both null
+- **WHEN** the student reads the answers (R8) and the homework, submits the same answer twice to "Раз" and twice to "Два", sends the item `DELETE` for "Раз" and submits to it twice, then sends the homework and submits to both
+- **THEN** the first four submits are 200 and the counter goes on (3 for "Раз", 3 for "Два"), the `DELETE` is 409 `RESTART_NOT_ALLOWED` and changes nothing, the two submits after it are 200 with `attempts` 4 and 5, and after the send both are 409 `HOMEWORK_LOCKED`; in both reads before the submits "Раз" has `acceptedAnswers` and `marks` as the snapshot gives them and "Три" has both null
 
 #### Scenario: answers/R19-S8 Only a redo item of a returned current homework is exempt
 - **GIVEN** used-up wrong answers to gap-fill items with `maxAttempts` 1: "A" with the state `redo` in an `on review` homework, "B" with `todo` in a `returned` one, "C" in a `new` one, "D" with `redo` in an older `returned` homework and also in a newer `new` one, "E" in a `completed` one
-- **WHEN** the student submits to each
+- **WHEN** the student submits a new answer to each
 - **THEN** "A" and "E" are 409 `HOMEWORK_LOCKED`, "B", "C" and "D" are 409 `NO_ATTEMPTS_LEFT`, and no row changes
 
 #### Scenario: answers/R19-S9 Two submits at once cannot both take the last attempt
 - **GIVEN** a gap-fill item: in one run with `maxAttempts` 3 and a wrong answer with `attempts` 2, the test holding that answer row `FOR UPDATE`; in another with `maxAttempts` 1 and no answer, the test holding the `answers` table in `SHARE ROW EXCLUSIVE` mode
-- **WHEN** the student sends two submits, the test sees both waiting and releases
+- **WHEN** the student sends two submits with different answers, neither of them stored, the test sees both waiting and releases
 - **THEN** in each run one response is 200 and the other 409 `NO_ATTEMPTS_LEFT`, and the row holds the answer of the accepted one with `attempts` 3 in the first run and 1 in the second
 
 #### Scenario: answers/R19-S10 A limit change and a submit are ordered
-- **GIVEN** a gap-fill item with a stored wrong answer with `attempts` 1
+- **GIVEN** a gap-fill item with a stored wrong answer with `attempts` 1, and a submit of another answer
 - **WHEN** (submit first) the test holds the `answers` table in `SHARE ROW EXCLUSIVE` mode, the submit waits, then teacher A sends the `PUT` with 1, or for an item with `maxAttempts` 3 the `DELETE`; (change first) the test holds the item row `FOR UPDATE`, teacher A sends the `PUT` with 1, or for an item with `maxAttempts` 1 the `DELETE`, then the submit is sent; and the lock is released
 - **THEN** with the submit first the teacher's request waits for it and both are 200; with the change first the submit after the `PUT` is 409 `NO_ATTEMPTS_LEFT` and after the `DELETE` 200
 
 #### Scenario: answers/R19-S11 A submit and a restart at once are ordered
-- **GIVEN** a gap-fill item with `maxAttempts` 1 and a used-up answer, and a second with `maxAttempts` 3 and `attempts` 1
+- **GIVEN** a gap-fill item with `maxAttempts` 1 and a used-up answer, and a second with no limit and `attempts` 1
 - **WHEN** the test deletes the first row in an open transaction, the submit waits and the test commits; then, the test holding the second row `FOR UPDATE`, a submit and then the item restart wait, and the row is released
 - **THEN** the first submit is 200 with `attempts` 1; in the second case the submit is 200, the restart 204 and no row is left
 
@@ -1085,12 +1085,12 @@ The system SHALL count in `attempts` every stored submit of an answer (1 on the 
 
 #### Scenario: answers/R19-S13 A verdict and a comment do not touch the count
 - **GIVEN** a used-up wrong answer to a gap-fill item with `maxAttempts` 1
-- **WHEN** teacher A sends a verdict, puts and removes a comment, and the student submits
+- **WHEN** teacher A sends a verdict, puts and removes a comment, and the student submits another answer
 - **THEN** the verdict is 409 `ANSWER_AUTO_CHECKED`, the comment calls are 204, `attempts` stays 1 and the submit is 409 `NO_ATTEMPTS_LEFT`
 
 #### Scenario: answers/R19-S14 The count stops at the largest integer
 - **GIVEN** a gap-fill item with no limit and a stored answer whose `attempts` is set to 2147483646 directly in the database
-- **WHEN** the student submits twice
+- **WHEN** the student submits two different answers, neither of them stored
 - **THEN** both are 200 and `attempts` is 2147483647 after each
 
 ### Requirement: R20 The accepted answers of a limited item are shown only after a correct answer or the last attempt
@@ -1103,7 +1103,7 @@ For an item with `maxAttempts`, an R8 entry, also as a `homework` R4 `answer`, S
 
 #### Scenario: answers/R20-S2 A correct answer or the last attempt shows them, and an item without a limit shows them as before
 - **GIVEN** a student with a true-false item and a Russian gap-fill item with `maxAttempts` 2, another of each, also with `maxAttempts` 2, answered correctly at the first attempt, a wrong answer to an item with no limit, and a homework holding them all
-- **WHEN** the student answers the first two wrong twice and reads the answers and the homework; then the homework, holding also a limited item answered wrong once, is set `completed` directly and the student reads again
+- **WHEN** the student answers each of the first two wrong twice, with two different answers, and reads the answers and the homework; then the homework, holding also a limited item answered wrong once, is set `completed` directly and the student reads again
 - **THEN** every entry of the used-up, the correct and the unlimited items has `acceptedAnswers` and `marks` as the snapshot gives them, equal in both reads, the correct ones with `attempts` 1 and `maxAttempts` 2; the item with attempts left has both null, also in the `completed` homework
 
 #### Scenario: answers/R20-S3 The current limit decides at every read
@@ -1115,3 +1115,119 @@ For an item with `maxAttempts`, an R8 entry, also as a `homework` R4 `answer`, S
 - **GIVEN** a student's wrong answer with `attempts` 1 to an item with `maxAttempts` 3, and an answered voice-recording item, both in a homework
 - **WHEN** teacher A reads the results (R9) and the homework (R7)
 - **THEN** the limited item's entry has `acceptedAnswers` and `marks` given, `attempts` 1 and `maxAttempts` 3; the voice entry has `attempts` 1 and `maxAttempts` null; both reads give the same entries
+
+### Requirement: R23 A student cannot restart a limited stored answer
+The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer of the caller SHALL be 409 `RESTART_NOT_ALLOWED` and change nothing, also with attempts left and for a `redo` item, checked after `HOMEWORK_LOCKED`; with no stored answer it is 204. The lesson `DELETE` SHALL give 204 and keep such answers. The current limit decides. The teacher reset (R16) removes them as before.
+
+#### Scenario: answers/R23-S1 A restart is refused with attempts left, with the last one used and after a correct answer
+- **GIVEN** a student with English and Russian gap-fill items with `maxAttempts` 3: one answered wrong once with a teacher's comment and `previous`, one answered wrong three times, one answered correctly, and the student's and the teacher's streams open on an active session
+- **WHEN** the student sends the item `DELETE` for each
+- **THEN** each response is 409 `RESTART_NOT_ALLOWED` with no `errors` property, every row is unchanged (answer, result, `submittedAt`, `attempts`, comment, `previous`), and no stream receives `answer-saved` or `answer-updated`
+
+#### Scenario: answers/R23-S2 A limited item with no stored answer is restarted with 204
+- **GIVEN** a student with an open lesson holding a gap-fill item with `maxAttempts` 3 and no answer, and a second student with a stored answer to the same item
+- **WHEN** the first student sends the item `DELETE` twice
+- **THEN** both responses are 204, the first student has no row and the second student's row is unchanged
+
+#### Scenario: answers/R23-S3 After the teacher removes the limit the restart works and the count starts again
+- **GIVEN** a wrong answer with `attempts` 2 to a gap-fill item with `maxAttempts` 3
+- **WHEN** teacher A removes the limit, the student sends the item `DELETE` and submits
+- **THEN** the delete is 204 and the submit is 200 with `attempts` 1
+
+#### Scenario: answers/R23-S4 The other refusals come first, and a redo item is refused too
+- **GIVEN** stored answers of a student to limited gap-fill items: one in an `on review` homework, one then made teacher-only, one in a lesson then closed, and one with the state `redo` in a `returned` homework
+- **WHEN** the student sends the item `DELETE` for each
+- **THEN** the responses are 409 `HOMEWORK_LOCKED`, 404 `NOT_FOUND`, 404 `NOT_FOUND` and 409 `RESTART_NOT_ALLOWED`, and every row is unchanged
+
+#### Scenario: answers/R23-S5 A lesson restart keeps the limited and the locked answers and removes the rest
+- **GIVEN** an open lesson with a student's answers to a gap-fill item with `maxAttempts` 3, a gap-fill item with no limit, a voice-recording item with a file and a gap-fill item with no limit in an `on review` homework, and the student's stream open on an active session
+- **WHEN** the student sends the lesson `DELETE`
+- **THEN** the response is 204, the limited and the locked answers are unchanged, the other two rows and the file are gone, and the stream receives exactly one `answer-updated` for each of those two
+
+#### Scenario: answers/R23-S6 The teacher reset removes limited answers and the count starts at 1
+- **GIVEN** used-up wrong answers of a student to two gap-fill items with `maxAttempts` 1 in two lessons
+- **WHEN** teacher A resets the first item and the lesson of the second, and the student submits to each
+- **THEN** both resets are 204 and both submits are 200 with `attempts` 1
+
+#### Scenario: answers/R23-S7 A submit and a student restart of a limited item never lose the answer
+- **GIVEN** gap-fill items with `maxAttempts` 3, two with a wrong answer with `attempts` 1 and two with no answer, the test holding each stored answer row `FOR UPDATE`, or for the items with no answer the `answers` table in `SHARE ROW EXCLUSIVE` mode
+- **WHEN** for each item the student submits, the test sees the submit waiting, the student sends the item `DELETE` for one item of each pair and the lesson `DELETE` for the other, and after that response the test releases the lock
+- **THEN** each restart answers while its submit waits: 409 `RESTART_NOT_ALLOWED` for the item `DELETE` of a stored answer, else 204; each submit is 200; afterwards every item has one row with the submitted answer, with `attempts` 2 where one was stored and 1 elsewhere
+
+#### Scenario: answers/R23-S8 Two restarts at once keep a limited answer
+- **GIVEN** a stored answer of a student to a gap-fill item with `maxAttempts` 3
+- **WHEN** the student sends the item `DELETE` twice at once, and then the item `DELETE` and the lesson `DELETE` at once
+- **THEN** every item `DELETE` is 409 `RESTART_NOT_ALLOWED`, the lesson `DELETE` is 204, the row is unchanged and no response is 500
+
+#### Scenario: answers/R23-S9 A restart and the teacher setting or removing the limit are ordered
+- **GIVEN** stored answers to four gap-fill items, two with no limit and two with `maxAttempts` 3, and the test holding the teacher row `FOR UPDATE`
+- **WHEN** in separate runs the teacher's request (the limit `PUT` on an unlimited item, the limit `DELETE` on a limited one) and the student's item `DELETE` wait, in each order, and the row is released
+- **THEN** every teacher request is 200; with the `PUT` first the restart is 409 and the answer stays; with the limit `DELETE` first the restart is 204 and the row is gone; with the restart first it is 204 and the row gone on the unlimited item, and 409 with the row kept on the limited one
+
+### Requirement: R24 A repeat of the same answer is not counted
+A submit for an automatically checked item is a repeat when answer and item version equal the stored ones and the stored result is `correct` or equals what checking now gives. A repeat SHALL be 200 with the stored `result` and `submittedAt`, also after the last attempt, write nothing (not the overwrite of R1 or the `previous` of R21) and send no event. A `redo` item of a `returned` current homework has no repeat. `HOMEWORK_LOCKED` (R2) is checked first.
+
+#### Scenario: answers/R24-S1 A repeat of a wrong and of a correct answer writes nothing
+- **GIVEN** a student with English and Russian gap-fill items, limited (`maxAttempts` 3) and unlimited, each answered once, wrong or correct, one with a teacher's comment and `previous`, and the clock then advanced by one minute
+- **WHEN** the student submits the stored answer to each again
+- **THEN** every response is 200 with exactly `itemId`, the stored `result` and the stored `submittedAt`, and every row is unchanged (`attempts`, `submittedAt`, comment and `previous` included)
+
+#### Scenario: answers/R24-S2 A repeat on the last attempt is not refused
+- **GIVEN** a wrong answer with `attempts` 3 to a gap-fill item with `maxAttempts` 3
+- **WHEN** the student submits the stored answer, then another one
+- **THEN** the first response is 200 with the result `wrong`, the second is 409 `NO_ATTEMPTS_LEFT`, and the row is unchanged
+
+#### Scenario: answers/R24-S3 A new item version makes the same answer a new submit
+- **GIVEN** stored answers of a student: wrong with `attempts` 1 to a gap-fill item with `maxAttempts` 3, and correct to a second such item
+- **WHEN** teacher A saves both items again, the clock is advanced, and the student submits the stored answers
+- **THEN** the first response is 200 and its row has `attempts` 2, the new item version and the new `submittedAt`; the second is 409 `NO_ATTEMPTS_LEFT` and its row is unchanged
+
+#### Scenario: answers/R24-S4 On a redo item the same answer is counted
+- **GIVEN** a `returned` homework with a gap-fill item in the state `redo` with `maxAttempts` 3 and one with no limit, each answered once, with a teacher's comment
+- **WHEN** the clock is advanced and the student submits the stored answers
+- **THEN** both are 200, each row has `attempts` 2, a new `submittedAt` and the comment moved to `previous`
+
+#### Scenario: answers/R24-S5 A stored result that the check no longer gives is stored again, and correct stays correct
+- **GIVEN** answers to gap-fill items with `maxAttempts` 3 whose stored result the test sets directly in the database: `wrong` for an answer that is right, `unchecked` for another right one, and `correct` for an answer that is wrong
+- **WHEN** the student submits each stored answer again
+- **THEN** the first two are 200 `correct`, stored with `attempts` 2; the third is 200 `correct` and its row is unchanged
+
+#### Scenario: answers/R24-S6 An item that is not checked automatically counts every submit
+- **GIVEN** a free-text item and an unchecked `test` item, each answered once
+- **WHEN** the clock is advanced and the student submits the same answers
+- **THEN** both are 200, each row has `attempts` 2 and the new `submittedAt`
+
+#### Scenario: answers/R24-S7 The earlier refusals come before the repeat
+- **GIVEN** stored answers to gap-fill items: one in an `on review` homework, one then made teacher-only, one in a lesson then closed
+- **WHEN** the student submits the stored answer to each
+- **THEN** the responses are 409 `HOMEWORK_LOCKED`, 404 `NOT_FOUND` and 404 `NOT_FOUND`, and every row is unchanged
+
+#### Scenario: answers/R24-S8 A repeat does not show the accepted answers while attempts are left
+- **GIVEN** a Russian gap-fill item (gap ("ёлка")) with `maxAttempts` 3 and a wrong answer of a student, in a `new` homework
+- **WHEN** the student submits the stored answer and reads the answers and the homework
+- **THEN** the submit response has exactly `itemId`, `result` and `submittedAt`, both reads have `acceptedAnswers` and `marks` null and `attempts` 1, and no body holds "ёлка"
+
+#### Scenario: answers/R24-S9 Two equal submits at once are counted once
+- **GIVEN** a gap-fill item with no answer and `maxAttempts` 1, a second with a wrong answer with `attempts` 2 of 3, and a third with no limit and a wrong answer with `attempts` 1, the test holding the `answers` table or the answer row so that both submits of an item wait
+- **WHEN** for each item the student sends the same new answer twice and the test releases the lock
+- **THEN** both responses of each item are 200 with the same `result` and `submittedAt`, and the rows have `attempts` 1, 3 and 2
+
+#### Scenario: answers/R24-S10 An equal and a different submit at once are applied one after the other
+- **GIVEN** a gap-fill item with no limit and a stored answer ["x"] with `attempts` 1, the test holding the row `FOR UPDATE`
+- **WHEN** in one run a submit of ["x"] waits and then a submit of ["y"], in a second run in the other order, and the row is released
+- **THEN** all responses are 200; in the first run the row holds ["y"] with `attempts` 2, in the second ["x"] with `attempts` 3
+
+#### Scenario: answers/R24-S11 A repeat and the send of the homework are ordered
+- **GIVEN** two `new` homeworks, each with a limited gap-fill item with a stored answer, the test holding a lock so that both requests queue
+- **WHEN** a submit of the stored answer and the send of the homework are issued, for one homework with the submit first and for the other with the send first, and the lock is released
+- **THEN** both sends are 204; the submit that went first is 200 with the stored `submittedAt`, the other is 409 `HOMEWORK_LOCKED`; both rows are unchanged
+
+#### Scenario: answers/R24-S12 A repeat and a teacher reset are ordered
+- **GIVEN** two used-up answers to gap-fill items with `maxAttempts` 1
+- **WHEN** a submit of the stored answer and the teacher's item reset run at once, ordered by locks of the test, with the reset first for one item and the submit first for the other
+- **THEN** both resets are 204 and both submits 200; where the reset was first the item has one row with `attempts` 1, where the submit was first it has none
+
+#### Scenario: answers/R24-S13 A repeat and an edit of the item are ordered
+- **GIVEN** two gap-fill items with no limit, each with a stored answer, the test holding each item row `FOR UPDATE`
+- **WHEN** for one item an edit waits and then a submit of the stored answer, for the other the submit and then the edit, and the rows are released
+- **THEN** all requests are 200; with the edit first the row has `attempts` 2 and the new item version; with the submit first the row is unchanged

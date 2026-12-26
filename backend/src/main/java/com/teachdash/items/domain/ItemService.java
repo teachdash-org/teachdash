@@ -36,6 +36,8 @@ public class ItemService {
 
 	private static final Logger log = LoggerFactory.getLogger(ItemService.class);
 
+	private static final int DEFAULT_MAX_ATTEMPTS = 3;
+
 	private final UserRepository users;
 
 	private final PartRepository parts;
@@ -112,10 +114,12 @@ public class ItemService {
 		requireOwnMedia(teacherId, type.mediaKind(), mediaRefs);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		UUID id = UUID.randomUUID();
-		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson, now);
+		Integer maxAttempts = autoChecked(type, id, payloadJson) ? DEFAULT_MAX_ATTEMPTS : null;
+		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson,
+				maxAttempts, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
-		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, null, stored.position(), 1, now,
-				now);
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, stored.position(),
+				1, now, now);
 	}
 
 	@Transactional

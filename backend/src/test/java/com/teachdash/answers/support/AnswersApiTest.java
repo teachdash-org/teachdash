@@ -355,6 +355,47 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 				.update();
 	}
 
+	/** A further gap-fill item in its own open lesson of the course of the fixture. */
+	public record Placed(
+			UUID lesson,
+			UUID part,
+			UUID item) {
+	}
+
+	protected Placed openLesson(Open open, String title, int position) {
+		UUID lesson = createLesson(open.teacher(), open.course(), title, position);
+		createAccess(open.course(), open.student(), lesson);
+		UUID part = createPart(open.teacher(), lesson, title + " part", 1);
+		return new Placed(lesson, part, createGapFillItem(open.teacher(), part, title, 1, 1, gap("cat")));
+	}
+
+	protected static String attemptsPath(Open open, UUID item) {
+		return itemUrl(open.course(), open.lesson(), open.part(), item) + "/attempts";
+	}
+
+	protected static String resetItemPath(Open open, UUID lesson, UUID item) {
+		return "/api/teacher/courses/" + open.course() + "/students/" + open.student() + "/lessons/" + lesson
+				+ "/items/" + item + "/answer";
+	}
+
+	protected static String resetLessonPath(Open open, UUID lesson) {
+		return "/api/teacher/courses/" + open.course() + "/students/" + open.student() + "/lessons/" + lesson
+				+ "/answers";
+	}
+
+	/** Stores a wrong answer of the student with the given counter. */
+	protected void used(UUID student, UUID item, int attempts) {
+		createAnswer(student, item, "wrong", "[\"dog\"]");
+		setAttempts(student, item, attempts);
+	}
+
+	/** Every answer row as the database gives it, all columns. */
+	protected List<String> wholeAnswerRows() {
+		return jdbc.sql("select row_to_json(a)::text from answers a order by student_id, item_id")
+				.query(String.class)
+				.list();
+	}
+
 	protected static void assertLocked(Response response) {
 		response.then().statusCode(409)
 				.body("code", equalTo("HOMEWORK_LOCKED"))

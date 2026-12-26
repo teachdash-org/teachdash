@@ -131,6 +131,72 @@ final class LlmCheckImages {
 		return page.saved(file);
 	}
 
+	/** A listening test with one solved example and no other solution, then an exercise that needs no recording. */
+	static byte[] listening(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "1  Listen to Nora and choose the correct answer.");
+		page.lines(LEFT, 230,
+				"Example:  0. Nora spent the weekend ...",
+				"     a) at home     b) by a lake     c) in a city",
+				"",
+				"1. She travelled there by ...",
+				"     a) train       b) bus           c) bicycle",
+				"",
+				"2. The weather on Saturday was ...",
+				"     a) rainy       b) windy         c) sunny",
+				"",
+				"3. In the evening she cooked ...",
+				"     a) soup        b) fish          c) pancakes",
+				"",
+				"4. On Sunday she met ...",
+				"     a) her aunt    b) a neighbour   c) her teacher");
+		// the example is solved: its answer is circled
+		page.graphics.drawOval(LEFT + 210, 248, 180, 40);
+		page.heading(LEFT, 1100, "2  Write the verb in brackets in the past simple.");
+		page.lines(LEFT, 1180,
+				"1. Yesterday we ______ (walk) to the old mill.",
+				"",
+				"2. My uncle ______ (paint) the gate last week.",
+				"",
+				"3. The children ______ (play) chess after dinner.");
+		return page.saved(file);
+	}
+
+	/** One gap-fill exercise of 27 sentences, more than the 25 gaps of the item type. */
+	static byte[] tooManyGaps(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "1  Write the verb in brackets in the present simple.");
+		page.lines(LEFT, 230,
+				"1. Lena ______ (drink) tea in the morning.",
+				"2. Her brother ______ (ride) a red bicycle.",
+				"3. The baker ______ (open) his shop at six.",
+				"4. Our cat ______ (sleep) on the warm step.",
+				"5. Mrs Hill ______ (teach) music on Fridays.",
+				"6. The bus ______ (stop) near the library.",
+				"7. Oleg ______ (carry) water to the garden.",
+				"8. The river ______ (turn) left at the bridge.",
+				"9. My aunt ______ (bake) bread on Sundays.",
+				"10. The shop ______ (close) late in summer.",
+				"11. A gardener ______ (cut) the grass here.",
+				"12. The clock ______ (ring) every hour.",
+				"13. Vera ______ (write) letters to her friend.",
+				"14. The dog ______ (bark) at the postman.",
+				"15. Grandpa ______ (read) the paper slowly.",
+				"16. The sun ______ (rise) behind the hill.",
+				"17. Nina ______ (sing) while she cooks.",
+				"18. The train ______ (leave) from platform two.",
+				"19. A nurse ______ (work) at night.",
+				"20. The wind ______ (blow) from the sea.",
+				"21. Pavel ______ (wash) the car on Saturday.",
+				"22. The owl ______ (hunt) after dark.",
+				"23. My cousin ______ (study) maps.",
+				"24. The farmer ______ (feed) the geese.",
+				"25. Ira ______ (draw) horses very well.",
+				"26. The museum ______ (show) old coins.",
+				"27. Uncle Max ______ (fix) broken chairs.");
+		return page.saved(file);
+	}
+
 	private void heading(int x, int y, String text) {
 		graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 32));
 		graphics.drawString(text, x, y);

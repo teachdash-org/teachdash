@@ -70,11 +70,13 @@ public class ItemRepository {
 			String type,
 			String title,
 			String payloadJson,
+			Integer maxAttempts,
 			Instant now) {
 		return jdbc.sql("""
-				insert into items (id, teacher_id, part_id, type, title, payload, version, position, created_at, updated_at)
-				select :id, :teacherId, :partId, :type, cast(:title as varchar), cast(:payload as jsonb), 1,
-				       coalesce(max(position), 0) + 1, :now, :now
+				insert into items (id, teacher_id, part_id, type, title, payload, max_attempts, version, position,
+				                   created_at, updated_at)
+				select :id, :teacherId, :partId, :type, cast(:title as varchar), cast(:payload as jsonb),
+				       cast(:maxAttempts as integer), 1, coalesce(max(position), 0) + 1, :now, :now
 				from items
 				where part_id = :partId and teacher_id = :teacherId
 				returning title, payload::text as payload, position
@@ -85,6 +87,7 @@ public class ItemRepository {
 				.param("type", type)
 				.param("title", title)
 				.param("payload", payloadJson)
+				.param("maxAttempts", maxAttempts)
 				.param("now", Timestamp.from(now))
 				.query((rs, rowNum) -> new Stored(
 						rs.getString("title"),

@@ -103,13 +103,11 @@ public class AnswerService {
 			CourseLanguages languages = answers.findCourseLanguages(courseId);
 			normalisation = normaliser.forLanguages(languages.instructionLanguage(), languages.targetLanguage());
 		}
-		Submitted submitted = submit(studentId, courseId, item, type, parse(body.text()), normalisation);
-		events.publishEvent(new AnswerSaved(studentId, lessonId, itemId));
-		return submitted;
+		return submit(studentId, courseId, lessonId, item, type, parse(body.text()), normalisation);
 	}
 
-	private <P> Submitted submit(UUID studentId, UUID courseId, AnswerableItem item, ItemType<P> type, JsonNode body,
-			CourseNormalisation normalisation) {
+	private <P> Submitted submit(UUID studentId, UUID courseId, UUID lessonId, AnswerableItem item, ItemType<P> type,
+			JsonNode body, CourseNormalisation normalisation) {
 		JsonNode storedPayload = mapper.readTree(item.payload());
 		P payload = mapper.convertValue(storedPayload, type.payloadClass());
 		AnswerContext context = new AnswerContext(studentId, courseId, item.id(), answerMedia, normalisation);
@@ -126,16 +124,22 @@ public class AnswerService {
 		snapshot.put("title", item.title());
 		snapshot.set("payload", storedPayload);
 		Instant submittedAt = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
-		boolean redo = item.maxAttempts() != null && locks.isRedo(studentId, item.id());
-		int stored = answers.upsert(studentId, courseId, item, result.code(), validation.value().toString(),
-				snapshot.toString(), submittedAt, redo);
+		boolean autoChecked = type.autoChecked(payload);
+		boolean redo = autoChecked && locks.isRedo(studentId, item.id());
+		String answer = validation.value().toString();
+		int stored = answers.upsert(studentId, courseId, item, result.code(), answer, snapshot.toString(), submittedAt,
+				autoChecked, redo);
 		if (stored == 0) {
-			throw ApiException.conflict("NO_ATTEMPTS_LEFT");
+			// A repeat changes nothing, so it links no files and is not announced.
+			return answers.findRepeated(studentId, item, result.code(), answer, autoChecked, redo)
+					.map(repeated -> new Submitted(item.id(), repeated.result(), repeated.submittedAt()))
+					.orElseThrow(() -> ApiException.conflict("NO_ATTEMPTS_LEFT"));
 		}
 		List<UUID> linked = type.answerMediaIds(validation.value());
 		if (!linked.isEmpty()) {
 			answerMedia.replaceLinks(studentId, item.id(), linked);
 		}
+		events.publishEvent(new AnswerSaved(studentId, lessonId, item.id()));
 		return new Submitted(item.id(), result.code(), submittedAt);
 	}
 
