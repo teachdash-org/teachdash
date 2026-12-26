@@ -1,0 +1,207 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
+import { ApiError } from '../api/client'
+import { listMyCourses, type StudentCourse } from '../api/studentCourses'
+import {
+  getLesson,
+  listAnswers,
+  type StoredAnswer,
+  type StudentLessonView,
+} from '../api/studentLessons'
+import type { StoredChange } from '../ui/AnswerFrame'
+import { focusUnmoved } from '../ui/focusUnmoved'
+
+type Loaded =
+  | { status: 'loading' }
+  | {
+      status: 'ready'
+      lesson: StudentLessonView
+      // The stored answers by item id; empty when their read failed, and then the frames are
+      // held (`answersFailed`, R4-S14).
+      answers: ReadonlyMap<string, StoredAnswer>
+      answersFailed: boolean
+      // A new read remounts the frames, so the inputs show the stored answers again.
+      generation: number
+      // What the frames reported since this read (a send, a 409 lock, an item restart): the
+      // lesson button reads it, the map above stays as read (design.md decision 6).
+      reported: ReadonlyMap<string, StoredChange>
+    }
+  | { status: 'notFound' }
+  | { status: 'failed' }
+
+export type ReadyStudentLesson = Extract<Loaded, { status: 'ready' }>
+
+function isNotFound(failure: unknown) {
+  return failure instanceof ApiError && failure.status === 404
+}
+
+// The load of a student's lesson with its answers, and the course lookup beside it. With a
+// null id nothing is loaded.
+export function useStudentLesson(
+  courseId: string | null,
+  lessonId: string | null,
+  {
+    titleRef,
+    retryRef,
+  }: {
+    // The h1 and the "Try again" button: where focus goes after a read.
+    titleRef: RefObject<HTMLHeadingElement | null>
+    retryRef: RefObject<HTMLButtonElement | null>
+  },
+) {
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
+  const [course, setCourse] = useState<StudentCourse>()
+  const [retrying, setRetrying] = useState(false)
+  // Where focus goes once a retry has settled: the pressed button is gone after a success.
+  // `pressed` marks the load of a "Try again", which leaves a focus the student has moved.
+  const [settled, setSettled] = useState<{
+    to: 'title' | 'retry'
+    pressed: boolean
+  }>()
+  const mounted = useRef(false)
+  const loadSeq = useRef(0)
+
+  // The lesson and the answers are read together: nothing shows before both have answered, so
+  // no empty input is filled afterwards (R3-S8). A 404 of either is "not available" (R3-S9).
+  // A failed answers read with a good lesson still shows the lesson; the frames that hold it
+  // belong to the answer frame (tasks 4.1, 4.2).
+  const load = useCallback(
+    async (isRetry: boolean, pressed = false) => {
+      if (courseId === null || lessonId === null) return
+      const seq = ++loadSeq.current
+      if (isRetry) setRetrying(true)
+      const current = () => mounted.current && seq === loadSeq.current
+      const [lesson, answers] = await Promise.allSettled([
+        getLesson(courseId, lessonId),
+        listAnswers(courseId, lessonId),
+      ])
+      if (!current()) return
+      const gone =
+        (lesson.status === 'rejected' && isNotFound(lesson.reason)) ||
+        (answers.status === 'rejected' && isNotFound(answers.reason))
+      if (gone) {
+        setLoaded({ status: 'notFound' })
+      } else if (lesson.status === 'rejected') {
+        setLoaded({ status: 'failed' })
+      } else {
+        setLoaded((before) => ({
+          status: 'ready',
+          lesson: lesson.value,
+          answersFailed: answers.status === 'rejected',
+          generation: before.status === 'ready' ? before.generation + 1 : 0,
+          reported: new Map(),
+          answers: new Map(
+            answers.status === 'fulfilled'
+              ? answers.value.map((answer) => [answer.itemId, answer])
+              : [],
+          ),
+        }))
+      }
+      setRetrying(false)
+      const failedAgain =
+        !gone && (lesson.status === 'rejected' || answers.status === 'rejected')
+      setSettled(
+        isRetry ? { to: failedAgain ? 'retry' : 'title', pressed } : undefined,
+      )
+    },
+    [courseId, lessonId],
+  )
+
+  useEffect(() => {
+    mounted.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void load(false)
+    return () => {
+      mounted.current = false
+    }
+  }, [load])
+
+  // The courses lookup gives the content language and the course title; it never holds the
+  // page and its failure shows nothing (R3-S6).
+  useEffect(() => {
+    if (courseId === null) return
+    const controller = new AbortController()
+    listMyCourses(controller.signal)
+      .then((courses) => setCourse(courses.find((c) => c.id === courseId)))
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [courseId])
+
+  useLayoutEffect(() => {
+    if (!settled) return
+    // A removed button has no ref and left focus on <body>, so it counts as unmoved.
+    if (settled.pressed && !focusUnmoved(retryRef.current)) return
+    if (settled.to === 'title') titleRef.current?.focus()
+    // A lesson with no parts has no button, also when its answers read failed.
+    else (retryRef.current ?? titleRef.current)?.focus()
+  }, [settled, titleRef, retryRef])
+
+  // The not-available state from inside a frame (a 404 of a re-read): focus to the h1.
+  const notAvailable = useCallback(() => {
+    if (!mounted.current) return
+    loadSeq.current += 1
+    setLoaded({ status: 'notFound' })
+    titleRef.current?.focus()
+  }, [titleRef])
+
+  // After a 404 on send: the lesson is read again; only a 404 of it is a closed lesson.
+  const probe = useCallback(async () => {
+    if (courseId === null || lessonId === null) return 'failed' as const
+    try {
+      await getLesson(courseId, lessonId)
+    } catch (failure) {
+      if (isNotFound(failure)) {
+        notAvailable()
+        return 'gone' as const
+      }
+      return 'failed' as const
+    }
+    return 'there' as const
+  }, [courseId, lessonId, notAvailable])
+
+  // Only a 404 of the lesson is a closed lesson; any other failure counts as "there".
+  const recheck = useCallback(async () => {
+    return (await probe()) === 'gone' ? ('gone' as const) : ('there' as const)
+  }, [probe])
+
+  const reload = useCallback(() => {
+    setSettled(undefined)
+    return load(true)
+  }, [load])
+
+  // Both "Try again" buttons of the page.
+  function retry() {
+    setSettled(undefined)
+    void load(true, true)
+  }
+
+  // A frame's stored answer changed: the page keeps no read of its own.
+  const report = useCallback((itemId: string, change: StoredChange) => {
+    setLoaded((before) =>
+      before.status === 'ready'
+        ? {
+            ...before,
+            reported: new Map(before.reported).set(itemId, change),
+          }
+        : before,
+    )
+  }, [])
+
+  return {
+    loaded,
+    course,
+    retrying,
+    retry,
+    reload,
+    report,
+    probe,
+    recheck,
+    notAvailable,
+  }
+}

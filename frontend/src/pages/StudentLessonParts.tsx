@@ -1,0 +1,112 @@
+import { useTranslation } from 'react-i18next'
+import {
+  addWordlistWords,
+  deleteItemAnswer,
+  listAnswers,
+  submitAnswer,
+  type StoredAnswer,
+  type LessonItem as LessonItemData,
+  type StudentLessonView,
+} from '../api/studentLessons'
+import type { Lang } from '../items/registry'
+import { WordlistActions } from '../items/wordlist/actions'
+import { AnswerFrame, type StoredChange } from '../ui/AnswerFrame'
+import { LessonItemView } from '../ui/LessonItemView'
+import { Section } from '../ui/Section'
+import { Text } from '../ui/Text'
+import { TranslateProvider } from '../ui/TranslateProvider'
+import type { translationFor } from './translationFor'
+
+// The parts of a student's lesson with their answerable items. It stays mounted with no parts,
+// so the translation around them does too.
+export function StudentLessonParts({
+  courseId,
+  lessonId,
+  parts,
+  answers,
+  held,
+  generation,
+  lang,
+  translation,
+  onReload,
+  recheck,
+  probe,
+  onNotFound,
+  onStoredChange,
+}: {
+  courseId: string
+  lessonId: string
+  parts: StudentLessonView['parts']
+  // The stored answers by item id.
+  answers: ReadonlyMap<string, StoredAnswer>
+  // The answers read failed: the frames are held.
+  held: boolean
+  // A new value remounts the items.
+  generation: number
+  lang: Lang
+  translation: ReturnType<typeof translationFor>
+  onReload: () => Promise<void>
+  recheck: () => Promise<'gone' | 'there'>
+  probe: () => Promise<'gone' | 'there' | 'failed'>
+  onNotFound: () => void
+  onStoredChange: (itemId: string, change: StoredChange) => void
+}) {
+  const { t } = useTranslation()
+
+  function renderItem(item: LessonItemData) {
+    return (
+      // a word list offers its add actions here, not in the teacher's preview
+      <WordlistActions
+        key={item.id}
+        value={{
+          add: (words) => addWordlistWords(courseId, lessonId, item.id, words),
+          reload: onReload,
+        }}
+      >
+        <LessonItemView
+          itemId={item.id}
+          type={item.type}
+          title={item.title}
+          lang={lang}
+          source={{ content: item.content }}
+          // An entry with an `AnswerResult` is answerable: its form is the answer frame.
+          frame={(entry) => (
+            <AnswerFrame
+              entry={entry}
+              itemId={item.id}
+              content={item.content}
+              lang={lang}
+              title={item.title}
+              stored={answers.get(item.id)}
+              send={(itemId, body) =>
+                submitAnswer(courseId, lessonId, itemId, body)
+              }
+              remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
+              reread={() => listAnswers(courseId, lessonId)}
+              held={held}
+              recheck={recheck}
+              probe={probe}
+              onNotFound={onNotFound}
+              onReload={onReload}
+              onStoredChange={onStoredChange}
+            />
+          )}
+        />
+      </WordlistActions>
+    )
+  }
+
+  return (
+    <TranslateProvider translation={translation}>
+      {parts.map((part) => (
+        <Section key={`${generation}/${part.id}`} title={part.title}>
+          {part.items.length === 0 ? (
+            <Text>{t('studentLesson.partEmpty')}</Text>
+          ) : (
+            part.items.map(renderItem)
+          )}
+        </Section>
+      ))}
+    </TranslateProvider>
+  )
+}
