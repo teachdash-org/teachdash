@@ -71,12 +71,14 @@ public class ItemRepository {
 			String title,
 			String payloadJson,
 			Integer maxAttempts,
+			boolean answersSuggested,
 			Instant now) {
 		return jdbc.sql("""
-				insert into items (id, teacher_id, part_id, type, title, payload, max_attempts, version, position,
-				                   created_at, updated_at)
+				insert into items (id, teacher_id, part_id, type, title, payload, max_attempts, answers_suggested,
+				                   version, position, created_at, updated_at)
 				select :id, :teacherId, :partId, :type, cast(:title as varchar), cast(:payload as jsonb),
-				       cast(:maxAttempts as integer), 1, coalesce(max(position), 0) + 1, :now, :now
+				       cast(:maxAttempts as integer), :answersSuggested, 1,
+				       coalesce(max(position), 0) + 1, :now, :now
 				from items
 				where part_id = :partId and teacher_id = :teacherId
 				returning title, payload::text as payload, position
@@ -88,6 +90,7 @@ public class ItemRepository {
 				.param("title", title)
 				.param("payload", payloadJson)
 				.param("maxAttempts", maxAttempts)
+				.param("answersSuggested", answersSuggested)
 				.param("now", Timestamp.from(now))
 				.query((rs, rowNum) -> new Stored(
 						rs.getString("title"),
@@ -98,7 +101,7 @@ public class ItemRepository {
 
 	public Optional<Item> findInPart(UUID itemId, UUID partId, UUID teacherId) {
 		return jdbc.sql("""
-				select id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				select id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				from items
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
 				""")
@@ -127,7 +130,7 @@ public class ItemRepository {
 		return jdbc.sql("""
 				update items set position = :position, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("position", position)
 				.param("now", Timestamp.from(now))
@@ -142,7 +145,7 @@ public class ItemRepository {
 		return jdbc.sql("""
 				update items set part_id = :partId, position = :position, updated_at = :now
 				where id = :itemId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("partId", partId)
 				.param("position", position)
@@ -156,7 +159,7 @@ public class ItemRepository {
 	// One query, so a part deleted mid-request gives 404, not an empty list.
 	public Optional<List<Item>> findByPart(UUID partId, UUID lessonId, UUID courseId, UUID teacherId) {
 		List<Optional<Item>> rows = jdbc.sql("""
-				select i.id, i.type, i.title, i.payload::text as payload, i.teacher_only, i.hint, i.max_attempts, i.position, i.version, i.created_at, i.updated_at
+				select i.id, i.type, i.title, i.payload::text as payload, i.teacher_only, i.hint, i.max_attempts, i.answers_suggested, i.position, i.version, i.created_at, i.updated_at
 				from parts p
 				join lessons l on l.id = p.lesson_id and l.teacher_id = p.teacher_id
 				left join items i on i.part_id = p.id and i.teacher_id = p.teacher_id
@@ -202,9 +205,10 @@ public class ItemRepository {
 				    title = case when title is distinct from cast(:title as varchar)
 				                 then cast(:title as varchar) else title end,
 				    max_attempts = case when :clearMaxAttempts then null else max_attempts end,
+				    answers_suggested = false,
 				    version = version + 1, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("payload", payloadJson)
 				.param("title", title)
@@ -221,7 +225,7 @@ public class ItemRepository {
 		return jdbc.sql("""
 				update items set teacher_only = :teacherOnly, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("teacherOnly", teacherOnly)
 				.param("now", Timestamp.from(now))
@@ -237,7 +241,7 @@ public class ItemRepository {
 		return jdbc.sql("""
 				update items set hint = :hint, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("hint", hint)
 				.param("now", Timestamp.from(now))
@@ -253,7 +257,7 @@ public class ItemRepository {
 		return jdbc.sql("""
 				update items set max_attempts = :maxAttempts, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
-				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
 				""")
 				.param("maxAttempts", maxAttempts, Types.SMALLINT)
 				.param("now", Timestamp.from(now))
@@ -262,6 +266,21 @@ public class ItemRepository {
 				.param("teacherId", teacherId)
 				.query((rs, rowNum) -> toItem(rs))
 				.single();
+	}
+
+	/** Empty when the part has no such item. The version stays, so an editor opened before can still save. */
+	public Optional<Item> clearAnswersSuggested(UUID itemId, UUID partId, UUID teacherId, Instant now) {
+		return jdbc.sql("""
+				update items set answers_suggested = false, updated_at = :now
+				where id = :itemId and part_id = :partId and teacher_id = :teacherId
+				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, answers_suggested, position, version, created_at, updated_at
+				""")
+				.param("now", Timestamp.from(now))
+				.param("itemId", itemId)
+				.param("partId", partId)
+				.param("teacherId", teacherId)
+				.query((rs, rowNum) -> toItem(rs))
+				.optional();
 	}
 
 	public Optional<Integer> deleteReturningPosition(UUID itemId, UUID partId, UUID teacherId) {
@@ -297,6 +316,7 @@ public class ItemRepository {
 				rs.getBoolean("teacher_only"),
 				rs.getString("hint"),
 				rs.getObject("max_attempts", Integer.class),
+				rs.getBoolean("answers_suggested"),
 				rs.getInt("position"),
 				rs.getLong("version"),
 				rs.getTimestamp("created_at").toInstant(),
@@ -320,9 +340,9 @@ public class ItemRepository {
 			Instant now) {
 		return jdbc.sql("""
 				insert into items (id, teacher_id, part_id, type, title, payload, teacher_only, hint, max_attempts,
-				                   version, position, created_at, updated_at)
+				                   answers_suggested, version, position, created_at, updated_at)
 				select gen_random_uuid(), :targetTeacherId, np.id, i.type, i.title, i.payload, i.teacher_only, i.hint,
-				       i.max_attempts, 1, i.position, :now, :now
+				       i.max_attempts, i.answers_suggested, 1, i.position, :now, :now
 				from items i
 				join parts op on op.id = i.part_id and op.teacher_id = i.teacher_id
 				join parts np on np.lesson_id = :newLessonId and np.teacher_id = :targetTeacherId and np.position = op.position
@@ -358,7 +378,7 @@ public class ItemRepository {
 	/** The items of a lesson with their stored payloads. */
 	public List<Item> findByLesson(UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select i.id, i.type, i.title, i.payload::text as payload, i.teacher_only, i.hint, i.max_attempts, i.position, i.version, i.created_at, i.updated_at
+				select i.id, i.type, i.title, i.payload::text as payload, i.teacher_only, i.hint, i.max_attempts, i.answers_suggested, i.position, i.version, i.created_at, i.updated_at
 				from items i
 				join parts p on p.id = i.part_id and p.teacher_id = i.teacher_id
 				where p.lesson_id = :lessonId and p.teacher_id = :teacherId

@@ -17,6 +17,7 @@ import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 import { statusTexts } from '../test-status'
+import { unanswered } from '../test-unanswered'
 import { setWide } from '../test-viewport'
 
 const fetchMock = vi.fn()
@@ -693,6 +694,25 @@ describe('a processing import', () => {
     expect(statuses()).toEqual([en.imports.viewer.ready])
     expect(screen.queryByText(en.imports.viewer.processing)).toBeNull()
     await pass(30_000)
+    expect(reads()).toHaveLength(3)
+  })
+
+  test('[web-client/R51-S9] A polling page goes on', async () => {
+    // given a processing import and one poll that is never answered
+    let answer: () => Answer = () => json(processing())
+    await follow(() => answer())
+    answer = () => unanswered((reads().at(-1)![1] as RequestInit).signal)
+    await pass(3000)
+    expect(reads()).toHaveLength(2)
+    answer = () => json(processing())
+
+    // when 30 seconds pass from that poll, then the poll wait
+    await pass(30_000)
+    await pass(2999)
+    expect(reads()).toHaveLength(2)
+    await pass(1)
+
+    // then the next poll is sent
     expect(reads()).toHaveLength(3)
   })
 

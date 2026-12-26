@@ -88,6 +88,15 @@ public abstract class LiveSessionApiTest extends LessonAccessApiTest {
 		return start(client, body(courseId, lessonId, studentIds));
 	}
 
+	protected static String participantsPath(Object id) {
+		return START + "/" + id + "/participants";
+	}
+
+	protected static Response addParticipants(TestClient client, Object sessionId, Object... studentIds) {
+		return client.post(participantsPath(sessionId),
+				JSON.writeValueAsString(Map.of("studentIds", List.of(studentIds))));
+	}
+
 	protected static Map<String, String> error(String field, String code) {
 		return Map.of("field", field, "code", code);
 	}

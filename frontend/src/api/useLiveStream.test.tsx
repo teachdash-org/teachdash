@@ -180,6 +180,22 @@ test('[web-live-lesson/R13-S1] The first state event connects', async () => {
   expect(props.onRestored).not.toHaveBeenCalled()
 })
 
+test('[web-client/R51-S10] A file upload and a live stream have no limit', async () => {
+  // given an open live stream
+  const { result, props } = renderStream()
+  await act(async () => last().open())
+  await connect()
+
+  // when more than 30 seconds pass
+  await advance(10 * MINUTE - 1)
+
+  // then the stream is not closed
+  expect(streams()).toHaveLength(1)
+  expect(last().readyState).toBe(FakeEventSource.OPEN)
+  expect(result.current.status).toBe('connected')
+  expect(props.onLost).not.toHaveBeenCalled()
+})
+
 test('[web-live-lesson/R13-S2] Each event reaches the handler of its name', async () => {
   const events = {
     'state-changed': { partId: 'p1', itemId: 'i1' },

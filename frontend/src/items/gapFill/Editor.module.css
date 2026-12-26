@@ -1,0 +1,9 @@
+/* The "Ignore punctuation" checkbox and its hint under the text area (web-content-items R30):
+   as wide as the words, and `--space-block` above the footer (the hint already carries
+   `--space-inline` below it). */
+.punctuation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-block-end: calc(var(--space-block) - var(--space-inline));
+}

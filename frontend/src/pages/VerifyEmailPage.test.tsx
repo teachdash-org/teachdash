@@ -16,6 +16,7 @@ import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import ruRaw from '../i18n/ru.json?raw'
 import { waitForFocus } from '../test-focus'
+import { unanswered } from '../test-unanswered'
 
 vi.mock('../ui/overlayPosition', async (importActual) => ({
   ...(await importActual<typeof import('../ui/overlayPosition')>()),
@@ -288,13 +289,13 @@ test('[web-auth/R12-S3] The request waits for the session check', async () => {
 test('[web-auth/R12-S4] Loading has no time limit', async () => {
   // given
   vi.useFakeTimers()
-  backend({ 'email-verifications': () => new Promise(() => undefined) })
+  backend({ 'email-verifications': (init) => unanswered(init.signal) })
 
-  // when more than 10 seconds pass
+  // when the request is sent and more than 10 seconds pass, up to just before the limit
   open()
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(30_000)
-  })
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(sentTokens()).toEqual(['abc'])
+  await act(() => vi.advanceTimersByTimeAsync(29_999))
 
   // then
   expect(screen.getByRole('main').textContent).toBe(
@@ -303,6 +304,30 @@ test('[web-auth/R12-S4] Loading has no time limit', async () => {
   expect(document.activeElement).toBe(document.body)
   const init = calls('email-verifications')[0][1] as RequestInit
   expect(init.signal?.aborted ?? false).toBe(false)
+
+  // when 30 seconds pass
+  await act(() => vi.advanceTimersByTimeAsync(1))
+
+  // then
+  expect(init.signal?.aborted).toBe(true)
+  expect(sentTokens()).toEqual(['abc'])
+  expect(document.activeElement).toBe(title())
+  expect(screen.getByRole('alert').textContent).toBe(en.errors.timeout)
+  expect(tryAgain().className).toMatch(/secondary/)
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  expect(sentTokens()).toEqual(['abc'])
+
+  // when the language is switched
+  const requests = fetchMock.mock.calls.length
+  fireEvent.change(
+    screen.getByRole('combobox', { name: en.uiLanguage.label }),
+    { target: { value: 'ru' } },
+  )
+  await act(() => vi.advanceTimersByTimeAsync(0))
+
+  // then
+  expect(screen.getByRole('alert').textContent).toBe(ru.errors.timeout)
+  expect(fetchMock.mock.calls).toHaveLength(requests)
 })
 
 test('[web-auth/R12-S5] A link without a token', async () => {

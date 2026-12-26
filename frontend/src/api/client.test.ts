@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
@@ -8,8 +9,11 @@ import {
   errorMessage,
   messageForCode,
   parseProblemResponse,
+  setForbiddenHandler,
   setUnauthorizedHandler,
 } from './client'
+import { extractDraft } from './imports'
+import { translatePreviewItem, translateStudentItem } from './translate'
 
 function problem(
   code: unknown,
@@ -39,6 +43,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
@@ -694,4 +700,361 @@ test('[web-client/R5-S8] The request and the parser build the same ApiError', as
     expect(fromRequest.limitBytes).toBe(fromParser.limitBytes)
     expect(fromRequest.isProblem).toBe(fromParser.isProblem)
   }
+})
+
+// What a promise has come to, readable while the timers are moved by hand.
+function watch<T>(promise: Promise<T>) {
+  const outcome: { settled: boolean; value?: T; error?: unknown } = {
+    settled: false,
+  }
+  promise.then(
+    (value) => Object.assign(outcome, { settled: true, value }),
+    (error: unknown) => Object.assign(outcome, { settled: true, error }),
+  )
+  return outcome
+}
+
+// The signal given to `fetch` for the request number `index`.
+function sentSignal(index = 0): AbortSignal {
+  return fetchMock.mock.calls[index][1].signal
+}
+
+// No answer until the signal is aborted, as `fetch` behaves.
+function neverAnswered() {
+  fetchMock.mockImplementation(
+    (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        const signal = init.signal as AbortSignal
+        if (signal.aborted) {
+          reject(signal.reason)
+        }
+        signal.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
+}
+
+// Headers after `afterMs` and a body that never ends: it fails only when the signal is
+// aborted.
+function stalledBody(
+  afterMs: number,
+  status = 200,
+  contentType = 'application/json',
+) {
+  fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+    await new Promise((resolve) => setTimeout(resolve, afterMs))
+    const signal = init.signal as AbortSignal
+    const body = new ReadableStream({
+      start(stream) {
+        signal.addEventListener('abort', () => stream.error(signal.reason))
+      },
+    })
+    return new Response(body, {
+      status,
+      headers: { 'Content-Type': contentType },
+    })
+  })
+}
+
+// Chromium rejects the readers of a body whose stream errored with its own `TypeError`,
+// whatever error the stream holds. Node hands that error on. `arrayBuffer` is left as it
+// is: `apiRequest` reads the answer of `fetch` with it, and there an abort gives its reason.
+function readAsChromium() {
+  const lost = () => {
+    throw new TypeError('Failed to fetch')
+  }
+  for (const reader of ['json', 'text', 'blob'] as const) {
+    const read = Response.prototype[reader]
+    vi.spyOn(Response.prototype, reader).mockImplementation(function (
+      this: Response,
+    ) {
+      return read.call(this).catch(lost)
+    })
+  }
+}
+
+function expectTimeout(failure: unknown, message = en.errors.timeout) {
+  expect(failure).toBeInstanceOf(ApiError)
+  const error = failure as ApiError
+  expect(error.message).toBe(message)
+  expect(error.status).toBeUndefined()
+  expect(error.isTimeout).toBe(true)
+}
+
+test('[web-client/R51-S1] A request with no answer is given up after 30 seconds', async () => {
+  for (const [language, message] of [
+    [
+      'en',
+      'The server did not answer in time. Your change may or may not have been saved. Reload the page to check.',
+    ],
+    [
+      'ru',
+      'Сервер не ответил вовремя. Изменение могло сохраниться, а могло и нет. Обновите страницу и проверьте.',
+    ],
+  ]) {
+    // given
+    await i18n.changeLanguage(language)
+    vi.useFakeTimers()
+    fetchMock.mockReset()
+    let answerLate: (response: Response) => void = () => undefined
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((resolve, reject) => {
+          answerLate = resolve
+          init.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          )
+        }),
+    )
+
+    // when
+    const outcome = watch(apiRequest('courses', { method: 'POST' }))
+    await vi.advanceTimersByTimeAsync(29_999)
+
+    // then
+    expect(outcome.settled).toBe(false)
+    expect(sentSignal().aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expectTimeout(outcome.error, message)
+    expect(sentSignal().aborted).toBe(true)
+    answerLate(new Response('{}'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expectTimeout(outcome.error, message)
+    expect(outcome.value).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  }
+  await i18n.changeLanguage('en')
+  // The unit tests read plain spaces after one-letter words: the raw file has U+00A0.
+  const raw = JSON.parse(
+    readFileSync(`${import.meta.dirname}/../i18n/ru.json`, 'utf8'),
+  ) as typeof ru
+  expect(raw.errors.timeout).toBe(
+    'Сервер не ответил вовремя. Изменение могло сохраниться, а\u00a0могло и\u00a0нет. Обновите страницу и\u00a0проверьте.',
+  )
+})
+
+test('[web-client/R51-S2] A successful answer whose body stalls', async () => {
+  // given
+  vi.useFakeTimers()
+  readAsChromium()
+  stalledBody(20_000)
+
+  // when
+  const reading = watch(apiRequest('courses').then((r) => r.json()))
+  const notReading = watch(apiRequest('courses', { method: 'POST' }))
+  await vi.advanceTimersByTimeAsync(29_999)
+
+  // then
+  expect(reading.settled).toBe(false)
+  expect(notReading.settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  expectTimeout(reading.error)
+  expect(sentSignal(0).aborted).toBe(true)
+  expect(notReading.error).toBeUndefined()
+  expect(notReading.value?.ok).toBe(true)
+  for (const reader of ['text', 'arrayBuffer', 'blob'] as const) {
+    expectTimeout(
+      await notReading.value?.[reader]().catch((error: unknown) => error),
+    )
+  }
+})
+
+test('[web-client/R51-S3] A stalled 401 or 403 runs no session handling', async () => {
+  for (const status of [401, 403]) {
+    // given
+    vi.useFakeTimers()
+    const unauthorized = vi.fn()
+    const forbidden = vi.fn(async () => undefined)
+    setUnauthorizedHandler(unauthorized)
+    setForbiddenHandler(forbidden)
+    fetchMock.mockReset()
+    stalledBody(0, status, 'application/problem+json')
+
+    // when
+    const outcome = watch(apiRequest('courses'))
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    // then
+    setUnauthorizedHandler(undefined)
+    setForbiddenHandler(undefined)
+    expectTimeout(outcome.error)
+    expect(unauthorized).not.toHaveBeenCalled()
+    expect(forbidden).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  }
+})
+
+test('[web-client/R51-S4] The calls that wait for the language model have 150 seconds', async () => {
+  // given
+  vi.useFakeTimers()
+  neverAnswered()
+  const body = { selection: 'word', context: 'a word' }
+  const request = {
+    courseId: 'c1',
+    rect: { x: 0, y: 0, width: 1, height: 1 },
+    type: 'gap_fill',
+  }
+
+  // when
+  const outcomes = [
+    watch(
+      translateStudentItem(
+        'c1',
+        'l1',
+        'i1',
+        body,
+        new AbortController().signal,
+      ),
+    ),
+    watch(
+      translatePreviewItem(
+        'c1',
+        'l1',
+        'p1',
+        'i1',
+        body,
+        new AbortController().signal,
+      ),
+    ),
+    watch(extractDraft('i1', 1, request)),
+  ]
+
+  // then
+  await vi.advanceTimersByTimeAsync(30_000)
+  for (const [index, outcome] of outcomes.entries()) {
+    expect(outcome.settled).toBe(false)
+    expect(sentSignal(index).aborted).toBe(false)
+  }
+  await vi.advanceTimersByTimeAsync(119_999)
+  expect(outcomes.map((outcome) => outcome.settled)).toEqual([
+    false,
+    false,
+    false,
+  ])
+  await vi.advanceTimersByTimeAsync(1)
+  for (const [index, outcome] of outcomes.entries()) {
+    expectTimeout(outcome.error)
+    expect(sentSignal(index).aborted).toBe(true)
+  }
+})
+
+test('[web-client/R51-S5] A cancel by the caller stays silent', async () => {
+  const runs = ['before it is sent', 'awaiting headers', 'reading the body']
+  readAsChromium()
+  for (const run of runs) {
+    // given
+    vi.useFakeTimers()
+    fetchMock.mockReset()
+    if (run === 'reading the body') {
+      stalledBody(0)
+    } else {
+      neverAnswered()
+    }
+    const controller = new AbortController()
+    const reason = new Error('route changed')
+    if (run === 'before it is sent') {
+      controller.abort(reason)
+    }
+
+    // when
+    const outcome = watch(
+      apiRequest('courses', { signal: controller.signal }).then((r) =>
+        r.json(),
+      ),
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    controller.abort(reason)
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    // then
+    expect(outcome.error, run).toBe(reason)
+    expect(sentSignal().reason, run).toBe(reason)
+    vi.useRealTimers()
+  }
+})
+
+test('[web-client/R51-S6] An answer in time leaves nothing behind', async () => {
+  // As in a browser: a 204 has a body stream, though an empty one.
+  const noContent = new Response(null, { status: 204 })
+  Object.defineProperty(noContent, 'body', {
+    value: new ReadableStream({ start: (stream) => stream.close() }),
+  })
+  const runs: Array<[Response, number, unknown]> = [
+    [Response.json({ id: 7 }), 200, { id: 7 }],
+    [noContent, 204, undefined],
+  ]
+  for (const [response, status, expected] of runs) {
+    // given
+    vi.useFakeTimers()
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(response)
+    const controller = new AbortController()
+
+    // when
+    const answer = await apiRequest('courses', { signal: controller.signal })
+
+    // then
+    expect(answer.status).toBe(status)
+    if (expected !== undefined) {
+      expect(await answer.json()).toEqual(expected)
+      expect(answer.headers.get('Content-Type')).toBe('application/json')
+    }
+    expect(sentSignal().aborted).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+    controller.abort()
+    expect(sentSignal().aborted).toBe(false)
+    vi.useRealTimers()
+  }
+})
+
+test("[web-client/R51-S12] A caller's shorter limit is unchanged", async () => {
+  // given
+  vi.useFakeTimers()
+  neverAnswered()
+  const controller = new AbortController()
+  setTimeout(
+    () => controller.abort(new DOMException('', 'TimeoutError')),
+    10_000,
+  )
+
+  // when
+  const outcome = watch(apiRequest('me', { signal: controller.signal }))
+  await vi.advanceTimersByTimeAsync(10_000)
+
+  // then
+  expect(outcome.error).toBeInstanceOf(ApiError)
+  const error = outcome.error as ApiError
+  expect(error.message).toBe(en.errors.generic)
+  expect(error.status).toBeUndefined()
+  expect(error.isTimeout).toBe(false)
+})
+
+test('[web-client/R51-S13] The check after a 403 is outside the limit', async () => {
+  // given
+  vi.useFakeTimers()
+  fetchMock.mockImplementation(async (url: string) => {
+    const isCheck = url === '/api/me'
+    await new Promise((resolve) =>
+      setTimeout(resolve, isCheck ? 8_000 : 25_000),
+    )
+    return isCheck ? new Response('{}') : problem('FORBIDDEN', 403)
+  })
+  setForbiddenHandler(async () => {
+    await apiRequest('me')
+  })
+
+  // when
+  const outcome = watch(apiRequest('courses', { method: 'POST' }))
+  await vi.advanceTimersByTimeAsync(32_999)
+
+  // then
+  expect(outcome.settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  setForbiddenHandler(undefined)
+  expect(outcome.error).toBeInstanceOf(ApiError)
+  const error = outcome.error as ApiError
+  expect(error.status).toBe(403)
+  expect(error.code).toBe('FORBIDDEN')
+  expect(error.isTimeout).toBe(false)
+  expect(sentSignal().aborted).toBe(false)
 })

@@ -39,7 +39,7 @@ import { useStudentLesson } from './useStudentLesson'
 
 const SESSION_URL = 'student/live-session'
 const noAnswers: ReadonlyMap<string, StoredAnswer> = new Map()
-// `apiRequest` never times out, and a hanging read would stop the next ones.
+// Shorter than the limit of `apiRequest`: a hanging read holds the next ones until it ends.
 const READ_TIMEOUT_MS = 10_000
 
 // The text of what a teacher did between two reads of the answers, if anything. An own send

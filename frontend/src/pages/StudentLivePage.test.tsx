@@ -17,6 +17,7 @@ import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { FakeEventSource } from '../test-eventsource'
+import { watchCallerRead, watchCallerReads } from '../test-caller-read'
 import { setWide } from '../test-viewport'
 import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
@@ -168,20 +169,11 @@ function backend(routes: Record<string, Handler> = {}, role = 'STUDENT') {
   }
   const mine: string[] = []
   answered = mine
+  const mark = watchCallerReads((url) => mine.push(url))
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
     return Promise.resolve(handler ? handler(init) : problem(404)).then(
-      (response) => {
-        for (const kind of ['json', 'text'] as const) {
-          const read = response[kind].bind(response)
-          response[kind] = async () => {
-            const body = await read()
-            mine.push(String(url))
-            return body
-          }
-        }
-        return response
-      },
+      (response) => mark(response, String(url)),
     )
   })
 }
@@ -1940,6 +1932,7 @@ test('[web-live-lesson/R6-S19] a waiting re-read is dropped at the end', async (
 
 test('[web-live-lesson/R6-S19] a pending re-read is not applied after the end', async () => {
   const response = older()
+  const read = watchCallerRead(response)
   const pending = gate(() => response)
   await settled({
     [ANSWERS]: inTurn(
@@ -1960,7 +1953,7 @@ test('[web-live-lesson/R6-S19] a pending re-read is not applied after the end', 
   await pending.release()
   await tick(5_000)
 
-  expect(response.bodyUsed).toBe(true)
+  expect(read()).toBeDefined()
   expect(screen.queryByText('Старый комментарий')).toBeNull()
   expect(reads()).toBe(3)
 })
@@ -2612,10 +2605,11 @@ test.each([
     expect(pageSaid()).toBe(said)
     const count = reads()
 
+    const ownRead = watchCallerRead(own.response)
     await own.release()
     await tick()
 
-    expect(own.response.bodyUsed).toBe(true)
+    expect(ownRead()).toBeDefined()
     expect(
       within(item('Мой день')).queryByText('Waiting for the teacher'),
     ).toBeNull()
@@ -2649,10 +2643,11 @@ test('[web-live-lesson/R6-S11] an overtaken "Try again" under a result is not ap
   await reread()
   const count = reads()
 
+  const ownRead = watchCallerRead(own.response)
   await own.release()
   await tick()
 
-  expect(own.response.bodyUsed).toBe(true)
+  expect(ownRead()).toBeDefined()
   expect(restartButton()).toBeNull()
   expect(
     within(item('Мой день')).queryByText('Waiting for the teacher'),

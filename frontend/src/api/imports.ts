@@ -5,7 +5,7 @@ import {
   UnsupportedImageError,
   type ImageEngine,
 } from '../media/prepareImage'
-import { apiRequest } from './client'
+import { apiRequest, MODEL_TIMEOUT_MS } from './client'
 import { uploadMedia, type UploadedMedia } from './media'
 import { toId } from './toId'
 
@@ -263,7 +263,7 @@ export async function extractDraft(
 ): Promise<ExtractedDraft> {
   const response = await apiRequest(
     `${IMPORTS}/${encodeURIComponent(id)}/pages/${page}/extract`,
-    { method: 'POST', body: request, signal },
+    { method: 'POST', body: request, signal, timeoutMs: MODEL_TIMEOUT_MS },
   )
   return toDraft(await response.json())
 }

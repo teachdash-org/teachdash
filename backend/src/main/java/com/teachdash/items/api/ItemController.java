@@ -173,6 +173,17 @@ class ItemController {
 		return ItemResponse.from(items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/answers-suggested")
+	ItemResponse clearAnswersSuggested(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.clearAnswersSuggested(teacherId, courseId, lessonId, partId, itemId));
+	}
+
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(
