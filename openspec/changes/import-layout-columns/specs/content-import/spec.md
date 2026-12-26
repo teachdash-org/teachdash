@@ -74,7 +74,7 @@ A block MAY have `continues`, read as `rect`. Ignored if unusable or covering 2+
 - **THEN** the decodes of the first are the regions (0, 500, 500, 250) and then (500, 0, 500, 250), the second begun after the first returned; while blocked exactly two of the three are being read; all return a JPEG and no file is stored
 
 #### Scenario: content-import/R21-S9 A part that cannot be decoded fails the whole image
-- **GIVEN** a PNG page cut off in the middle of its pixel data, a first rectangle in the whole part and a second in the missing part
+- **GIVEN** a JPEG page cut off in the middle of its pixel data, a first rectangle in the whole part and a second in the missing part
 - **WHEN** the stacked crop is made, and then two more at once of two rectangles in the whole part
 - **THEN** the first fails with `PAGE_UNREADABLE` and gives no image; the other two succeed
 

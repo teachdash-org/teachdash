@@ -69,6 +69,10 @@ It adds to D6 and D7 (F1, F7) and overrides D3, D9 and D11 where they differ; th
 - F9: D19 applies also to a `continues` that would serve as `rect`: when it covers two or more other blocks it is unusable, so the block has no usable rectangle and is left out as today, counted among the ignored continuations.
 - F8: not taken; D19 stays "ignored". Reasons: keeping a too big continuation while it drops nothing contradicts the engineer's written decision "a block mostly inside another block's continuation is dropped"; the issue's own rule for an unusable one is "ignored and the block stays"; and the extractor would get a whole column with several other exercises in one image and could mix them into this one. What remains: text inside a too big continuation that no other block holds is in no item (the same loss as D7). It is counted in the log and goes under "Engineer must look" with the option of F8 named.
 
+### Tests phase
+
+- The page of R21-S9 is a JPEG, not a PNG. The JDK reader gives no region at all of a cut PNG, so "the other two succeed" could not hold; the THEN is unchanged.
+
 ### Research angles
 
 None agreed: the run is unattended and the orchestrator read the code (`clarify.md`), no researcher was needed.
