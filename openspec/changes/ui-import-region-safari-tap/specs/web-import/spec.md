@@ -62,4 +62,4 @@ On a shown page, "Select exercise" SHALL start a mode in which the teacher marks
 - **GIVEN** the mode with no region
 - **WHEN** the teacher taps two points of the image with a finger, in a second run with a pen, and in a third run clicks them with a mouse
 - **THEN** in each run the first tap or click marks one corner and the second makes the region between the two points, as in R4-S3, and focus is on the selection
-- **AND** the press of a finger or a pen is not canceled by the page, so the browser still sends the click that sets the corner; the press of a mouse is canceled
+- **AND** the press of a finger or a pen is not canceled by the page; the press of a mouse is canceled

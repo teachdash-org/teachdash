@@ -56,6 +56,7 @@ UI design: none, nothing visible changes: no layout, state, copy, a11y text or t
 - `/teacher/imports/<id>`, teacher, `en`, real iPhone and iPad Safari: two taps give a region. Reason: real touch path; the e2e is emulation.
 - Same: draw, move and resize by finger; the page does not scroll or select text inside the image; pinch zooms; "Done" restores scrolling. Reason: no e2e drags by finger.
 - Same, with Apple Pencil if available: one drag and two taps. Reason: the press of a `pen` is no longer canceled.
+- Same route, teacher, `en`, real Android Chrome: two taps give a region; draw and move by finger; a long press inside the image. Reason: the press of a finger is no longer canceled there either.
 
 ### Shot list
 
