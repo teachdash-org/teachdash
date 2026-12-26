@@ -129,14 +129,24 @@ public abstract class TranslationApiTest extends StudentContentApiTest {
 	}
 
 	/**
-	 * The cache key as documented, independent of production code: SHA-256 over source, target, model, selection and
-	 * context, each as its UTF-8 byte length (4 bytes) followed by its bytes.
+	 * The cache key as documented, independent of production code: SHA-256 over the prompt version, source, target,
+	 * model, selection and context, each as its UTF-8 byte length (4 bytes) followed by its bytes.
 	 */
 	protected static byte[] expectedKey(String source, String target, String model, String selection,
 			String context) {
+		return hashed("2", source, target, model, selection, context);
+	}
+
+	/** The key of the prompt before it had a version: the same fields without one. */
+	protected static byte[] previousKey(String source, String target, String model, String selection,
+			String context) {
+		return hashed(source, target, model, selection, context);
+	}
+
+	private static byte[] hashed(String... fields) {
 		try {
 			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			for (String field : new String[] { source, target, model, selection, context }) {
+			for (String field : fields) {
 				byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
 				digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());
 				digest.update(bytes);

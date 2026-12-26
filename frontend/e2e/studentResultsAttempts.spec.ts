@@ -70,7 +70,10 @@ const answer = async (
   words = WRONG,
 ) => {
   for (let index = 0; index < times; index += 1) {
-    await putAnswer(page, seed, 0, seed.lessons[0].itemIds[item], words)
+    // The same answer again is not counted, so each earlier one is another wrong one; the
+    // stored answer is `words`.
+    const sent = index === times - 1 ? words : words.map(() => `no ${index}`)
+    await putAnswer(page, seed, 0, seed.lessons[0].itemIds[item], sent)
   }
 }
 

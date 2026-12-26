@@ -1,7 +1,7 @@
 # items Specification
 
 ## Purpose
-A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course, and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates.
+A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course, and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates. An automatically checked item gets an attempt limit of 3 when it is created; the teacher changes or removes it, and also sets a hint and a teacher-only flag on an item.
 
 ## Requirements
 
@@ -672,7 +672,7 @@ A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student
 - **THEN** the responses are 200, 200 and 400 `VALIDATION_FAILED` with `TOO_LONG`, the log has a line with the teacher id and the item id for the set and for the clear, and it holds no part of the hint texts
 
 ### Requirement: R12 A teacher sets and clears the attempt limit of an item
-`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10, null on create) of the caller's item, in any homework or answer state, and return 200 with the item as R1. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
+`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10; on create as R14) of the caller's item, in any homework or answer state, and return 200 with the item as R1. An add ignores a sent `maxAttempts`; only the default of R14 applies. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
 
 #### Scenario: items/R12-S1 Set, lower and clear the limit of an English and a Russian item
 - **GIVEN** teacher A with an English part holding the gap-fill items "Cats" and "Dogs" and a Russian part holding the true-false item "Верно или нет", all created at a time T with `version` 1 and no limit
@@ -702,8 +702,8 @@ A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student
 
 #### Scenario: items/R12-S6 Other writes keep the limit, and an add never sets one
 - **GIVEN** a gap-fill item of teacher A with `maxAttempts` 3, and two own parts, lessons and courses of the same language pair
-- **WHEN** teacher A edits its payload and title, sets a hint, sets and clears the teacher-only flag, moves it to another position, to another part, to another lesson and to another course, and adds an item with the extra body field `maxAttempts` 3
-- **THEN** every response for the item shows `maxAttempts` 3, and the add is 201 with `maxAttempts` null
+- **WHEN** teacher A edits its payload and title, sets a hint, sets and clears the teacher-only flag, moves it to another position, to another part, to another lesson and to another course, and then adds a new gap-fill item with the extra body field `maxAttempts` 7
+- **THEN** every response for the item shows `maxAttempts` 3, and the add is 201 with `maxAttempts` 3, the default of R14 and not the 7 of the body
 
 #### Scenario: items/R12-S7 A limit set racing the teacher's deactivation is 401
 - **GIVEN** a gap-fill item of teacher A, and the test holding an uncommitted deactivation of teacher A
@@ -714,3 +714,37 @@ A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student
 - **GIVEN** a gap-fill item of teacher A, the test holding its part row `FOR UPDATE`
 - **WHEN** in one run the item `DELETE` and then the limit `PUT` wait and the row is released; in two more runs the limit `PUT` and an item edit wait, in each order
 - **THEN** in the first run the delete is 204 and the `PUT` 404; in the others both are 200 and the stored item has both the new limit and the new payload
+
+### Requirement: R14 A new automatically checked item gets an attempt limit of 3
+Whatever creates a new item (editor add, import) SHALL store and return `maxAttempts` 3 when the item is checked automatically (type, and item-test R5), else null. A copy (content-copy, content-sharing) and a move keep the stored value, null included, and an edit never sets one. The migration that ships this sets 3 on each existing automatically checked item with no limit and changes no answer, `version` or `updatedAt`; no test proves only that it ran.
+
+#### Scenario: items/R14-S1 Each automatically checked type gets 3, in English and Russian
+- **GIVEN** teacher A with an English part and a Russian part
+- **WHEN** teacher A adds to each part one item of each of the types gap-fill, gap-fill-word-box, dropdown, test (checked), numeric, true-false, matching, sort, reorder and label-pictures, and lists the parts
+- **THEN** every add is 201 with `maxAttempts` 3 and `version` 1, and every listed item has `maxAttempts` 3
+
+#### Scenario: items/R14-S2 An item that is not checked automatically gets no limit
+- **GIVEN** teacher A with a part
+- **WHEN** teacher A adds one item of each of the types theory, link, video, image, audio, embed, wordlist, free-text, voice-recording and photo-answer and a `test` item with `"unchecked": true`, and lists the part
+- **THEN** every add is 201 and every item, in the responses and in the list, has `maxAttempts` null
+
+#### Scenario: items/R14-S3 A page saved from an import follows the same rule
+- **GIVEN** teacher A with an import whose drafted page holds a gap-fill exercise and a theory block
+- **WHEN** the draft run saves the page into a lesson (content-import R15) and teacher A lists its items
+- **THEN** the gap-fill item has `maxAttempts` 3 and the theory item `maxAttempts` null
+
+#### Scenario: items/R14-S4 An edit never sets the limit again
+- **GIVEN** two gap-fill items just added by teacher A, with `maxAttempts` 3
+- **WHEN** teacher A removes the limit of the first and sets 7 on the second, then edits the payload of both
+- **THEN** both edits are 200 with `version` 2, the first item has `maxAttempts` null and the second 7
+
+#### Scenario: items/R14-S5 A copy keeps the value of the source, null included
+- **GIVEN** an English and a Russian lesson of teacher A, each with a gap-fill item with `maxAttempts` 7 and one with no limit, a second part in each and a third lesson of teacher A, and teacher B with a lesson link to each of the first two
+- **WHEN** teacher A copies each of the two lessons (content-copy R1) and teacher B copies each shared lesson (content-sharing), and teacher A then moves each source item with no limit to the second part of its lesson and then to the third lesson
+- **THEN** every copy has the items with `maxAttempts` 7 and null as the source, none with 3
+- **AND** every move is 200 and each moved item keeps `maxAttempts` null
+
+#### Scenario: items/R14-S6 A test that becomes checked later keeps no limit
+- **GIVEN** teacher A with a `test` item added checked, so with `maxAttempts` 3, and a `test` item added with `"unchecked": true`
+- **WHEN** teacher A edits the first to unchecked and then back to checked, and edits the second to checked
+- **THEN** every edit is 200 and both items have `maxAttempts` null

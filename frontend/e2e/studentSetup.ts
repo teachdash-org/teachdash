@@ -140,6 +140,12 @@ export async function seedStudent(
         }
         if (item.title) body.title = item.title
         const made = await post(page, `${path}/${createdPart.id}/items`, body)
+        // Off the default limit of 3: the specs restart, resubmit and read right answers.
+        const unlimited = await page.request.delete(
+          `/api/${path}/${createdPart.id}/items/${made.id}/attempts`,
+          { headers: await headers(page) },
+        )
+        expect(unlimited.status(), 'removing the limit').toBe(200)
         itemIds.push(String(made.id))
       }
     }

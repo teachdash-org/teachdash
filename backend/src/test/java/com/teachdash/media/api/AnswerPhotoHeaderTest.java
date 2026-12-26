@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,7 +36,7 @@ import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
 
-/** media-files R4-S18 to R4-S20: the image header is parsed on the student upload. */
+/** media-files R4-S18 to R4-S20 and R4-S22: the image header is parsed on the student upload. */
 class AnswerPhotoHeaderTest extends MediaApiTest {
 
 	private UUID teacher() {
@@ -175,5 +176,28 @@ class AnswerPhotoHeaderTest extends MediaApiTest {
 			assertArrayEquals(files.get(name), storedBytes(row.storageKey()), name);
 		}
 		assertEquals(files.size(), countRows("media_files"));
+	}
+
+	@Test
+	@DisplayName("[media-files/R4-S22] A student uploads a JPEG with stray bytes between two segments")
+	void aStudentUploadsAJpegWithStrayBytesBetweenTwoSegments() {
+		// given the test limits, a logged-in student Anna of teacher A and a JPEG with 00 11 22 33 between APP0 and SOF0
+		UUID teacherA = teacher();
+		UUID anna = studentOf(teacherA, "Anna", "anna@example.com");
+		TestClient client = loggedInAs("anna@example.com");
+		byte[] photo = jpeg(segment(APP0, "JFIF\0".getBytes(StandardCharsets.US_ASCII)),
+				new byte[] { 0x00, 0x11, 0x22, 0x33 }, sof(SOF0, 8, 8));
+
+		// when Anna uploads it to POST /api/student/media
+		Response response = upload(client, "image/jpeg", photo);
+
+		// then the response is 201 image/jpeg, with one row for Anna and the uploaded bytes in the storage
+		assertEquals(201, response.statusCode());
+		assertEquals("image", response.jsonPath().getString("kind"));
+		assertEquals("image/jpeg", response.jsonPath().getString("contentType"));
+		assertEquals(1, countRows("media_files"));
+		Row row = answerFiles().find(UUID.fromString(response.jsonPath().getString("id"))).orElseThrow();
+		assertEquals(anna, row.studentId());
+		assertArrayEquals(photo, storedBytes(row.storageKey()));
 	}
 }

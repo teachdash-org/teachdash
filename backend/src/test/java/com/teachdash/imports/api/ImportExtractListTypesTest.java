@@ -142,12 +142,17 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		valid.put(TRUE_FALSE, statements(false, statement("Snow is white.", "true")));
 		valid.put(MATCHING, pairs(pair("cow", "calf"), pair("hen", "chick")));
 		List<String> common = List.of("option letters", "mark that shows the answer", "Never write",
-				"printed answer key", "Leave out item numbers", "reading passage", "Keep the order of the page");
+				"printed answer key", "Leave out item numbers", "reading passage", "Keep the order of the page",
+				"Only accepted answers and extra words may be left out for a limit",
+				"Never leave out or shorten a sentence, gap, option, question, statement or pair",
+				"when the exercise has more");
 		Map<String, List<String>> own = Map.of(
-				TEST, List.of("\"questions\"", "every correct option", "that instruction line"),
+				TEST, List.of("\"questions\"", "every correct option", "that instruction line", "1 to 25 questions",
+						"2 to 10 options"),
 				TRUE_FALSE, List.of("\"statements\"", "\"allowNotStated\"", "\"not-stated\"", "third choice",
-						"in these English words"),
-				MATCHING, List.of("\"pairs\"", "other_type", "not one to one"));
+						"in these English words", "1 to 25 statements"),
+				MATCHING, List.of("\"pairs\"", "Answer \"other_type\" when the pairs are not one to one",
+						"2 to 25 pairs"));
 
 		// when and then
 		assertPrompts(a, valid, common, own);

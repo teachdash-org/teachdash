@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +27,7 @@ import com.teachdash.llm.MeteredLlmClient;
 @Component
 class RegionExtractor {
 
+	private static final Logger log = LoggerFactory.getLogger(RegionExtractor.class);
 	private static final String FEATURE = LlmFeatures.IMPORT;
 
 	private final ExtractionAnswerParser parser;
@@ -71,9 +74,19 @@ class RegionExtractor {
 		switch (answer.status()) {
 			case EMPTY -> throw unprocessable("NOTHING_RECOGNISED");
 			case OTHER_TYPE -> throw unprocessable("NOT_THIS_TYPE");
-			case OK -> requireValidItem(extractor.type(), answer.payload());
+			case OK -> {
+				requireValidItem(extractor.type(), answer.payload());
+				logCut(extractor.type(), answer.valuesCut());
+			}
 		}
 		return answer;
+	}
+
+	/** Of a draft the teacher gets only, once: the parser also reads the answer to accept it. */
+	private static void logCut(String type, int count) {
+		if (count > 0) {
+			log.info("Extraction cut values: type {} count {}", type, count);
+		}
 	}
 
 	private void requireValidItem(String type, Map<String, Object> payload) {

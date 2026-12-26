@@ -53,12 +53,6 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 				.update();
 	}
 
-	private List<String> answerRows() {
-		return jdbc.sql("select row_to_json(a)::text from answers a order by student_id, item_id")
-				.query(String.class)
-				.list();
-	}
-
 	private Response submitAnswer(TestClient client, Teaching teaching, UUID item, String body) {
 		return client.put(studentItemPath(teaching.course(), teaching.lesson(), item), body);
 	}
@@ -88,12 +82,12 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		SseStream annaStream = stream(loggedInAs("anna@example.com"), STUDENT_EVENTS);
 		teacherStream.awaitEvent("state");
 		annaStream.awaitEvent("state");
-		List<String> rows = answerRows();
+		List<String> rows = wholeAnswerRows();
 
-		// when the student submits ["кот"], and then ["пёс"]
+		// when the student submits ["кот"], and then ["кит"]
 		List<Response> responses = List.of(
 				submitAnswer(student, russian, item, "{\"answer\": [\"кот\"]}"),
-				submitAnswer(student, russian, item, "{\"answer\": [\"пёс\"]}"));
+				submitAnswer(student, russian, item, "{\"answer\": [\"кит\"]}"));
 
 		// then both are refused, the row is unchanged and no stream receives an event
 		List<Executable> checks = new ArrayList<>();
@@ -104,7 +98,7 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 				assertFalse(json(response).has("errors"), response.asString());
 			});
 		}
-		checks.add(() -> assertEquals(rows, answerRows()));
+		checks.add(() -> assertEquals(rows, wholeAnswerRows()));
 		checks.add(() -> assertNoMoreEvents(teacherStream));
 		checks.add(() -> assertNoMoreEvents(annaStream));
 		assertAll(checks);

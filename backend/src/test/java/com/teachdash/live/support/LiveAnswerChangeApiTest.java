@@ -158,6 +158,13 @@ public abstract class LiveAnswerChangeApiTest extends LiveEventApiTest {
 				.orElse(null);
 	}
 
+	/** Every answer row as the database gives it, all columns. */
+	protected List<String> wholeAnswerRows() {
+		return jdbc.sql("select row_to_json(a)::text from answers a order by student_id, item_id")
+				.query(String.class)
+				.list();
+	}
+
 	protected static List<Event> eventsOf(List<Item> items) {
 		return items.stream().filter(Event.class::isInstance).map(Event.class::cast).toList();
 	}

@@ -37,10 +37,11 @@ class DropdownExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
-		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, GapFillExtractor.GAP_RULES,
+		return String.join(" ", ExerciseAnswers.EXERCISE_RULES, GapFillExtractor.GAP_RULES,
 				"\"correct\" is one of the gap's \"options\", copied exactly. A choice printed in the line, such as "
 						+ "go/goes or (go / goes), is not a hint: make it a gap with those options and remove it "
-						+ "from the text.");
+						+ "from the text.",
+				"Give 2 to 5 options per gap.");
 	}
 
 	@Override

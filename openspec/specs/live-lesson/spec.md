@@ -173,7 +173,7 @@ Lets a teacher start a live session on one lesson of one own course with 1 to 30
 - **THEN** the first event of "Вера"'s stream is `state` whose `presence` is exactly `teacherConnected` false and holds no `studentId`, no `participants` and no name, and the first event of teacher A's stream is `state` whose `presence` has `teacherConnected` true and `participants` with "Anna" false, "Boris" true and "Вера" true, each with exactly `studentId` and `connected`
 
 ### Requirement: R5 A saved answer is announced to the teacher's streams after commit
-`AnswerService.submit` SHALL, after its transaction commits, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher on the session, only when the student takes part in an active session on that lesson. A student's stream never gets `answer-saved` (it gets `answer-updated`, `live-lesson` R15), a rejected or rolled-back submit sends nothing, and the event holds ids only, no answer text, name or result.
+`AnswerService.submit` SHALL, after its transaction commits, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher on the session, only when the student takes part in an active session on that lesson. A student's stream never gets `answer-saved` (it gets `answer-updated`, `live-lesson` R15), a rejected or rolled-back submit or a repeat (`answers` R24) sends nothing, and the event holds ids only, no answer text, name or result.
 
 #### Scenario: live-lesson/R5-S1 A participant's saved answer reaches the teacher after commit
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", open streams of teacher A, "Anna" and "Boris", and a gap-fill item "I ___ to school yesterday."
@@ -192,7 +192,7 @@ Lets a teacher start a live session on one lesson of one own course with 1 to 30
 
 #### Scenario: live-lesson/R5-S4 Only a participant of an active session on that lesson is announced
 - **GIVEN** teacher A with the students "Anna" (in the active session), "Вера" (not in the session) and "Boris" (in the session, a second lesson of the course is open for him), and an open teacher stream
-- **WHEN** "Вера" submits an answer to an item of the session's lesson, "Boris" submits an answer to an item of the second lesson, the session is ended and "Anna" submits an answer, and a new session is started in which the clock then passes the maximum duration and "Anna" submits again
+- **WHEN** "Вера" submits an answer to an item of the session's lesson, "Boris" submits an answer to an item of the second lesson, the session is ended and "Anna" submits an answer, and a new session is started in which the clock then passes the maximum duration and "Anna" submits a different answer
 - **THEN** all four submits are 200 and stored, and the teacher's streams receive no `answer-saved` for them
 
 #### Scenario: live-lesson/R5-S5 The event of a Russian answer holds ids only
@@ -209,6 +209,11 @@ Lets a teacher start a live session on one lesson of one own course with 1 to 30
 - **GIVEN** an active session of teacher A with the student "Anna", an open teacher stream and a gap-fill item of the lesson
 - **WHEN** "Anna"'s submit runs inside a transaction that is rolled back after the submit returned, and then "Anna" submits again normally
 - **THEN** no answer of the rolled-back submit is stored, the teacher's stream receives no `answer-saved` for it, and it receives exactly one `answer-saved` for the committed submit
+
+#### Scenario: live-lesson/R5-S8 A repeated submit is announced to nobody
+- **GIVEN** an active session of teacher A with the student "Anna", who has answered a gap-fill item, and open streams of teacher A and "Anna"
+- **WHEN** "Anna" submits the stored answer again, and then a different one
+- **THEN** both are 200, and each stream receives exactly one event for the item, after the second submit: `answer-saved` for the teacher and `answer-updated` for "Anna"
 
 ### Requirement: R6 Streams close when access ends, are capped per user and start from the current state
 Each tick SHALL send `ended` then close a stream whose session is deleted, ended or expired (checked after user, version and HTTP session, before participant), and just close one whose user is deactivated, version changed, HTTP session gone or participant removed. Max 5 streams per user, checked after access; a sixth is 429 `RATE_LIMITED`. A slot frees within two heartbeats of a client close. Reconnects start with `state`. Shutdown SHALL close all streams, no `ended`, before the graceful wait. An event announced after the hub stopped SHALL be dropped without an error.
@@ -610,7 +615,7 @@ A teacher's verdict/comment set or removed, or reset (`answers` R10, R12, R16) S
 - **THEN** both are the identical 404 `NOT_FOUND`, and the teacher reads no draft
 
 ### Requirement: R14 The teacher reads drafts, and a change is announced, throttled and dropped by rule
-`GET /api/teacher/live-sessions/{id}/drafts?studentId=` SHALL return 200 `[{itemId, answer, updatedAt}]` for a participant of own session. A change sends `draft-changed {studentId, itemId}` to the teacher's streams at most once a second per student and item, a drop at once. A draft is dropped, with `draft-changed`, on submit, a restart or reset that deleted an answer, delete or hiding of its item, delete of its part, removal and 30 min idle; silently at end or expiry. Students never get drafts.
+`GET /api/teacher/live-sessions/{id}/drafts?studentId=` SHALL return 200 `[{itemId, answer, updatedAt}]` for a participant of own session. A change sends `draft-changed {studentId, itemId}` to the teacher's streams at most once a second per student and item, a drop at once. A draft is dropped, with `draft-changed`, on submit (no repeat), a restart or reset that deleted an answer, item delete or hide, part delete, removal and 30 min idle; silently at end or expiry. Students never get drafts.
 
 #### Scenario: live-lesson/R14-S1 The teacher reads the drafts of one student, newest first, and an empty list
 - **GIVEN** an active session of the teacher "Мария Петрова" with the students "Анна Иванова" and "Boris", three text items, drafts of "Анна Иванова" for the first item (sent at 10:00:00), the second and the third (both sent at 10:00:05) with the text "дательный падеж" in the third, and no draft of "Boris"
@@ -672,8 +677,13 @@ A teacher's verdict/comment set or removed, or reset (`answers` R10, R12, R16) S
 - **WHEN** the teacher hides one item
 - **THEN** the teacher's streams get `draft-changed` for it, and the draft read holds only the other draft
 
+#### Scenario: live-lesson/R14-S13 A repeated submit keeps the draft
+- **GIVEN** an active session of teacher A with the student "Anna", who has answered a gap-fill item and then sent another text as its draft, and an open teacher stream opened after that
+- **WHEN** "Anna" submits the stored answer again
+- **THEN** the response is 200, the stream receives no `draft-changed` and the teacher's read still holds the draft
+
 ### Requirement: R15 A student's own submit or restart is announced to the student's own streams after commit
-A student's own submit (R5) and item or lesson restart (`answers` R15) SHALL, after commit, send `answer-updated` `{itemId}` (ids only) to every open stream of that student on the lesson's active session, the calling tab included, one per stored or deleted answer; one for an item hidden just after the commit may still arrive. Other students and every teacher get no `answer-updated`. A refused or rolled-back call, a restart that deletes nothing and a student with no session send nothing.
+A student's own submit and item or lesson restart (`answers` R15) SHALL, after commit, send `answer-updated` `{itemId}` (ids only) to every open stream of that student on the lesson's active session, the calling tab included, one per stored or deleted answer; one for an item hidden just after the commit may still arrive. No other student or teacher gets it. A repeat (`answers` R24), a refused or rolled-back call, a restart that deletes nothing and a student with no session send nothing.
 
 #### Scenario: live-lesson/R15-S1 A submit reaches every tab of the student and nobody else
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", two open streams of "Anna", one of "Boris" and one of teacher A, and a gap-fill item "I ___ to school yesterday."
@@ -681,7 +691,7 @@ A student's own submit (R5) and item or lesson restart (`answers` R15) SHALL, af
 - **THEN** both streams of "Anna" receive one `answer-updated` whose data is exactly `itemId` and no `answer-saved`, when it arrives the stored answer is already readable by "Anna" through `answers` R8, the stream of "Boris" receives nothing, and the teacher's stream receives `answer-saved` as R5 says and no `answer-updated`
 
 #### Scenario: live-lesson/R15-S2 A restart of an item reaches every tab of the student
-- **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", two open streams of "Anna", one of "Boris" and an item that "Anna" has answered
+- **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", two open streams of "Anna", one of "Boris" and an item with no attempt limit that "Anna" has answered
 - **WHEN** "Anna" restarts the item through `answers` R15
 - **THEN** both streams of "Anna" receive one `answer-updated` with exactly `itemId`, the answer is already gone when it arrives, and the stream of "Boris" receives nothing
 
@@ -697,10 +707,10 @@ A student's own submit (R5) and item or lesson restart (`answers` R15) SHALL, af
 
 #### Scenario: live-lesson/R15-S5 A student with no active session on the lesson gets nothing
 - **GIVEN** teacher A with the students "Anna" (in the active session), "Вера" (not in the session) and "Boris" (in the session, a second lesson of the course is open for him), and an open stream of "Anna" and of "Boris"
-- **WHEN** "Вера" submits an answer, "Boris" submits an answer to an item of the second lesson, the session is ended and "Anna" submits and restarts an answer, and in a new session the clock then passes the maximum duration and "Anna" submits again
+- **WHEN** "Вера" submits an answer, "Boris" submits an answer to an item of the second lesson, the session is ended and "Anna" submits and restarts an answer to an item with no attempt limit, and in a new session the clock then passes the maximum duration and "Anna" submits again
 - **THEN** all calls succeed, the answers are stored or deleted, and no stream receives `answer-updated`
 
 #### Scenario: live-lesson/R15-S6 Another student and the owning teacher never get the student's event
 - **GIVEN** an active session of teacher A with the students "Anna" and "Boris", and open streams of "Anna", "Boris", teacher A and a teacher B with an active session on another course
-- **WHEN** "Anna" submits an answer and restarts it
+- **WHEN** "Anna" submits an answer to an item with no attempt limit and restarts it
 - **THEN** only the streams of "Anna" receive `answer-updated` and no `answer-saved`, the streams of "Boris" and teacher B receive nothing, and the stream of teacher A receives no `answer-updated`

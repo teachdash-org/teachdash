@@ -58,6 +58,13 @@ public final class HeldLock implements AutoCloseable {
 		}
 	}
 
+	/** Holds the answers table so that no row of it can be written, while it can still be read. */
+	public static HeldLock answersTable(DataSource dataSource) throws SQLException {
+		HeldLock lock = new HeldLock(dataSource, "select 1");
+		lock.execute("lock table answers in share row exclusive mode");
+		return lock;
+	}
+
 	/** The backends waiting for this lock, directly or through another waiter. */
 	public Set<Integer> waiters(JdbcClient jdbc) {
 		return new HashSet<>(jdbc.sql("""
