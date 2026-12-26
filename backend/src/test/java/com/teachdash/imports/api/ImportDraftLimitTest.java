@@ -101,13 +101,15 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		willDraftTheoryPage(TEXT);
 		llm.willFail(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LLM_LIMIT_REACHED"));
 
-		// when
-		String first = draftAndRun(one, one.lesson(), 1, 2, 3);
+		// when, one draft after the other, so that the answers meet their pages
+		String first = threePageDraft(one);
+		runJobs();
 		willDraftTheoryPage(TEXT);
 		willLayOut(block("theory", "0,0,1,0.5"), block("theory", "0,0.5,1,0.5"));
 		willExtractTheory("The oven is hot.");
 		llm.willFail(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "LLM_BUDGET_EXHAUSTED"));
-		String second = draftAndRun(two, two.lesson(), 1, 2, 3);
+		String second = threePageDraft(two);
+		runJobs();
 
 		// then
 		assertStopped(one, first, "LLM_LIMIT_REACHED");
@@ -117,6 +119,14 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		assertEquals(8, provider.requests().size(), "provider requests: none for a page 3");
 		assertEquals("202", status(postDraft(one, one.lesson(), 2, 3)), "pages 2 and 3 of the first again");
 		assertEquals("202", status(postDraft(two, two.lesson(), 2, 3)), "pages 2 and 3 of the second again");
+	}
+
+	/** A queued draft of pages 1 to 3, written directly; gives its id. */
+	private String threePageDraft(Desk desk) {
+		return draft(desk).pages(PageSpec.pending(1), PageSpec.pending(2), PageSpec.pending(3))
+				.insert()
+				.id()
+				.toString();
 	}
 
 	private void assertStopped(Desk desk, String draft, String code) {
@@ -133,13 +143,18 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		// given a lesson with 19 of 20 parts and a four-page import
 		Desk a = desk("a@example.com", 4);
 		fillLesson(a);
+		String draft = draft(a).pages(PageSpec.pending(1), PageSpec.pending(2), PageSpec.pending(3))
+				.insert()
+				.id()
+				.toString();
 		willDraftTheoryPage(TEXT);
 
 		// when
-		String draft = draftAndRun(a, a.lesson(), 1, 2, 3);
+		runJobs();
 		Object read = read(a, draft);
 		int requests = provider.requests().size();
-		String intoFull = draftAndRun(a, a.lesson(), 4);
+		Response intoFull = postDraft(a, a.lesson(), 4);
+		runJobs();
 
 		// then
 		assertEquals(20, partsOf(a.lesson()).size(), "parts");
@@ -149,7 +164,9 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		assertEquals(draftView("failed", donePage(1, part, 1), failedPage(2, "LESSON_FULL"),
 				failedPage(3, "LESSON_FULL")), read);
 		assertEquals(2, requests, "provider requests: of page 1 only");
-		assertEquals(draftView("failed", failedPage(4, "LESSON_FULL")), read(a, intoFull));
+		assertEquals("202", status(intoFull), intoFull.asString());
+		assertEquals(draftView("failed", failedPage(4, "LESSON_FULL")),
+				read(a, intoFull.jsonPath().getString("draftId")));
 		assertEquals(2, provider.requests().size(), "provider requests: none for page 4");
 		Response deleted = a.client()
 				.deleteWithoutUrlEncoding("/api/teacher/courses/" + a.course() + "/lessons/" + a.lesson() + "/parts/"
@@ -167,10 +184,9 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		willLayOut(block("theory", "0,0,1,0.5"), block("theory", "0,0.5,1,0.5"));
 		willExtractTheory(TEXT);
 		willAnswer(EMPTY_ANSWER);
-		String draft = draftPages(a, a.lesson(), 1, 2);
-		provider.hold(1);
-		Future<?> run = runInBackground(worker);
-		assertTrue(provider.awaitHeld(1), "the job reaches the provider");
+		String draft = draft(a).pages(PageSpec.pending(1), PageSpec.pending(2)).insert().id().toString();
+		Future<?> run = startHeldRun();
+		boolean held = awaitHeldRequest(run, 1);
 
 		// when
 		Response added = a.client()
@@ -187,6 +203,7 @@ class ImportDraftLimitTest extends ImportDraftSaveTestBase {
 		assertNoMedia();
 		assertEquals(draftView("failed", failedPage(1, "LESSON_FULL"), failedPage(2, "LESSON_FULL")),
 				read(a, draft));
+		assertTrue(held, "the lesson was filled during a provider call");
 		assertEquals(3, provider.requests().size(), "provider requests: none for page 2");
 	}
 

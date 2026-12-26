@@ -117,6 +117,21 @@ class ImportDraftApiTest extends ImportDraftTestBase {
 		assertEquals("0 drafts, 0 jobs", draftsAndJobs());
 	}
 
+	@Test
+	@DisplayName("Draft request: forty pages, the most, are accepted")
+	void fortyPagesAreAccepted() {
+		// given a ready import of 40 pages
+		Desk a = desk("a@example.com", 40);
+		Integer[] pages = IntStream.rangeClosed(1, 40).boxed().toArray(Integer[]::new);
+
+		// when
+		Response posted = postDraft(a, a.lesson(), pages);
+
+		// then
+		assertEquals("202", status(posted), posted.asString());
+		assertEquals(40, countRows("import_draft_pages"), "page rows");
+	}
+
 	private static List<String> refusalsNaming(String... fields) {
 		return Arrays.stream(fields).map(field -> "400 VALIDATION_FAILED [" + field + "]").toList();
 	}

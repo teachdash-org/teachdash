@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 import com.teachdash.imports.domain.CropRect;
@@ -55,6 +56,10 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 	protected static final Map<String, Object> BAKERY_STATEMENTS = Map.of("allowNotStated", false, "statements",
 			List.of(Map.of("text", "The bakery sells shoes.", "answer", "false"),
 					Map.of("text", "The baker gets up early.", "answer", "true")));
+
+	/** As stored: {@code allowNotStated} is left out unless true. */
+	protected static final Map<String, Object> BAKERY_STATEMENTS_STORED = Map.of("statements",
+			BAKERY_STATEMENTS.get("statements"));
 
 	protected static final Map<String, Object> RUSSIAN_THEORY = Map.of("text",
 			"Пекарь встаёт рано и ме\u0301сит тесто.");
@@ -132,6 +137,23 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 
 	protected static Map<String, Object> failedPage(int n, String code) {
 		return pageView(n, "failed", null, 0, 0, 0, List.of(), code);
+	}
+
+	// ----- a held run
+
+	/** Starts the due jobs in the background with the next provider call held. */
+	protected Future<?> startHeldRun() {
+		provider.hold(1);
+		return runInBackground(worker);
+	}
+
+	/**
+	 * Waits until the provider got this many requests and the last one is held; false when the run ended first, so a
+	 * test goes on to its THEN and shows there what is missing.
+	 */
+	protected boolean awaitHeldRequest(Future<?> run, int requests) {
+		awaitDoneOr(run, () -> provider.requests().size() >= requests);
+		return provider.requests().size() >= requests && provider.awaitHeld(1);
 	}
 
 	// ----- what was saved

@@ -117,6 +117,7 @@ class ImportDraftEndTest extends ImportDraftJobTestBase {
 		Draft queued = draft(queuedDesk).pages(PageSpec.pending(1), PageSpec.pending(2)).insert();
 		Draft running = draft(runningDesk)
 				.status("running")
+				.jobAttempt(null)
 				.job(job -> job)
 				.pages(PageSpec.done(1, runningPart, 1), PageSpec.pending(2))
 				.insert();

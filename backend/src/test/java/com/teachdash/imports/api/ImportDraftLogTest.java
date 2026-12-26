@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
@@ -118,7 +119,8 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 		List<String> pageLines = events.stream()
 				.filter(event -> event.getLevel() == Level.INFO)
 				.map(ILoggingEvent::getFormattedMessage)
-				.filter(line -> line.contains(draft) && line.contains(a.importId().toString()))
+				.filter(line -> line.contains(draft) && line.contains(a.importId().toString())
+						&& line.toLowerCase(Locale.ROOT).contains("outcome "))
 				.toList();
 		assertEquals(3, pageLines.size(), "page lines: " + pageLines);
 		assertPageLine(pageLines.get(0), draft, a.importId(), 1, "OK", 1, 0, 0);

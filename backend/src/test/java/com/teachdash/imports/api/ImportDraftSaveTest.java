@@ -51,7 +51,7 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		UUID first = partTitled(a.lesson(), "Page 1");
 		UUID second = partTitled(a.lesson(), "Page 2");
 		assertEquals(List.of(visible("theory", BAKERY_THEORY), visible("gap-fill", BAKERY_GAPS_STORED)), seen(first));
-		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS)), seen(second));
+		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS_STORED)), seen(second));
 		assertEquals(partsBefore.get(0), partsOf(a.lesson()).get(0));
 		assertEquals(warmUpBefore, itemsOf(warmUp));
 		assertEquals(draftView("done", donePage(1, first, 2), donePage(2, second, 1)), read(a, draft));
@@ -212,13 +212,12 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		TestClient reader = loggedInAs("s@example.com");
 		String lesson = "/api/student/courses/" + a.course() + "/lessons/" + a.lesson();
 		String sessionBefore = sessions();
+		Draft draft = draft(a).pages(PageSpec.pending(1)).insert();
 		willDraftTheoryPage("The bakery closes at six.");
 
 		// when
-		String draft = draftPages(a, a.lesson(), 1);
-		provider.hold(1);
-		Future<?> run = runInBackground(worker);
-		assertTrue(provider.awaitHeld(1), "the job reaches the provider");
+		Future<?> run = startHeldRun();
+		boolean held = awaitHeldRequest(run, 1);
 		Response during = reader.get(lesson);
 		provider.release();
 		join(run);
@@ -231,9 +230,10 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		assertEquals(List.of("Warm-up", "Page 1"), after.jsonPath().getList("parts.title"));
 		assertEquals(List.of("theory"), after.jsonPath().getList("parts[1].items.type"));
 		assertEquals("The bakery closes at six.", after.jsonPath().getString("parts[1].items[0].content.text"));
+		assertTrue(held, "the first read was made during a provider call");
 		assertEquals(sessionBefore, sessions());
 		assertEquals("done",
-				a.client().get(draftPath(a.importId(), draft)).jsonPath().getString("status"));
+				a.client().get(draftPath(a.importId(), draft.id())).jsonPath().getString("status"));
 	}
 
 	private void openLesson(Desk desk, UUID student) {

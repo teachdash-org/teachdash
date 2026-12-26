@@ -82,7 +82,7 @@ class PageSaverTest extends ImportDraftSaveTestBase {
 		List<ItemRow> warmUpBefore = itemsOf(warmUp);
 		PageAnalysis one = analysisOf(extractedBlock(0, cropRect(0, 0.5), "theory", BAKERY_THEORY),
 				extractedBlock(1, cropRect(0.5, 0.5), "gap-fill", BAKERY_GAPS_STORED));
-		PageAnalysis two = analysisOf(extractedBlock(0, cropRect(0, 1), "true-false", BAKERY_STATEMENTS));
+		PageAnalysis two = analysisOf(extractedBlock(0, cropRect(0, 1), "true-false", BAKERY_STATEMENTS_STORED));
 
 		// when
 		Supplier<PageSaver.Saved> first = save(a, 1, one, Map.of());
@@ -97,7 +97,7 @@ class PageSaverTest extends ImportDraftSaveTestBase {
 		assertEquals(savedAs(partTitled(a.lesson(), "Page 2"), 1, 0, 0, List.of(), null), savedTwo);
 		assertEquals(List.of(visible("theory", BAKERY_THEORY), visible("gap-fill", BAKERY_GAPS_STORED)),
 				seen(savedOne.partId()));
-		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS)), seen(savedTwo.partId()));
+		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS_STORED)), seen(savedTwo.partId()));
 		assertEquals(warmUpBefore, itemsOf(warmUp));
 	}
 
@@ -224,6 +224,48 @@ class PageSaverTest extends ImportDraftSaveTestBase {
 		assertImage(itemsOf(part).get(1), a.teacher(), 400, 100, Color.GREEN);
 		assertEquals(savedAs(part, 1, 1, 1, List.of(itemsOf(part).get(1).id()), "LIBRARY_FULL"), saved.get());
 		assertEquals(1, mediaFiles().size(), "stored files");
+	}
+
+	@Test
+	@DisplayName("PageSaver: content-import/R15-S10 images are taken in order while they still fit")
+	void imagesAreTakenInOrderWhileTheyFit() {
+		// given two small crops and room for either of them, not for both
+		Desk a = desk("a@example.com", 1);
+		byte[] first = jpeg(400, 100, Color.GREEN);
+		byte[] second = jpeg(400, 100, Color.BLUE);
+		long free = first.length + second.length - 1;
+		fillLibraryLeaving(a.teacher(), free);
+		PageAnalysis page = analysisOf(failedBlock(0, cropRect(0, 0.5), "theory", "NOTHING_RECOGNISED"),
+				failedBlock(1, cropRect(0.5, 0.5), "theory", "NOTHING_RECOGNISED"));
+
+		// when
+		Supplier<PageSaver.Saved> saved = save(a, 1, page, Map.of(0, first, 1, second));
+
+		// then
+		UUID part = saved.get().partId();
+		assertEquals(List.of("image"), typesOf(part));
+		assertImage(itemsOf(part).get(0), a.teacher(), 400, 100, Color.GREEN);
+		assertEquals(savedAs(part, 0, 1, 1, List.of(itemsOf(part).get(0).id()), "LIBRARY_FULL"), saved.get());
+		assertEquals(1, mediaFiles().size(), "stored files");
+	}
+
+	@Test
+	@DisplayName("PageSaver: content-import/R15-S6 a page whose blocks were never sent is saved as images")
+	void aPageOfUnsentBlocksOnlyIsSavedAsImages() {
+		// given a page of an unknown block and one past the call limit, so no block was sent
+		Desk a = deskWithPages("a@example.com", stripes(400, 200, Color.RED, Color.BLUE));
+		PageAnalysis page = analysisOf(failedBlock(0, cropRect(0, 0.5), null, "UNKNOWN_TYPE"),
+				failedBlock(1, cropRect(0.5, 0.5), "theory", "CALL_LIMIT"));
+
+		// when
+		Supplier<PageSaver.Prepared> prepared = prepare(a, 1, page, () -> {
+		});
+
+		// then
+		assertEquals(List.of("0 FAILED", "1 FAILED"), statuses(prepared.get()));
+		assertEquals(Set.of(0, 1), prepared.get().crops().keySet());
+		assertColour(400, 200, Color.RED, prepared.get().crops().get(0));
+		assertColour(400, 200, Color.BLUE, prepared.get().crops().get(1));
 	}
 
 	@Test

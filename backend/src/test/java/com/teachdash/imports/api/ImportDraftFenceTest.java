@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
@@ -12,13 +13,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.http.HttpStatus;
 
 import com.teachdash.answers.support.HeldLock;
+import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.ImportDraftRaceTestBase;
 
 /**
- * The parts of the fence of a run (design D-5), one at a time, in the callback and in the page save. The scenarios
- * R16-S5 and S15 change several of them at once, so no one of these can be broken alone there.
+ * The parts of the fence of a run (design D-5), one at a time, in the callback, in the page save and in the page fail. The scenarios
+ * R16-S5 and S15 change several of them at once, so no one of these can be broken alone there. No scenario reaches the
+ * fence of the page fail with a stale run.
  */
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
 class ImportDraftFenceTest extends ImportDraftRaceTestBase {
@@ -84,13 +88,21 @@ class ImportDraftFenceTest extends ImportDraftRaceTestBase {
 		Future<?> run = startHeldRun();
 		boolean held = holdRequest(run, 3);
 
-		// when the change is made while the page save waits for the user row
+		// when the change is made while the page save waits for the import row. Not for the user row: the usage row of
+		// the last call would wait behind it, before the callback. The save holds the user row and no draft row yet
 		boolean waited;
+		boolean userTaken;
 		DraftRow changed;
 		List<PageSpec> pages;
-		try (HeldLock user = new HeldLock(dataSource, "select id from users where id = ? for update", a.teacher())) {
+		try (HeldLock importRow = new HeldLock(dataSource, "select id from import_files where id = ? for update",
+				a.importId())) {
 			provider.release();
-			waited = waitsOrEnds(user, run);
+			waited = waitsOrEnds(importRow, run);
+			userTaken = jdbc.sql("select id from users where id = :id for update skip locked")
+					.param("id", a.teacher())
+					.query(UUID.class)
+					.list()
+					.isEmpty();
 			apply(change, draft);
 			changed = draftRow(draft.id());
 			pages = draftPages(draft.id());
@@ -99,10 +111,38 @@ class ImportDraftFenceTest extends ImportDraftRaceTestBase {
 
 		// then
 		assertEquals(3, provider.requests().size(), "provider requests");
-		assertTrue(held && waited, "held in the last call, then waiting at the page save: " + held + " " + waited);
+		assertTrue(held && waited && userTaken,
+				"held in the last call, then waiting at the page save: " + held + " " + waited + " " + userTaken);
 		assertEquals(List.of(), partsOf(a.lesson()), "parts");
 		assertEquals(0, countRows("items"), "items");
 		assertEquals(changed, draftRow(draft.id()), "the draft");
 		assertEquals(pages, draftPages(draft.id()), "its pages");
+	}
+
+	@ParameterizedTest
+	@EnumSource(Change.class)
+	@DisplayName("Fence of a run: the page fail stops a run that may not write any more")
+	void thePageFailStopsARunThatMayNotWrite(Change change) {
+		// given a run held in the layout call, which will be refused with a stop code: no callback comes before the
+		// page fail
+		Desk a = desk("a@example.com", 1);
+		Draft draft = draft(a).pages(PageSpec.pending(1)).insert();
+		llm.willFail(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LLM_LIMIT_REACHED"));
+		Future<?> run = startHeldRun();
+		boolean held = holdRequest(run, 1);
+
+		// when
+		apply(change, draft);
+		DraftRow changed = draftRow(draft.id());
+		List<PageSpec> pages = draftPages(draft.id());
+		provider.release();
+		join(run);
+
+		// then
+		assertEquals(1, provider.requests().size(), "provider requests");
+		assertTrue(held, "the run was held in a call");
+		assertEquals(changed, draftRow(draft.id()), "the draft");
+		assertEquals(pages, draftPages(draft.id()), "its pages");
+		assertEquals(List.of("done 1"), jobStates(), "the run ended quietly and queued no job");
 	}
 }

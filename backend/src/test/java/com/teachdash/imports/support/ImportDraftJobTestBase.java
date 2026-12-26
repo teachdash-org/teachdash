@@ -3,7 +3,6 @@ package com.teachdash.imports.support;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.Future;
 import java.util.function.UnaryOperator;
 
 import com.teachdash.jobs.support.JobRows;
@@ -13,21 +12,6 @@ import com.teachdash.jobs.support.JobRows;
  * their lease or ended. No annotation here, so the context stays that of {@link ImportDraftTestBase}.
  */
 public abstract class ImportDraftJobTestBase extends ImportDraftSaveTestBase {
-
-	/** Starts the due jobs in the background with the next provider call held. */
-	protected Future<?> startHeldRun() {
-		provider.hold(1);
-		return runInBackground(worker);
-	}
-
-	/**
-	 * Waits until the provider got this many requests and the last one is held; false when the run ended first, so a
-	 * test goes on to its THEN and shows there what is missing.
-	 */
-	protected boolean awaitHeldRequest(Future<?> run, int requests) {
-		awaitDoneOr(run, () -> provider.requests().size() >= requests);
-		return provider.requests().size() >= requests && provider.awaitHeld(1);
-	}
 
 	/** A second worker runs the due jobs to the end; bounded. */
 	protected void runJobsOnAnotherWorker() {
