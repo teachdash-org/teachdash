@@ -45,7 +45,7 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 - [x] 6.1 The two job settings in the comment of `application.properties` and in
   `docs/deployment.md`; verify against design D-2
 - [x] 6.2 Compare the migration number with `main` again and renumber if taken
-- [ ] 6.3 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
+- [x] 6.3 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
   code gate. No e2e
 
 ## Workflow follow-up
