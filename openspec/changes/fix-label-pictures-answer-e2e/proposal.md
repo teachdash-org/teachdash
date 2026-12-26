@@ -6,7 +6,7 @@ Unattended run.
 
 1. Which way to fix the check: (a) drop the list check, (b) check a matching item, (c) check the list on the teacher's results page? THE ENGINEER'S DECISION (2026-12-26, his answer "1" to the main agent's question): (a), as antonspl proposed in his comment on #1151. Drop the list check for the gap fill and keep the check on the gap-fill block (no node of it has a `container-type`). The test then checks fewer things: it no longer proves on the page that rows of another type are drawn. This weakening is the engineer's decision. The `ResultRows` unit test still covers "no containment for a row without media": `[web-item-label-pictures/R7-S4] A row without media has the same DOM and classes as before, and the list has no containment` in `frontend/src/ui/ResultRows.test.tsx` (it asserts the row's DOM and that `ResultRows.module.css` has no `container-type`).
 2. The spec text of web-item-label-pictures R7-S4 stays unchanged; its rewording is left to #944 part 2, which changes the words "the matching rows" anyway.
-3. Decided by the main agent's orchestrator under the unattended delegation: only the assertion `await expect(other.getByRole('list')).toBeVisible()` goes. `other`, `colours` and the answer sent for it stay, because the kept check uses them; `other.evaluate` still waits for the block and fails without it, so the kept check cannot pass on a missing block. The comment above becomes untrue and is reworded to speak of the result block of another type. The test title stays: it carries the scenario name. Nothing else in the file changes.
+3. Decided by the main agent's orchestrator under the unattended delegation: only the assertion `await expect(other.getByRole('list')).toBeVisible()` goes. `other`, `colours` and the answer sent for it stay, because the kept check uses them; `other.evaluate` still waits for the block and fails without it, so the kept check cannot pass on a missing block. The comment above becomes untrue and is reworded to speak of the result block of another type. In the test title, the clause "and the rows of another type have no containment" becomes "and the result block of another type has no containment", on the same ground as the comment: without the list check the old words are untrue. The `[web-item-label-pictures/R7-S4]` prefix and the rest of the title stay. Nothing else in the file changes.
 4. No agent runs e2e.
 
 ## Research
@@ -19,11 +19,11 @@ One angle (is the product or the test broken, and what each fix does to the chec
 
 ## What Changes
 
-- In `frontend/e2e/itemLabelPicturesAnswer.spec.ts`: remove that one assertion and reword the comment above it.
+- In `frontend/e2e/itemLabelPicturesAnswer.spec.ts`: remove that one assertion, reword the comment above it, and change the clause of the test title about rows of another type to speak of the result block.
 
 ## Out of scope
 
-- The words of R7-S4, including its check of "an existing type's result rows at the same page", which the e2e test no longer makes on rows (left to #944 part 2).
+- The words of R7-S4, including its check of "an existing type's result rows at the same page", which the e2e test no longer makes on rows (left to #944 part 2; a comment on #944 hands it over, task 1.4).
 - Any product code and any other test.
 
 ## Capabilities
