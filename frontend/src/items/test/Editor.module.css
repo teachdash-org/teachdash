@@ -14,6 +14,7 @@
 /* The hint keeps no room of its own below, so the space to the group is `--space-block`. */
 .unchecked > p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 /* The checkbox row, with the kept-first notice under it. */

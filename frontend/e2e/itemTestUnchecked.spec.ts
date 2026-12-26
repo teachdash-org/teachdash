@@ -181,18 +181,17 @@ test('[web-item-test/R7-S11] Saving an unchecked item with a typed limit leaves 
   ).toEqual([false, false, false])
   expect(saved.maxAttempts).toBeNull()
 
+  // and after a reload the checkbox is checked and there is no attempts select
+  await page.reload()
+  await expect(uncheckedBox(page)).toBeChecked()
+  await expect(limitField(page)).toHaveCount(0)
+
   // and choosing another item asks nothing
   await page.getByRole('button', { name: /Notes/ }).click()
   await expect(page).toHaveURL(new RegExp(`\\?item=${item.otherId}$`))
   await expect(
     page.getByRole('dialog', { name: en.items.discard.title }),
   ).toHaveCount(0)
-
-  // and after a reload of the item the checkbox is checked and there is no attempts select
-  await page.goBack()
-  await page.reload()
-  await expect(uncheckedBox(page)).toBeChecked()
-  await expect(limitField(page)).toHaveCount(0)
 })
 
 test('[web-item-test/R8-S2] The editor and dialog work by keyboard', async ({

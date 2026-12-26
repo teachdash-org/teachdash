@@ -1183,6 +1183,11 @@ function LessonView({
   if (settingsSaved && settingsSaved !== selectedItemId) {
     setSettingsSaved(undefined)
   }
+  // A message about a field that is not on the page cannot be acted on: the limit's goes with
+  // the hidden limit, and does not return with it (web-item-test R7).
+  if (limitHidden && settingsFields.errors.maxAttempts !== undefined) {
+    settingsFields.clear('maxAttempts')
+  }
   // What follows a save once its answers have rendered: whether a field is unsaved then.
   const afterSettings = usePendingFocus()
   // The times the draft was set back to the saved version: the preview then shows it at once
@@ -1199,7 +1204,9 @@ function LessonView({
   const latestSettings = useRef(itemSettings)
   const latestGone = useRef(openGone)
   const latestParts = useRef(parts)
+  const latestLimitHidden = useRef(limitHidden)
   useLayoutEffect(() => {
+    latestLimitHidden.current = limitHidden
     latestDraft.current = itemDraft
     latestSettings.current = itemSettings
     latestGone.current = openGone
@@ -3277,6 +3284,8 @@ function LessonView({
     }
     const errors: Partial<Record<SettingsField, string>> = {}
     for (const field of fields) {
+      // A limit hidden while its call ran: nothing to show or announce.
+      if (field === 'maxAttempts' && latestLimitHidden.current) continue
       if (field in failures) {
         errors[field] = settingsErrorKey(field, failures[field])
       }

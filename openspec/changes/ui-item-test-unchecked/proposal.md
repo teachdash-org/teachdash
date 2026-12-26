@@ -45,6 +45,7 @@ In the code phase, also decided by the main agent on the engineer's delegation:
 
 - D16. **Engineer must look.** The test Editor reads the limit of attempts from a React context, not from a new prop `attemptLimit` of `EditorProps`. Reason: `web-content-items` R7-S8 fixes the exact props, so the prop changes the THEN of an existing scenario and the contract of every item type. Not chosen: the optional prop with a MODIFIED `web-content-items` R7 (one prop more in the scenario and its test).
 - D17. Existing tests changed, with no assertion dropped: `web-item-test` R1-S5 and R1-S14 (expected payloads gain `unchecked: false`), R1-S1 (the expected draft gains it), R2-S11 (one run more), and the stub entry of `items/test/Editor.test.tsx`, which takes the real `normalisePayload`. A fresh `reviewer` checks this test diff against the scenarios.
+- D18 (review round 1). While the limit is hidden, the message of a failed limit save is neither shown nor announced and does not return with the select; decided by the main agent on the engineer's delegation. Reason: a message about a field that is not on the page cannot be acted on. Not chosen: keep the message until the next save.
 
 ### Readings where the issue and the log are silent (each is one line to change)
 

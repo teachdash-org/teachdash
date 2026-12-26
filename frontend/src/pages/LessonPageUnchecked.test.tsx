@@ -637,6 +637,65 @@ test('[web-item-test/R7-S18] A limit save with an unknown outcome is not unsaved
   expect(settingsUnsaved()).toBe(true)
 })
 
+const message = en.errors.generic
+const announced = () =>
+  screen.getAllByRole('status').map((status) => status.textContent)
+const invalid = (field: HTMLElement) =>
+  field.getAttribute('aria-invalid') === 'true'
+const requestEnded = () =>
+  waitFor(() => expect(settingsButton().disabled).toBe(false))
+
+test('[web-item-test/R7-S18] The message of a failed limit save goes with the hidden limit', async () => {
+  backend(stored({ questions: [unmarked()] }, { maxAttempts: 2 }))
+  routes[LIMIT] = failed
+  await open()
+  choose('3')
+  await press(settingsButton)
+  await requestEnded()
+  expect(invalid(limit()!)).toBe(true)
+
+  await turnOn()
+  await toggle()
+
+  expect(invalid(limit()!)).toBe(false)
+  expect(within(settingsForm()).queryByText(message)).toBeNull()
+})
+
+test('[web-item-test/R7-S18] A limit save that fails while the limit is hidden says nothing', async () => {
+  const call = await turnedOnWhileSaving(failed)
+  await call.release()
+  await requestEnded()
+
+  expect(announced()).not.toContain(message)
+  await toggle()
+  expect(invalid(limit()!)).toBe(false)
+  expect(within(settingsForm()).queryByText(message)).toBeNull()
+})
+
+test('[web-item-test/R7-S18] A hint error stays, is announced and takes focus while the limit is hidden', async () => {
+  backend(stored({ questions: [unmarked()] }, { maxAttempts: 2 }))
+  const call = held(failed)
+  routes[LIMIT] = call.route
+  routes[HINT] = failed
+  await open()
+  choose('3')
+  fireEvent.change(hint(), { target: { value: 'Look' } })
+  await press(settingsButton)
+  await turnOn()
+  // the focus is on the page body, where the save's own error would take it
+  ;(document.activeElement as HTMLElement).blur()
+  await call.release()
+  await requestEnded()
+
+  expect(calls()).toEqual([LIMIT, HINT])
+  expect(invalid(hint())).toBe(true)
+  expect(announced()).toContain(message)
+  expect(document.activeElement).toBe(hint())
+  await toggle()
+  expect(invalid(limit()!)).toBe(false)
+  expect(invalid(hint())).toBe(true)
+})
+
 // "3" chosen and not saved; then another tab's unchecked save arrives with the answer of
 // "Hidden from students".
 async function savedElsewhere() {
