@@ -542,7 +542,7 @@ test.each(['en', 'ru'])(
     expect(group.querySelector('li > label input')).toBeNull()
     for (const gone of [
       copy().correctHeading,
-      copy().clear,
+      copy().clearCorrect,
       copy().noCorrect,
     ]) {
       expect(group.textContent).not.toContain(gone)
