@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R19 Refused email lookups are limited per teacher
-An add (R1, R17) or correction (accounts R23) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend one per-teacher budget slot (both mail modes, default 30/h). Once spent, both MUST get 429 `RATE_LIMITED`, `Retry-After` (bulk lines fail so), new email too, before lookup (R23: after 404, deactivated, locked), no change. Nothing else spends one; this 429 no mail slot (R16). For a new teacher a full store drops expired counts, else one live: under-limit if any, soonest-ending.
+An add (R1, R17) or correction (accounts R23) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend a shared teacher budget slot (both mail modes, default 30/h). Once spent, both MUST get 429 `RATE_LIMITED`, `Retry-After` (bulk lines fail so), new email too, before lookup (R23: after 404, deactivated, locked), no change. Nothing else spends one; this 429 no mail slot (R16). For a new teacher a full store drops expired counts, else one live: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R19-S1 Refusals below the limit keep their codes
 - **GIVEN** a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to teacher B and a student assigned to A

@@ -26,6 +26,7 @@ The run is unattended: the engineer delegated all questions and gates to the mai
    corrections get 429 for up to an hour while the UI banner says "a few minutes" (no UI change here).
 5. (decided by the main agent on the engineer's delegation) Spec-critic round 1: F1-F4 accepted and fixed; F5 (the
    public join still answers `EMAIL_TAKEN`) not covered, named in "Out of Scope".
+6. (decided by the main agent on the engineer's delegation) Spec-critic round 2: F6 accepted and fixed.
 
 ## Research
 
