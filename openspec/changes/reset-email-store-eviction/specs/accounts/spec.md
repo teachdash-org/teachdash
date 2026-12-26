@@ -104,7 +104,7 @@
 - **THEN** the response is 202 with an empty body, a new link is stored and one `reset-password` mail is sent
 
 ### Requirement: R19 Password reset requests are rate limited
-`POST /api/password-resets` SHALL by default limit 10/10 min per client IP key (R14), 3/hour per normalised address from any IP. Well-formed CSRF-passing requests count, unknown ones too. Over a limit MUST get 429 `RATE_LIMITED`, `Retry-After` in whole seconds, no account work. IP limit precedes CSRF, validation. Full IP store: new key uncounted. Full address store: evict below-limit entry, else 202, no mail, uncounted. New entries start at highest evicted count until last evicted window ends.
+`POST /api/password-resets` SHALL by default limit 10/10 min per client IP key (R14), 3/hour per normalised address from any IP. Well-formed CSRF-passing requests count per address, unknown too. Over a limit MUST get 429 `RATE_LIMITED`, `Retry-After` in whole seconds, no account work. IP limit precedes CSRF, validation. Full IP store: new key uncounted. Full address store: evict below-limit entry, else 202, no mail, uncounted. New entries: highest evicted count until last evicted window ends.
 
 #### Scenario: accounts/R19-S1 A request over the IP limit is rejected
 - **GIVEN** a password reset IP limit of 2 requests per 10 minutes and a high address limit
