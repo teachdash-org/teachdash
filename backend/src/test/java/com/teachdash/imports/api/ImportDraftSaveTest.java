@@ -3,6 +3,9 @@ package com.teachdash.imports.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -47,9 +50,11 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		// the gap fill comes first in the answer and stands lower on the page
 		willLayOut(block("gap-fill", "0,0.5,1,0.5"), block("theory", "0,0,1,0.5"));
 		willExtract(BAKERY_THEORY, "page");
-		willExtract(BAKERY_GAPS, "page");
+		String gapTask = "Complete the sentence about the baker.";
+		String statementTask = "Mark the statements about the bakery true or false.";
+		willExtract(BAKERY_GAPS, "page", gapTask);
 		willLayOut(block("true-false", "0,0,1,1"));
-		willExtract(BAKERY_STATEMENTS, "page");
+		willExtract(BAKERY_STATEMENTS, "page", statementTask);
 
 		// when
 		String draft = draftAndRun(a, a.lesson(), 2, 1);
@@ -59,8 +64,9 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		assertEquals(List.of(1, 2, 3), partPositions(a.lesson()));
 		UUID first = partTitled(a.lesson(), "Page 1");
 		UUID second = partTitled(a.lesson(), "Page 2");
-		assertEquals(List.of(visible("theory", BAKERY_THEORY), visible("gap-fill", BAKERY_GAPS_STORED)), seen(first));
-		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS_STORED)), seen(second));
+		assertEquals(List.of(visible("theory", BAKERY_THEORY), titled("gap-fill", gapTask, BAKERY_GAPS_STORED)),
+				seen(first));
+		assertEquals(List.of(titled("true-false", statementTask, BAKERY_STATEMENTS_STORED)), seen(second));
 		assertTrue(isPartHidden(first), "Page 1 is hidden");
 		assertTrue(isPartHidden(second), "Page 2 is hidden");
 		assertFalse(isPartHidden(warmUp), "Warm-up is not hidden");
@@ -364,6 +370,42 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		assertEquals(List.of(), mediaFiles(), "stored files");
 		assertEquals(draftView("done", pageView(1, "failed", part, 1, 0, 1, List.of(), "LIBRARY_FULL")),
 				read(a, draft));
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S19] Only an extracted exercise gets a title, an image item gets none")
+	void onlyAnExtractedExerciseGetsATitleAnImageItemGetsNone() {
+		// given an analysis of page 1 with titled, untitled, refused and failed blocks, and page 2 with no block
+		Desk a = desk("a@example.com", 2);
+		String gapTitle = "Complete the sentences.";
+		String matchingTitle = "Соедините слова с переводом.";
+		PageAnalysis first = analysisOf(
+				titledBlock(0, cropRect(0, 0.2), "gap-fill", BAKERY_GAPS_STORED, gapTitle),
+				titledBlock(1, cropRect(0.2, 0.2), "matching", RUSSIAN_PAIRS, matchingTitle),
+				titledBlock(2, cropRect(0.4, 0.2), "theory", BAKERY_THEORY, null),
+				titledBlock(3, cropRect(0.6, 0.2), "gap-fill", Map.of("segments", List.of()), "Fill the empty gaps."),
+				failedBlock(4, cropRect(0.8, 0.2), "theory", "CALL_LIMIT"));
+		doReturn(first).doCallRealMethod().when(analyser).analyse(any(), any(), anyInt(), any(), any());
+		willLayOut();
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1, 2);
+
+		// then
+		assertEquals(List.of("Page 1", "Page 2"), partTitles(a.lesson()), read(a, draft).toString());
+		assertEquals(Arrays.asList("gap-fill | " + gapTitle, "matching | " + matchingTitle, "theory | null",
+				"image | null", "image | null"), typesAndTitles(partTitled(a.lesson(), "Page 1")));
+		assertEquals(List.of("image | null"), typesAndTitles(partTitled(a.lesson(), "Page 2")));
+	}
+
+	private static PageAnalysis.Block titledBlock(int index, CropRect rect, String type, Map<String, Object> payload,
+			String title) {
+		return new PageAnalysis.Block(index, rect, null, type, PageAnalysis.Status.EXTRACTED, payload, "page", null,
+				title);
+	}
+
+	private List<String> typesAndTitles(UUID part) {
+		return itemsOf(part).stream().map(item -> item.type() + " | " + item.title()).toList();
 	}
 
 	private void openLesson(Desk desk, UUID student) {

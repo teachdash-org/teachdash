@@ -4,11 +4,11 @@
 
 Backend scenarios only, one test per scenario, the scenario ID in the title. Constitution §2 "Red (pass 1)"; every new or changed test is proven able to fail.
 
-- [ ] 1.1 Stubs, as in design.md "Old callers keep compiling": `ItemExtractor.asksInstruction()`, the `title` component (null) of `ExtractionAnswer`, `PageAnalysis.Block` and `ExtractResponse` with the shorter constructors. Verify: `./gradlew compileTestJava` passes
-- [ ] 1.2 Tests of content-import/R23-S1 to S7 (new `ImportExtractTitleTest`; S4 in `ImportExtractTitleNotAskedTest` with `TestPlainNoteExtractorConfig`), the test support with `instruction`. Verify: each fails at its THEN step, or is a guard that passes on the stubbed code (S3, S4, S7) and fails on its break of design.md "Guards on the stubbed code"
-- [ ] 1.3 Tests of content-import/R23-S8 and S9 (logs and string forms). Verify: each fails at its THEN step, or is named as a guard
-- [ ] 1.4 Tests of content-import/R11-S12 and R15-S19. Verify: each fails at its THEN step
-- [ ] 1.5 Change the existing tests of R6-S1, R11-S1 and R15-S1 as in design.md "Existing tests that change". Verify: R15-S1 fails on the title; R6-S1 (a guard, proven by its break of design.md "Guards on the stubbed code") and R11-S1 pass on the stubbed code
+- [x] 1.1 Stubs, as in design.md "Old callers keep compiling": `ItemExtractor.asksInstruction()`, the `title` component (null) of `ExtractionAnswer`, `PageAnalysis.Block` and `ExtractResponse` with the shorter constructors. Verify: `./gradlew compileTestJava` passes
+- [x] 1.2 Tests of content-import/R23-S1 to S7 (new `ImportExtractTitleTest`; S4 in `ImportExtractTitleNotAskedTest` with `TestPlainNoteExtractorConfig`), the test support with `instruction`. Verify: each fails at its THEN step, or is a guard that passes on the stubbed code (S3, S4, S7) and fails on its break of design.md "Guards on the stubbed code"
+- [x] 1.3 Tests of content-import/R23-S8 and S9 (logs and string forms). Verify: each fails at its THEN step, or is named as a guard
+- [x] 1.4 Tests of content-import/R11-S12 and R15-S19. Verify: each fails at its THEN step
+- [x] 1.5 Change the existing tests of R6-S1, R11-S1 and R15-S1 as in design.md "Existing tests that change". Verify: R15-S1 fails on the title; R6-S1 (a guard, proven by its break of design.md "Guards on the stubbed code") and R11-S1 pass on the stubbed code
 
 ## 2. Test review
 

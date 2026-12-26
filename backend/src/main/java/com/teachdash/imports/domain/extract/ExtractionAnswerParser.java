@@ -52,7 +52,8 @@ public class ExtractionAnswerParser {
 		String answerSource = source;
 		return extractor.payload(item)
 				.map(payload -> new ExtractionAnswer(ExtractionAnswer.Status.OK, answerSource, payload,
-						extractor.valuesCut(item)));
+						// STUB: the title is not read yet (content-import R23)
+						extractor.valuesCut(item), null));
 	}
 
 	/** Whether every string and key of the tree is free of control characters and unpaired surrogates. */

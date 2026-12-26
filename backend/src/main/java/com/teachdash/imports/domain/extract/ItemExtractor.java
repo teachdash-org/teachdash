@@ -14,6 +14,11 @@ public interface ItemExtractor {
 	/** Whether {@code answerSource} is read from the answer. */
 	boolean hasAnswers();
 
+	/** Whether the model is asked for the task line. STUB: nothing asks it yet (content-import R23). */
+	default boolean asksInstruction() {
+		return hasAnswers();
+	}
+
 	/** The shape of {@code item}, as text for the prompt. */
 	String answerSchema();
 

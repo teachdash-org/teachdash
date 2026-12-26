@@ -203,7 +203,8 @@ public class PageAnalyser {
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
 			return new PageAnalysis.Block(index, found.rect(), found.continues(), found.type(),
-					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null);
+					// STUB: the title of the draft is not carried yet (content-import R23)
+					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null, null);
 		}
 		catch (ApiException e) {
 			if (STOP_CODES.contains(e.code()) || PROVIDER_FAILURES.contains(e.code())
