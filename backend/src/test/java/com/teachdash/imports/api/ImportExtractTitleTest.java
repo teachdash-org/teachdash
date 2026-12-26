@@ -219,13 +219,14 @@ class ImportExtractTitleTest extends ImportExtractDraftTest {
 			Response response = extract(a, a.course(), "gap-fill", gapsWith(value));
 			Map<String, Object> body = response.jsonPath().getMap("$");
 			actual.put(label, outcome(response) + " after " + llm.requests().size() + " title present "
-					+ body.containsKey("title") + " " + body.get("title") + " " + body.get("answerSource") + " "
+					+ body.containsKey("title") + " null " + (body.get("title") == null) + " "
+					+ body.get("answerSource") + " "
 					+ response.jsonPath().getMap("payload").equals(GAPS_PAYLOAD));
 		});
 
 		// then
 		Map<String, String> expected = new LinkedHashMap<>();
-		values.keySet().forEach(label -> expected.put(label, "200 after 1 title present true null page true"));
+		values.keySet().forEach(label -> expected.put(label, "200 after 1 title present true null true page true"));
 		assertEquals(expected, actual);
 	}
 
@@ -334,12 +335,16 @@ class ImportExtractTitleTest extends ImportExtractDraftTest {
 				: text + "\n" + ThrowableProxyUtil.asString(event.getThrowableProxy());
 	}
 
+	/** The request-driven code, where a line about a cut title could be written. */
+	private static final List<String> REQUEST_LOGGERS = List.of("com.teachdash.imports.", "com.teachdash.llm.",
+			"com.teachdash.common.");
+
 	/** The events without what differs between two requests of the same kind: ids and durations. */
 	private static List<String> comparable(List<ILoggingEvent> events) {
 		Pattern volatileParts = Pattern
 				.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\\b\\d+ ?ms\\b");
 		return events.stream()
-				.filter(event -> event.getLoggerName().startsWith("com.teachdash"))
+				.filter(event -> REQUEST_LOGGERS.stream().anyMatch(event.getLoggerName()::startsWith))
 				.map(event -> volatileParts.matcher(textOf(event)).replaceAll("#"))
 				.sorted()
 				.toList();

@@ -393,9 +393,11 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 
 		// then
 		assertEquals(List.of("Page 1", "Page 2"), partTitles(a.lesson()), read(a, draft).toString());
-		assertEquals(Arrays.asList("gap-fill | " + gapTitle, "matching | " + matchingTitle, "theory | null",
-				"image | null", "image | null"), typesAndTitles(partTitled(a.lesson(), "Page 1")));
-		assertEquals(List.of("image | null"), typesAndTitles(partTitled(a.lesson(), "Page 2")));
+		assertEquals(
+				List.of(Arrays.asList("gap-fill", gapTitle), Arrays.asList("matching", matchingTitle),
+						Arrays.asList("theory", null), Arrays.asList("image", null), Arrays.asList("image", null)),
+				typesAndTitles(partTitled(a.lesson(), "Page 1")));
+		assertEquals(List.of(Arrays.asList("image", null)), typesAndTitles(partTitled(a.lesson(), "Page 2")));
 	}
 
 	private static PageAnalysis.Block titledBlock(int index, CropRect rect, String type, Map<String, Object> payload,
@@ -404,8 +406,9 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 				title);
 	}
 
-	private List<String> typesAndTitles(UUID part) {
-		return itemsOf(part).stream().map(item -> item.type() + " | " + item.title()).toList();
+	/** A pair of each item, so that no title and the text "null" differ. */
+	private List<List<String>> typesAndTitles(UUID part) {
+		return itemsOf(part).stream().map(item -> Arrays.asList(item.type(), item.title())).toList();
 	}
 
 	private void openLesson(Desk desk, UUID student) {

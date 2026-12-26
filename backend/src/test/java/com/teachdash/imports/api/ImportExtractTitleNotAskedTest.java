@@ -42,16 +42,17 @@ class ImportExtractTitleNotAskedTest extends ImportExtractApiTest {
 			boolean asked = requests.stream()
 					.anyMatch(request -> (request.systemText() + request.userText()).contains("\"instruction\""));
 			actual.put(type, outcome(response) + " title present " + body.containsKey("title") + " "
-					+ body.get("title") + " payload " + body.get("payload") + " requests " + requests.size()
+					+ "null " + (body.get("title") == null) + " payload " + body.get("payload") + " requests "
+					+ requests.size()
 					+ " asked " + asked);
 		});
 
 		// then
 		assertEquals(Map.of(
 				"theory",
-				"200 title present true null payload {text=The bakery opens at seven.} requests 1 asked false",
+				"200 title present true null true payload {text=The bakery opens at seven.} requests 1 asked false",
 				"test-note",
-				"200 title present true null payload {text=The baker gets up early.} requests 1 asked false"),
+				"200 title present true null true payload {text=The baker gets up early.} requests 1 asked false"),
 				actual);
 	}
 }
