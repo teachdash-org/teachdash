@@ -86,10 +86,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **THEN** each answer is 200 with a translation
 
 #### Scenario: translation/R1-S16 A word split by a link is accepted as the page sends it
-- **GIVEN** an open theory item holding "un[break](https://x.example)able, [Anna](HTTP://x.example)'s, re[mark](#top)able, under[stand](/a \"a title\")ing."
+- **GIVEN** an open theory item holding "un[break](HTTP://x.example)able, [Anna](https://x.example)'s, re[mark](#top)able, under[stand](/a \"a title\")ing."
 - **WHEN** a student sends, each as selection and context: "unbreak able", "Anna 's", "remarkable" and "understanding"
 - **THEN** each answer is 200 with a translation
-- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form
+- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, the address without white space, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
 
 #### Scenario: translation/R1-S17 A word split by an image is read with the alt text of the image
 - **GIVEN** an open theory item holding "un![break](https://x.example/p.png)able"
@@ -119,10 +119,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **AND** in general a decoded entity and an escaped character are text, never markup
 
 #### Scenario: translation/R1-S22 A word is not joined where the page does not join it, or where the form is not known
-- **GIVEN** open theory items holding: the reference link "re[fer][r]ence" with its definition; "ko&zcaron;a", an entity name outside HTML 4 and `apos`; "ros&eacute wine", without the `;`; "*bl", a blank line and "ank*s"; "*li", a new line and "- st*ed"; "*pi|pe*d"; "un_der_score"; and "lo*ne"
-- **WHEN** a student sends, each as selection and context: "reference", "koža", "rosé", "anks", "sted", "ped", "underscore" and "lone"
+- **GIVEN** open theory items holding: the reference link "re[fer][r]ence" with its definition; "ko&zcaron;a", an entity name outside HTML 4 and `apos`; "ros&eacute wine", without the `;`; "*bl", a blank line and "ank*s"; "*li", a new line and "- st*ed"; "un_der_score"; and "lo*ne"
+- **WHEN** a student sends, each as selection and context: "reference", "koža", "rosé", "anks", "sted", "underscore" and "lone"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general emphasis is paired only inside one block, which also ends at an unescaped `|`
+- **AND** in general emphasis is paired only inside one block
 
 #### Scenario: translation/R1-S23 A context is matched within one form of a string
 - **GIVEN** an open theory item holding "un*break*able [home](https://zqaddress.example)"
@@ -130,7 +130,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **THEN** the first two answers are 200, and the third is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]` with no provider request for it
 
 #### Scenario: translation/R1-S24 Rendering hostile Markdown does bounded work
-- **GIVEN** texts of 10,000 and of 20,000 UTF-16 units, each filled with one repeated hostile pattern (unclosed or unpaired emphasis, code, formula, link, autolink, entity, escape, pipe and block marks) and ending in a paragraph "un*break*able"
+- **GIVEN** texts of 10,000 and of 20,000 UTF-16 units, each filled with one repeated hostile pattern (unclosed or unpaired emphasis, code, formula, link, autolink, entity, escape, pipe, table and block marks) and ending in a paragraph "un*break*able"
 - **WHEN** the rendered form of each is made
 - **THEN** for every pattern it holds "unbreakable", making it reads at most 64 characters per unit of the 20,000, and at most 2.2 times as many as for the 10,000
 
@@ -138,3 +138,57 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **GIVEN** open theory items of 20,000 UTF-16 units each, filled with a hostile pattern of R1-S24 and ending in a paragraph "un*break*able"
 - **WHEN** a student sends, to each item, "unbreakable" and then "zqmissing", each as selection and context
 - **THEN** each first answer is 200 with a translation, and each second is 400 `VALIDATION_FAILED` with `NOT_IN_ITEM` on `context` and no provider request
+
+#### Scenario: translation/R1-S26 A split word is accepted in the common block shapes
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "We are *not\nbreak*ing it."; "# Un*break*able\nre*ad*ing is fun."; "Look at this:\n- un*lock*ed\n- re*open*ed"; "1. over*look*ed\n2. under*stood*"; "> dis*miss*ed"; and the table "| Word |\n| --- |\n| mis*spell*ed |"
+- **WHEN** a student sends, each as selection and context: "breaking", "Unbreakable", "reading", "unlocked", "reopened", "overlooked", "understood", "dismissed" and "misspelled"
+- **THEN** each answer is 200 with a translation
+- **AND** in general the rendered form covers a paragraph, a list, a quote and a table; a `#` heading line is a block of its own
+
+#### Scenario: translation/R1-S27 A code span and a formula that hold a pipe stay literal
+- **GIVEN** open theory items holding "`x|un*break*able`" and "$|x| a*b*c$"
+- **WHEN** a student sends, each as selection and context: "unbreakable" and "abc"
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general `|` separates only in a table
+
+#### Scenario: translation/R1-S28 Emphasis is not paired where the page does not pair it
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "# un*break\nable*"; "un*break\n===\nable*"; "*a\nb*c*d"; the table "| *pi | pe*d |\n| --- | --- |"; and "*bl\r\n\r\nank*s", with CRLF line breaks
+- **WHEN** a student sends, each as selection and context: "unbreak" for each of the first two, then "bcd", "ped" and "anks"
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+
+#### Scenario: translation/R1-S29 A code block is not reduced after a heading or in the shape of a table
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "# Words\n    un*break*able"; and "    | a*b*c |\n    | --- |", both lines indented by four spaces
+- **WHEN** a student sends, each as selection and context: "unbreakable" and "abc"
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+
+#### Scenario: translation/R1-S30 A fence inside a list item leaves the rest of the string literal
+- **GIVEN** an open theory item holding the lines "- ```", "  code", a blank line, "```" and "un*break*able"
+- **WHEN** a student sends "unbreakable" as selection and context
+- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general a fence that does not start at column 0 makes the rest of the string literal
+
+#### Scenario: translation/R1-S31 A fence inside a quote leaves the rest of the string literal
+- **GIVEN** an open theory item holding the lines "> ```", "> code", a blank line, "```" and "un*break*able"
+- **WHEN** a student sends "unbreakable" as selection and context
+- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+
+#### Scenario: translation/R1-S32 A block with a link form outside the list is not reduced
+- **GIVEN** an open theory item holding "un*break*able [home](<https://zqaddress.example>)"
+- **WHEN** a student sends "unbreakable" as selection and context
+- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored
+
+#### Scenario: translation/R1-S33 A reference definition adds no words
+- **GIVEN** an open theory item holding "See [this][r].", a blank line and "[r]: https://x.example/zq*ad*dress \"un*break*able\""
+- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable"
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+
+#### Scenario: translation/R1-S34 A link title is not part of the rendered form
+- **GIVEN** an open theory item holding "un*break*able [home](/a \"zqtitle\")"
+- **WHEN** a student sends the selection "unbreakable" with the context "unbreakable zqtitle"
+- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+
+#### Scenario: translation/R1-S35 An item without an optional Markdown field refuses a word it lacks
+- **GIVEN** an open lesson with a voice-recording item that has a prompt and no text, and an audio item without a script
+- **WHEN** a student sends "zqmissing" as selection and context on each item
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request

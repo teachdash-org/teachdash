@@ -10,12 +10,17 @@ and `translateText.ts` sends the text of one rendered block. See proposal.md for
 
 ## Goals / Non-Goals
 
-**Goals:** accept the words the page shows in Markdown fields; refuse nothing accepted today;
-do bounded work on any stored text.
+**Goals:** accept the words the page shows in the common block shapes of Markdown fields; refuse
+nothing accepted today; do bounded work on any stored text.
 
 **Non-Goals:** a full Markdown renderer; a change of the client, the prompt, the cache key or
 the word rule. The stored form already accepts words of a link address or of a formula's source;
 it is out of scope and unchanged.
+
+**Limits** (a split word there is refused, as today): nested lists indented 4 or more or mixing
+bullets and numbers, a list or heading inside a quote, setext headings, a table right under a
+paragraph line, everything after a code block inside a list or a quote, blocks with a reference
+link, with a link address holding brackets, or with `<tag>`-like text.
 
 ## Decisions
 
@@ -31,57 +36,101 @@ Each form of each string is matched on its own; words of two forms or two string
 together. The title is literal on the page and gets no second form. A new Markdown field must be
 added to the list; a missed one only keeps today's refusal.
 
+`script` and the voice-recording `text` are optional: an absent or null Markdown field is
+skipped, so a word such an item lacks is answered with 400 `NOT_IN_ITEM`, not 500
+(`translation/R1-S35`).
+
 Alternatives: delete `*_` and backslashes between letters (accepts "snakecase" and "23", no
 entities); replace the raw match by the rendered one (a reducer bug would refuse what passes
 today); a Markdown library (a new dependency, on the stop list).
 
 ### The reducer
 
-A new class `RenderedText` in `translation.domain`, `String of(CharSequence source)`. It changes
-only what it surely understands; anything else is copied as it stands. A decoded entity or an
-escaped character is output and is never read again, so it is never markup. Order:
+A new class `RenderedText` in `translation.domain`, `String of(CharSequence source)`. It is no
+block parser: it works on groups of lines and has a closed list of shapes. A group of any other
+shape is copied unchanged, so the answer is today's. A decoded entity or an escaped character is
+output and is never read again, so it is never markup.
 
-1. **Blocks, line by line.** A new block starts at a blank line, at a line that starts with a
-   block marker (heading, quote, list item, table row, thematic break, fence, `$$`) and at an
-   unescaped `|`. Literal and copied whole: a fenced block (also after quote and list markers;
-   unclosed, it runs to the end), a display formula (the client's rule for where it closes) and
-   an indented code line (4 columns or more after a blank line, with no list open; the indented
-   lines that follow too). No pairing of any kind crosses a block border.
-2. **Inline, one left-to-right pass inside a block:**
-   - `\` before ASCII punctuation gives the punctuation;
-   - a code span loses its backticks, its content is literal;
-   - a formula (`$…$`, `$$…$$`, the client's opening and closing rules) and an address in
-     `<...>` are copied as they stand;
-   - `&name;` (at most 32 characters) goes to `HtmlUtils.htmlUnescape`, one entity at a time,
-     with `apos` added; a numeric entity follows CommonMark (up to 7 decimal or 6 hexadecimal
-     digits, zero or an invalid code point gives U+FFFD, supplementary code points kept);
-   - `[label](destination "title")` gives the label, plus one space when the destination starts
-     with `http://` or `https://` (any case); an image `![alt](...)` gives its alt text with no
-     space. `[` openers are kept on a stack; after a link, earlier `[` openers cannot make a
-     link, as in CommonMark. Emphasis inside a label is paired within the label. Reference
-     links stay literal;
-   - `*` and `_` runs are recorded as delimiters with CommonMark's flanking rules.
-3. **Pairing** by CommonMark's delimiter-stack algorithm (rule of 3, lowest opener per kind).
-   Only paired delimiter characters are dropped.
-4. The output is built once at the end, from the positions to drop and to replace.
+Why a group is left unchanged and not split or joined in doubt: neither is safe. A wrong split of
+the lines `*a` and `b*c*d` pairs the wrong asterisks and accepts "bcd", which the page does not
+show; a wrong join pairs marks that the page shows. Only leaving the whole group unchanged is
+safe.
 
-The destination ends at white space or an unbalanced `)`; more than 32 nested `(` ends it, as
-in markdown-it.
+**1. Groups.** Line breaks are those the page reads (`\r\n` and `\r` as `\n`). A group is a run
+of lines between blank lines. A line of `#` to `######` plus a space, indented at most 3 spaces,
+is a block of its own: it ends the group before it and starts a new one after it. A line's *text*
+is what follows its indent, `>` and list markers. A *block marker* starts a heading, a quote, a
+list item, a thematic break, a fence or `$$`; *plain* means starting with none.
+
+**2. Shapes that are reduced:**
+
+- *Paragraph*: the first line is indented at most 3 spaces and no line starts with a block
+  marker. One block, over its line breaks.
+- *List*: marker lines, optionally after a paragraph's plain lines in the same group. Each marker
+  line starts a block, and the plain lines after it continue that block. All markers are bullets
+  (`-`, `*`, `+`), indented at most 3 spaces; or all are numbers with one delimiter and one
+  indent of at most 3 spaces, the first number being 1 when plain lines stand before it. The text
+  after the marker follows 1 to 4 spaces, is not empty and is plain.
+- *Quote*: every line starts with `>`, and the text after it is a paragraph as above; a line with
+  only `>` separates two blocks.
+- *Table*: the first line is the header, the second the delimiter row, every line is indented at
+  most 3 spaces, no line starts with another block marker, no line holds `\|`, and every line has
+  as many cells as the delimiter row. Each cell is a block. Only here does `|` separate;
+  elsewhere it is an ordinary character.
+
+**3. A group is copied unchanged** when it holds a tab in a line's indent, a line whose text
+starts with `$$`, a line whose text starts like a reference definition (`[...]:`), or a line made
+only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a
+delimiter row that is not the second line of a table).
+
+**4. Fences.** A line that starts at column 0 with three or more backticks or tildes, with no
+backtick in the rest of a backtick line and no `$$` line before it in its group, opens a fence.
+It ends the group before it, and everything is copied up to its closing line. Any other line that
+starts with three backticks or tildes after any mix of spaces, tabs, `>` and list markers makes
+the rest of the string literal, to its end.
+
+**5. Inline, one left-to-right pass inside a block:**
+
+- `\` before ASCII punctuation gives the punctuation;
+- a code span loses its backticks, its content is literal;
+- a formula (`$…$`, `$$…$$`, the client's opening and closing rules) and an address autolink
+  `<scheme:...>` are copied as they stand;
+- `&name;` (at most 32 characters) goes to `HtmlUtils.htmlUnescape`, one entity at a time, with
+  `apos` added; a numeric entity follows CommonMark (up to 7 decimal or 6 hexadecimal digits,
+  zero or an invalid code point gives U+FFFD, supplementary code points kept);
+- `*` and `_` runs are recorded as delimiters with CommonMark's flanking rules;
+- links and images, a closed list: `[label](address)`, `[label](address "title")` and the same
+  with `!` before it. The label holds no bracket. The address is not empty and holds no white
+  space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start
+  with `http://` or `https://` (any case) holds no `&` either (an entity could spell the scheme).
+  The title is in double quotes, on the same line, without `"` or backslash. A link gives its
+  label, plus one space when the address starts with `http://` or `https://`; an image gives its
+  alt text with no space. Label and alt text are reduced on their own. Address and title are
+  dropped.
+
+A block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address
+autolink is copied WHOLE, because the page may hide part of it. Where the page adds no space after
+a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds
+it: this can only refuse.
+
+**6. Pairing** inside each block by CommonMark's delimiter-stack algorithm (rule of 3, lowest
+opener per kind). Only paired delimiter characters are dropped. The output is built once at the
+end, from the positions to drop and to replace.
 
 ### Bounded work
 
 No recursion on the input, no regular expression over the whole string, no length limit of its
 own (every Markdown field is stored with at most 20,000 units, and an item has at most two).
+There is no bracket stack and no retried link search: a link form that fails ends the work on its
+block.
 
 | Search | Why it is linear |
 | --- | --- |
-| lines and block markers | each line is read a fixed number of times |
+| lines, groups and shapes | each line is read a fixed number of times |
 | code span closer | one scan records the last position of each backtick run length; after a scan that reached the end, an opener with no later run of its length is not searched for |
 | formula closer | a search that found none is remembered and not repeated (as `mathRule` does) |
-| link destination | stops at white space and at 32 nested `(`, so one character is in at most 33 such scans |
-| link title | a search for a closing quote that found none is remembered per quote |
-| autolink, entity | stops at white space or `<`; an entity is at most 32 characters |
-| label `[` | a stack, no search back through the input |
+| link label, address, title | each stops at the first character it may not hold; a failure ends the block |
+| autolink, entity | stops at white space, `<` or `>`; an entity is at most 32 characters |
 | emphasis pairing | the lowest opener per kind; openers passed over are removed |
 | output | built once; nothing is deleted from a growing buffer |
 
@@ -110,9 +159,18 @@ returned, so hidden solutions, gap answers and a hidden script are in neither.
 | escaped characters, a `*` from an entity, an escaped `&` | R1-S21 | text, not markup |
 | reference link | R1-S22 | not supported |
 | entity name outside HTML 4 and `apos`, entity without `;` | R1-S22 | not decoded |
-| emphasis over a blank line, a block marker or `|` | R1-S22 | two blocks |
+| emphasis over a blank line or into a list item | R1-S22 | two blocks |
 | intraword `_`, an unpaired `*` | R1-S22 | the marks are shown |
 | words from two forms | R1-S23 | one form of one string |
+| code span or formula holding `\|` | R1-S27 | `\|` separates only in a table |
+| emphasis over a heading line, a setext underline, two table cells, a CRLF blank line | R1-S28 | two blocks |
+| `*a` and `b*c*d` on two lines, for "bcd" | R1-S28 | one paragraph, paired as the page does |
+| indented code after a heading, an indented table | R1-S29 | a code block |
+| a fence inside a list item | R1-S30 | the rest is literal |
+| a fence inside a quote | R1-S31 | the rest is literal |
+| a block with an unlisted link form | R1-S32 | the whole block is copied |
+| a reference definition's address and title | R1-S33 | not shown |
+| a link title as a word of the rendered form | R1-S34 | not shown |
 
 The model, the cache key and the prompt get the request's selection and context only, never a
 stored string or its rendered form, so a translation still holds only the selected words and no

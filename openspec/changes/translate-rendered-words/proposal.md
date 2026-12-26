@@ -9,7 +9,8 @@ dependency and no change of the word rule, the prompt or the cache key.
 
 D1-D8 are decided by the main agent on the engineer's delegation, except D1, which is from the
 issue. D9-D18 are decided by the change-orchestrator in the clarify phase on the engineer's
-delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 exact.
+delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 exact. D19-D26 are
+decided by the change-orchestrator after spec-critic round 1; D19 replaces the block rule of D12.
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -49,7 +50,7 @@ delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 e
   20,000 UTF-16 units (`@Size` in the payload records), so the page's 100,000 limit for Markdown
   cannot be reached and a check for it would be dead code. 20,000 is the upper bound of the work
   of one string, and an item has at most two such strings.
-- D12 Whatever the reducer does not surely understand stays as it is in the source, so the answer
+- D12 (its block rule is replaced by D19) Whatever the reducer does not surely understand stays as it is in the source, so the answer
   is the refusal of today. Named limits: reference links, HTML5 entity names outside HTML 4 plus
   `apos`. Emphasis is paired only inside one block; a new block starts at a blank line, at a line
   that starts with a block marker (heading, quote, list item, table row, thematic break, fence,
@@ -63,7 +64,7 @@ delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 e
   characters), never the whole string, because its search for the `;` over a string of many `&`
   may be quadratic. Numeric entities by the CommonMark rule (up to 7 decimal or 6 hexadecimal
   digits, an invalid code point or zero becomes U+FFFD, code points above U+FFFF are right).
-- D15 Cost: linear in the length of the string, with no recursion on the input and no regular
+- D15 (the link title search: see D26) Cost: linear in the length of the string, with no recursion on the input and no regular
   expression over the whole string. A search for a closer that found none is remembered and not
   repeated (code span, formula, link title); the emphasis pairing keeps the lowest opener per
   kind, as CommonMark's algorithm does. Proof without a clock: the reducer reads its input
@@ -81,6 +82,23 @@ delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 e
   provider call count 0. The design has a table "what stays refused": class, scenario, reason.
   For D5: `un*break*able [home](https://zqaddress.example)` with the context "unbreakable
   zqaddress" is refused, while each word alone is accepted in its own form.
+- D19 (replaces D12's block rule; F1, F2, F3, F6) The reducer is no block parser. It works on groups and has a closed list of shapes; a group of any other shape is copied unchanged, so the answer is today's. Neither splitting nor joining lines "in doubt" is safe: a wrong split of `*a` / `b*c*d` pairs the wrong asterisks and accepts "bcd". Only leaving the whole group unchanged is safe.
+  - A group is a run of lines between blank lines. A line `#` to `######` plus a space, indented at most 3 spaces, is a block of its own and ends the group before it and starts a new one after it.
+  - Shapes that are reduced:
+    1. *Paragraph*: the first line is indented at most 3 spaces and no line starts with a block marker. One block, over its line breaks.
+    2. *List*: marker lines, optionally after a paragraph's plain lines in the same group. Each marker line starts a block, and the plain lines after it continue that block. All markers are bullets (`-`, `*`, `+`), indented at most 3 spaces; or all are numbers with one delimiter and one indent of at most 3 spaces, the first number being 1 when plain lines stand before it. The text after the marker follows 1 to 4 spaces, is not empty and is plain.
+    3. *Quote*: every line starts with `>`, and the text after it is a paragraph as in 1; a line with only `>` separates two blocks.
+    4. *Table*: the first line is the header, the second the delimiter row, no line starts with another block marker, no line holds `\|`, and every line has as many cells as the delimiter row. Each cell is a block. Only here does `|` separate; elsewhere it is an ordinary character.
+  - A group is copied unchanged when it holds a tab in a line's indent, a line whose text starts with `$$`, a line whose text starts like a reference definition (`[...]:`), or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a delimiter row that is not the second line of a table).
+  - Fences: a line that starts at column 0 with three or more backticks or tildes, with no backtick in the rest of a backtick line and no `$$` line before it in its group, opens a fence. It ends the group before it, and everything is copied up to its closing line. Any other line that starts with three backticks or tildes after any mix of spaces, tabs, `>` and list markers makes the rest of the string literal, to its end.
+- D20 (makes D9, D10 and D12 exact; F4) Closed list of inline link forms, everything else literal: `[label](address)`, `[label](address "title")` and the same with `!` before it. The label holds no bracket. The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start with `http://` or `https://` holds no `&` either (an entity could spell the scheme). The title is in double quotes, on the same line, without `"` or backslash. The label and alt text are reduced on their own. When a block holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink (`<scheme:...>`), the WHOLE block is copied unchanged, because the page may hide part of it.
+  Where the page adds no space after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds it: this can only refuse.
+- D21 (F5) A refusal case for the title: "unbreakable zqtitle" from `un*break*able [home](/a "zqtitle")`.
+- D22 (F7) One named break per refusal class in tasks.md, and a multi-case test collects all its case failures (`assertAll`), so one run shows exactly which cases a break turns red.
+- D23 (F8) `HTTP://` stands on the "unbreak able" link.
+- D24 (F9) An absent or null Markdown field is skipped; a voice item without `text` and an audio item without `script` answer a word they lack with 400, not 500.
+- D25 Price of D19 and D20, named as limits in the design (today's refusal for a split word in these places): nested lists indented 4 or more or mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right under a paragraph line, everything after a code block inside a list or a quote, blocks with a reference link, with a link address holding brackets, or with `<tag>`-like text.
+- D26 With D19 and D20 there is no bracket stack and no retried link search: a link form that fails ends the work on its block. D15's bound and test stay.
 
 ## Why
 
@@ -91,7 +109,8 @@ Markdown. Where formatting, an entity or an escape splits a word (`**Anna**'s`,
 ## What Changes
 
 - Both translate endpoints also accept words as the reader sees them in the fields shown as
-  Markdown. Everything accepted today stays accepted.
+  Markdown, in the block shapes and link forms of D19 and D20. Everything accepted today stays
+  accepted.
 - `translation/R1-S8` changes: "café" and "unbreakable" from `caf&eacute; un*break*able` are
   accepted now; new refusals take their place.
 
@@ -101,6 +120,10 @@ Out of scope:
 - The stored form already accepts words of a link address or of a formula's source; unchanged.
 - Fields shown literally (titles, wordlist words, gap-fill segments and the rest).
 - Not filed: a word split by a reference link or by a rare HTML5 entity name stays refused.
+- A split word stays refused, as today, in the places of D25: nested lists indented 4 or more or
+  mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right
+  under a paragraph line, everything after a code block inside a list or a quote, blocks with a
+  reference link, with a link address holding brackets, or with `<tag>`-like text.
 
 ## Capabilities
 
