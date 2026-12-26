@@ -1310,7 +1310,9 @@ test('[web-content-items/R31-S3] Keyboard use of the checkbox', async ({
   page,
   playwright,
   baseURL,
-}) => {
+}, testInfo) => {
+  // (Mobile WebKit moves no focus with Tab)
+  test.skip(testInfo.project.name === 'phone-safari', 'no Tab focus')
   // given a saved gap-fill item with focus in the text area
   const lesson = await setup(page, playwright, baseURL)
   const item = await post(page, lesson.itemsPath, {

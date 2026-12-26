@@ -1107,6 +1107,60 @@ test('[web-content-items/R30-S5] A stored false ticked, edited and unticked send
   })
 })
 
+test('[web-content-items/R30-S5] A stored null whose Save answer has no property, ticked and unticked, is saved', async () => {
+  // given a stored null, the text edited and saved, the answer without the property
+  const segments = [text('I have a '), gap('dog'), text('.')]
+  await openItems([flagged(null)], {
+    [`PATCH ${itemsPath}/g1`]: () => json(itemOf(segments, 2)),
+  })
+  type('I have a [dog].')
+  fireEvent.click(saveButton())
+  await waitFor(() =>
+    expect(note().textContent).toBe(en.items.editor.note.saved),
+  )
+
+  // when the teacher ticks and unticks
+  fireEvent.click(punctuation())
+  expect(note().textContent).toBe(en.items.editor.note.unsaved)
+  fireEvent.click(punctuation())
+
+  // then the state is the saved one, without the property
+  expect(note().textContent).toBe(en.items.editor.note.saved)
+  expect(discardButton().disabled).toBe(true)
+  expect(writes()).toHaveLength(1)
+})
+
+test.each([
+  {
+    act: 'toggle',
+    run: () => fireEvent.click(punctuation()),
+    sent: { segments: [], ignorePunctuation: true },
+  },
+  {
+    act: 'text edit',
+    run: () => type('[a]'),
+    sent: { segments: [gap('a')] },
+  },
+])(
+  '[web-content-items/R9-S9] A null payload opens empty and unticked and a $act sends segments',
+  async ({ run, sent }) => {
+    // given an item whose payload is null
+    await openItems([{ ...itemOf([]), payload: null }], {
+      [`PATCH ${itemsPath}/g1`]: echo(2),
+    })
+    expect(textArea().value).toBe('')
+    expect(punctuation().checked).toBe(false)
+
+    // when it is changed and saved
+    run()
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+
+    // then the payload is an object with a segments array
+    expect(bodyOf(0).payload).toStrictEqual(sent)
+  },
+)
+
 test('[web-content-items/R30-S5] A stored true unticked and saved sends no property', async () => {
   await openItems([flagged(true)], { [`PATCH ${itemsPath}/g1`]: echo(2) })
   fireEvent.click(punctuation())
