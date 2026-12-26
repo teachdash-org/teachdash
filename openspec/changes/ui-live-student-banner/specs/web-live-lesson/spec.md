@@ -119,11 +119,12 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **THEN** the button stands above the selection and covers neither bar
 
 #### Scenario: web-live-lesson/R4-S22 A covered focused field is scrolled clear once
-- **GIVEN** focus is in a field at the bottom of the window where the bar will stand
+- **GIVEN** focus is in a field of the page's content at the bottom of the window, where its box overlaps the place of the bar
 - **WHEN** the bar appears
 - **THEN** the page scrolls the field into view once, by no more than is needed, and focus and the caret stay in the field
 - **AND** later reads scroll nothing, also when the session changes
-- **AND** nothing is scrolled when the focused element is not covered, when focus is on nothing, or while a modal dialog is open; in the last run the bar is there when the dialog closes
+- **AND** in a homework run with focus in a field just above the homework bar and clear of the live bar's place, the homework bar moves up over the field, and the field is scrolled clear of both bars once
+- **AND** nothing is scrolled when the focused element overlaps no bottom bar, as a field that was scrolled out of the window; when focus is on nothing, on `main` (after the skip link), on a rail or tab bar item, or in a sticky or fixed box such as the homework side panel; or while a modal dialog is open, and in that run the bar is there when the dialog closes
 
 #### Scenario: web-live-lesson/R4-S23 A press already in progress does not join
 - **GIVEN** a finger or pointer is down on the page where the bar will stand
@@ -151,13 +152,27 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **GIVEN** a window 360 CSS px wide, the UI in Russian and a lesson title of 200 characters, one of its words longer than the line
 - **WHEN** the bar is shown
 - **THEN** the title wraps in full, never cut or clamped, "Join" stands full width under it and the page has no horizontal scroll
-- **AND** at 64rem and wider the text stands left and "Join" right, wrapping when they do not fit one row
+- **AND** at 64rem and wider, on every page, also a lesson and a homework with centred text, the bar's text starts at the same left edge as the content of a left-aligned page (Home, teachers, lists), is at most `--reading-width` wide, and "Join" follows it after `--space-button-gap`, not at the far right, wrapping when they do not fit one row
 
 #### Scenario: web-live-lesson/R4-S28 A student joins from Home on the real application
 - **GIVEN** a teacher's course with one student, who is on `/student`
 - **WHEN** the teacher starts a live lesson for the student through the API
-- **THEN** the bar appears within 15 s of the next read, without a reload
+- **THEN** the bar appears within 15 s of the start, without a reload, at the bottom of the window, above the tab bar where there is one
 - **WHEN** the student presses "Join"
 - **THEN** `/student/live` shows the lesson title as its `h1`
-- **WHEN** the student returns to `/student` and the teacher ends the session
+- **WHEN** the student returns to `/student`
+- **THEN** the bar is shown on Home again
+- **WHEN** the teacher ends the session
 - **THEN** the bar is gone from Home without a reload
+
+#### Scenario: web-live-lesson/R4-S29 Focus moves under a shown bar
+- **GIVEN** the bar is shown on a lesson page, and in a second run on a homework page with its homework bar, with focus in a field and another field under a bar
+- **WHEN** focus moves to that field by Tab, or by the on-screen keyboard's next-field control
+- **THEN** the field is scrolled clear of the bars, by no more than is needed, and keeps focus
+- **AND** focus given by a press that is still under way scrolls nothing, a control in a sticky or fixed box is not scrolled, and on a lesson page with no bar the frame scrolls nothing
+
+#### Scenario: web-live-lesson/R4-S30 A page shorter than the window
+- **GIVEN** Home with one course, shorter than the window by more than the bar's height, below 64rem and in a second run at 64rem and wider
+- **WHEN** the bar appears
+- **THEN** it stands at the bottom of the window, not directly under the content: above the tab bar below 64rem, and right of the rail across the main column from 64rem
+- **AND** no element of the page changes place, width or height, and the page does not become scrollable
