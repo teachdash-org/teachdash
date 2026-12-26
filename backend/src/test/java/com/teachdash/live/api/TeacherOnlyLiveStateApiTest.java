@@ -128,6 +128,20 @@ class TeacherOnlyLiveStateApiTest extends LiveEventApiTest {
 		}
 	}
 
+	private static void assertContentChanged(Event event) {
+		assertEquals("content-changed {}", event.name() + " " + event.data());
+	}
+
+	/** For a few heartbeats the stream gets exactly one content-changed, no other event, and stays open. */
+	private void assertOnlyContentChanged(SseStream stream) {
+		List<SseStream.Item> items = readQuiet(stream);
+		assertEquals(List.of("content-changed {}"), items.stream()
+				.filter(Event.class::isInstance)
+				.map(item -> ((Event) item).name() + " " + ((Event) item).data())
+				.toList());
+		assertTrue(items.stream().noneMatch(SseStream.Closed.class::isInstance), "the stream was closed");
+	}
+
 	/** The state read holds these ids and this time. */
 	private static void assertStateRead(Fixture f, UUID item, Instant updatedAt) {
 		Response response = f.teacher().get(statePath(f.session()));
@@ -190,10 +204,10 @@ class TeacherOnlyLiveStateApiTest extends LiveEventApiTest {
 		// when the teacher hides another item
 		Response hideOther = f.teacher().put(flagPath(f.teaching(), f.reading(), other));
 
-		// then it sends no state-changed and the focus stays
+		// then it sends content-changed only, no state-changed, and the focus stays
 		assertEquals(200, hideOther.statusCode(), hideOther.asString());
-		assertOpenAndQuiet(f.owner());
-		assertOpenAndQuiet(f.student());
+		assertOnlyContentChanged(f.owner());
+		assertOnlyContentChanged(f.student());
 		assertStateRead(f, followed, storedAt);
 
 		// when the teacher hides the followed one
@@ -203,16 +217,18 @@ class TeacherOnlyLiveStateApiTest extends LiveEventApiTest {
 		assertEquals(200, hide.statusCode(), hide.asString());
 		assertNextChange(f.owner(), f.reading(), null);
 		assertNextChange(f.student(), f.reading(), null);
+		assertContentChanged(f.owner().awaitEvent());
+		assertContentChanged(f.student().awaitEvent());
 		assertStateRead(f, null, storedAt);
 
 		// when the teacher clears its flag
 		Response clear = f.teacher().delete(flagPath(f.teaching(), f.reading(), followed));
 
-		// then it sends no state-changed: the next event is that of a later change
+		// then it sends content-changed only, no state-changed: the next event is that of a later change
 		assertEquals(200, clear.statusCode(), clear.asString());
 		assertStateRead(f, null, storedAt);
-		assertOpenAndQuiet(f.owner());
-		assertOpenAndQuiet(f.student());
+		assertOnlyContentChanged(f.owner());
+		assertOnlyContentChanged(f.student());
 		assertEmpty(follow(f.teacher(), f.session(), f.reading(), followed), 204);
 		assertNextChange(f.owner(), f.reading(), followed);
 		assertNextChange(f.student(), f.reading(), followed);

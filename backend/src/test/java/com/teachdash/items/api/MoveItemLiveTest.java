@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -88,6 +89,27 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		}
 	}
 
+	/**
+	 * The events up to the first content-changed, draft-changed left out; without one, the events seen until the wait
+	 * ran out. Nothing fails here: the caller asserts the result at its THEN.
+	 */
+	private static List<String> readUntilContentChanged(SseStream stream) {
+		List<String> seen = new ArrayList<>();
+		long deadline = System.nanoTime() + SseStream.WAIT.toNanos();
+		while (true) {
+			Item item = stream.poll(Duration.ofNanos(Math.max(deadline - System.nanoTime(), 0)));
+			if (item == null || item instanceof SseStream.Closed) {
+				return seen;
+			}
+			if (item instanceof Event event && !"draft-changed".equals(event.name())) {
+				seen.add(event.name() + " " + event.data());
+				if ("content-changed".equals(event.name())) {
+					return seen;
+				}
+			}
+		}
+	}
+
 	private boolean hasDraftFor(Response drafts, UUID item) {
 		for (JsonNode entry : json(drafts)) {
 			if (item.toString().equals(entry.get("itemId").asString())) {
@@ -126,6 +148,9 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		// when teacher A moves "Exercise 1" to the part of "Future", and then moves "Exercise 2" to it
 		Response first = teacher.post(sourcePath, targetBody(english.course(), future, futurePart));
 		Stored afterFirst = stored(session);
+		// the content-changed of this move may be queued behind pings already read ahead, so it is read here
+		List<String> ownerFirst = readUntilContentChanged(owner);
+		List<String> annaFirst = readUntilContentChanged(annaStream);
 		assertNoStateChanged(owner, annaStream);
 		Response second = teacher.post(path(english.course(), english.lesson(), reading, exercise2),
 				targetBody(english.course(), future, futurePart));
@@ -133,7 +158,9 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		// then both responses are 200
 		first.then().statusCode(200);
 		second.then().statusCode(200);
-		// and after the first the stored state is unchanged and no state-changed was sent
+		// and after the first the stored state is unchanged and no state-changed was sent, only content-changed
+		assertEquals(List.of("content-changed {}"), ownerFirst);
+		assertEquals(List.of("content-changed {}"), annaFirst);
 		assertEquals(new Stored(reading, exercise2, storedAt), afterFirst);
 		// and after the second the streams of teacher A and "Anna" each receive state-changed with the partId of "Reading" and itemId null
 		// (the owner's stream may get the dropped draft's draft-changed first: the hub sends the two events from two tasks)

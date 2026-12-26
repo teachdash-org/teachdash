@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +46,11 @@ import com.teachdash.live.persistence.LiveSessionRepository.SessionRow;
 import com.teachdash.live.persistence.LiveSessionRepository.StateRow;
 import com.teachdash.support.MutableClock;
 
+import jakarta.servlet.Filter;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -469,5 +476,131 @@ class InProcessLiveEventHubStateTest {
 		finally {
 			own.stop();
 		}
+	}
+
+	/** Blocks the first write of a content-changed until released, so the stream cannot be written to meanwhile. */
+	private static Filter holdingContentWrite(CountDownLatch writing, CountDownLatch release) {
+		return (request, response, chain) -> chain.doFilter(request,
+				new HttpServletResponseWrapper((HttpServletResponse) response) {
+
+					@Override
+					public ServletOutputStream getOutputStream() throws IOException {
+						ServletOutputStream out = super.getOutputStream();
+						return new ServletOutputStream() {
+
+							@Override
+							public void write(int b) throws IOException {
+								out.write(b);
+							}
+
+							@Override
+							public void write(byte[] bytes, int offset, int length) throws IOException {
+								if (writing.getCount() > 0 && new String(bytes, offset, length, StandardCharsets.UTF_8)
+										.contains("content-changed")) {
+									writing.countDown();
+									awaitLatch(release);
+								}
+								out.write(bytes, offset, length);
+							}
+
+							@Override
+							public void flush() throws IOException {
+								out.flush();
+							}
+
+							@Override
+							public boolean isReady() {
+								return out.isReady();
+							}
+
+							@Override
+							public void setWriteListener(WriteListener listener) {
+								out.setWriteListener(listener);
+							}
+						};
+					}
+				});
+	}
+
+	private static void awaitLatch(CountDownLatch latch) {
+		try {
+			latch.await(BOUND.toMillis(), TimeUnit.MILLISECONDS);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R19-S10] Changes close together give one queued event and the last is followed by one")
+	void changesCloseTogetherGiveOneQueuedEventAndTheLastIsFollowedByOne() throws Exception {
+		// given an open stream of an active session that cannot be written to: its first state is held at the read
+		CountDownLatch firstState = new CountDownLatch(1);
+		CountDownLatch writing = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		InProcessLiveEventHub own = hubWithStateRead(() -> awaitLatch(firstState));
+		try {
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own))
+					.addFilters(holdingContentWrite(writing, release))
+					.build();
+			MvcResult stream = ownMvc.perform(get("/stream/" + sessionId + "/" + lessonId + "/" + teacherId))
+					.andExpect(request().asyncStarted())
+					.andReturn();
+
+			// when twenty changes are announced, the stream becomes writable, one more change is announced while the
+			// write of the queued content-changed is in progress, that write finishes and another event is published
+			for (int i = 0; i < 20; i++) {
+				own.contentChanged(sessionId);
+			}
+			firstState.countDown();
+			boolean writeStarted = writing.await(BOUND.toMillis(), TimeUnit.MILLISECONDS);
+			own.contentChanged(sessionId);
+			release.countDown();
+			own.publish(sessionId, LiveEventHub.Audience.TEACHERS, "marker", Map.of("k", 1));
+
+			// then before the other event the stream receives exactly two content-changed
+			assertTrue(await(() -> eventsOf(stream).stream().anyMatch(event -> "marker".equals(event.name()))),
+					"no marker: " + names(eventsOf(stream)));
+			List<Sent> sent = events(stream);
+			List<String> before = sent.stream()
+					.takeWhile(event -> !"marker".equals(event.name()))
+					.map(event -> event.name())
+					.toList();
+			assertEquals(List.of("state", "content-changed", "content-changed"), before, names(sent));
+			assertTrue(sent.stream()
+					.filter(event -> "content-changed".equals(event.name()))
+					.allMatch(event -> "{}".equals(event.data().toString())), names(sent));
+			assertTrue(writeStarted, "the write of the queued content-changed was never in progress");
+		}
+		finally {
+			firstState.countDown();
+			release.countDown();
+			own.stop();
+		}
+	}
+
+	/** A hub on its own mocked database that runs the hook before each read of the stored state. */
+	private InProcessLiveEventHub hubWithStateRead(Runnable beforeRead) {
+		Clock clock = Clock.systemUTC();
+		LiveSessionProperties properties = new LiveSessionProperties(10, Duration.ofHours(12), Duration.ofHours(1), 50);
+		User user = mock(User.class);
+		when(user.isActive()).thenReturn(true);
+		when(user.getSessionVersion()).thenReturn(0);
+		UserRepository users = mock(UserRepository.class);
+		when(users.findById(any())).thenReturn(Optional.of(user));
+		@SuppressWarnings("unchecked")
+		SessionRepository<Session> httpSessions = mock(SessionRepository.class);
+		when(httpSessions.findById(any())).thenReturn(mock(Session.class));
+		LiveSessionRepository repository = mock(LiveSessionRepository.class);
+		when(repository.findById(sessionId)).thenReturn(
+				Optional.of(new SessionRow(sessionId, UUID.randomUUID(), lessonId, clock.instant(), null)));
+		when(repository.findState(sessionId)).thenAnswer(call -> {
+			beforeRead.run();
+			return Optional.of(new StateRow(null, null, null));
+		});
+		InProcessLiveEventHub own = new InProcessLiveEventHub(properties, users, httpSessions, repository, clock);
+		own.start();
+		return own;
 	}
 }
