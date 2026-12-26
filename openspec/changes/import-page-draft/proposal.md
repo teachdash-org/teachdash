@@ -150,6 +150,15 @@ P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P 
   (decided by the main agent on the engineer's delegation)
 - P16: the INFO line of a page names its values `draft`, `import`, `page`, `outcome`, `saved`,
   `asImage` and `failed` (design D-12). (decided by the main agent on the engineer's delegation)
+- P17: a teacher deactivated between the session check and the POST transaction gets 401
+  `UNAUTHENTICATED` and no draft, as in the other writes of a lesson. (decided by the main agent
+  on the engineer's delegation)
+- P18: tests added after the tests gate, no existing test changed: one for each lock of design
+  D-5, one for each unique index, the run checks of the page start, an import, lesson or teacher
+  that goes at each step, and the log lines of the job and of settle. They are no scenarios.
+  (decided by the main agent on the engineer's delegation)
+- P19: an unexpected exception of a run goes to `jobs` without its message; one WARN line names
+  the draft id and the exception class. (decided by the main agent on the engineer's delegation)
 
 On the spec critic's questions.
 
