@@ -18,7 +18,7 @@ Critique round 1, decided by the main agent on the engineer's delegation:
 9. F1: `R8-S41` asks "wholly visible, not covered by the footer"; "ends at or above the footer's top" only for fields of the item form.
 10. F2: `R8-S41` holds for a footer of one row with no banner; reserving the banner's height is out of scope.
 11. F3: the preview check uses a gap input in the preview of a gap-fill item.
-12. F4: only a pointer press on the field itself is excluded; script focus after a button press and a click on a label scroll too, as on phones today.
+12. F4: a pointer press on the field itself is excluded, and so is a field that gets focus back with the window or tab (added by F8 of round 2); script focus after a button press and a click on a label scroll, as on phones today.
 13. F5: shots use a theory item saved with text, then cleared and not saved; shot 5 is a full screen, so there are 3.
 14. F6: new crop, shot 6 (after only): the footer with the banner of a failed Save.
 
@@ -35,7 +35,7 @@ In the item editor the wrapped head buttons, the footer divider and a focused em
 - From 64rem a wrapped head button group starts with its label on the column's left edge; a head on one line does not move. On phones the "Up", "Down", "Move" line moves toward the edge.
 - `R3-S3` names the badge line that the head already has; two code comments are corrected.
 - From 64rem the footer divider and the divider of the attempts and hint form are as wide as the form column. The footer's surface keeps its width; below 64rem nothing changes.
-- From 64rem a field of the form column that takes focus is scrolled clear of a one-row footer with no banner. Only a pointer press on the field itself is excluded.
+- From 64rem a field of the form column that takes focus is scrolled clear of a one-row footer with no banner. Two cases are excluded: a pointer press on the field itself, and a field that gets focus back with the window or tab.
 
 ## Capabilities
 
