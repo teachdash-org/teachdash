@@ -55,9 +55,9 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 
 ## 6. Verification
 
-- [ ] 6.1 Compare the scenarios with what was built (spec corrections in one commit), check that each of R1-S1..S33 and R15-S1..S14 has a test, and that each new or changed Vitest test has its break named in a report.
+- [x] 6.1 Compare the scenarios with what was built (spec corrections in one commit), check that each of R1-S1..S33 and R15-S1..S14 has a test, and that each new or changed Vitest test has its break named in a report.
 - [ ] 6.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included.
-- [ ] 6.3 Put the replacement sentence of the design.md section `Design code, "Outline head"` word for word in the PR block "Decisions to check" (`.agents/design/` is not edited); verify by reading the block back.
+- [x] 6.3 Put the replacement sentence of the design.md section `Design code, "Outline head"` word for word in the PR block "Decisions to check" (`.agents/design/` is not edited); verify by reading the block back.
 
 ## Workflow follow-up
 
