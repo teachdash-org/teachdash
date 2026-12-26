@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R4 A matching item may have extra right options
-A payload SHALL accept an optional `extraRights`: up to 10 texts, each a right of no left item, counted as a right wherever R2 and R3 say "a right". Each is not blank, at most 500 UTF-16 units and equal to no right or earlier extra. `null` means none and is not stored; `[]` is stored. The view's `right` is all rights and extras as one list, sorted, then shuffled as in R1 with the seed of the sorted lefts and that sorted list; nothing marks an extra.
+R1's payload SHALL also accept an optional `extraRights`: up to 10 texts, each a right of no left item, counted as a right wherever R1 to R3 say "right" or "rights". Each is not blank, at most 500 UTF-16 units and equal to no right or earlier extra. `null` means none and is not stored; `[]` is stored. The view's `right` is all rights and extras, sorted, then shuffled as in R1 with the seed of the sorted lefts and that list; nothing marks an extra.
 
 #### Scenario: item-matching/R4-S1 Extra rights are added and listed exactly, in English and Russian
 - **GIVEN** teacher A with a part in a course "English B1" (instruction "en", target "en") and a part in a course "Литература 9 класс" (instruction "ru", no target)
@@ -57,8 +57,8 @@ A payload SHALL accept an optional `extraRights`: up to 10 texts, each a right o
 
 #### Scenario: item-matching/R4-S11 Another teacher and another teacher's student cannot reach an item with extra rights
 - **GIVEN** teacher A with a part, the student "Anna" and an open lesson, and teacher B with the student "Борис"
-- **WHEN** teacher A adds a `matching` item with the English pairs of R4-S1 and `extraRights` `["cycling"]` and Anna answers it with "cycling" for the first left; teacher B adds such an item to A's part, edits A's item with `extraRights` `["бег"]`, lists the items of A's part and reads Anna's answers; and Борис submits to A's item with A's ids
-- **THEN** A's add and Anna's submit succeed (201 and 200); every request of teacher B and of Борис is 404 `NOT_FOUND`, and A's part has only the one item with its payload and `version` unchanged
+- **WHEN** teacher A adds a `matching` item with the English pairs of R4-S1 and `extraRights` `["cycling"]` and Anna answers it with "cycling" for the first left; Борис reads A's lesson; teacher B adds such an item to A's part, edits A's item with `extraRights` `["бег"]`, lists the items of A's part and reads Anna's answers; and Борис submits to A's item with A's ids
+- **THEN** A's add and Anna's submit succeed (201 and 200); every request of teacher B and of Борис is 404 `NOT_FOUND`; Борис's read of the lesson has no `errors` property, a `Cache-Control` containing `no-store` and no text of a pair or an extra in the body; and A's part has only the one item with its payload and `version` unchanged
 
 ## MODIFIED Requirements
 

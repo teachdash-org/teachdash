@@ -25,7 +25,8 @@ No Flyway migration (D12), no new dependency. No new query: teacher scoping is t
 
 `right` = sort(rights + extras), shuffled with the seed of join(sort(lefts) + sort(rights + extras)).
 
-- Without extras this is the formula of R1 character for character, so every existing item keeps its order (R1-S8 and R1-S9 stay unchanged; R4-S7).
+- R4 reads R1's "right" and "rights" as rights and extras, so this is R1's formula.
+- Without extras it is the formula of R1 character for character, so every existing item keeps its order (R1-S8 and R1-S9 stay unchanged; R4-S7).
 - With extras both the list and the seed depend only on the lefts and on the set of all right options. Swapping a right with an extra, or reordering the extras, changes neither, so the view cannot tell them apart (R4-S7).
 
 Not taken: appending extras after the shuffled rights, or seeding them apart; both would mark them.
@@ -38,7 +39,7 @@ The student sees how many extras there are (`right` is longer than `left`), and 
 
 - Translation reads the strings of the student view, so extras translate as any right, with the same limits (D10). No code change.
 - A live draft over 8192 bytes gets 413, as for other long answers today; no client on `main` sends drafts (D9).
-- Import: the item type's validation now accepts an imported right of up to 500 (R2-S1) and refuses 501 (content-import R10-S6). Prompt, shape and `MatchingExtractor` stay (D11).
+- Import: the item type's validation now accepts an imported right of up to 500 and refuses 501 (content-import R10-S6). Prompt, shape and `MatchingExtractor` stay (D11).
 
 ### Interplay with #1305 (D1)
 
@@ -46,7 +47,7 @@ Draft PR #1305 (answer-unit-check) modifies item-matching R3 and the "used once"
 
 ### What later issues take over
 
-- #1072 (web): the editor for extra rights; keeping `extraRights` when pairs are changed (D8); the client limit, hint and messages for a right of 500 (D7), with web-item-matching R1 and R2 updated; live drafts, if the web client starts sending them (D9).
+- #1072 (web): the editor for extra rights; keeping `extraRights` when pairs are changed (D8); the client limit, hint and messages for a right of 500 (D7), with web-item-matching R1 and R2 updated; live drafts, if the web client starts sending them (D9); the extras in the editor's "How students see it" box and the lesson preview page (web-item-matching R4), since `project` in `frontend/src/items/matching/entry.tsx` builds `right` from the pairs only, so an item with extras made through the API shows fewer options there than a student gets.
 - #1233 (import): extra rights in the import prompt, shape and extractor (D11).
 
 ## Risks / Trade-offs

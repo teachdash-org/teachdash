@@ -4,7 +4,7 @@
 
 ### Requirement: R2 Errors: the check before Save and the backend 400 at the row's input
 
-The Editor's check (web-content-items R7-S15) SHALL stop Save, before any request, on fewer than 2 pairs, a blank left or right text and a repeated left or right text. One mapper turns the check's errors and a backend 400 at `payload.pairs` paths into one message under the input of its row, or under the Add row for the list, built once and kept with its row. The first marked input takes focus. The limits of 100 (left) and 500 (right) characters and of 25 pairs are the backend's.
+The Editor's check (web-content-items R7-S15) SHALL stop Save, before any request, on fewer than 2 pairs, a blank left or right text and a repeated left or right text. One mapper turns its errors and a backend 400 at `payload.pairs` paths into one message under the input of its row, or under the Add row for the list. The first marked input takes focus. The limits of 100 (left) and 500 (right) characters and of 25 pairs are the backend's; until #1072 the check does not compare rights over 100.
 
 #### Scenario: web-item-matching/R2-S1 Blank sides stop the Save, with a message under each blank input
 - **GIVEN** the untouched draft of R1-S10 (two empty pairs), UI language `en`, in a second run the first Save of a draft with pair 1 `{"", "x"}` and pair 2 `{"   ", "y"}` (spaces), in a third run a saved item with unsaved changes whose pairs are `{"a", "b"}` and `{"c", "\t"}` (a tab), in a fourth run the first draft with the UI language `ru`, and in a fifth run the first Save of a draft with pair 1 `{U+001F, "x"}` (the unit separator alone, a whitespace character of `Character.isWhitespace`) and pair 2 `{"y", "z"}` (a component test)
