@@ -122,7 +122,7 @@ Needs: macOS or Linux, python3 3.9 or newer, `claude` on `PATH` and logged in (c
    LLM_BASE_URL=http://host.docker.internal:11500/v1
    LLM_API_KEY=<the key>
    LLM_MODEL=sonnet
-   LLM_MODEL_TRANSLATION=haiku
+   LLM_MODEL_TRANSLATION=sonnet
    LLM_MODEL_IMPORT=sonnet
    ```
 
