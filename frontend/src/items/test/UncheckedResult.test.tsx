@@ -98,6 +98,10 @@ function expectUnmarked(t: typeof en, lines: string[][]) {
       Array.from(row.querySelectorAll('p'), (line) => line.textContent),
     ),
   ).toEqual(lines)
+  // nothing but those lines: no hidden word
+  expect(items.map((row) => row.textContent)).toEqual(
+    lines.map((each) => each.join('')),
+  )
   for (const row of items) {
     expect(row.querySelector('p')!.className).toBe(rows.label)
     // the mark slot stays, empty, so the text keeps its place
@@ -181,15 +185,15 @@ test('[web-item-test/R7-S16] A changed item draws the rows of the snapshot, the 
 
 test.each([
   {
-    name: 'marks null with an accepted list',
+    name: 'an accepted list only',
     props: { acceptedAnswers: [['read'], ['walk'], ['two']] },
   },
   {
-    name: 'marks with a null accepted list',
+    name: 'marks only',
     props: { marks: ['correct', 'correct', 'correct'] },
   },
   {
-    name: 'both null with an answer of another length',
+    name: 'a short answer',
     props: { answer: [[0], [0, 2]] },
   },
 ])(
