@@ -43,10 +43,10 @@ class UncheckedTestRaceTest extends AnswersReadApiTest {
 	private static final long REQUEST_LIMIT_SECONDS = 30;
 
 	private static final Map<String, Object> CHECKED = payload(
-			question("Capital of France?", option("Paris", true), option("Rome", false)));
+			question("Capital of France?", option("Paris", true), option("Rome", false), option("Oslo", false)));
 
 	private static final Map<String, Object> UNCHECKED = unchecked(payload(
-			question("Capital of France?", option("Paris", false), option("Rome", false))));
+			question("Capital of France?", option("Paris", false), option("Rome", false), option("Oslo", false))));
 
 	@Autowired
 	private DataSource dataSource;
@@ -166,7 +166,7 @@ class UncheckedTestRaceTest extends AnswersReadApiTest {
 	@Test
 	@DisplayName("[item-test/R5-S12] A submit racing the save that switches the flag on follows the order")
 	void aSubmitRacingTheSaveThatSwitchesTheFlagOnFollowsTheOrder() throws Exception {
-		// given two checked test items with maxAttempts 2, each with a student's one wrong answer
+		// given two checked test items of three options with maxAttempts 2, each with a student's one wrong answer
 		UUID teacherId = createTeacher("a@example.com", TEACHER_PASSWORD);
 		Target saveFirst = target(teacherId, 1);
 		Target submitFirst = target(teacherId, 2);
@@ -219,6 +219,7 @@ class UncheckedTestRaceTest extends AnswersReadApiTest {
 				() -> assertEquals(json(ChoicePayloads.json(UNCHECKED)), afterSave.snapshotPayload()),
 				// and with the submit first it is checked, of version 1, its snapshot without the flag, item changed
 				() -> assertTrue(Set.of("correct", "wrong").contains(beforeSave.result()), beforeSave.result()),
+				() -> assertEquals("correct", beforeSave.result(), "submit first: result"),
 				() -> assertEquals(1, beforeSave.itemVersion()),
 				() -> assertEquals(json(ChoicePayloads.json(CHECKED)), beforeSave.snapshotPayload()),
 				() -> assertEquals(beforeSave.result(), entry.get("result").asString()),
