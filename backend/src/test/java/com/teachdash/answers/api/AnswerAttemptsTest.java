@@ -2,7 +2,6 @@ package com.teachdash.answers.api;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.nio.charset.StandardCharsets;
@@ -24,7 +23,7 @@ import com.teachdash.homework.support.StudentHomeworkApiTest;
 import com.teachdash.items.support.MoveRequests;
 import com.teachdash.support.TestClient;
 
-/** answers R19: the submits are counted, and an attempt limit refuses a further one. */
+/** answers R19: the attempts are counted per unit, and a used-up unit takes no further value. */
 class AnswerAttemptsTest extends StudentHomeworkApiTest {
 
 	private static final int MAX_BODY = 64 * 1024;
@@ -38,15 +37,6 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 
 	private static Executable status(Response response, int status) {
 		return () -> assertEquals(status, response.statusCode(), response.asString());
-	}
-
-	private static Executable noAttemptsLeft(Response response) {
-		return () -> {
-			assertEquals(409, response.statusCode(), response.asString());
-			JsonNode body = tree(response);
-			assertEquals("NO_ATTEMPTS_LEFT", body.get("code").asString(), response.asString());
-			assertFalse(body.has("errors"), response.asString());
-		};
 	}
 
 	private static Executable refused(Response response, int status, String code) {
@@ -85,15 +75,16 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		submits.add(submit(student, open.course(), open.lesson(), open.item(), "cat"));
 		JsonNode last = okEntries(studentReads(student, open.course(), open.lesson()), 1).get(0);
 
-		// then every submit is 200, the count is 1, 2, 3 and 4 without a limit, 4 for the teacher after the edit and then 5
+		// then every submit is 200, the count is 1, 2, 3 and 3 without a limit, 3 for the teacher after the edit and then 1
 		List<Executable> checks = new ArrayList<>();
 		submits.forEach(response -> checks.add(status(response, 200)));
+		List<String> counts = List.of("1", "2", "3", "3");
 		for (int i = 0; i < reads.size(); i++) {
-			checks.add(attempts(reads.get(i), Integer.toString(i + 1), "null"));
+			checks.add(attempts(reads.get(i), counts.get(i), "null"));
 		}
-		checks.add(attempts(results, "4", "null"));
-		checks.add(attempts(last, "5", "null"));
-		checks.add(() -> assertEquals(5, storedAttempts(open.student(), open.item())));
+		checks.add(attempts(results, "3", "null"));
+		checks.add(attempts(last, "1", "null"));
+		checks.add(() -> assertEquals(1, storedAttempts(open.student(), open.item())));
 		checks.add(() -> assertEquals(9, storedAttempts(boris, open.item())));
 		assertAll(checks);
 	}
@@ -110,29 +101,38 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
 
-		// when the student submits "cat" to both, then "kitty", teacher A limits "Two" and the student submits "cat" to it
+		// when the student submits "cat" to both, then "kitty", teacher A limits "Two" and the student submits "kitty" to it
 		Response oneFirst = submit(student, open.course(), open.lesson(), open.item(), "cat");
 		Response twoFirst = submit(student, open.course(), open.lesson(), two, "cat");
 		Response oneSecond = submit(student, open.course(), open.lesson(), open.item(), "kitty");
 		Response twoSecond = submit(student, open.course(), open.lesson(), two, "kitty");
 		int twoCount = storedAttempts(open.student(), two);
 		Response limit = teacher.put(attemptsPath(open, two), "{\"maxAttempts\": 10}");
-		Response twoThird = submit(student, open.course(), open.lesson(), two, "cat");
+		Response twoThird = submit(student, open.course(), open.lesson(), two, "kitty");
 
-		// then "One" refuses the second submit, "Two" accepts it and refuses the third
+		// then every response is 200 correct, and both rows keep "cat" with one attempt
 		assertAll(
-				status(oneFirst, 200),
-				status(twoFirst, 200),
-				noAttemptsLeft(oneSecond),
-				status(twoSecond, 200),
-				() -> assertEquals(2, twoCount),
+				correct(oneFirst),
+				correct(twoFirst),
+				correct(oneSecond),
+				correct(twoSecond),
+				() -> assertEquals(1, twoCount),
 				status(limit, 200),
-				noAttemptsLeft(twoThird),
+				correct(twoThird),
 				() -> assertEquals(1, storedAttempts(open.student(), open.item())),
 				() -> assertEquals("correct", readAnswer(open.student(), open.item()).result()),
-				() -> assertEquals(2, storedAttempts(open.student(), two)),
+				() -> assertEquals(json("[\"cat\"]"), answerOf(readAnswer(open.student(), open.item()))),
+				() -> assertEquals(1, storedAttempts(open.student(), two)),
 				() -> assertEquals("correct", readAnswer(open.student(), two).result()),
+				() -> assertEquals(json("[\"cat\"]"), answerOf(readAnswer(open.student(), two))),
 				() -> assertEquals(1, storedAttempts(boris, open.item())));
+	}
+
+	private static Executable correct(Response response) {
+		return () -> {
+			assertEquals(200, response.statusCode(), response.asString());
+			assertEquals("correct", response.jsonPath().getString("result"), response.asString());
+		};
 	}
 
 	@Test
@@ -145,7 +145,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		Placed closed = openLesson(open, "Shut", 2);
 		for (UUID item : List.of(open.item(), reviewed, hidden, closed.item())) {
 			setMaxAttempts(item, 1);
-			used(open.student(), item, 1);
+			usedUnit(open.student(), item, 1);
 		}
 		homeworkOf(open.teacher(), open.course(), open.student(), "on review", reviewed);
 		hideItem(hidden);
@@ -165,11 +165,11 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		Response shut = submit(student, open.course(), closed.lesson(), closed.item(), "cat");
 		Response byTeacher = submit(teacher, open.course(), open.lesson(), open.item(), "cat");
 
-		// then each refusal is the one that comes first, and every row is unchanged
+		// then each refusal is the one that comes first, the used-up one is 200, and every row is unchanged
 		assertAll(
 				refused(large, 413, "FILE_TOO_LARGE"),
 				refused(invalid, 400, "VALIDATION_FAILED"),
-				noAttemptsLeft(used),
+				status(used, 200),
 				refused(locked, 409, "HOMEWORK_LOCKED"),
 				refused(teacherOnly, 404, "NOT_FOUND"),
 				refused(shut, 404, "NOT_FOUND"),
@@ -184,7 +184,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID neighbour = createGapFillItem(open.teacher(), open.part(), "Dogs", 2, 1, gap("dog"));
 		setMaxAttempts(neighbour, 1);
-		used(open.student(), open.item(), 2);
+		usedUnit(open.student(), open.item(), 2);
 		used(open.student(), neighbour, 1);
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
 		used(boris, open.item(), 7);
@@ -196,17 +196,27 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		List<Response> writes = new ArrayList<>();
 		List<Response> submits = new ArrayList<>();
 		List<String> answers = List.of("cow", "hen", "pig", "fox");
+		List<List<String>> before = new ArrayList<>();
+		List<List<String>> after = new ArrayList<>();
+		List<Integer> counts = new ArrayList<>();
 		for (Integer limit : java.util.Arrays.asList(2, 3, 1, null)) {
 			writes.add(limit == null ? teacher.delete(path) : teacher.put(path, "{\"maxAttempts\": " + limit + "}"));
+			before.add(wholeAnswerRows());
 			submits.add(submit(student, open.course(), open.lesson(), open.item(), answers.get(submits.size())));
+			after.add(wholeAnswerRows());
+			counts.add(storedAttempts(open.student(), open.item()));
 		}
 
-		// then the submits are refused, accepted, refused and accepted, and the row ends with 4 attempts
+		// then all are 200, the first and the third change nothing, the others are counted, and the row ends with 4
 		List<Executable> checks = new ArrayList<>(List.of(
-				noAttemptsLeft(submits.get(0)),
+				status(submits.get(0), 200),
 				status(submits.get(1), 200),
-				noAttemptsLeft(submits.get(2)),
+				status(submits.get(2), 200),
 				status(submits.get(3), 200),
+				() -> assertEquals(before.get(0), after.get(0)),
+				() -> assertEquals(before.get(2), after.get(2)),
+				() -> assertEquals(List.of(2, 3, 3, 4), counts),
+				() -> assertEquals(json("[\"fox\"]"), answerOf(readAnswer(open.student(), open.item()))),
 				() -> assertEquals(4, storedAttempts(open.student(), open.item()))));
 		writes.forEach(response -> checks.add(status(response, 200)));
 		checks.add(() -> assertEquals(1, storedAttempts(open.student(), neighbour)));
@@ -232,11 +242,11 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		UUID otherPart = createPart(open.teacher(), otherLesson, "Other part", 1);
 		UUID boris = assignedStudent(open.teacher(), open.course(), "Boris", "boris@example.com");
 		for (Placed one : placed.subList(0, 2)) {
-			used(open.student(), one.item(), 2);
+			usedUnit(open.student(), one.item(), 2);
 		}
 		for (Placed one : placed.subList(2, 5)) {
 			setMaxAttempts(one.item(), 1);
-			used(open.student(), one.item(), 1);
+			usedUnit(open.student(), one.item(), 1);
 		}
 		for (Placed one : placed.subList(0, 4)) {
 			used(boris, one.item(), 3);
@@ -261,19 +271,24 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		for (Placed one : List.of(first, second, third, fourth)) {
 			reset.add(submit(student, open.course(), one.lesson(), one.item(), "cow"));
 		}
+		AnswerRow fifthBefore = readAnswer(open.student(), fifth.item());
 		Response moved = submit(student, open.course(), fifth.lesson(), fifth.item(), "cow");
+		AnswerRow fifthAfter = readAnswer(open.student(), fifth.item());
+		int fifthCount = storedAttempts(open.student(), fifth.item());
 		teacher.post(MoveRequests.path(open.course(), fifth.lesson(), secondPart, fifth.item()),
 				MoveRequests.targetBody(open.course(), otherLesson, otherPart)).then().statusCode(200);
 		Response movedAway = submit(student, open.course(), otherLesson, fifth.item(), "cow");
 
-		// then the first four are 200 with 1 attempt, the fifth is refused inside the lesson and 200 with 1 in another
+		// then the first four are 200 with 1 attempt, the fifth is unchanged inside the lesson and 200 with 1 in another
 		List<Executable> checks = new ArrayList<>();
 		reset.forEach(response -> checks.add(status(response, 200)));
 		for (Placed one : List.of(first, second, third, fourth)) {
 			checks.add(() -> assertEquals(1, storedAttempts(open.student(), one.item())));
 			checks.add(() -> assertEquals(3, storedAttempts(boris, one.item())));
 		}
-		checks.add(noAttemptsLeft(moved));
+		checks.add(status(moved, 200));
+		checks.add(() -> assertEquals(fifthBefore, fifthAfter));
+		checks.add(() -> assertEquals(1, fifthCount));
 		checks.add(status(movedAway, 200));
 		checks.add(() -> assertEquals(1, storedAttempts(open.student(), fifth.item())));
 		assertAll(checks);
@@ -292,9 +307,9 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		setMaxAttempts(one, 1);
 		setMaxAttempts(two, 3);
 		setMaxAttempts(three, 3);
-		createAnswer(open.student(), one, "wrong", "[\"нет\"]");
-		createAnswer(open.student(), two, "correct", "[\"два\"]");
-		createAnswer(open.student(), three, "wrong", "[\"нет\"]");
+		createUnitAnswer(open.student(), one, "wrong", "[\"нет\"]", "{\"0\": {\"n\": 1, \"ok\": false}}", true, 1);
+		createUnitAnswer(open.student(), two, "correct", "[\"два\"]", "{\"0\": {\"n\": 1, \"ok\": true}}", true, 1);
+		createUnitAnswer(open.student(), three, "wrong", "[\"нет\"]", "{\"0\": {\"n\": 1, \"ok\": false}}", true, 1);
 		UUID homework = homeworkOf(teacher, open.course(), open.student(), "returned", one, two, three);
 		for (UUID item : List.of(one, two, three)) {
 			setItemState(homework, item, "redo");
@@ -310,41 +325,42 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		List<String> borisRows = answerRowsOf(boris);
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student reads, submits twice to "Раз" and "Два", tries to restart "Раз" and submits twice, sends and submits
+		// when the student reads, submits two new values to "Раз" and "Два", tries to restart "Раз", submits two more, sends and submits
 		JsonNode entries = okEntries(studentReads(student, open.course(), open.lesson()), 3);
 		JsonNode items = okHomework(readHomework(student, homework)).get("items");
 		List<Response> redone = new ArrayList<>();
 		redone.add(submit(student, open.course(), open.lesson(), one, "мимо"));
-		redone.add(submit(student, open.course(), open.lesson(), one, "мимо"));
-		redone.add(submit(student, open.course(), open.lesson(), two, "два"));
-		redone.add(submit(student, open.course(), open.lesson(), two, "два"));
+		int oneFirstCount = storedAttempts(open.student(), one);
+		redone.add(submit(student, open.course(), open.lesson(), one, "пень"));
+		redone.add(submit(student, open.course(), open.lesson(), two, "три"));
+		redone.add(submit(student, open.course(), open.lesson(), two, "четыре"));
 		int oneCount = storedAttempts(open.student(), one);
+		JsonNode twoValue = answerOf(readAnswer(open.student(), two));
 		int twoCount = storedAttempts(open.student(), two);
 		List<String> beforeRestart = wholeAnswerRows();
 		Response restart = student.delete(answerPath(open.course(), open.lesson(), one));
 		List<String> afterRestart = wholeAnswerRows();
-		Response again = submit(student, open.course(), open.lesson(), one, "мимо");
+		Response again = submit(student, open.course(), open.lesson(), one, "дом");
 		int againCount = storedAttempts(open.student(), one);
-		Response andAgain = submit(student, open.course(), open.lesson(), one, "мимо");
+		Response andAgain = submit(student, open.course(), open.lesson(), one, "кот");
 		int andAgainCount = storedAttempts(open.student(), one);
 		assertNoContentBody(sendHomework(student, homework));
 		Response sentOne = submit(student, open.course(), open.lesson(), one, "раз");
 		Response sentTwo = submit(student, open.course(), open.lesson(), two, "два");
 
-		// then "Раз" shows its accepted answers and marks and "Три" hides both, in both reads
+		// then "Раз" and "Три" hide their accepted answers and marks, in both reads
 		List<Executable> checks = new ArrayList<>();
-		for (JsonNode entry : List.of(entryOf(entries, one), homeworkAnswer(items, one))) {
-			checks.add(() -> assertEquals(perGap(new String[] { "раз" }), entry.get("acceptedAnswers")));
-			checks.add(() -> assertEquals(strings("wrong"), entry.get("marks")));
-		}
-		for (JsonNode entry : List.of(entryOf(entries, three), homeworkAnswer(items, three))) {
+		for (JsonNode entry : List.of(entryOf(entries, one), homeworkAnswer(items, one), entryOf(entries, three),
+				homeworkAnswer(items, three))) {
 			checks.add(() -> assertEquals(json("null"), entry.get("acceptedAnswers")));
 			checks.add(() -> assertEquals(json("null"), entry.get("marks")));
 		}
-		// and the submits are 200 with the counter going on, the restart is refused and changes nothing, and locked after the send
+		// and the submits are 200 with "Раз" counted and "Два" kept, the restart is refused and changes nothing, and locked after the send
 		redone.forEach(response -> checks.add(status(response, 200)));
+		checks.add(() -> assertEquals(2, oneFirstCount));
 		checks.add(() -> assertEquals(3, oneCount));
-		checks.add(() -> assertEquals(3, twoCount));
+		checks.add(() -> assertEquals(1, twoCount));
+		checks.add(() -> assertEquals(json("[\"два\"]"), twoValue));
 		checks.add(refused(restart, 409, "RESTART_NOT_ALLOWED"));
 		checks.add(() -> assertEquals(beforeRestart, afterRestart));
 		checks.add(status(again, 200));
@@ -379,7 +395,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		}
 		for (UUID item : items) {
 			setMaxAttempts(item, 1);
-			used(open.student(), item, 1);
+			usedUnit(open.student(), item, 1);
 		}
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		homework(open, "on review", now, items.get(0), "redo");
@@ -387,7 +403,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		// "B"'s homework also holds another item to redo
 		UUID sibling = createGapFillItem(open.teacher(), open.part(), "Sibling", 6, 1, gap("cat"));
 		setMaxAttempts(sibling, 1);
-		used(open.student(), sibling, 1);
+		usedUnit(open.student(), sibling, 1);
 		addHomeworkItem(returned, sibling, 2, "redo");
 		homework(open, "new", now, items.get(2), "todo");
 		homework(open, "returned", now.minus(Duration.ofHours(2)), items.get(3), "redo");
@@ -410,12 +426,12 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 				.map(item -> submit(student, open.course(), open.lesson(), item, "cat"))
 				.toList();
 
-		// then "A" and "E" are locked, "B", "C" and "D" have no attempts left, and no row changes
+		// then "A" and "E" are locked, "B", "C" and "D" are 200 and check nothing, and no row changes
 		assertAll(
 				refused(responses.get(0), 409, "HOMEWORK_LOCKED"),
-				noAttemptsLeft(responses.get(1)),
-				noAttemptsLeft(responses.get(2)),
-				noAttemptsLeft(responses.get(3)),
+				status(responses.get(1), 200),
+				status(responses.get(2), 200),
+				status(responses.get(3), 200),
 				refused(responses.get(4), 409, "HOMEWORK_LOCKED"),
 				() -> assertEquals(rows, wholeAnswerRows()));
 	}
@@ -433,7 +449,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		// given a used-up wrong answer to an item with a limit of 1
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		setMaxAttempts(open.item(), 1);
-		used(open.student(), open.item(), 1);
+		usedUnit(open.student(), open.item(), 1);
 		Instant submittedAt = readAnswer(open.student(), open.item()).submittedAt().truncatedTo(ChronoUnit.MILLIS);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
@@ -447,16 +463,18 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		int afterPut = storedAttempts(open.student(), open.item());
 		Response removed = teacher.delete(answer + "/comment");
 		int afterRemove = storedAttempts(open.student(), open.item());
+		List<String> rows = wholeAnswerRows();
 		Response submitted = submit(student, open.course(), open.lesson(), open.item(), "cat");
 
-		// then the verdict is refused, the comment calls are 204, the count stays 1 and the submit is refused
+		// then the verdict is refused, the comment calls are 204, the count stays 1 and the submit changes nothing
 		assertAll(
 				refused(verdict, 409, "ANSWER_AUTO_CHECKED"),
 				status(put, 204),
 				status(removed, 204),
 				() -> assertEquals(1, afterPut),
 				() -> assertEquals(1, afterRemove),
-				noAttemptsLeft(submitted),
+				status(submitted, 200),
+				() -> assertEquals(rows, wholeAnswerRows()),
 				() -> assertEquals(1, storedAttempts(open.student(), open.item())));
 	}
 
@@ -465,15 +483,15 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 	void theCountStopsAtTheLargestInteger() {
 		// given an item with no limit, a stored answer with 2147483646 attempts and another student's answer
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
-		used(open.student(), open.item(), Integer.MAX_VALUE - 1);
+		usedUnit(open.student(), open.item(), Integer.MAX_VALUE - 1);
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
 		used(boris, open.item(), 3);
 		TestClient student = loggedInAs("anna@example.com");
 
 		// when the student submits twice
-		Response first = submit(student, open.course(), open.lesson(), open.item(), "cat");
+		Response first = submit(student, open.course(), open.lesson(), open.item(), "cow");
 		int afterFirst = storedAttempts(open.student(), open.item());
-		Response second = submit(student, open.course(), open.lesson(), open.item(), "cow");
+		Response second = submit(student, open.course(), open.lesson(), open.item(), "hen");
 		int afterSecond = storedAttempts(open.student(), open.item());
 
 		// then both are 200 and the count is 2147483647 after each

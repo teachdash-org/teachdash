@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -70,8 +71,8 @@ class AnswerRepeatRaceTest extends AnswerReviewApiTest {
 		UUID unlimited = createGapFillItem(open.teacher(), open.part(), "Free", 3, 1, gap("cat"));
 		setMaxAttempts(open.item(), 1);
 		setMaxAttempts(nearLast, 3);
-		used(open.student(), nearLast, 2);
-		used(open.student(), unlimited, 1);
+		usedUnit(open.student(), nearLast, 2);
+		usedUnit(open.student(), unlimited, 1);
 		testClock().advance(LATER);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient other = student.snapshot();
@@ -114,8 +115,9 @@ class AnswerRepeatRaceTest extends AnswerReviewApiTest {
 		// given unlimited items with a stored answer "x" with 1 attempt, one for each order
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID second = createGapFillItem(open.teacher(), open.part(), "Second", 2, 1, gap("cat"));
-		createAnswer(open.student(), open.item(), "wrong", "[\"x\"]");
-		createAnswer(open.student(), second, "wrong", "[\"x\"]");
+		String once = "{\"0\": {\"n\": 1, \"ok\": false}}";
+		createUnitAnswer(open.student(), open.item(), "wrong", "[\"x\"]", once, true, 1);
+		createUnitAnswer(open.student(), second, "wrong", "[\"x\"]", once, true, 1);
 		testClock().advance(LATER);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient other = student.snapshot();
@@ -217,13 +219,14 @@ class AnswerRepeatRaceTest extends AnswerReviewApiTest {
 		// given two unlimited items, each with a stored answer
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID second = createGapFillItem(open.teacher(), open.part(), "Second", 2, 1, gap("cat"));
-		used(open.student(), open.item(), 1);
-		used(open.student(), second, 1);
+		usedUnit(open.student(), open.item(), 2);
+		usedUnit(open.student(), second, 1);
 		List<String> secondRow = answerRowOf(open.student(), second);
 		testClock().advance(LATER);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
-		Map<String, Object> edit = Map.of("version", 1, "payload", gapFillPayload(gap("cat")));
+		Map<String, Object> edit = Map.of("version", 1, "payload", gapFillPayload(gap("cat", "kitten")));
+		Instant later = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 
 		// when the edit waits first for one item and the submit first for the other
 		List<Response> editFirst = behind(new HeldLock(dataSource, LOCK_ITEM, open.item()),
@@ -235,14 +238,16 @@ class AnswerRepeatRaceTest extends AnswerReviewApiTest {
 				step("the edit", () -> teacher.patch(
 						itemUrl(open.course(), open.lesson(), open.part(), second), edit)));
 
-		// then all are 200, the submit after the edit is counted, the one before it changes nothing
+		// then all are 200, the submit after the edit writes the row anew, the one before it changes nothing
 		assertAll(
 				status(editFirst.get(0), 200),
 				status(editFirst.get(1), 200),
 				status(submitFirst.get(0), 200),
 				status(submitFirst.get(1), 200),
-				() -> assertEquals(2, storedAttempts(open.student(), open.item())),
+				() -> assertEquals(1, storedAttempts(open.student(), open.item())),
 				() -> assertEquals(2, readAnswer(open.student(), open.item()).itemVersion()),
+				() -> assertEquals(later,
+						readAnswer(open.student(), open.item()).submittedAt().truncatedTo(ChronoUnit.MILLIS)),
 				() -> assertEquals(secondRow, answerRowOf(open.student(), second)));
 	}
 }

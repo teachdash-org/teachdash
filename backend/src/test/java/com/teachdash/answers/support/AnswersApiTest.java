@@ -398,6 +398,12 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 		setAttempts(student, item, attempts);
 	}
 
+	/** As {@link #used}, with the count also on the one gap, as a submit stores it. */
+	protected void usedUnit(UUID student, UUID item, int attempts) {
+		createUnitAnswer(student, item, "wrong", "[\"dog\"]", "{\"0\": {\"n\": " + attempts + ", \"ok\": false}}", true,
+				attempts);
+	}
+
 	/** Stores an answer with its unit state, as {"<key>": {"n": 1, "ok": false}}. */
 	protected void createUnitAnswer(
 			UUID student,
@@ -453,7 +459,7 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 	 * The unit with the key in the units of a submit response or an answer entry has exactly these six properties.
 	 * A null mark, attemptsMax or acceptedAnswers is expected as JSON null.
 	 */
-	protected static void assertUnit(
+	public static void assertUnit(
 			JsonNode responseOrEntry,
 			String key,
 			String mark,
