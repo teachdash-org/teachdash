@@ -4,7 +4,7 @@
 
 `AnswerService.submit` validates the whole value, checks it, and `AnswerRepository.upsert` overwrites the row in one statement that also counts the attempt. Per-unit checking needs the stored row before anything is decided, so the row is locked, read, merged in Java and updated. All stays in the one submit transaction.
 
-No new dependency. Flyway migration: `V55__answer_unit_attempts.sql`.
+No new dependency. Flyway migration: `V56__answer_unit_attempts.sql`.
 
 ## Units per type
 
