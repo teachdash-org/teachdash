@@ -10,10 +10,10 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 2. Type, course and the request (frontend/)
 
-- [ ] 2.1 `api/imports.ts`: `listExtractors` and `extractDraft` with their parsers; proven by Vitest unit tests of the parsers in `api/imports.test.ts`, titled [web-import/R5-S6]
-- [ ] 2.2 The setup column: lazy reads, offered types in picker order, course preselection, missing-value messages, strings in `en.json` and `ru.json`. Vitest: [web-import/R5-S1], [web-import/R5-S2], [web-import/R5-S3], [web-import/R5-S4], [web-import/R5-S5]
-- [ ] 2.3 The request: fractions, one in flight, busy state, "Cancel", late answers; `imports.region.getting` added to `i18n/busyLabels.test.ts`. Vitest: [web-import/R5-S6], [web-import/R5-S7], [web-import/R5-S8], [web-import/R5-S9]
-- [ ] 2.4 The scenarios of the mode that need the selects, the choices and "Get draft", with Enter focusing that button. Vitest (`pages/ImportRegion.test.tsx`): [web-import/R4-S1], [web-import/R4-S5], [web-import/R4-S6]
+- [x] 2.1 `api/imports.ts`: `listExtractors` and `extractDraft` with their parsers; proven by Vitest unit tests of the parsers in `api/imports.test.ts`, titled [web-import/R5-S6]
+- [x] 2.2 The setup column: lazy reads, offered types in picker order, course preselection, missing-value messages, strings in `en.json` and `ru.json`. Vitest: [web-import/R5-S1], [web-import/R5-S2], [web-import/R5-S3], [web-import/R5-S4], [web-import/R5-S5]
+- [x] 2.3 The request: fractions, one in flight, busy state, "Cancel", late answers; `imports.region.getting` added to `i18n/busyLabels.test.ts`. Vitest: [web-import/R5-S6], [web-import/R5-S7], [web-import/R5-S8], [web-import/R5-S9]
+- [x] 2.4 The scenarios of the mode that need the selects, the choices and "Get draft", with Enter focusing that button. Vitest (`pages/ImportRegion.test.tsx`): [web-import/R4-S1], [web-import/R4-S5], [web-import/R4-S6]
 
 ## 3. The draft and Save (frontend/)
 

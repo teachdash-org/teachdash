@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -16,6 +18,8 @@ import {
 } from 'react-router'
 import { ApiError } from '../api/client'
 import { getImport, pageImageUrl, type ImportDetail } from '../api/imports'
+import { CATALOGUE } from '../items/catalogue'
+import { entryFor } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -29,13 +33,16 @@ import { PageImage } from '../ui/PageImage'
 import { Pager } from '../ui/Pager'
 import { PageThumbnails } from '../ui/PageThumbnails'
 import { PageViewer } from '../ui/PageViewer'
-import { tooSmall, type Rect } from '../ui/regionGeometry'
+import { toFractions, tooSmall, type Rect } from '../ui/regionGeometry'
 import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
+import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
+import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
+import { useRegionLists } from './useRegionLists'
 
 // The failures with a text of their own; any other code, or none, reads as unknown.
 const FAILURES = [
@@ -47,6 +54,15 @@ const FAILURES = [
 
 type ReadResult = 'read' | 'gone' | 'failed' | 'left'
 type PagerButton = 'previous' | 'next'
+
+// What "Get draft" was pressed without; each goes when its value is given.
+const NOTHING_MISSING = { region: false, type: false, course: false }
+
+// Below 64rem the help stands between the page and the selects. The parts are keyed, so
+// crossing the width keeps them mounted.
+function byWidth(wide: boolean, parts: ReactNode[]) {
+  return wide ? parts : [...parts].reverse()
+}
 
 // Another id starts fresh.
 export function ImportPage() {
@@ -66,14 +82,28 @@ function Viewer({ id }: { id: string }) {
   // Counts the retries of the page image: each one mounts it again.
   const [attempt, setAttempt] = useState(0)
   // Where focus goes when the control that had it is gone.
-  const [focusAfter, setFocusAfter] = useState<{ to: 'heading' | 'area' }>()
+  const [focusAfter, setFocusAfter] = useState<{
+    to: 'heading' | 'area' | 'surface'
+  }>()
+  // A button of the request that takes focus once it can.
+  const [focusOn, setFocusOn] = useState<{ to: 'get' | 'cancel' }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
   const [selecting, setSelecting] = useState(false)
   const [region, setRegion] = useState<Rect | null>(null)
+  // The teacher's own choices, kept for the next time the mode is started.
+  const [pickedType, setPickedType] = useState('')
+  const [pickedCourse, setPickedCourse] = useState('')
+  const [missing, setMissing] = useState(NOTHING_MISSING)
+  const reads = useRegionLists(selecting)
   const pageTooSmallId = useId()
   const helpId = useId()
   const regionErrorId = useId()
+  const surface = useRef<HTMLDivElement>(null)
+  const typeSelect = useRef<HTMLSelectElement>(null)
+  const courseSelect = useRef<HTMLSelectElement>(null)
+  const getButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
 
   const content = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -148,10 +178,20 @@ function Viewer({ id }: { id: string }) {
     // Asked for a pressed or focused control, so <body> means it is gone with its focus;
     // focus moved elsewhere stays.
     if (document.activeElement === document.body) {
-      const target = focusAfter.to === 'area' ? area.current : heading.current
+      const target = {
+        heading: heading.current,
+        area: area.current,
+        surface: surface.current ?? area.current,
+      }[focusAfter.to]
       target?.focus()
     }
   }, [focusAfter])
+
+  useEffect(() => {
+    if (!focusOn) return
+    const button = focusOn.to === 'get' ? getButton : cancelButton
+    button.current?.focus()
+  }, [focusOn])
 
   const pages = !gone && detail?.status === 'ready' ? detail.pages : []
   const count = pages.length
@@ -159,6 +199,16 @@ function Viewer({ id }: { id: string }) {
   const valid = raw === null || (PAGE_PATTERN.test(raw) && Number(raw) <= count)
   const current = raw !== null && valid ? Number(raw) : 1
   const wrong = count > 0 && !valid
+  const extraction = useExtraction(current)
+  const { requesting } = extraction
+
+  // A region belongs to its page, also when the address alone changes it.
+  const [regionPage, setRegionPage] = useState(current)
+  if (regionPage !== current) {
+    setRegionPage(current)
+    setRegion(null)
+    setMissing(NOTHING_MISSING)
+  }
 
   const writePage = useCallback(
     (page: number) => {
@@ -180,7 +230,7 @@ function Viewer({ id }: { id: string }) {
   }, [wrong, writePage])
 
   function select(page: number, pressed?: PagerButton) {
-    if (page < 1 || page > count || page === current) return
+    if (requesting || page < 1 || page > count || page === current) return
     const active = document.activeElement
     handOff.current =
       pressed ??
@@ -189,7 +239,6 @@ function Viewer({ id }: { id: string }) {
         : active === nextButton.current
           ? 'next'
           : undefined)
-    setRegion(null)
     writePage(page)
     setAnnouncement(t('imports.viewer.pageOf', { page, pages: count }))
   }
@@ -210,6 +259,8 @@ function Viewer({ id }: { id: string }) {
   function stopSelecting() {
     setSelecting(false)
     setRegion(null)
+    setMissing(NOTHING_MISSING)
+    extraction.reset()
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -235,6 +286,60 @@ function Viewer({ id }: { id: string }) {
   const src = (n: number) => pageImageUrl(id, n)
   const pageTooSmall = shown !== undefined && tooSmall(shown)
   const regionTooSmall = region !== null && tooSmall(region)
+
+  const offered = CATALOGUE.filter(
+    ({ code }) => reads.lists?.types.includes(code) && entryFor(code),
+  )
+  const courses = reads.lists?.courses ?? []
+  const type =
+    offered.find(({ code }) => code === pickedType)?.code ??
+    (offered.length === 1 ? offered[0].code : '')
+  const listed = (courseId: string | null) =>
+    courses.find((course) => course.id === courseId)?.id
+  const courseId =
+    listed(pickedCourse) ??
+    listed(searchParams.get('courseId')) ??
+    (courses.length === 1 ? courses[0].id : '')
+  const describedBy = [
+    helpId,
+    regionTooSmall || missing.region ? regionErrorId : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  function changeRegion(rect: Rect | null) {
+    setRegion(rect)
+    if (rect) setMissing((before) => ({ ...before, region: false }))
+  }
+
+  function getDraft() {
+    setMissing({ region: !region, type: !type, course: !courseId })
+    if (!shown || !region || tooSmall(region)) {
+      ;(surface.current ?? area.current)?.focus()
+    } else if (!type) {
+      typeSelect.current?.focus()
+    } else if (!courseId) {
+      courseSelect.current?.focus()
+    } else {
+      setAnnouncement('')
+      void extraction.start(
+        id,
+        { courseId, rect: toFractions(region, shown), type },
+        () => setAnnouncement(t('imports.region.ready')),
+      )
+      setFocusOn({ to: 'cancel' })
+    }
+  }
+
+  function cancelDraft() {
+    extraction.cancel()
+    setAnnouncement(t('imports.region.canceled'))
+    setFocusOn({ to: 'get' })
+  }
+
+  async function retryLists() {
+    if (await reads.retry()) setFocusAfter({ to: 'surface' })
+  }
 
   function toggleSelecting() {
     if (!selecting) {
@@ -342,7 +447,7 @@ function Viewer({ id }: { id: string }) {
               <Button
                 ref={modeButton}
                 variant="secondary"
-                disabled={!selecting && pageTooSmall}
+                disabled={selecting ? requesting : pageTooSmall}
                 ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
                 reserveLabel={t(
                   selecting ? 'imports.region.start' : 'imports.region.done',
@@ -360,18 +465,52 @@ function Viewer({ id }: { id: string }) {
           }
           noTabStop={selecting}
           aside={
-            selecting ? (
-              <>
-                {regionTooSmall ? (
-                  <FieldError id={regionErrorId}>
-                    {t('imports.region.tooSmall')}
-                  </FieldError>
-                ) : null}
-                <RegionHelp id={helpId}>
-                  <Text>{t('imports.region.help')}</Text>
-                </RegionHelp>
-              </>
-            ) : undefined
+            selecting
+              ? byWidth(wide, [
+                  <Fragment key="setup">
+                    <ImportRegionSetup
+                      reads={reads}
+                      onRetry={() => void retryLists()}
+                      types={offered}
+                      type={type}
+                      onType={(next) => {
+                        setPickedType(next)
+                        setMissing((before) => ({ ...before, type: false }))
+                      }}
+                      typeMissing={missing.type}
+                      typeRef={typeSelect}
+                      courses={courses}
+                      courseId={courseId}
+                      onCourse={(next) => {
+                        setPickedCourse(next)
+                        setMissing((before) => ({ ...before, course: false }))
+                      }}
+                      courseMissing={missing.course}
+                      courseRef={courseSelect}
+                      requesting={requesting}
+                      failed={extraction.failed}
+                      onGet={getDraft}
+                      getRef={getButton}
+                      onCancel={cancelDraft}
+                      cancelRef={cancelButton}
+                    />
+                  </Fragment>,
+                  <Fragment key="help">
+                    {missing.region || regionTooSmall ? (
+                      <FieldError id={regionErrorId}>
+                        {t(
+                          missing.region
+                            ? 'imports.region.needRegion'
+                            : 'imports.region.tooSmall',
+                        )}
+                      </FieldError>
+                    ) : null}
+                    <RegionHelp id={helpId}>
+                      <Text>{t('imports.region.help')}</Text>
+                    </RegionHelp>
+                  </Fragment>,
+                ])
+              : undefined
           }
         >
           <PageImage
@@ -387,16 +526,17 @@ function Viewer({ id }: { id: string }) {
               <RegionSelect
                 page={current}
                 size={shown}
+                ref={surface}
                 region={region}
-                onChange={setRegion}
+                readOnly={requesting}
+                onChange={changeRegion}
                 onAnnounce={setAnnouncement}
+                onEnter={() => getButton.current?.focus()}
                 onLeave={() => {
                   stopSelecting()
                   modeButton.current?.focus()
                 }}
-                describedBy={
-                  regionTooSmall ? `${helpId} ${regionErrorId}` : helpId
-                }
+                describedBy={describedBy}
               />
             ) : null}
           </PageImage>

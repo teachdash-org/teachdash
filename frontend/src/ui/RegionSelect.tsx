@@ -255,6 +255,8 @@ export function RegionSelect({
       ignoreClick.current = false
       return
     }
+    // A click with no place, as some assistive technology sends it, would mark the top left.
+    if (event.clientX === 0 && event.clientY === 0) return
     later.cancel()
     const point = pointOf(event)
     if (!corner) {

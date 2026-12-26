@@ -62,6 +62,22 @@ export type ImportDetail = {
 
 export type ImportList = { items: ImportSummary[]; total: number }
 
+// A draft made from a region of a page: nothing of it is stored.
+export type ExtractedDraft = {
+  type: string
+  payload: Record<string, unknown>
+  // Where the answers come from; null when the type has none.
+  answerSource: 'page' | 'suggested' | null
+}
+
+// The region as fractions of the page's sides.
+export type FractionRect = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 type Body = Record<string, unknown> | null | undefined
 
 function toLimits(value: unknown): ImportLimits {
@@ -161,6 +177,39 @@ function toDetail(value: unknown): ImportDetail {
   return detail
 }
 
+function toExtractors(value: unknown): string[] {
+  const types = (value as Body)?.types
+  if (
+    !Array.isArray(types) ||
+    !types.every((type) => typeof type === 'string')
+  ) {
+    throw new Error('Response is not a list of extractors')
+  }
+  return types
+}
+
+function toDraft(value: unknown): ExtractedDraft {
+  const body = value as Body
+  const payload = body?.payload
+  const answerSource = body?.answerSource ?? null
+  if (
+    typeof body?.type !== 'string' ||
+    typeof payload !== 'object' ||
+    payload === null ||
+    Array.isArray(payload) ||
+    (answerSource !== null &&
+      answerSource !== 'page' &&
+      answerSource !== 'suggested')
+  ) {
+    throw new Error('Response is not a draft')
+  }
+  return {
+    type: body.type,
+    payload: payload as Record<string, unknown>,
+    answerSource,
+  }
+}
+
 export async function getImportLimits(
   signal?: AbortSignal,
 ): Promise<ImportLimits> {
@@ -198,6 +247,25 @@ export async function getImport(
     signal,
   })
   return toDetail(await response.json())
+}
+
+// The item types that can be read from a page.
+export async function listExtractors(signal?: AbortSignal): Promise<string[]> {
+  const response = await apiRequest(`${IMPORTS}/extractors`, { signal })
+  return toExtractors(await response.json())
+}
+
+export async function extractDraft(
+  id: string,
+  page: number,
+  request: { courseId: string; rect: FractionRect; type: string },
+  signal?: AbortSignal,
+): Promise<ExtractedDraft> {
+  const response = await apiRequest(
+    `${IMPORTS}/${encodeURIComponent(id)}/pages/${page}/extract`,
+    { method: 'POST', body: request, signal },
+  )
+  return toDraft(await response.json())
 }
 
 export async function deleteImport(id: string): Promise<void> {

@@ -230,6 +230,17 @@ describe('two corners', () => {
     expect(document.querySelector('[data-corner]')).toBeNull()
   })
 
+  test('[web-import/R4-S3] a click with no coordinates marks no corner and removes nothing', () => {
+    render(<Harness start={rect(100, 200, 400, 400)} />)
+
+    // As some assistive technology activates the surface.
+    fireEvent.click(surface(), { detail: 0, clientX: 0, clientY: 0 })
+
+    expect(document.querySelector('[data-corner]')).toBeNull()
+    expect(changes).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
   test('[web-import/R4-S3] the first click removes the region, also inside it', () => {
     render(<Harness start={rect(100, 200, 400, 400)} />)
 

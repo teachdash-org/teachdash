@@ -1,0 +1,57 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { listCourses, type Course } from '../api/courses'
+import { listExtractors } from '../api/imports'
+
+export type RegionLists = { types: string[]; courses: Course[] }
+
+// The offered types and the teacher's courses, read once, when the mode is first opened.
+export function useRegionLists(open: boolean) {
+  const [lists, setLists] = useState<RegionLists>()
+  const [failed, setFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const started = useRef(false)
+  const left = useRef(new AbortController())
+
+  useEffect(() => {
+    const controller = new AbortController()
+    left.current = controller
+    return () => {
+      controller.abort()
+      started.current = false
+    }
+  }, [])
+
+  // True once both are read; false after a failure or when the page was left.
+  const read = useCallback(async () => {
+    const { signal } = left.current
+    try {
+      const [types, courses] = await Promise.all([
+        listExtractors(signal),
+        listCourses(signal),
+      ])
+      if (signal.aborted) return false
+      setLists({ types, courses })
+      setFailed(false)
+      return true
+    } catch {
+      if (!signal.aborted) setFailed(true)
+      return false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open || started.current) return
+    started.current = true
+    void read()
+  }, [open, read])
+
+  // The button ignores a press while busy, so one retry runs at a time.
+  async function retry() {
+    setRetrying(true)
+    const loaded = await read()
+    setRetrying(false)
+    return loaded
+  }
+
+  return { lists, failed, retrying, retry }
+}

@@ -2,9 +2,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { UnsupportedImageError } from '../media/prepareImage'
 import {
   deleteImport,
+  extractDraft,
   getImport,
   getImportLimits,
   ImportTypeError,
+  listExtractors,
   listImports,
   pageImageUrl,
   prepareImportImage,
@@ -322,4 +324,81 @@ test('[web-import/R2-S4] a delete sends one DELETE', async () => {
   expect(fetchStub).toHaveBeenCalledTimes(1)
   expect(fetchStub.mock.calls[0][0]).toBe('/api/teacher/imports/a%2Fb')
   expect(fetchStub.mock.calls[0][1]?.method).toBe('DELETE')
+})
+
+// Answers every request with `body`.
+function answering(body: unknown) {
+  const fetchMock = vi.fn(() =>
+    Promise.resolve(new Response(JSON.stringify(body), { status: 200 })),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+test('[web-import/R5-S6] the types that can be extracted are read, and a body without them throws', async () => {
+  answering({ types: ['gap-fill', 'theory'] })
+
+  await expect(listExtractors()).resolves.toEqual(['gap-fill', 'theory'])
+
+  for (const body of [null, {}, { types: 'theory' }, { types: [1] }]) {
+    answering(body)
+    await expect(listExtractors()).rejects.toThrow(
+      'Response is not a list of extractors',
+    )
+  }
+})
+
+test('[web-import/R5-S6] a region is posted to its page and the draft is read, a malformed one throws', async () => {
+  const request = {
+    courseId: 'c1',
+    rect: { x: 0.1, y: 0.1, width: 0.4, height: 0.2 },
+    type: 'theory',
+  }
+  const payload = { text: 'A house by the river.' }
+  const fetchMock = answering({
+    type: 'theory',
+    payload,
+    answerSource: 'suggested',
+  })
+
+  await expect(extractDraft('i 1', 2, request)).resolves.toEqual({
+    type: 'theory',
+    payload,
+    answerSource: 'suggested',
+  })
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/teacher/imports/i%201/pages/2/extract',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify(request),
+    }),
+  )
+
+  for (const [answerSource, read] of [
+    ['page', 'page'],
+    [null, null],
+    [undefined, null],
+  ]) {
+    answering({ type: 'theory', payload, answerSource })
+    await expect(extractDraft('i1', 1, request)).resolves.toEqual({
+      type: 'theory',
+      payload,
+      answerSource: read,
+    })
+  }
+
+  for (const body of [
+    null,
+    { payload },
+    { type: 'theory' },
+    { type: 'theory', payload: null },
+    { type: 'theory', payload: 'text' },
+    { type: 'theory', payload: [] },
+    { type: 'theory', payload, answerSource: 'guessed' },
+  ]) {
+    answering(body)
+    await expect(extractDraft('i1', 1, request)).rejects.toThrow(
+      'Response is not a draft',
+    )
+  }
 })

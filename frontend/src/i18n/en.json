@@ -735,7 +735,25 @@
       "position": "Left {{x}}%, top {{y}}%, width {{width}}%, height {{height}}%",
       "cleared": "Selection removed.",
       "tooSmall": "The region is too small. Make each side at least 32 pixels of the page.",
-      "pageTooSmall": "This page is too small to select from."
+      "pageTooSmall": "This page is too small to select from.",
+      "needRegion": "Select a region first.",
+      "type": "Exercise type",
+      "chooseType": "Choose a type…",
+      "typeRequired": "Choose a type.",
+      "course": "Course",
+      "noTypes": "No exercise types can be read from a page yet.",
+      "noCourses": "You have no courses yet. Create one first.",
+      "toCourses": "Go to courses",
+      "loadFailed": "The exercise types and courses could not be loaded.",
+      "get": "Get draft",
+      "getting": "Reading the region…",
+      "wait": "This can take up to two minutes.",
+      "cancel": "Cancel",
+      "canceled": "Request canceled.",
+      "ready": "The draft is ready.",
+      "errors": {
+        "generic": "The draft could not be made. Try again."
+      }
     },
     "failure": {
       "PDF_ENCRYPTED": "This PDF is protected with a password. Upload a copy without one.",
