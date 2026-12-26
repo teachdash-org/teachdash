@@ -2,7 +2,7 @@
 
 ## Context
 
-`ExtractionAnswerParser` reads `{status, answerSource, item}`; `PageSaver` passes a null title to `ItemService.create`. See the proposal's Clarifications for D1-D16 and "Fix round 1".
+`ExtractionAnswerParser` reads `{status, answerSource, item}`; `PageSaver` passes a null title to `ItemService.create`. See the proposal's Clarifications for D1-D16, "Fix round 1" and "Fix round 2".
 
 ## Decisions
 
@@ -46,9 +46,22 @@ The result is plain text; nothing of Markdown or formulas is rendered or removed
 
 ### Layout prompt (D13-D15)
 
-`PageAnalyser.userText` adds: the rectangle of an exercise includes the task line printed above it; a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, before the exercise; only when the passage stands between the task line and the exercise, the task line belongs to the passage's block and the exercise starts below the passage; a passage beside or after the exercise gets its own rectangle, and the task line stays with the exercise, whose rectangle holds all its statements; the blocks do not overlap; a text with the blanks or choices of the exercise in it is the exercise, not a passage. The layout hints and the overlap rule do not change.
+`PageAnalyser.userText` adds this paragraph:
 
-Why the task line goes with a passage that stands between: rectangles are contiguous and R11 drops a block that lies more than half on a larger kept one, so an exercise rectangle around the passage would lose the passage silently. Not taken: `continues` pointing back to the task line (one thin line is often missed or under 32 px, and takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20, R21).
+> A reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type "theory" of its own otherwise. The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
+
+The layout hints and the overlap rule do not change.
+
+One rule about the rectangles covers every place of the passage, instead of a sentence for each layout. What it gives:
+
+| Layout | Task line goes to | Exercise title |
+|---|---|---|
+| Passage between the task line and the exercise | the passage's block, which covers no part of the exercise | null |
+| Passage beside the exercise, task line over the exercise only | the exercise | the task line |
+| Task line over a passage and an exercise side by side | a `theory` block of its own, since the passage's block with it would cover part of the exercise | null |
+| Passage after the exercise | the exercise | the task line |
+
+Why the task line may leave the exercise: rectangles are contiguous and R11 drops a block that lies more than half on a larger kept one, so an exercise rectangle that reaches around or across the passage to take the task line would lose the passage silently. In the two layouts with a null title the task line is in a `theory` item, so nothing printed is lost. Not taken: `continues` pointing back to the task line (one thin line is often missed or under 32 px, and takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20, R21).
 
 ### llmCheck (D16)
 
@@ -82,5 +95,6 @@ None.
 - [A region the teacher marks around passage and statements leaves the passage out, as today: the prompt of list types says so] -> accepted; the teacher marks the passage as theory.
 - [A title over 200 units loses its end] -> visible by `…`, as the issue decides.
 - [The model makes a title up, or repeats the task inside `item`] -> the prompt forbids it; `llmCheck` (a) checks a page with no task line; the teacher sees and edits the title.
-- [When a passage stands between the task line and the exercise, the exercise has no title] -> the task line is in the theory item before it (D14).
+- [When the exercise's rectangle cannot take the task line without covering the passage (passage between, or a task line over both side by side), the exercise has no title] -> the task line is in a `theory` item (D14).
+- [A task line that is a `theory` block of its own is thin, and R11 drops a block with a side under 32 pixels] -> not covered by the rule; the teacher adds the title from the page.
 - [A task line shared by two exercise blocks titles only the first] -> a known limit, not filed; the teacher adds the second title.

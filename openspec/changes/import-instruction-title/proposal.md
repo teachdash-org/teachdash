@@ -41,8 +41,8 @@ Requirements: ADDED `content-import` R23 (instruction as title). MODIFIED R6 (re
 
 #### Prompts
 - D12. Region prompt of the six types, in substance: `"instruction"` is the task printed above or before the exercise, copied whole as plain text with no Markdown, without its number, in the language it is printed in; `""` when the page prints none, never one you make up; never a reading passage, an example or an answer; do not repeat it inside `item`. The existing exception of `test` stays (questions that are only options under one shared instruction have that line as `text`): there the line is in both places; the prompt must not contradict itself about it. The existing sentence "Never write ... the instruction line ... into any text, option, statement or pair" stays: it is about `item`.
-- D13. Layout prompt: the rectangle of an exercise includes the task line printed above it; a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type `theory` of its own, before the exercise. A text with the blanks or choices of the exercise in it is the exercise, not a passage. 
-- D14. Only when the passage stands between the task line and the exercise: rectangles are contiguous and a smaller block over half inside a kept one is dropped (R11), so an exercise rectangle around the passage would lose the passage silently. The prompt therefore says: the task line above such a passage belongs to the passage's block, the exercise starts below the passage, and blocks do not overlap. A passage beside or after the exercise is a `theory` block with its own rectangle; the task line stays with the exercise, whose rectangle holds all its statements. The prompt says both. Result (passage between): the theory item holds the task line and the passage, the exercise follows with title null (its crop prints none). Nothing is lost. Options: this; `continues` pointing back to the task line (one thin line is often missed or under 32 px, and it takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20 and R21). Taken: the prompt, easiest to undo. "Engineer must look".
+- D13. Layout prompt: a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type `theory` of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type `theory` of its own otherwise. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
+- D14. Why one general rule: rectangles are contiguous and a smaller block over half inside a kept one is dropped (R11), so an exercise rectangle reaching around or across a passage would lose the passage silently. The rule of D13, with "blocks do not overlap", gives: passage between the task line and the exercise, the task line goes with the passage; passage beside, task line over the exercise only, with the exercise; task line over both side by side, a `theory` block of its own; passage after, with the exercise. In the first and third case the exercise has title null (its crop prints no task line) and the task line is in a `theory` item: nothing printed is lost. Options: this; `continues` pointing back to the task line (one thin line is often missed or under 32 px, and it takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20 and R21). Taken: the prompt, easiest to undo. "Engineer must look".
 - D15. Known limits, for the design risks: a model that lists overlapping rectangles in spite of the prompt still loses the passage by R11; a region a teacher marks around passage and statements leaves the passage out as today (the prompt of list types says so); a title over 200 loses its end, visibly (`…`), as the issue decides. If `llmCheck` shows the passage lost in a run, the code phase says so in the PR and reconsiders the third option of D14.
 
 #### llmCheck (code phase, once, after the last slice)
@@ -53,13 +53,18 @@ Requirements: ADDED `content-import` R23 (instruction as title). MODIFIED R6 (re
 
 #### Fix round 1 (decided by the main agent on the engineer's delegation)
 
-- F1 taken, narrows D13 and D14: only when the passage stands between the task line and the exercise does the task line go into the passage's block and the exercise start below the passage. A passage beside or after the exercise is a `theory` block with its own rectangle; the task line stays with the exercise, whose rectangle holds all its statements. The prompt says both.
+- F1 taken; its wording of D13 and D14 is superseded by "Fix round 2".
 - F2 taken: R6-S1 and R23-S3 are guards on the stubbed code, each proven by a named break.
 - F3 taken, corrects D3 (2): a run is any stretch of U+0020 and line breaks (LF, CR LF) that holds at least one line break; it becomes one space.
-- F4 taken: R23 states "cut at the last space"; R11 asks for a passage "as a `theory` block of its own" and promises no order (R20 orders by position). The prompt keeps the engineer's words "before the exercise".
+- F4 taken: R23 states "cut at the last space"; R11 asks for a passage "as a `theory` block of its own" and promises no order (R20 orders by position).
 - F5 taken: the three bare bullets of R7-S11, R11-S6 and R11-S8 go; each THEN proves the moved sentence.
 - F6 taken: a test-only type without answers in R23-S4.
 - A task line shared by two exercise blocks titles only the first: a known limit in the design risks, "Not filed".
+
+#### Fix round 2 (decided by the main agent on the engineer's delegation)
+
+- F7 taken, by one general rule instead of a third layout case, since the class came back (F1, F7). It replaces every layout-specific sentence of D13, D14 and fix round 1 F1; D13 and D14 above hold the new text.
+- F8 taken: the passage is "listed before the exercise wherever it is printed".
 
 ### Research angles
 
@@ -74,7 +79,7 @@ The extractor prompts leave the task line of an exercise out and a drafted item 
 - For a type with answers the model is asked for the task line (`instruction`); it becomes the item's title by the title rules, cut to 200 UTF-16 units when longer. A missing or unusable one gives no title and never rejects the answer (R23).
 - `POST .../extract` answers `{type, payload, answerSource, title}`; `title` is a string or null.
 - A drafted page saves the title on its item. An image item has none.
-- The layout prompt asks that a reading passage printed with the task be a `theory` block of its own, before the exercise.
+- The layout prompt asks that a reading passage printed with the task be a `theory` block of its own, listed before the exercise wherever it is printed, and that no rectangle of an exercise or a passage cover part of the other.
 - No log, job row, meter, error body or string form holds the title.
 - `llmCheck` gets invented pages with task lines and a passage.
 
@@ -96,7 +101,7 @@ None.
 Engineer must look:
 
 - Existing tests change, none weaker. R6-S1: the response has the fourth property `title`, null. R15-S1: the gap fill and the true or false answers get a scripted `instruction` and their items that title, instead of "no title". R11-S1: the block shape gains `title`, asserted null.
-- D14: when a passage stands between the task line and the exercise, the task line goes into the passage's `theory` item and the exercise has no title. This rests on the prompt only. Options not taken: `continues` pointing back to the task line; an exception in the overlap rule (changes R11, R20, R21).
+- D14: one general rule of the layout prompt, that the rectangles of an exercise and a passage never cover each other. Its price: when the exercise's rectangle cannot take the task line without covering the passage (passage between the task line and the exercise, or a task line over both side by side), the exercise has no title and its task line is in the `theory` item before it. This rests on the prompt only. Options not taken: `continues` pointing back to the task line; an exception in the overlap rule (changes R11, R20, R21).
 - D6: an answer that is not one valid JSON value within today's bounds is still rejected, also when only `instruction` breaks it.
 
 ## Out of scope
