@@ -12,11 +12,11 @@ less than its scenario is a `QUESTION`, not a change.
 
 ## 1. Search, pager and states (frontend)
 
-- [ ] 1.1 `api/teacherStudents.ts`: `listStudentsPage`; verify with cases in `teacherStudents.test.ts` for the query parameters and a body that is not a page
-- [ ] 1.2 `pages/useVocabularyList.ts`: the three options of design.md "Decisions"; verify that the vocabulary and import list tests stay green
-- [ ] 1.3 Take the "before" shot of design.md "Shot list" first. Then `StudentsPage.tsx` on the hook with `SearchField`, the pagers, the count, the empty, no-match, loading and error states, the homework total rule, and the `students.search` keys and new `students.empty` in `en.json` and `ru.json`; tests for R11-S1 to R11-S13, R11-S16 to R11-S20 and R11-S31 in a new `pages/StudentsSearch.test.tsx`
-- [ ] 1.4 Update the existing tests this breaks: replace "A two-page student list shows every row" with the paged behaviour and fix mocks that depend on the full list; verify with the `pages/Students*.test.tsx` files green
-- [ ] 1.5 `.agents/design/design-code.md` (Data table): the "Search and paging ship on ..." sentence, and the matching "Search field, pager, live status" row of `.agents/design/index.md`, name the teacher Students page too; those lines only
+- [x] 1.1 `api/teacherStudents.ts`: `listStudentsPage`; verify with cases in `teacherStudents.test.ts` for the query parameters and a body that is not a page
+- [x] 1.2 `pages/useVocabularyList.ts`: the three options of design.md "Decisions"; verify that the vocabulary and import list tests stay green
+- [x] 1.3 Take the "before" shot of design.md "Shot list" first. Then `StudentsPage.tsx` on the hook with `SearchField`, the pagers, the count, the empty, no-match, loading and error states, the homework total rule, and the `students.search` keys and new `students.empty` in `en.json` and `ru.json`; tests for R11-S1 to R11-S13, R11-S16 to R11-S20 and R11-S31 in a new `pages/StudentsSearch.test.tsx`
+- [x] 1.4 Update the existing tests this breaks: replace "A two-page student list shows every row" with the paged behaviour and fix mocks that depend on the full list; verify with the `pages/Students*.test.tsx` files green
+- [x] 1.5 `.agents/design/design-code.md` (Data table): the "Search and paging ship on ..." sentence, and the matching "Search field, pager, live status" row of `.agents/design/index.md`, name the teacher Students page too; those lines only
 
 ## 2. Pinned students, removal, messages and Tab order (frontend)
 
