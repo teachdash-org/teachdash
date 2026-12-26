@@ -9,8 +9,8 @@ Frontend-only change: no "Failing tests" section and no test review task. No e2e
   - T2 `[web-content-items/R16-S14]` payload typed before the Save and changed after it, `adopt` + `setTitle`: both kept. Break: as T1.
   - T3 `[web-content-items/R16-S14]` nothing typed before the Save (nothing stored), `adopt` + setter. Break: as T1.
   - T4 `[web-content-items/R16-S14]` `adopt` + two setters (title, then payload): both kept. Break: `setTitle` builds its state without `adoptedFrom` (no spread of `state`).
-  - T5 `[web-content-items/R8-S40]` `saved` + `setPayload`: base version 4, title as answered. Break: remove the version condition from `update()`.
-  - T6 `[web-content-items/R8-S40]` `saved` + `setTitle`: the answered payload is kept. Break: as T5.
+  - T5 `[web-content-items/R8-S40]` nothing typed since the Save (an unsaved draft survives today), `saved` + `setPayload`: base version 4, title as answered. Break: remove the version condition from `update()`.
+  - T6 `[web-content-items/R8-S40]` the same start, `saved` + `setTitle`: the answered payload is kept. Break: as T5.
 - [ ] 1.2 `frontend/src/pages/useItemDraft.ts`: `adoptedFrom` and the two conditions of design.md. Verify with `scripts/frontend-files` (check, format, test) on the two files; the existing test "a setter made for another item changes nothing" stays green.
 - [ ] 1.3 Apply each break of 1.1, see the named tests fail for that reason, restore the code; the report names each break and failure.
 
