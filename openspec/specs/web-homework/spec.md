@@ -19,7 +19,7 @@ The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Pre
 - **GIVEN** the lesson page at 80rem with the gap-fill item "Fill the gaps" open with no unsaved changes, so the address has `?item`
 - **WHEN** the teacher presses "Select"
 - **THEN** every item row is a label holding a native checkbox, the type and the text, with the accessible name "{type}, {text}", and no row is a button
-- **AND** every part's "Delete", "Rename", "Up" and "Down", every "Add item" and "Add part" are not rendered, and the head's "Rename", "Preview" and "Select" are not shown: not visible, not focusable and not in the accessibility tree, while the part names, their item counts and the lesson tree stay
+- **AND** every part's "Delete", "Rename", "Up" and "Down", every "Add item" and "Add part" are not rendered, and the head's "Rename", "Preview", "Select" and "Import from a file" (web-import R1) are not shown: not visible, not focusable and not in the accessibility tree, while the part names, their item counts and the lesson tree stay
 - **AND** `?item` is gone from the address, the editor pane shows its empty text, the bar shows "Selected: 0", "Add to homework" and "Cancel selection", a live region says "Selected: 0", and focus is on the first enabled checkbox, or on "Cancel selection" when there is none
 - **AND** a status message the page showed before, such as "Part added: Words.", is gone
 
@@ -85,7 +85,7 @@ The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Pre
 - **AND** once the request has answered, "Select" enters the mode
 
 #### Scenario: web-homework/R1-S13 The head row keeps its height, so nothing under the h1 moves
-- **GIVEN** the UI language `ru`, where the three head buttons may stand on two lines, and `en`, at 80rem and at 360 CSS px, with the parts request held, and in a second run failed
+- **GIVEN** the UI language `ru`, where the four head controls may stand on two lines, and `en`, at 80rem and at 360 CSS px, with the parts request held, and in a second run failed
 - **WHEN** the page loads (second run: the teacher presses "Try again"), then the teacher presses "Select" and then "Cancel selection"
 - **THEN** what is under the outline head starts at the same height while loading or failed, once loaded, in select mode and after it
 - **AND** while loading or failed the unseen head buttons are not visible, not focusable and not in the accessibility tree
