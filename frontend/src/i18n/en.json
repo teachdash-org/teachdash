@@ -505,6 +505,37 @@
       "submit": "Add student",
       "submitting": "Adding…"
     },
+    "bulk": {
+      "open": "Add several",
+      "title": "Add several students",
+      "lines": "Students, one per line",
+      "hint": "Name and email on each line, for example: Anna Smith, anna@example.com. You can paste from a spreadsheet.",
+      "submit": "Add students",
+      "check": {
+        "noEmail": "Line {{number}}: no email address. “{{text}}”",
+        "noName": "Line {{number}}: no name. “{{text}}”",
+        "twoEmails": "Line {{number}}: more than one email address. “{{text}}”",
+        "duplicate": "Line {{number}}: the same email address as line {{first}}. “{{text}}”",
+        "tooMany": "Add up to 30 students at once.",
+        "more": "More lines to fix: {{count}}."
+      },
+      "result": {
+        "title": "{{created}} added, {{failed}} not added",
+        "mailed": "A link is on its way to each address that was added.",
+        "response": "Use “Send invite again” on a row to get the link.",
+        "table": "Not added",
+        "line": "Line",
+        "student": "Student",
+        "retry": "Add the failed lines again",
+        "close": "Close"
+      },
+      "reason": {
+        "name": "The name is not valid.",
+        "email": "The email address is not valid.",
+        "rateLimited": "The mail limit is reached. Try again in an hour.",
+        "other": "Could not be added."
+      }
+    },
     "resetLink": {
       "label": "Password reset link",
       "aria": "Password reset link: {{name}}",

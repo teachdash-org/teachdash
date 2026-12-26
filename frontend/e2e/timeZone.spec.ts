@@ -88,6 +88,23 @@ test('[web-client/R2-S11] Enter in the search of the Add student dialog does not
   await expect(dialog).toBeVisible()
 })
 
+test('[web-client/R2-S11] Enter in the search of the Add several students dialog does not submit', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  await page.goto('/teacher/students')
+  await page.getByRole('button', { name: en.students.bulk.open }).click()
+  const dialog = page.getByRole('dialog')
+  const lines = dialog.getByLabel(en.students.bulk.lines)
+  await lines.fill(`Zoe Young, ${email()}`)
+  await dialog.getByLabel(en.students.create.nativeLanguage).selectOption('en')
+
+  await enterInSearchSendsNothing(page, dialog, lines)
+  await expect(dialog).toBeVisible()
+})
+
 test('[web-client/R2-S11] Enter in the search of the join page does not submit', async ({
   page,
   playwright,

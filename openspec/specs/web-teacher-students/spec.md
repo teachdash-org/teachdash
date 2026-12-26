@@ -165,7 +165,7 @@ student's dictionary, in English and Russian, on desktop and phones, and by keyb
 
 ### Requirement: R3 Password link
 
-Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link, from it or an add, SHALL show once as plain text in a full-span row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL refocus its issuer or "Add student".
+Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link from it or "Add student" SHALL show once as plain text in a full-span row after its student, with Copy, Close, a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL focus its issuer or "Add student".
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
@@ -249,12 +249,12 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 
 ### Requirement: R4 Join link
 
-`/teacher/students` SHALL have a quiet "Join link" button in the page header that opens and closes an inline panel, closed on arrival, which loads the teacher's link (student-enrolment R8) at each opening. The panel SHALL show the link with its expiry, "Copy", "Replace link" and "Turn off", or "Create link" when there is no link (an expired link counts as none). "Replace link" SHALL need no confirmation, "Turn off" SHALL be confirmed in a dialog. Until a create, replace or turn off, the panel SHALL have the same height while it loads, on a load error, during a retry and with no link.
+`/teacher/students` SHALL have a quiet "Join link" button in the page header that opens and closes an inline panel, closed on arrival, which loads the teacher's link (student-enrolment R8) at each opening. The panel SHALL show the link with its expiry, "Copy", "Replace link" and "Turn off", or "Create link" when there is no link (an expired link counts as none). "Replace link" SHALL need no confirmation, "Turn off" SHALL be confirmed in a dialog.
 
 #### Scenario: web-teacher-students/R4-S1 The header button opens and closes the panel
 - **GIVEN** a teacher opens `/teacher/students`, in `en` and in `ru`
 - **WHEN** the page is rendered, then "Join link" is pressed twice
-- **THEN** the header shows "Join link" (quiet, `link` icon) and then "Add student" (the only primary button), and the panel is absent with `aria-expanded="false"` on "Join link"
+- **THEN** the header shows "Join link" (quiet, `link` icon), then "Add several" (quiet, R9) and then "Add student" (the only primary button), in this Tab order, and the panel is absent with `aria-expanded="false"` on "Join link"
 - **AND** after the first press the panel is shown, `aria-expanded="true"` and `aria-controls` names the panel, and after the second press the panel is gone and focus is on "Join link"
 - **AND** no request for the link was sent before the first press, and each opening sends one request
 - **AND** while a request of the panel runs (load, create, replace or turn off) "Join link" is disabled (R4-S13)
@@ -362,6 +362,7 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **GIVEN** `/teacher/students` with a student in the list, at 1280 and at 360 CSS pixels, in `en` and in `ru`, and the answer to the load of the link held
 - **WHEN** the teacher presses "Join link", the load fails, the teacher presses "Try again" with the answer held, and the retry then answers with no link
 - **THEN** the panel has the same height while loading, on the load error, during the retry and with no link
+- **AND** this holds at every opening until a create, replace or turn off
 - **AND** the students table below the panel is at the same place in all four states
 - **AND** on the load error "Try again" can be pressed
 
@@ -827,3 +828,219 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **WHEN** the teacher presses "Save" and then "Cancel"
 - **THEN** the field error of R8-S6 or the banner of R8-S8 or R8-S9 is shown in the dialog with the typed value kept, and no notice or link box appears
 - **AND** after "Cancel" focus is on her "Change email"
+
+### Requirement: R9 Add several students from a pasted list
+`/teacher/students` SHALL have a quiet "Add several" button before "Add student", never disabled, opening a modal dialog "Add several students": a field for one student (name and email) per line, one time zone and required native language for all, "Cancel" and "Add students". Whitespace and `, ; < >` separate a line's parts. Nothing SHALL be sent before a language is chosen and there are 1 to 30 non-blank lines, each with one part with `@`, a name and an email not repeated.
+
+#### Scenario: web-teacher-students/R9-S1 The header button
+- **GIVEN** `/teacher/students` in `en` and in `ru`, in separate runs with the list loaded, loading, failed, with a row's link request held and with a request of the join-link panel held
+- **WHEN** the teacher looks at the header
+- **THEN** it has "Join link", then "Add several" («Добавить несколько») with a decorative `plus` icon and the quiet look, then "Add student", the only primary button
+- **AND** "Add several" is enabled in every run, and pressing it opens the dialog without a request to the students endpoints
+
+#### Scenario: web-teacher-students/R9-S2 The dialog's starting state
+- **GIVEN** the browser's time zone is "Europe/Moscow" and the backend lists the languages "de", "en" and "ru"
+- **WHEN** the teacher presses "Add several"
+- **THEN** a modal dialog "Add several students" opens with, in order, the multi-line field "Students, one per line" with the hint "Name and email on each line, for example: Anna Smith, anna@example.com. You can paste from a spreadsheet." in its description, the time zone select showing "Europe/Moscow", the required native language select with nothing chosen and its hint, "Cancel" and the primary "Add students", which is enabled
+- **AND** focus is on the field, Tab goes from it through the time zone search, the time zone select, the language select, "Cancel" and "Add students", and Enter in the field adds a new line and sends nothing
+
+#### Scenario: web-teacher-students/R9-S3 Every separator form is read
+- **GIVEN** the field holds the lines "Anna Smith, anna@example.com", "boris@example.com;Boris Ivanov", "Carol White <carol@example.com>", "Dina Roe", a tab and "dina@example.com" on one line, "eve@example.com Eve Black" and "Fred Fox<fred@example.com>", and a language is chosen
+- **WHEN** the teacher presses "Add students"
+- **THEN** the request's `students` are, in this order, "Anna Smith", "Boris Ivanov", "Carol White", "Dina Roe", "Eve Black" and "Fred Fox", each with its own email, and no name holds a separator or a bracket of its line's ends
+- **AND** the same text with its lines ending in CR LF gives the same students
+
+#### Scenario: web-teacher-students/R9-S4 The name is the rest of the line, cleaned
+- **GIVEN** the field holds, as separate lines, a spreadsheet row "Anna", tab, "Smith", tab, "anna@example.com"; "Boris", a no-break space, two spaces, "Ivanov boris@example.com"; "Smith, Carol, carol@example.com"; "<dina@example.com>; Dina Roe;"; "Eve, eve@example.com, Berlin"; and `"Fox, Gina" <gina@example.com>`
+- **WHEN** the teacher submits with a language chosen
+- **THEN** the names sent are "Anna Smith", "Boris Ivanov", "Smith, Carol", "Dina Roe", "Eve, , Berlin" and "Fox, Gina"
+- **AND** one surrounding pair of double quotes is not part of a name
+
+#### Scenario: web-teacher-students/R9-S5 Blank lines are ignored and still numbered
+- **GIVEN** the field holds an empty line, "Anna Smith, anna@example.com", a line of spaces and a tab, and "Boris Ivanov"
+- **WHEN** the teacher submits, and then in a second run submits with the last line "Boris Ivanov, boris@example.com"
+- **THEN** in the first run no request is sent and the one message names line 4
+- **AND** in the second run the request has two students and none for the blank lines
+
+#### Scenario: web-teacher-students/R9-S6 Address and name rules are left to the backend
+- **GIVEN** the field holds "Anna anna@nowhere", "Boris @" and a line with a name of 300 characters and a valid email
+- **WHEN** the teacher submits with a language chosen
+- **THEN** no message is shown under the field and the request is sent with all three
+
+#### Scenario: web-teacher-students/R9-S7 A line without an email, without a name or with two emails
+- **GIVEN** the field holds "Anna Smith", "boris@example.com" and "Carol carol@example.com carl@example.com", in `en` and in `ru`
+- **WHEN** the teacher presses "Add students" with a language chosen
+- **THEN** under the field are, in order, "Line 1: no email address. “Anna Smith”", "Line 2: no name. “boris@example.com”" and "Line 3: more than one email address. “Carol carol@example.com carl@example.com”" (in `ru` «Строка 1: нет адреса электронной почты. «Anna Smith»», «Строка 2: нет имени. «boris@example.com»» and «Строка 3: больше одного адреса электронной почты. «…»» with the line)
+- **AND** the field is marked invalid, has focus and has the messages in its description, no message has the role `alert`, no banner is shown and no request is sent
+
+#### Scenario: web-teacher-students/R9-S8 The same email twice
+- **GIVEN** the field holds "Anna anna@example.com", "Boris boris@example.com" and "Ann ANNA@Example.com"
+- **WHEN** the teacher submits
+- **THEN** the only message is "Line 3: the same email address as line 1. “Ann ANNA@Example.com”" («Строка 3: тот же адрес, что и в строке 1. «Ann ANNA@Example.com»»), with focus on the field and no request
+
+#### Scenario: web-teacher-students/R9-S9 One message for one line
+- **GIVEN** the field holds "," on line 1, "a@example.com b@example.com" on line 2, "Anna anna@example.com" on line 3 and "anna@example.com" on line 4
+- **WHEN** the teacher submits
+- **THEN** there is one message per failing line: line 1 "no email address", line 2 "more than one email address" and line 4 "no name"
+
+#### Scenario: web-teacher-students/R9-S10 Thirty lines pass, thirty-one do not
+- **GIVEN** a field with 30 valid lines and blank lines between them, and in a second run 31 valid lines
+- **WHEN** the teacher submits with a language chosen
+- **THEN** the first run sends one request with 30 students
+- **AND** the second run sends none, shows "Add up to 30 students at once." («За один раз можно добавить не более 30 учеников.») under the field and focuses the field
+
+#### Scenario: web-teacher-students/R9-S11 Only ten line messages are shown
+- **GIVEN** 35 lines without an email address
+- **WHEN** the teacher submits
+- **THEN** under the field are "Add up to 30 students at once." first, then the messages of lines 1 to 10, then "More lines to fix: 25." («Ещё строк с ошибками: 25.»)
+- **AND** with exactly 10 failing lines there is no "More lines to fix" text
+
+#### Scenario: web-teacher-students/R9-S12 An empty field
+- **GIVEN** the field is empty, in a second run holds only spaces and line breaks, and in a third run is empty with no language chosen
+- **WHEN** the teacher presses "Add students"
+- **THEN** "Fill this in." is shown under the field, the field has focus and no request is sent
+- **AND** in the third run the `languages.required` message is also shown at the language select, and focus is on the field
+
+#### Scenario: web-teacher-students/R9-S13 A missing language
+- **GIVEN** valid lines and no language chosen, and in a second run one line without an email
+- **WHEN** the teacher submits
+- **THEN** the translated `languages.required` message is shown at the language select and no request is sent
+- **AND** focus is on the select in the first run, and on the field, with both errors shown, in the second
+- **AND** in a third run, while the language list is loading or after it failed, the select offers no language, so "Add students" shows `languages.required` and sends nothing to the students endpoints
+- **AND** after the failure the message `languages.loadFailed` with "Try again" is in the dialog, and a successful retry offers the languages, with focus on the select and the typed lines kept
+
+#### Scenario: web-teacher-students/R9-S14 Editing takes the messages away
+- **GIVEN** the messages of R9-S7 and the language error are shown
+- **WHEN** the teacher changes the text of the field, and then chooses a language
+- **THEN** the field's messages and its invalid mark are gone after the first change and the language error after the second, with no request
+
+#### Scenario: web-teacher-students/R9-S15 Cancel and Escape send nothing
+- **GIVEN** the dialog with typed lines, in separate runs
+- **WHEN** the teacher presses "Cancel", Escape, or the dialog's close button
+- **THEN** the dialog closes, no request is sent and focus is on "Add several"
+- **AND** opening it again shows an empty field, the browser's zone and no language
+
+#### Scenario: web-teacher-students/R9-S16 The header and the form fit a phone screen
+- **GIVEN** `/teacher/students` 360 CSS px wide, in `en` and in `ru`
+- **WHEN** the dialog is opened from the header, a language is chosen and 12 lines without an email address, the first of 320 characters without a space, are submitted
+- **THEN** the three header buttons wrap without touching or overlapping, and ten line messages and "More lines to fix: 2." are under the field
+- **AND** neither the page nor the dialog has horizontal scroll, the messages wrap inside the dialog, and the field and both buttons can be reached by scrolling the dialog
+
+#### Scenario: web-teacher-students/R9-S17 The texts exist in both languages
+- **GIVEN** the translation resources
+- **WHEN** the dialog, its messages and its result are shown in `en` and in `ru`
+- **THEN** every string of R9 and R10 comes from keys that exist in `en.json` and `ru.json`, with the same set of keys in both, and the `ru` texts keep a non-breaking space after one-letter words
+
+### Requirement: R10 Send the list and show what was added
+A submit that passes R9 SHALL send one `POST /api/teacher/students/bulk`. A 200 answer SHALL replace the form with a result: both counts, how the added get their link, the lines not added with a reason, and retry or close. Failures SHALL keep the form and its values. The list SHALL load again after an answer that may have added students, the added first in paste order, badged "Just added". No link SHALL be kept or shown.
+
+#### Scenario: web-teacher-students/R10-S1 One request with one zone and language
+- **GIVEN** two valid lines, the time zone "Europe/Belgrade" and the native language "de" chosen
+- **WHEN** the teacher presses "Add students"
+- **THEN** exactly one `POST /api/teacher/students/bulk` carries `timeZone` "Europe/Belgrade", `nativeLanguage` "de" and `students` with the `name` and `email` of each line in order, and no other add request is sent
+
+#### Scenario: web-teacher-students/R10-S2 Busy and not sent twice
+- **GIVEN** the answer to the bulk request is held
+- **WHEN** the teacher presses "Add students", then presses it again and presses Escape twice
+- **THEN** the button reads "Adding…" (`students.create.submitting`) with `aria-busy="true"` and is disabled, the field, the time zone controls, the language select, "Cancel" and the close button are disabled, the dialog stays open and only one request was sent
+
+#### Scenario: web-teacher-students/R10-S3 All added in mail mode
+- **GIVEN** three lines, answered with three created entries that carry `mailedTo`
+- **WHEN** the answer arrives
+- **THEN** the form is replaced in the same dialog, whose title and accessible name is "3 added, 0 not added" (`ru` «Добавлено: 3, не добавлено: 0»), with focus on that heading
+- **AND** the sentence "A link is on its way to each address that was added." («Ссылка отправляется на каждый добавленный адрес.») describes the heading, there is no table, and "Close" is the only button besides the head close button, and primary
+
+#### Scenario: web-teacher-students/R10-S4 Response mode shows and keeps no link
+- **GIVEN** two lines, answered with two created entries that each carry `setPasswordLink`
+- **WHEN** the answer arrives
+- **THEN** the sentence reads "Use “Send invite again” on a row to get the link." («Чтобы получить ссылку, нажмите «Отправить приглашение снова» в строке ученика.»)
+- **AND** neither link is anywhere in the document, in `localStorage`, `sessionStorage` or the console, no link box and no link row is shown, also after "Close"
+
+#### Scenario: web-teacher-students/R10-S5 Some lines were not added
+- **GIVEN** the lines "Anna anna@example.com", an empty line, "Boris boris@example.com" and "Carol carol@example.com", sent and answered with the second student `failed` with `EMAIL_TAKEN` and the others created
+- **WHEN** the answer arrives
+- **THEN** the title is "2 added, 1 not added" and a table captioned "Not added" with the column headers "Line" and "Student" has one row: line 3, with "Boris", "boris@example.com" and "An account with this email already exists."
+- **AND** the buttons are "Close" (secondary) and then "Add the failed lines again" (primary)
+
+#### Scenario: web-teacher-students/R10-S6 Nothing was added
+- **GIVEN** two lines, both answered `failed`
+- **WHEN** the answer arrives
+- **THEN** the title is "0 added, 2 not added", there is no mode sentence, both lines are in the table, and "Close" and "Add the failed lines again" are shown
+- **AND** the list is loaded again, while the "Just added" students and an earlier removal message stay as they were
+- **AND** in a second run, two entries are created with neither `setPasswordLink` nor `mailedTo`: the title is "2 added, 0 not added", with no mode sentence and no table
+
+#### Scenario: web-teacher-students/R10-S7 Each code has its reason
+- **GIVEN** failed entries with, in turn, `EMAIL_TAKEN`, `ALREADY_ENROLLED`, `STUDENT_EXISTS`, `EMAIL_NOT_DELIVERABLE`, `VALIDATION_FAILED` at `name`, at `email`, at both and with no usable `errors`, `RATE_LIMITED`, `STUDENT_LIMIT_REACHED`, `INTERNAL_ERROR` and an unknown code, in `en` and in `ru`
+- **WHEN** the result is shown
+- **THEN** the first four have the translated `errors.<code>` texts; the field cases read "The name is not valid." («Имя недопустимо.»), "The email address is not valid." («Адрес электронной почты недопустим.»), both sentences, and "Could not be added." («Не удалось добавить.»)
+- **AND** `RATE_LIMITED` reads "The mail limit is reached. Try again in an hour." («Достигнут лимит писем. Попробуйте через час.») and the last three read "Could not be added."
+
+#### Scenario: web-teacher-students/R10-S8 Add the failed lines again
+- **GIVEN** a result with the lines 2 and 4 not added, sent with a chosen time zone and language
+- **WHEN** the teacher presses "Add the failed lines again", and later "Add students"
+- **THEN** the dialog is the form again, titled "Add several students", its field holding only the two failed lines in their order and original text, the time zone and language kept, with focus on the field and no request sent by the first press
+- **AND** the second press sends only those two students, and a line that fails again is numbered by its line in the text now sent
+
+#### Scenario: web-teacher-students/R10-S9 The added students are first in paste order
+- **GIVEN** a list sorted by name, and the lines "Zoe zoe@example.com", "Mia mia@example.com" and "Bob bob@example.com", with Mia answered `failed`
+- **WHEN** the answer arrives and the list loads again
+- **THEN** the list is requested as soon as the answer arrives, and its first rows are Zoe's and then Bob's, each with the "Just added" badge, followed by the others in the backend's order without it
+- **AND** the header count is the new one, no link row is shown, and after a page reload the list is in the backend's order without badges
+
+#### Scenario: web-teacher-students/R10-S10 The latest add keeps the badge
+- **GIVEN** a student added with "Add student" and badged
+- **WHEN** a bulk add creates two others, then a bulk answer has 0 created, then "Add student" adds one more
+- **THEN** after the first only the two are first and badged, after the second the same two still are, and after the third only the last one is
+- **AND** in a second run, removing one of two bulk-added students leaves the other first and badged
+
+#### Scenario: web-teacher-students/R10-S11 Earlier boxes stay and messages go
+- **GIVEN** the link box of "Anna Smith" is shown, in a second run her notice, and a removal message or a refused-link alert is shown
+- **WHEN** a bulk answer with at least one created entry arrives
+- **THEN** the link box or notice is still after her row, and the removal message and the alert are gone
+
+#### Scenario: web-teacher-students/R10-S12 The list fails to load after the answer
+- **GIVEN** the bulk request is answered 200 and the list request after it fails
+- **WHEN** the teacher presses "Close" and then the list's "Try again", which succeeds
+- **THEN** the result was shown anyway, the earlier list stayed with the load-error alert, and after the retry the added students are first and badged
+
+#### Scenario: web-teacher-students/R10-S13 A rejected time zone or language
+- **GIVEN** the request is answered 400 `VALIDATION_FAILED` with `errors` at `timeZone`, in a second run at `nativeLanguage`, in a third at both
+- **WHEN** the answer arrives
+- **THEN** the dialog stays on the form with the translated message under each named field, the values stay, focus is on the topmost invalid field, no banner is shown and no list request is sent
+
+#### Scenario: web-teacher-students/R10-S14 The backend says there are too many lines
+- **GIVEN** the request is answered 400 `VALIDATION_FAILED` with `errors` `[{field: "students", code: "TOO_LONG"}]`
+- **WHEN** the answer arrives
+- **THEN** "Add up to 30 students at once." is under the field, the field has focus, its text stays and no list request is sent
+
+#### Scenario: web-teacher-students/R10-S15 Another refusal is a banner
+- **GIVEN** the request is answered, in separate runs, 400 `VALIDATION_FAILED` with `errors` at `students[1].name`, and 403 `CSRF_INVALID`
+- **WHEN** the answer arrives
+- **THEN** an alert banner in the form has the translated message of the code, the values stay, focus returns to "Add students" and no list request is sent
+
+#### Scenario: web-teacher-students/R10-S16 A lost or broken answer reloads the list
+- **GIVEN** the request fails, in separate runs, without reaching the backend, with 500 `INTERNAL_ERROR`, and with a 200 that is not JSON, has no `results`, has fewer entries than lines sent, or has an entry without a usable `index`, `status` or, when created, `id`, or with a repeated or out-of-range `index`
+- **WHEN** the failure arrives
+- **THEN** an alert banner in the form has the translated message of the failure (the generic error for the network failure and the broken 200), the values stay, focus returns to "Add students" and no result is shown
+- **AND** the list is loaded again behind the dialog, with no new "Just added" badge
+
+#### Scenario: web-teacher-students/R10-S17 The session has ended
+- **GIVEN** the request is answered 401
+- **WHEN** the answer arrives
+- **THEN** the login page is shown with the translated "your session has ended" message, and after logging in again no dialog or result is shown
+
+#### Scenario: web-teacher-students/R10-S18 Closing the result
+- **GIVEN** a result is shown, in separate runs
+- **WHEN** the teacher presses "Close", Escape or the head close button
+- **THEN** the dialog closes, no request is sent by the press, focus is on "Add several" and never on `<body>`, and opening the dialog again shows an empty form
+
+#### Scenario: web-teacher-students/R10-S19 A paste adds three students on the real stack
+- **GIVEN** a teacher on the real stack in `response` mode
+- **WHEN** the teacher pastes three lines in three separator forms with new emails, chooses a language and presses "Add students", then presses "Close"
+- **THEN** the result says "3 added, 0 not added" with the "Send invite again" sentence
+- **AND** the three students are the first rows in paste order, each with "Just added" and "Invite not used", and no link is shown
+
+#### Scenario: web-teacher-students/R10-S20 The result fits a phone screen
+- **GIVEN** a result with created and failed lines, a failed one with a long name and an email of more than 40 characters, 360 CSS px wide in `en` and `ru`
+- **WHEN** the dialog is measured
+- **THEN** there is no horizontal scroll, the name, email and reason wrap without being cut, and the buttons are stacked without touching each other or the table

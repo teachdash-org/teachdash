@@ -45,7 +45,7 @@ languages. Zones SHALL show and match name, offset and IANA id.
 
 #### Scenario: web-client/R2-S6 The time zone select shows name, offset and id
 - **GIVEN** the browser's zone and the user's stored zone are "Europe/Moscow", in separate runs with the UI language `en` and `ru`
-- **WHEN** each of the four forms with a time zone is shown: the admin's "Add teacher" dialog, the teacher's "Add student" dialog, `/join` and `/profile`
+- **WHEN** each of the five forms with a time zone is shown: the admin's "Add teacher" dialog, the teacher's "Add student" and "Add several students" dialogs, `/join` and `/profile`
 - **THEN** the time zone field is a group named by its visible legend "Time zone" (ru «Часовой пояс»), which comes first and names both controls
 - **AND** under the legend are, in order, a search input with the visible label "Search zones" (ru «Поиск часового пояса»), the select, whose own label "Time zone" is visually hidden, and the hint; the search input is part of the time zone field, not a form field of its own, and it is marked as controlling the select (`aria-controls`)
 - **AND** the chosen option reads "Moscow Standard Time (UTC+03:00), Europe/Moscow" (ru «Москва, стандартное время (UTC+03:00), Europe/Moscow»)
@@ -86,12 +86,12 @@ languages. Zones SHALL show and match name, offset and IANA id.
 - **AND** the status region of R2-S9 announces the same text
 
 #### Scenario: web-client/R2-S11 Enter in the search does not submit
-- **GIVEN** each of the four time zone forms with every required field filled and "tokyo" typed in the search input
+- **GIVEN** each of the five time zone forms with every required field filled and "tokyo" typed in the search input
 - **WHEN** the user presses Enter in the search input
 - **THEN** no request is sent, the form stays open with its values, and the chosen zone does not change
 
 #### Scenario: web-client/R2-S12 The IANA id is what is sent and stored
-- **GIVEN** each of the four time zone forms
+- **GIVEN** each of the five time zone forms
 - **WHEN** the user finds "Asia/Tokyo" with the search, picks it and submits
 - **THEN** the request's `timeZone` is "Asia/Tokyo", with no name or offset
 - **AND** `/profile`, opened again against the backend after a save, has "Asia/Tokyo" chosen
