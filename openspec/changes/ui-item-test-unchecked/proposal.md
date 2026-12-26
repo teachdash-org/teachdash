@@ -41,6 +41,11 @@ After the spec critic (`frontend-spec-critic-1`), also decided by the main agent
 - D15 (F1). While the attempts controls are hidden, the limit neither counts as unsaved nor is sent, on every path (the dialog, a held `PUT` that settles later, an item saved as unchecked by another tab). The reset of D8 on confirm stays. Once the saved item is unchecked the hidden limit follows the stored one, so nothing old returns when the checkbox goes off.
 - Under D9 and D15, **engineer must look: beyond the issue's MODIFIED list.** `web-content-items` R8 (R8-S1 said "for a type checked automatically") and R33 (its "unsaved attempts count" and "no answer overwrites a typed value" are false for a hidden limit) are modified too. The Purpose line of `web-student-content` ("a type the teacher checks") is edited at archive.
 
+In the code phase, also decided by the main agent on the engineer's delegation:
+
+- D16. **Engineer must look.** The test Editor reads the limit of attempts from a React context, not from a new prop `attemptLimit` of `EditorProps`. Reason: `web-content-items` R7-S8 fixes the exact props, so the prop changes the THEN of an existing scenario and the contract of every item type. Not chosen: the optional prop with a MODIFIED `web-content-items` R7 (one prop more in the scenario and its test).
+- D17. Existing tests changed, with no assertion dropped: `web-item-test` R1-S5 and R1-S14 (expected payloads gain `unchecked: false`), R1-S1 (the expected draft gains it), R2-S11 (one run more), and the stub entry of `items/test/Editor.test.tsx`, which takes the real `normalisePayload`. A fresh `reviewer` checks this test diff against the scenarios.
+
 ### Readings where the issue and the log are silent (each is one line to change)
 
 - `web-item-test` R5 is in the issue's MODIFIED list and none of its text becomes false; it gets one sentence pointing to R7 for the button's label.
@@ -76,7 +81,7 @@ None.
 
 ## Impact
 
-Frontend only (`frontend/src/items/test`, `items/registry.ts`, `ui/EditorPane.tsx`, `ui/AnswerFrame.tsx`, `ui/ResultRows.tsx`, `pages/useItemDraft.ts`, `pages/useItemSettings.ts`, `pages/LessonPage.tsx`, `i18n/en.json`, `i18n/ru.json`), one bullet of `.agents/design/design-code.md`, and its tests. No API, database or dependency change. Access to another teacher's data is unchanged (no new request; the backend scopes it, `item-test` R5-S17).
+Frontend only (`frontend/src/items/test`, `items/registry.ts`, `items/attemptLimit.ts`, `ui/EditorPane.tsx`, `ui/AnswerFrame.tsx`, `ui/ResultRows.tsx`, `pages/useItemDraft.ts`, `pages/useItemSettings.ts`, `pages/LessonPage.tsx`, `i18n/en.json`, `i18n/ru.json`), one bullet of `.agents/design/design-code.md`, and its tests. No API, database or dependency change. Access to another teacher's data is unchanged (no new request; the backend scopes it, `item-test` R5-S17).
 
 ## Out of scope
 
