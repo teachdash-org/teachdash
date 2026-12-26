@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +37,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.ResourcePropertySource;
 
 import com.teachdash.common.ApiException;
+import com.teachdash.imports.domain.CropRect;
 import com.teachdash.imports.domain.extract.ImportExtractProperties;
 import com.teachdash.imports.domain.extract.LlmCheckPages;
 import com.teachdash.imports.domain.extract.PageAnalyser;
@@ -171,7 +173,17 @@ class LlmCheckTest {
 			new Page("import listening", 4, "ru", "en", LlmCheckTest::listeningRefused),
 			new Page("import too many gaps", 5, "ru", "en", LlmCheckTest::notShortened),
 			new Page("import column bands", 6, "ru", null,
-					List.of("theory", "gap-fill", "true-false", "test", "theory", "gap-fill", "test"), 0));
+					List.of("theory", "gap-fill", "true-false", "test", "theory", "gap-fill", "test"), 0),
+			Page.titled("import task line", 7, "ru", "en", LlmCheckTest::taskLineTitled),
+			Page.titled("import task line in Russian", 8, "ru", null, LlmCheckTest::russianTaskLineTitled),
+			Page.titled("import passage under the task line", 9, "ru", "en", LlmCheckTest::passageKept));
+
+	/** The task lines and words of the passage as pages 7 to 9 print them, written before any answer was seen. */
+	private static final String PAST_TASK = "Put the verbs into the past simple.";
+	private static final String RUSSIAN_TASK = "Отметьте, какие утверждения верны, а какие нет.";
+	private static final String PASSAGE_TASK = "Read the text and mark the statements true or false.";
+	private static final String PASSAGE_START = "Olga keeps bees on the roof of an old bakery";
+	private static final String PASSAGE_END = "Olga gives a jar of it to every family in the house";
 
 	/** Codes of a block that became an image instead of a draft with guessed answers. */
 	private static final Set<String> NO_DRAFT = Set.of("NOT_THIS_TYPE", "UNKNOWN_TYPE");
@@ -217,7 +229,8 @@ class LlmCheckTest {
 
 	/**
 	 * {@code gaps} is the number of gaps the gap-fill item must have, so that it is whole; 0 is not checked. A page with
-	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}.
+	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}. Of a {@code detailed} page a wrong answer
+	 * is written with its blocks.
 	 */
 	private record Page(
 			String name,
@@ -226,14 +239,20 @@ class LlmCheckTest {
 			String target,
 			List<String> types,
 			int gaps,
-			Predicate<List<PageAnalysis.Block>> rule) {
+			Predicate<List<PageAnalysis.Block>> rule,
+			boolean detailed) {
 
 		Page(String name, int number, String instruction, String target, List<String> types, int gaps) {
-			this(name, number, instruction, target, types, gaps, null);
+			this(name, number, instruction, target, types, gaps, null, false);
 		}
 
 		Page(String name, int number, String instruction, String target, Predicate<List<PageAnalysis.Block>> rule) {
-			this(name, number, instruction, target, List.of(), 0, rule);
+			this(name, number, instruction, target, List.of(), 0, rule, false);
+		}
+
+		static Page titled(String name, int number, String instruction, String target,
+				Predicate<List<PageAnalysis.Block>> rule) {
+			return new Page(name, number, instruction, target, List.of(), 0, rule, true);
 		}
 	}
 
@@ -249,22 +268,94 @@ class LlmCheckTest {
 				|| "EXTRACTION_INVALID".equals(blocks.get(0).failureCode()));
 	}
 
+	/** The gap fill has its task line as title, and the exercise that has none on the page has no title. */
+	private static boolean taskLineTitled(List<PageAnalysis.Block> blocks) {
+		return blocks.size() == 2 && extracted(blocks.get(0), "gap-fill") && titled(blocks.get(0), PAST_TASK)
+				&& extracted(blocks.get(1), "test") && blocks.get(1).title() == null;
+	}
+
+	private static boolean russianTaskLineTitled(List<PageAnalysis.Block> blocks) {
+		return blocks.size() == 1 && extracted(blocks.get(0), "true-false") && titled(blocks.get(0), RUSSIAN_TASK);
+	}
+
+	/**
+	 * A theory block with the passage stands before the one true or false exercise, the task line is in a theory block or
+	 * is the title of the exercise, and no block failed.
+	 */
+	private static boolean passageKept(List<PageAnalysis.Block> blocks) {
+		List<PageAnalysis.Block> exercises = blocks.stream()
+				.filter(block -> "true-false".equals(block.type()))
+				.toList();
+		if (exercises.size() != 1
+				|| blocks.stream().anyMatch(block -> block.status() != PageAnalysis.Status.EXTRACTED)) {
+			return false;
+		}
+		PageAnalysis.Block exercise = exercises.get(0);
+		boolean passage = blocks.subList(0, blocks.indexOf(exercise))
+				.stream()
+				.anyMatch(block -> holds(block, PASSAGE_START) && holds(block, PASSAGE_END));
+		boolean task = titled(exercise, PASSAGE_TASK) || blocks.stream().anyMatch(block -> holds(block, PASSAGE_TASK));
+		return passage && task;
+	}
+
+	private static boolean extracted(PageAnalysis.Block block, String type) {
+		return block.status() == PageAnalysis.Status.EXTRACTED && type.equals(block.type());
+	}
+
+	private static boolean titled(PageAnalysis.Block block, String printed) {
+		return block.title() != null && plain(block.title()).equals(plain(printed));
+	}
+
+	/** Whether the block is a theory block whose text holds the printed words. */
+	private static boolean holds(PageAnalysis.Block block, String printed) {
+		return extracted(block, "theory") && plain((String) block.payload().get("text")).contains(plain(printed));
+	}
+
+	/** Without letter case, repeated spaces and the final stop. */
+	private static String plain(String text) {
+		return text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip().replaceAll("\\.$", "");
+	}
+
+	/** Every block with its rectangle, title and theory text: the pages are invented, so this is no book's content. */
+	private static String described(List<PageAnalysis.Block> blocks) {
+		return blocks.stream().map(block -> {
+			String line = (block.status() == PageAnalysis.Status.EXTRACTED
+					? block.type()
+					: block.type() + " failed " + block.failureCode())
+					+ " at " + rectangle(block.rect())
+					+ (block.continues() == null ? "" : " continued at " + rectangle(block.continues()))
+					+ ", title " + block.title();
+			return extracted(block, "theory") ? line + "\n" + block.payload().get("text") : line;
+		}).collect(Collectors.joining("\n"));
+	}
+
+	private static String rectangle(CropRect rect) {
+		return String.format(Locale.ROOT, "x %.2f y %.2f width %.2f height %.2f",
+				rect.x(), rect.y(), rect.width(), rect.height());
+	}
+
 	/** One run of a case: passed, a wrong answer, or an error of the server that gives no answer to judge. */
 	private record Outcome(
 			boolean passed,
 			String wrong,
-			String error) {
+			String error,
+			String detail) {
 
 		static Outcome pass() {
-			return new Outcome(true, null, null);
+			return new Outcome(true, null, null, null);
 		}
 
 		static Outcome wrong(String answer) {
-			return new Outcome(false, answer, null);
+			return wrong(answer, answer);
+		}
+
+		/** {@code detail} is written in full beside the table. */
+		static Outcome wrong(String answer, String detail) {
+			return new Outcome(false, answer, null, detail);
 		}
 
 		static Outcome error(String code) {
-			return new Outcome(false, null, code);
+			return new Outcome(false, null, code, null);
 		}
 	}
 
@@ -283,7 +374,10 @@ class LlmCheckTest {
 				LlmCheckImages.continued(OUTPUT.resolve("page-3.png")),
 				LlmCheckImages.listening(OUTPUT.resolve("page-4.png")),
 				LlmCheckImages.tooManyGaps(OUTPUT.resolve("page-5.png")),
-				LlmCheckImages.columnBands(OUTPUT.resolve("page-6.png")));
+				LlmCheckImages.columnBands(OUTPUT.resolve("page-6.png")),
+				LlmCheckImages.taskLine(OUTPUT.resolve("page-7.png")),
+				LlmCheckImages.russianTaskLine(OUTPUT.resolve("page-8.png")),
+				LlmCheckImages.passageUnderTaskLine(OUTPUT.resolve("page-9.png")));
 		String baseUrl = System.getenv("LLM_BASE_URL");
 		if (baseUrl == null || baseUrl.isBlank()) {
 			try (LlmCheckBridge bridge = new LlmCheckBridge(OUTPUT.resolve("bridge.log"))) {
@@ -393,7 +487,13 @@ class LlmCheckTest {
 						: block.type() + " failed " + block.failureCode())
 				.toList();
 		if (page.rule() != null) {
-			return page.rule().test(analysis.blocks()) ? Outcome.pass() : Outcome.wrong(String.join(", ", found));
+			if (page.rule().test(analysis.blocks())) {
+				return Outcome.pass();
+			}
+			String types = String.join(", ", found);
+			return page.detailed()
+					? Outcome.wrong(types, described(analysis.blocks()))
+					: Outcome.wrong(types);
 		}
 		if (!found.equals(page.types())) {
 			return Outcome.wrong(String.join(", ", found));
@@ -426,7 +526,7 @@ class LlmCheckTest {
 			}
 			for (Outcome outcome : outcomes) {
 				if (outcome.wrong() != null) {
-					wrongAnswers.append("== %s%n%s%n%n".formatted(entry.getKey(), outcome.wrong()));
+					wrongAnswers.append("== %s%n%s%n%n".formatted(entry.getKey(), outcome.detail()));
 				}
 			}
 			long passed = outcomes.stream().filter(Outcome::passed).count();

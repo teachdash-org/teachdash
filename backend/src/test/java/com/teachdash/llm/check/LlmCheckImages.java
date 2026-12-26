@@ -260,6 +260,64 @@ final class LlmCheckImages {
 		return page.saved(file);
 	}
 
+	/** A numbered task line above a gap fill, and far below it an exercise that no task line, heading or number has. */
+	static byte[] taskLine(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "4  Put the verbs into the past simple.");
+		page.lines(LEFT, 225,
+				"1. Yesterday Mila ______ (clean) her bicycle.",
+				"",
+				"2. Then she ______ (ride) to the lake.",
+				"",
+				"3. Her friends ______ (wait) on the shore.",
+				"",
+				"4. They all ______ (enjoy) the picnic.");
+		page.lines(LEFT, 1000,
+				"1. Which animal gives us wool?",
+				"     a) a sheep      b) a frog       c) a hen",
+				"",
+				"2. How many legs does a spider have?",
+				"     a) six          b) eight        c) ten",
+				"",
+				"3. Where does a camel usually live?",
+				"     a) in a desert     b) in the sea     c) in a nest");
+		return page.saved(file);
+	}
+
+	/** A numbered task line in Russian above a true or false exercise. */
+	static byte[] russianTaskLine(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "3. Отметьте, какие утверждения верны, а какие нет.");
+		page.lines(LEFT, 225,
+				"1) Ежи зимой спят.               ___",
+				"",
+				"2) Реки текут в гору.            ___",
+				"",
+				"3) Суп обычно едят ложкой.       ___",
+				"",
+				"4) Ночью на небе видно луну.     ___");
+		return page.saved(file);
+	}
+
+	/** A task line, the passage it is about under it, and the true or false statements under the passage. */
+	static byte[] passageUnderTaskLine(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "2  Read the text and mark the statements true or false.");
+		page.lines(LEFT, 225,
+				"Olga keeps bees on the roof of an old bakery. Each spring she",
+				"paints the hives yellow, so that her neighbours can see them.",
+				"The bees fly to the lime trees by the station, and their honey",
+				"smells of lime flowers. In autumn Olga gives a jar of it to every",
+				"family in the house.");
+		page.lines(LEFT, 540,
+				"1. Olga keeps her bees in a field.              ___",
+				"",
+				"2. The hives are painted yellow.                ___",
+				"",
+				"3. The lime trees grow near the station.        ___");
+		return page.saved(file);
+	}
+
 	private void heading(int x, int y, String text) {
 		graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 32));
 		graphics.drawString(text, x, y);
