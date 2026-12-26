@@ -25,6 +25,11 @@ See proposal.md - Why. The editor region is rendered while its part loads, and t
   ```
 
   Measured on 2026-12-26 with the waits added in memory: without them 5 of 81 tests fail (R1-S2 twice, R1-S3 three times), with both 81 of 81 pass. The implementation repeats both runs on the real file.
+- A second, separate proof for the phone run of R1-S1, all in memory: a config outside the repo with a Vitest plugin whose `transform` (`enforce: 'pre'`) edits two sources, with no tracked file edited:
+  - in `src/pages/LessonPage.tsx`, `const headActions = !notFound && !editorShown` becomes `const headActions = !notFound`;
+  - in the phone run of R1-S1 only, `backend()` gets a `GET ${PARTS}` route that answers its list 50 ms late.
+
+  Seen by the critic: the run passes without the new wait and fails at `noStartButton()` with it. Without the late parts list it fails in both cases, so that edit is needed. The committed file holds the wait, so the run without it is made on the unchanged file, before the edit.
 
 ## Risks / Trade-offs
 
