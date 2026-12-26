@@ -2501,7 +2501,13 @@ function LessonView({
     if (leaveGuarded) {
       if (draftSelected) removeItemFromAddress()
       else {
-        if (itemDraft) dropDraft(itemDraft)
+        if (itemDraft) {
+          // A Save still running counts as left: its answer only updates the row, which the
+          // dropped draft then follows.
+          const run = saveRun.current
+          if (run?.itemId === itemDraft.itemId) run.left = true
+          dropDraft(itemDraft)
+        }
         dropSettings()
       }
     }

@@ -815,6 +815,12 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
       link,
       entry,
     ])
+    await expectSelectClear(page, ru.live.start.action, [
+      rename,
+      link,
+      entry,
+      page.getByRole('button', { name: ru.homeworkSelect.start, exact: true }),
+    ])
     await expectNoSideScroll(page, `lesson page ${width}`)
 
     // and the preview's way back reads «Назад: ...»
@@ -829,7 +835,7 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
   }
 })
 
-test('[web-content-items/R21-S10] In English at 360 px both labels are shown and the row neither clips nor overlaps', async ({
+test('[web-content-items/R21-S10] In English at 360 and 320 px the labels are shown and the row neither clips nor overlaps', async ({
   page,
   playwright,
   baseURL,
@@ -838,32 +844,45 @@ test('[web-content-items/R21-S10] In English at 360 px both labels are shown and
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
   const long = 'Я'.repeat(200)
   const seed = await seedLesson(page, greetings(long))
-  await page.goto(lessonUrl(seed))
-  const link = previewOf(page, long)
-  await expect(link).toBeVisible()
-  await settle(page)
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(lessonUrl(seed))
+    const link = previewOf(page, long)
+    await expect(link).toBeVisible()
+    await settle(page)
 
-  await expect(link).toHaveText('Preview')
-  const rename = renameOf(page, long)
-  await expect(rename).toHaveText('Rename')
-  const a = (await rename.boundingBox())!
-  const b = (await link.boundingBox())!
-  expect(
-    a.x + a.width <= b.x + 0.5 ||
-      b.x + b.width <= a.x + 0.5 ||
-      a.y + a.height <= b.y + 0.5 ||
-      b.y + b.height <= a.y + 0.5,
-  ).toBe(true)
-  const entry = page.getByRole('link', { name: en.imports.entry })
-  await expect(entry).toHaveText(en.imports.entry)
-  expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  )
-  await expectSelectClear(page, en.homeworkSelect.start, [rename, link, entry])
-  expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  )
-  await expectNoSideScroll(page, 'lesson page 360 en')
+    await expect(link).toHaveText('Preview')
+    const rename = renameOf(page, long)
+    await expect(rename).toHaveText('Rename')
+    const a = (await rename.boundingBox())!
+    const b = (await link.boundingBox())!
+    expect(
+      a.x + a.width <= b.x + 0.5 ||
+        b.x + b.width <= a.x + 0.5 ||
+        a.y + a.height <= b.y + 0.5 ||
+        b.y + b.height <= a.y + 0.5,
+    ).toBe(true)
+    const entry = page.getByRole('link', { name: en.imports.entry })
+    await expect(entry).toHaveText(en.imports.entry)
+    expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+    await expectSelectClear(page, en.homeworkSelect.start, [
+      rename,
+      link,
+      entry,
+    ])
+    await expectSelectClear(page, en.live.start.action, [
+      rename,
+      link,
+      entry,
+      page.getByRole('button', { name: en.homeworkSelect.start, exact: true }),
+    ])
+    expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+    await expectNoSideScroll(page, `lesson page ${width} en`)
+  }
 })
 
 test('[web-content-items/R21-S5] At 360 px the link in the outline view opens the preview at once, with no dialog', async ({

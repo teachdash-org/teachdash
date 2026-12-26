@@ -8,6 +8,7 @@ import styles from './Text.module.css'
 // `live` puts the line in a polite status region that is always rendered, so it exists before
 // its text changes; the paragraph is there only while there is text, so no text adds no space.
 // `reserve`, with `live`, keeps the region as tall as that text would be, whatever it holds.
+// `afterMessage` keeps a line, such as a link, a gap under the banner it belongs to.
 export function Text({
   children,
   wrap,
@@ -17,6 +18,7 @@ export function Text({
   live,
   reserve,
   noMargin,
+  afterMessage,
 }: {
   children?: ReactNode
   wrap?: boolean
@@ -27,6 +29,7 @@ export function Text({
   reserve?: string
   // For a line inside a block that does its own spacing (a data table row's detail).
   noMargin?: boolean
+  afterMessage?: boolean
 }) {
   const classes = [styles.text]
   if (wrap) classes.push(styles.wrap)
@@ -34,6 +37,7 @@ export function Text({
   if (tone === 'body') classes.push(styles.body)
   if (reserveControl) classes.push(styles.reserveControl)
   if (noMargin) classes.push(styles.noMargin)
+  if (afterMessage) classes.push(styles.afterMessage)
   const paragraph = <p className={classes.join(' ')}>{children}</p>
   if (!live) {
     return paragraph

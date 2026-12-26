@@ -375,7 +375,7 @@ export function StartLiveDialog({
       )}
       {message ? <StatusMessage tone="danger">{message}</StatusMessage> : null}
       {banner?.runningId ? (
-        <Text>
+        <Text afterMessage>
           <TextLink
             to={`/teacher/live/${encodeURIComponent(banner.runningId)}`}
           >

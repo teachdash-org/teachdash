@@ -21,6 +21,11 @@
   margin: 0;
 }
 
+/* A banner has no margin of its own. */
+.afterMessage {
+  margin-block-start: var(--space-inline);
+}
+
 .reserveControl {
   min-block-size: var(--control-height);
   display: flex;

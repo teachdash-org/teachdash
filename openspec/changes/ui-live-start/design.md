@@ -35,6 +35,7 @@ See proposal.md. Paths are relative to `frontend/src/`.
 
 - The press is ignored under the same conditions as "Select" (a move lock, a busy item other than a save).
 - It goes through `leaveItem`. The proceed opens the dialog, and first drops unsaved work as `openPickerDiscarding` does: a new item's draft by removing `?item`, a saved item's typed values by `dropDraft` and its typed exercise settings by `dropSettings()` (web-content-items R33). With nothing unsaved it drops nothing.
+- The press stays allowed while the item's "Save" runs. Dropping the draft then counts that save as left: a 200 updates the row and the editor follows it, a failure shows nothing. While the typed exercise settings are being saved the press is ignored (a busy item other than a save).
 
 ### State and races of the dialog
 

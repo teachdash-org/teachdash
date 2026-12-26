@@ -81,8 +81,12 @@ async function answerGreetings(page: Page, seed: Seeded, lessonIndex = 0) {
 
 async function asTeacher(page: Page, seed: Seeded) {
   await page.context().clearCookies()
+  // The start page also reads the running live lesson (web-live-lesson R15), at each mount.
+  const liveRead = page.waitForResponse('**/api/teacher/live-sessions/current')
   await loginInUi(page, seed.teacher, /\/teacher$/)
-  // A `goto` while the course list loads cancels the request, and WebKit reports that as an error.
+  // A `goto` while the course list or that read is in flight cancels the request, and WebKit
+  // reports that as an error.
+  await liveRead
   await expect(
     page.getByRole('link', { name: seed.courseTitle, exact: true }),
   ).toBeVisible()
@@ -348,13 +352,7 @@ test.describe('R5 the page opens', () => {
       ...ANNA,
     })
     await answerGreetings(page, seed)
-    // The start page also reads the running live lesson (web-live-lesson R15): its answer
-    // must not fall among the events recorded below.
-    const liveRead = page.waitForResponse(
-      '**/api/teacher/live-sessions/current',
-    )
     await asTeacher(page, seed)
-    await liveRead
     await page.setViewportSize({ width: 1280, height: 800 })
 
     // the courses page has loaded (its own list request is done) before the listeners go on

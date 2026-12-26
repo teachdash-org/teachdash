@@ -17,17 +17,18 @@
   color: var(--color-text-muted);
 }
 
-/* A scroll area of its own, so the dialog's buttons stay in view. It clips what leaves it, so
-   it keeps room for a focus ring on every side; the negative margin puts the boxes on the
-   content edge, under the legend. */
+/* A scroll area of its own, so the dialog's buttons stay in view; its margin keeps scrolled
+   rows off the text above. It clips what leaves it, so it keeps room on every side: for a
+   focus ring, and at the start for a choice's own inset, which `.name` takes back. The
+   negative margins put the rows and their dividers on the content edges. */
 .list {
   max-block-size: 30dvh;
   margin: 0;
-  margin-inline-start: calc(
-    (var(--icon-size) - var(--row-action-size)) / 2 - var(--focus-offset) -
-      var(--border-width-strong)
-  );
+  margin-block-start: var(--space-inline);
+  margin-inline: calc((var(--icon-size) - var(--row-action-size)) / 2)
+    calc(-1 * (var(--focus-offset) + var(--border-width-strong)));
   padding: calc(var(--focus-offset) + var(--border-width-strong));
+  padding-inline-start: calc((var(--row-action-size) - var(--icon-size)) / 2);
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: calc(var(--focus-offset) + var(--border-width-strong));
@@ -46,7 +47,9 @@
   border-block-start: var(--border-width) solid var(--color-divider);
 }
 
+/* The box of the choice on the row's start edge, under the legend. */
 .name {
+  margin-inline-start: calc((var(--icon-size) - var(--row-action-size)) / 2);
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow-wrap: anywhere;

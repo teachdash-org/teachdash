@@ -6127,6 +6127,9 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
   const select = screen.getByRole('button', { name: 'Выбрать' })
   expect(select.previousElementSibling).toBe(link)
   expect(select.nextElementSibling?.textContent).toBe('Импорт из файла')
+  expect(select.nextElementSibling?.nextElementSibling?.textContent).toBe(
+    'Начать онлайн-урок',
+  )
   expect(link.getAttribute('href')).toBe(`${lessonPath}/preview`)
 
   // and the preview page's way back reads «Назад: Приветствия»

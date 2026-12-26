@@ -1371,7 +1371,7 @@ test('[web-content-structure/R9-S38] At the ends of the document no row or head 
   // given the window scrolled to 0, the first part's head shown by the selection and the
   // second part's by its last action
   await openParts(page, tall, 1280, '?item=p1-i1')
-  // 1000 px tall, so that the clicked row (below the outline head's two rows of actions) is
+  // 1000 px tall, so that the clicked row (below the outline head's three rows of actions) is
   // wholly in view at scroll 0 and Playwright does not scroll the window before the click
   await page.setViewportSize({ width: 1280, height: 1000 })
   await actInPart(page, 'Dialogues')

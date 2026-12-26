@@ -433,6 +433,87 @@ async function pickGapFill() {
   )
 }
 
+// A gap-fill payload of one run of text.
+const plain = (text: string) => ({ segments: [{ type: 'text', text }] })
+
+test('[web-live-lesson/R1-S3] Discarding while the item is being saved leaves the answer to the row', async () => {
+  for (const run of ['stored', 'failed']) {
+    // given typed text of a saved item with its "Save" pressed and the PATCH held
+    const typed = {
+      ...item('gap-fill', 'i1', plain('Typed text'), null),
+      title: 'Typed',
+      version: 2,
+    }
+    const save = held(() =>
+      run === 'stored' ? json(typed) : problem(500, 'INTERNAL_ERROR'),
+    )
+    backend({ [`PATCH ${ITEMS}/i1`]: save.route }, [
+      item('gap-fill', 'i1', plain('Old text'), null),
+    ])
+    await openItem()
+    const text = () =>
+      within(pane()).getByRole<HTMLTextAreaElement>('textbox', {
+        name: en.items.gapFill.label,
+      })
+    rename('Typed')
+    fireEvent.change(text(), { target: { value: 'Typed text' } })
+    await click(
+      within(pane()).getByRole('button', { name: en.items.editor.save }),
+    )
+    expect(writes(), run).toEqual([`PATCH ${ITEMS}/i1`])
+
+    // when the teacher presses the button, discards, and the PATCH then answers
+    await press()
+    await answer(en.items.discard.confirm)
+    const focused = document.activeElement
+    expect(focused?.textContent, run).toBe(en.live.start.cancel)
+    await save.release()
+
+    // then the dialog and its focus stay, and the editor shows the stored text with
+    // nothing unsaved and no error
+    expect(startDialog(), run).not.toBeNull()
+    expect(document.activeElement, run).toBe(focused)
+    await cancel()
+    const stored = run === 'stored' ? 'Typed' : 'Title i1'
+    expect(titleField().value, run).toBe(stored)
+    const words = run === 'stored' ? 'Typed text' : 'Old text'
+    expect(text().value, run).toBe(words)
+    expect(
+      document.querySelector('[data-item-id="i1"]')!.textContent,
+      run,
+    ).toContain(words)
+    expect(unsavedNote(), run).toBeNull()
+    expect(screen.queryByRole('alert'), run).toBeNull()
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-live-lesson/R1-S2] A press while the exercise settings are being saved does nothing', async () => {
+  // given a typed hint with its save held
+  const save = held(() => problem(500, 'INTERNAL_ERROR'))
+  backend({ [`PUT ${ITEMS}/i1/hint`]: save.route }, [
+    item('gap-fill', 'i1', { segments: [] }, 'Stored'),
+  ])
+  await openItem()
+  const hint = within(pane()).getByRole('textbox', {
+    name: en.items.answering.hint,
+  })
+  fireEvent.change(hint, { target: { value: 'Typed' } })
+  await click(
+    within(pane()).getByRole('button', { name: en.items.answering.save }),
+  )
+  expect(writes()).toHaveLength(1)
+  const sent = requests().length
+
+  // when the teacher presses the button
+  await press()
+
+  // then no question, no dialog and no request
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(requests()).toHaveLength(sent)
+})
+
 test('[web-live-lesson/R1-S4] An unsaved new item is asked about first and then gone', async () => {
   // given a draft of a new item with typed text
   backend()
