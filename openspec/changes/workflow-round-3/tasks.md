@@ -30,7 +30,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 - [ ] 2.1 K2 in `gate-check`, `gate-approve`, `workflow.md` "Gates" and `scripts/flow/test`.
       Proof: `tests formatting:` (without a report refused, with a `reapproval` report passes);
       the kept F4, FR10 and H11 cases pass with a report; G-ws
-      `'whitespace.only|whitespace_only|only in whitespace|ws_norm|ws_only|ws_start_ok'` finds
+      `'whitespace.only|whitespace_only|only in whitespace|changes (only )?white ?space|ws_norm|ws_only|ws_start_ok'` finds
       nothing in `gate-check`, `gate-approve` and `workflow.md`.
 
 ## 3. Nobody looks at `main` (section 1)
@@ -50,9 +50,12 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 ## 4. Far fewer follow-up issues (section 7)
 
 - [ ] 4.1 I7 (and I1): `flake`. Proof: `flake:` (never `issue create`; comment on an open issue;
-      second run of the head refused; no issue still reruns).
+      second run of the head refused; no issue still reruns; the comment body is a code block with no
+      live `@name` or `#n` and an excerpt from the failing line).
 - [ ] 4.2 I2-I6 in `workflow.md` "Follow-up issues", and pointers to it from each place listed under
-      I8 in `design.md`. Proof: G-follow; `scripts/setup-agents --check`.
+      I8 in `design.md`; the rule names `gh issue view <n> --json milestone` and
+      `gh issue create --milestone`. Proof: G-follow; grep `json milestone` in `workflow.md`;
+      `scripts/setup-agents --check`.
 - [ ] 4.3 The "Not filed" heading in the rule and in the decisions comment of
       `.github/pull_request_template.md`; this run's own block. Proof: grep `Not filed` in both
       files. I9 needs no edit; I10 is 4.1 and G-follow.
@@ -74,10 +77,12 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 ## 6. Rules for screenshots (section 9)
 
 - [ ] 6.1 K4 in `.agents/zshots.md` (item 4 and a "before each shot" item); the crop wording of
-      `frontend-implementer.md` points to it and names no other method. Proof: G-shots.
+      `frontend-implementer.md` points to it and names no other method. The item includes the second
+      crop for an element taller than the viewport. Proof: G-shots.
 - [ ] 6.2 K5 in `frontend-researcher.md`, `spec-writer.md`, `frontend-spec-critic.md`,
       `visual-reviewer.md` and the shot-list words of `config.yaml`; check `code-gate-reviewer.md`
-      against `visual-reviewer.md`. Proof: G-shots; `scripts/setup-agents --check`.
+      against `visual-reviewer.md`. `frontend-spec-critic.md` also judges the reason of a changed
+      state's `no shot:` line. Proof: G-shots; read that rule; `scripts/setup-agents --check`.
 
 ## 7. Flaky unit tests (section 5, `frontend-implementer`)
 
@@ -95,45 +100,20 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 - [ ] 8.1 H2: tag, `test` exclusion, `llmCheck` task. Proof: a normal test run does not run the
       class; `llmCheck` does.
-- [ ] 8.2 H3, H4: translation cases and factories. Proof: the table of 10.5.
+- [ ] 8.2 H3, H4: translation cases and factories. Proof: the table of 9.5.
 - [ ] 8.3 H5: three drawn pages and import cases, with the real `ImportCropService`.
-      Proof: the images in `backend/build/llm-check/` are looked at; the table of 10.5.
+      Proof: the images in `backend/build/llm-check/` are looked at; the table of 9.5.
 - [ ] 8.4 H1, H6: bridge start, stop and shutdown hook, table with errors apart, exit rule. Proof:
       after a finished run and after one stopped in the middle no bridge process and no temp file is
       left; a wrong answer does not fail the task; an unreachable server does.
 - [ ] 8.5 H9 rule in "Test runs" and `implementer.md`. Proof: G-rules.
 
-## 9. The light path (section 2)
+## 9. Proof
 
-- [ ] 9.1 `pr_path`, `light_refusals`, `pr-block` guard (A1, A4). Proof: `light switch:`;
-      `light refusal:` with one case each for migration, `openspec/specs/`, `openspec/changes/` (diff
-      and history), permission file, other path outside the allow list, access file, mapping
-      annotation, moved file, size, gate request, base, diff not computable, failed fetch.
-- [ ] 9.2 `change-start --light`, `pr-draft --light --also`, `pr-draft --drop` (A2, A3). Proof:
-      `light list approval:`, `light also:`, `light drop:` (line removed; first issue, ordinary PR
-      and absent number refused).
-- [ ] 9.3 `gate-request`, `gate-check`, `gate-status`, `pr-ready`, `restack` as in the table of
-      `design.md`. Proof: `light request:` (a refusal or a different `List approved:` writes
-      nothing), `light code gate:`, `light final check:`; `gate-approve archived` ticks the light box.
-- [ ] 9.4 A9: skill `fix-list` and snippet `light-path` in the five roles, with the question list.
-      The skill says what to do with a point that leaves the batch: revert, `pr-draft --drop`,
-      else close the PR (unattended: park) and start a new branch. Proof: grep `--drop` of the
-      skill; `scripts/setup-agents --check`; G-light; grep of the skill for each list column (number,
-      page, role and device, what is wrong, how it should be, path, existing issue, question for an
-      unclear point) and the `researcher` step.
-- [ ] 9.5 A7, A8, A10 in `workflow.md` (at most 40 lines of about 160 characters) and pointers in
-      `orchestrator.md` and `delegated-mode.md`, with the `list-approved` key; lessons of a light PR
-      in step 11 and "Re-review after a fix"; in the section, that an unattended run takes only issues
-      the engineer named, after the list table and the `researcher`'s check, logged in "Decisions
-      to check" under "Engineer must look", and the pointer to the skill for a point that leaves.
-      Proof: line count; G-light; grep `named` finds the condition in the section.
-
-## 10. Proof
-
-- [ ] 10.1 `scripts/flow/test` passes. B5: the old test and fixtures of `origin/main` against the
+- [ ] 9.1 `scripts/flow/test` passes. B5: the old test and fixtures of `origin/main` against the
       new scripts fail only in cases of the B4 list, each explained.
-- [ ] 10.2 Mutation proof: remove each new refusal once; its case fails.
-- [ ] 10.3 Greps over `openspec/workflow.md openspec/config.yaml .agents/*.md .agents/roles
+- [ ] 9.2 Mutation proof: remove each new refusal once; its case fails.
+- [ ] 9.3 Greps over `openspec/workflow.md openspec/config.yaml .agents/*.md .agents/roles
       .agents/skills AGENTS.md CLAUDE.md CONTRIBUTING.md`, with the hits in "Proofs":
       - G-main `'main red|main-red|[Rr]ed .main|on .main.'`: allowed are "scripts file, agents
         ignore", "no queue takes `15 Red main`" and plain facts that e2e runs on `main`.
@@ -142,18 +122,16 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
         "Follow-up issues"; elsewhere pointers or unrelated hits.
       - G-run `'RUN|in the background|does not return|exactly once|-<n>\.md'`: `RUN` defined, none of the
         replaced sentences left; the main agent's background commands may stay.
-      - G-shots `'locator\.screenshot|6 px|getAnimations|no shot:'` (also over `openspec/config.yaml`):
-        `locator.screenshot` only as "never"; `6 px` and `getAnimations` in `zshots.md`; `no shot:`
+      - G-shots `'locator\.screenshot|6 px|getAnimations|no shot:|mouse\.move|Enter|second crop'` (also over `openspec/config.yaml`):
+        `locator.screenshot` only as "never"; `6 px`, `getAnimations`, `mouse.move`, `Enter` and `second crop` in `zshots.md`; `no shot:`
         in the files of 6.2.
       - G-ws: as in 2.1.
       - G-build `'full.build|[Ff]ull build'`: none asks for a second local build after a fix round.
       - G-rules `'800 lines|re-reads|real browser|frontend-files late|llmCheck'`: each found.
-      - G-light `'light path|[Ll]ight-path|light PR|Path: light'`: workflow section, skill, snippet,
-        lesson rule, pointers.
-- [ ] 10.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
-- [ ] 10.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
+- [ ] 9.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
+- [ ] 9.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
       on cases with a wrong answer.
-- [ ] 10.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
+- [ ] 9.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
 
 ## Workflow follow-up
 

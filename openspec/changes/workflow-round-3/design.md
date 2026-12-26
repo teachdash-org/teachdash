@@ -1,125 +1,20 @@
 ## Context
 
-A tooling change (`skip_specs: true`) with nine parts: sections 1-9 of issue #1273 (the owner
-added 7-9 during the run). Ids A1-K7 are decision ids.
+A tooling change (`skip_specs: true`) with eight parts: sections 1 and 3-9 of issue #1273 (the
+owner added 7-9 during the run; section 2 is #1275). Ids B1-K7 are decision ids.
 
 Hard limits (B3): nothing under `backend/src/main`; under `frontend/src` only `*.test.ts(x)`.
 No migration. No new dependency (CI runs the already pinned openspec 1.15.0).
 
-## 1. The light-path switch
+One PR, commits per section in the order 4, 8, 1, 7, 3, 9, 5, 6 (F1, F2, K7). The slices are
+S1 sections 4 and 8, S2 sections 1 and 7, S3 sections 3 and 9, S4 section 5, S5 section 6;
+sections 8 and 9 have their own commits. The code gate brief gives the range of each section, so
+the reviewer reads eight parts. The PR may exceed about 800 lines without tests, by the owner's
+"one issue, one PR" (E6).
 
-**Declaration (A1).** One line `Path: light` in the head of the PR description (before the first
-`## `), in place of the `**Change:**` line. Only `pr-draft --light` writes it. Without the line the
-PR is ordinary and every check of today applies, so removing or forgetting it fails closed.
-lib.sh reads it with `pr_path <body>` (`light` or `normal`, visible text of the head only).
-`pr-block` refuses a result that changes the `Path:` or `List approved:` line.
+## 1. How this PR's own gates stay trustworthy
 
-**List approval (A2).** `pr-draft --light` writes `List approved: <words>` under the issue lines
-and `Delegation:`, from the state block: the delegation text in an unattended run, else the key
-`list-approved` written only by the main agent. Without it nothing is pushed. `gate-check code`
-and `archived` compare the line with the state file (`norm_quote`). An attended light run
-therefore needs a state block too.
-
-An unattended run takes an issue on this path only when the engineer named it, and only with the
-list table and the `researcher`'s check done first; both go into "Decisions to check" under
-"Engineer must look". Otherwise the normal path.
-
-**Issues of a batch (A3).** `pr-draft <name> <issue> --light [--also <n>[,<n>...]]` writes one
-`Closes #<n>` line per issue; the first is the state block's. In an unattended run each `--also`
-issue has its own block with `unattended: yes` and the same delegation text, checked by
-`pr-draft` and again by `gate-check`. A point without an issue exists only in an attended run:
-the main agent files one issue for the batch.
-
-**A point leaves the batch.** Its commits are reverted, `pr-draft --drop <n>` removes the line
-`Closes #<n>` of that further issue, the list row says "left the batch", and the point becomes an
-ordinary change on its own branch from main. `--drop` can only remove: it refuses the first issue,
-an ordinary PR and a number that is not there. When this cannot cure a refusal (the first issue
-leaves, or a commit touched `openspec/changes/`), the PR is not converted: the main agent asks the
-engineer to close it, or parks it in an unattended run, and the rest starts on a new branch.
-
-| Script | Today | Light path |
-| --- | --- | --- |
-| `change-start` | branch and `openspec new change` | `--light`: branch only; refused with `--base` |
-| `pr-draft` | `Change:`, `Closes #`, `Delegation:` | `--light`: head lines above, no spec and tests boxes, box "Change archived (light path: nothing to archive, the final check)"; refused with `--part`, `--base` or a state `base` other than main. `--drop <n>` on an open light PR (above) |
-| `gate-request` | spec, tests, code | `code` only; runs A4 and the A2 comparison before it writes anything |
-| `gate-check spec`, `tests` | checks the gate | FAIL: a light-path PR has no such gate |
-| `gate-check code` | range, conflict, reports, CI, delegation | the same, plus A2, A3, A4; a `code-gate-reviewer` report is required by name; a `.css` diff without a `visual-reviewer` report is a WARN |
-| `gate-check archived` | spec, tests, code approved, folder archived, bookkeeping only after the code request, CI, delegation | only code approved, ticked, not STALE; A4 replaces the spec, tests and folder checks; the other checks stay |
-| `gate-approve` | relies on `gate-check` | no new logic; ticks "Change archived" |
-| `pr-ready` | marks ready | runs A4 first and refuses |
-| `gate-status` | per gate lines | `spec:  not needed (light path)`, the same for tests |
-| `restack` | rebases a stacked PR | refused |
-
-**Refusals (A4).** One function `light_refusals` in lib.sh, one line per reason, called by
-`pr-draft --light` (nothing pushed), `gate-request code`, `gate-check code`, `gate-check archived`
-and `pr-ready`. It fetches `origin/main` and reads `merge-base(origin/main, HEAD)..HEAD`, with
-`--no-renames` in the diff and the log. It is an allow list. A changed file must be under:
-
-- `frontend/src/`, except `frontend/src/styles/tokens.css` and `frontend/src/auth/`;
-- `frontend/e2e/`, `frontend/e2e-smoke/`, `backend/src/test/`;
-- `backend/src/main/java/`, except `SecurityConfig.java`, `*Filter.java`, `*Limiter*.java` (any
-  folder), `com/teachdash/accounts/` and `com/teachdash/lessonaccess/`;
-- `backend/src/main/resources/mail/`.
-
-Every other file is refused by name. Migrations, `openspec/specs/`, `openspec/changes/` and
-permission files (`.claude/`, `opencode.json`, `.codex/`) get their own message and test case.
-Also refused:
-
-- an added or removed line under `backend/src/main/java/` with `@RequestMapping`, `@GetMapping`,
-  `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`, `@PreAuthorize` or `@Secured`;
-- `openspec/changes/` in any commit of the branch not in `origin/main`;
-- a `Spec gate` or `Tests gate` request on the PR (`gate-check` only, it reads the comments);
-- more than 500 changed lines (added plus deleted) outside tests (`backend/src/test/`,
-  `*.test.ts`, `*.test.tsx`, `frontend/e2e/`, `frontend/e2e-smoke/`); a binary file outside tests
-  counts as over the limit;
-- a PR base other than main.
-
-No flag or variable switches a refusal off. A diff that cannot be computed is a refusal; a failed
-fetch is `RETRY` in `gate-check` and a refusal elsewhere. The message says "take the point out of
-the batch; it needs the normal path". What a script cannot prove (a THEN, the API or access
-changed in an allowed file, about 100 lines per point, the wording of a scenario) is a fixed
-question list in the snippet for the `code-gate-reviewer`; a "no" is a high `fix-in-pr` finding.
-
-**Lessons.** A light PR only proposes `past-misses` lines; the approved ones are committed with
-the next ordinary change. `workflow.md` step 11 and "Re-review after a fix" say so.
-
-**Why it cannot skip a spec gate (A6).** A PR that passes as light touched only allowed product
-and test sources: no spec, change folder, migration, access file, mapping annotation, permission
-or workflow file, and it is small. The checks run on the head when the PR opens, before the code
-gate request (so an attended run is checked before the engineer is asked), at `pr-ready` and at
-the final check. A branch that ever had a proposal, or asked for a spec gate, cannot switch. The
-list approval is compared with the state file, the reviewer answers the rest, and a person still
-does the final review. Attended runs without a delegation use no `gate-check`: the engineer ticks
-the last box. Known limit, as for `Delegation:` today: an agent that forges both the state file
-and the PR text is not caught.
-
-**The final check without a change folder.** `gate-check archived` needs no folder: A4 proves
-there is none. "Only bookkeeping after the last code request" stays, and since a light PR may not
-touch `openspec/specs/` or `openspec/changes/`, only reports or a clean merge of main pass.
-
-**Flow of a light change (A7-A10).** The main agent runs it, without orchestrator or phases:
-
-1. The list, `.agents/reports/<name>/list.md`. Columns: number, page, role and device, what is
-   wrong, how it should be, light or normal path, the existing issue. An unclear point is a
-   question, not a guess.
-2. A `researcher` checks the points against the code, the specs and the open issues, before the
-   engineer sees the list. Only the `frontend-researcher` is not used.
-3. One approval of the list, the fix slice, then `pr-draft --light` after the first fix commit (a
-   PR needs one).
-4. `scripts/full-build` once, reviews side by side, one fix round.
-5. `gate-request code`, approval, `pr-ready`, then `gate-approve archived` under a delegation, or
-   the engineer ticks the box.
-
-No tests gate, for a backend point too: the red-before run is in "Proofs" (`pr-block proofs`, no
-new block). One batch, one layer. New: skill `.agents/skills/fix-list/SKILL.md` and snippet
-`.agents/roles/snippets/light-path.md` in `implementer`, `frontend-implementer`,
-`code-gate-reviewer`, `visual-reviewer`, `reviewer`. The workflow section is at most 40 lines of
-about 160 characters.
-
-## 2. How this PR's own gates stay trustworthy
-
-- B1: this PR is ordinary (change folder, spec gate, no `Path:`), so it needs no new or loosened
-  check.
+- B1: this PR has a change folder and a spec gate, so it needs no new or loosened check.
 - B2: for `code` and `archived` the main agent runs `gate-check` of `origin/main`
   (`git archive origin/main scripts/flow | tar -x -C <scratch dir>`, run from the clone) and of
   the branch. Both pass or nothing is approved; a `CHECK diff` is the same in both; a difference
@@ -132,7 +27,7 @@ about 160 characters.
 - B5: the old `scripts/flow/test` with the old fixtures runs against the new scripts; the failing
   cases are a subset of the B4 list, each explained.
 
-## 3. Proof per bullet
+## 2. Proof per bullet
 
 "Test" is a named case (prefix) in `scripts/flow/test`.
 
@@ -145,21 +40,6 @@ about 160 characters.
 | 1: `e2e-mail` specs are named | test `main-red e2e-mail:`, `main-flaky e2e-mail:`, `ci.yml names:`; report `--list` from the smoke config |
 | 1: paragraph for the engineer | read in `workflow.md` |
 | 1: no e2e on pull requests | diff: the `if` of `e2e` and `e2e-mail` is unchanged |
-| 2: list and skill | the skill file; `scripts/setup-agents --check` |
-| 2: list columns; a `researcher` checks the points first | grep of the skill for each column and the researcher step |
-| 2: one approval of the list | test `light list approval:` |
-| 2: unattended only for issues the engineer named, after the table and the check | grep of the `workflow.md` section (G-light) |
-| 2: a point leaves the batch | test `light drop:`; grep of the skill for the recovery |
-| 2: batches of 4-8 points | test `light also:`; the number is read in the skill |
-| 2: a red test or before/after shot per fix | snippet text, grep G-light |
-| 2: one review | test `light code gate:` |
-| 2: end steps; no proposal, design, critique, spec gate, `frontend-researcher`, archive | test `light request:`, `light final check:`; `workflow.md` section |
-| 2: conditions of a point | test `light refusal:`; the question list in the snippet |
-| 2: a changed scenario text takes the normal path | test `light refusal: openspec/specs`; snippet |
-| 2: snippet, no new role | `scripts/setup-agents --check` |
-| 2: a light PR only proposes lessons | grep G-light |
-| 2: scripts, one switch, no skipped spec gate | test `light switch:`, `light refusal:`; mutation proof |
-| 2: at most one screen | line count of the section |
 | 3: `RUN` return; writing roles leave a report file | grep G-run |
 | 3: replaced orchestrator sentences, nothing in the background | grep G-run |
 | 3: no second local full build | grep G-build |
@@ -185,35 +65,24 @@ about 160 characters.
 | 6: table, rule for prompt changes | the table in "Proofs"; grep G-rules |
 | 6: expected failures | marks in the code, from the first run |
 | 6: errors apart from wrong answers; nothing left running | the table; a run stopped in the middle |
-| 7: I1, I7 `flake` creates nothing | test `flake:` (no `issue create` in any case; comment on an open issue; second run of a head refused; no issue still reruns) |
-| 7: I2-I5 milestone, bar, limit, mark `issue` | grep G-follow |
+| 7: I1, I7 `flake` creates nothing | test `flake:` (no `issue create` in any case; comment on an open issue, with the safe body of I7; second run of a head refused; no issue still reruns) |
+| 7: I2-I5 milestone, bar, limit, mark `issue` | grep G-follow; the rule names how the milestone is read |
 | 7: the "Not filed" line | named in the rule and in the PR template; this run's block |
 | 7: I6 what is not limited; I8 written once | grep G-follow |
 | 7: I9 holds in this run | "Decisions to check" lists the follow-ups filed |
 | 7: I10 proof | the two rows above |
 | 8: the lexical heuristic is replaced (dropped, K1) | test `tests formatting:`; grep G-ws |
 | 9: a crop is a page clip with a margin of 6 px or more | grep G-shots |
-| 9: pointer off, transitions ended, state buttons by keyboard | grep G-shots |
-| 9: one shot-list line per state | grep G-shots |
-| Done when: `scripts/flow/test` passes, a case per changed behaviour of 1, 2, 4 (and 8) | the test rows above; the full run |
+| 9: pointer off, transitions ended, state buttons by keyboard | grep G-shots (`mouse.move`, `getAnimations`, `Enter` in `zshots.md`) |
+| 9: one shot-list line per state | grep G-shots; the `no shot:` reason check is read in `frontend-spec-critic.md` |
+| Done when: `scripts/flow/test` passes, a case per changed behaviour of 1, 4, 7 and 8 | the test rows above; the full run |
 | Done when: no rule to look at, wait for or fix a run of `main` | grep G-main |
-| Done when: a light PR with a migration, spec or permission file is refused | test `light refusal:` |
 | Done when: `llmCheck` ran once, table in "Proofs" | the H9 run |
 
 Bridge state on this machine (H1): `claude` 2.1.358 logged in, python3 3.9.6, Java 27; no `.env`
 with `LLM_API_KEY` in this clone, and none is needed.
 
-## 4. One reviewable PR
-
-One PR, commits per section in the order 4, 8, 1, 7, 3, 9, 5, 6, 2 (F1, F2, K7). The slices are
-S1 sections 4 and 8, S2 sections 1 and 7, S3 sections 3 and 9, S4 section 5, S5 section 6, S6
-section 2; sections 8 and 9 have their own commits. The code gate brief gives the range of each
-section, so the reviewer reads nine parts. It is split only if section 2 still
-has a non-low finding after its second re-review round while all other sections are clean:
-section 2 moves to a new branch and PR and the first PR ends as `Part of #1273` (F3). The PR may exceed
-about 800 lines without tests, by the owner's "one issue, one PR" (E6).
-
-## Decisions per section
+## 3. Decisions per section
 
 **4 (flow scripts).**
 
@@ -229,8 +98,8 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - C3: a link, or the later commits, without a file under `backend/src/test/` needs no `reviewer`
   round only when each of its files is one of: a migration; a `backend/src/main/**/*.java` to
   which the diff of the link (or of the later commits) adds a line with the marker `STUB` and
-  removes no such line; the change's own proposal, design or tasks; `.agents/reports/`. Anything else (production code, a build file, properties) needs a round as
-  today. The exception applies in the link loop, in "the later commits have no review" at the
+  removes no such line; the change's own proposal, design or tasks; `.agents/reports/`. Anything
+  else (production code, a build file, properties) needs a round as today. The exception applies in the link loop, in "the later commits have no review" at the
   tests gate, in the re-approval's report range (the newest link that changes a test file) and in
   its file rule. A hand-edited merge still fails; one link with a test change and its report is
   needed. Skipped links are named, "read at the code gate". "Gates" in `workflow.md` ("Each link
@@ -280,6 +149,9 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 
 **7 (follow-ups).**
 
+- I2: a follow-up gets the milestone of the issue being worked on, none if it has none. The
+  rule names how: `gh issue view <n> --json milestone`, then `gh issue create --milestone`;
+  `issue-brief` does not change.
 - I3: a new issue only when it is outside the PR's scope, medium or high, noticed by a user or
   about data, security or access, and not covered by an open issue (then a comment, same bar). A
   high finding that stays open outside the PR is always filed, or added to the open issue that
@@ -291,11 +163,13 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   round 2 and the root cause of a repeated class need not be outside the PR's scope; the other
   conditions of I3 apply, and except high ones they count toward the limit of I4. No change of
   script or report format.
-- I6: not limited: splitting an oversized issue, issues the engineer asks for (the batch issue, a
-  point that leaves its batch).
+- I6: not limited: splitting an oversized issue, issues the engineer asks for.
 - I7: `flake` reruns once; it comments on an open issue of the test or prints `no open issue`, then
   `RERUN`; creates nothing; no marker comment, no milestone check. It refuses when any
-  `pull_request` run of the head has `attempt` above 1. Other refusals stay.
+  `pull_request` run of the head has `attempt` above 1. Other refusals stay. The comment body
+  keeps the safety of today's new-issue body, and its cases assert it: a code block, no live
+  `@name` or `#n`, an excerpt from the failing line. The cases on `create-body` and `create-title`
+  move to the comment (B4).
 - I8: the rule is written only in `workflow.md` "Follow-up issues"; these places point to it:
   - `openspec/workflow.md`: step 5 and the critique paragraph under it ("findings outside the
     change into issues"), "Red `main`", "Re-review after a fix";
@@ -330,7 +204,8 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - K4: `.agents/zshots.md`. A crop is `page.screenshot({ clip })` of the element box, scrolled
   into view, with a margin on every side of at least 6 px (the focus ring's offset plus width),
   cut at the viewport edge; neighbours may show; never `locator.screenshot()`, also for dialogs
-  and panels. Before each shot the pointer moves off the content (`page.mouse.move(0, 0)`) and
+  and panels. An element taller than the viewport is cut there, so it gets a second crop after
+  scrolling. Before each shot the pointer moves off the content (`page.mouse.move(0, 0)`) and
   every running finite animation or transition of `document.getAnimations()` ends (an endless
   one is not waited for; the wait has a limit and the report names a shot that reached it). A
   state button is pressed with `focus()` and Enter; a shot of the hover itself says so in its
@@ -338,8 +213,9 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - K5: the shot list has one line per state of the visual plan: a full shot, a crop, or
   `no shot: <reason>`. The limit of 3-5 full screens stays. The `frontend-researcher` writes the
   lines; the `spec-writer` copies them and reports a state without a line; the
-  `frontend-spec-critic` compares states with lines; for the `visual-reviewer` a `no shot:` line
-  is not a missing shot.
+  `frontend-spec-critic` compares states with lines, and a changed state with `no shot:` needs a
+  reason that holds (a test or a live-check item), else a finding; for the `visual-reviewer` a
+  `no shot:` line is not a missing shot.
 - K6: proven by grep; no screenshot run, this PR has no UI change.
 
 **5 (flaky tests).**
@@ -378,13 +254,9 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 
 - The `e2e-mail` changes run only on `main` and agents do not watch it: the PR proves them by the
   report made from the smoke config, fixtures and the `ci.yml` name test.
-- A light-path mistake that no path shows rests on one reviewer and the final review.
 - `llmCheck` answers vary; it is a rule, not a gate.
 - Without the whitespace path a formatting-only commit of approved tests costs one short review.
 - The screenshot rules run first in the next frontend change.
-- F3: the old `gate-check` reads only `Closes #`. If the PR is split, the first PR keeps
-  `Closes #1273` until its `archived` approval; the main agent changes the line to
-  `Part of #1273` right after it, before the merge.
 - C9 (engineer must look): `spec-dropped` is a new script without an allow entry, so it may
   prompt. This change edits no permission file, because nobody asked for one. "Decisions to check"
   gives the lines the owner may add to `.claude/settings.json`, `opencode.json` and
@@ -411,7 +283,3 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   `scripts/frontend-files`, `.agents/roles/frontend-implementer.md`.
 - 6: `backend/build.gradle.kts`, `backend/src/test/`, `openspec/workflow.md`,
   `.agents/roles/implementer.md`.
-- 2: `scripts/flow/{lib.sh,change-start,pr-draft,pr-block,pr-ready,gate-request,gate-check,gate-status,restack,test}`,
-  `openspec/workflow.md`, `.agents/{orchestrator,delegated-mode}.md`,
-  `.agents/skills/fix-list/SKILL.md`, `.agents/roles/snippets/light-path.md`,
-  `.agents/roles/{implementer,frontend-implementer,code-gate-reviewer,visual-reviewer,reviewer}.md`.

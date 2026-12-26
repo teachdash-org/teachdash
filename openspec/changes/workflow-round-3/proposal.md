@@ -2,13 +2,15 @@
 
 Decision ids are those of `design.md`. The run is unattended (issue #1273).
 
-**Issue (owner's text).** The scope of sections 1-9, the order of work and these decisions:
-no e2e on pull requests; a red `main` is accepted until the first deploy; agents give it no
-attention; failed tests go to their own milestone; all workflow changes are one issue; a
-tooling change.
+**Issue (owner's text).** The scope of sections 1 and 3-9, the order of work and these
+decisions: no e2e on pull requests; a red `main` is accepted until the first deploy; agents
+give it no attention; failed tests go to their own milestone; all workflow changes are one
+issue; a tooling change.
 
-**Owner, during the run.** Section 7 was added to the scope, and sections 8 and 9 (#707 and
-#1059, both closed as moved here). Where section 7 differs from section 1, it wins:
+**Owner, during the run.** Section 2 (the light path for small fixes) left this change and is
+#1275, after #1273; nothing here prepares for it. Section 7 was added to the scope, and sections
+8 and 9 (#707 and #1059, both closed as moved here). Where section 7 differs from section 1, it
+wins:
 
 - I1: no agent files an issue for a failed or flaky test; only `main-red` and `main-flaky` do.
   `flake` therefore gets no milestone because it creates no issue.
@@ -23,15 +25,10 @@ tooling change.
 - I7 (engineer must look): `flake` only reruns once and may comment on an open issue.
 
 **Change-orchestrator on the engineer's delegation:** all other decisions, with those on the
-spec-critic findings (F1-F21, Q1).
+spec-critic findings (the F-numbers below and in the reports are findings).
 
-- Engineer must look, F1: the light path allows a list of source paths and refuses every other.
 - Engineer must look, F9: changes the main agent's I3 and I5. A high finding left open outside
   the PR is always filed; carried-over and root-cause findings need not be outside its scope.
-- Engineer must look, Q1: an unattended run takes an issue on the light path only when the
-  engineer named it, after the list table and the `researcher`'s check, both logged in
-  "Decisions to check".
-
 - Engineer must look, F11 (C3): narrows the issue's section 4, which asks no `reviewer` round
   for any link without a test file. A link with other production code, a build file or
   properties still needs one, so that no unreviewed code passes the tests gate.
@@ -40,10 +37,10 @@ spec-critic findings (F1-F21, Q1).
   review); the other options add a Java lexer or a Gradle run to a script that only reads.
   Evidence: the two formatting-only re-approvals in the state log (#668, #677) used a `reviewer`
   report with `reapproval`; no approval in the log used the whitespace path.
-- Light path: A1-A10 (F2, F4-F7). One PR checking itself: B1-B5 (B2 engineer must look). Flow scripts:
+- One PR checking itself: B1-B5 (B2 engineer must look). Flow scripts:
   C1-C9 (C7 corrects the issue: `change-start` already pins openspec 1.15.0; C9 engineer must
   look: no allow entry for the new `spec-dropped`).
-- Red `main`: D1-D3. Waiting: E1-E7. One PR: F1-F3.
+- Red `main`: D1-D3. Waiting: E1-E7. One PR: F1, F2.
 - Flaky tests: G1-G5 (G1 engineer must look: already done in commit 88784a4ec). Real model: H1-H9
   (H7 engineer must look: the gap and word box page fails because of #1228, not named in the issue).
 - Follow-ups: I6, I8-I10. Whitespace path: K2, K3. Screenshots: K4-K6. Slices: K7.
@@ -59,15 +56,13 @@ spec-critic findings (F1-F21, Q1).
 
 Three unattended runs showed where the workflow loses time or lets defects through: lanes fixing
 a red `main`, forced orchestrator returns, flaky unit tests, false refusals of `gate-check`,
-fake-only checks of translation and import, and the full process for a wrong label. The
+and fake-only checks of translation and import. The
 whitespace-only heuristic of `gate-check` was bypassed four times (#707), and shots cut focus
 rings or caught hover states (#1059).
 
 ## What Changes
 
 - Agents stop looking at the runs of `main`; CI scripts file failed tests in `15 Red main`.
-- A light path for small fixes: one researched and approved list, a batch per PR, one review, no
-  change folder.
 - Far fewer follow-up issues, with the rule written once.
 - The orchestrator returns `RUN` and the main agent runs what has to be waited for.
 - Flow script fixes: CI run lookup, tests gate links, conflict warnings, `Part of #`,
@@ -79,8 +74,8 @@ rings or caught hover states (#1059).
 - A late-response Vitest mode and a 15 s default test timeout.
 - `llmCheck`: translation and import against a real model, by hand, not a gate.
 
-**Out of scope:** merging through a command; #709, #626, #286; a shared "test-diff anchor"
-helper (K3); the other flaky
+**Out of scope:** the light path for small fixes (#1275); merging through a command; #709, #626,
+#286; a shared "test-diff anchor" helper (K3); the other flaky
 tests and the e2e part of #1144; anything under `backend/src/main`; product files under
 `frontend/src`; a change of `gate-check`'s report format.
 
