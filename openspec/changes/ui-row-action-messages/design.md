@@ -23,24 +23,40 @@ overlay, toast or reserved space.
 - **State.** Each page keeps failures and instructions per row id (`{text, instruction}`), and one
   message that has no row (`/admin`: create without a link, any 404, the correct-email 404;
   students: a refused 404). A row message renders in its row's `follow` while the row is shown and
-  above the list while it is not; the other one always above the list. The latest one wins in the
+  above the list while it is not; the no-row one always above the list. The latest one wins in the
   no-row slot, as today. A row press (link button, Reactivate, confirmed Deactivate, and on
-  `/admin` every `runRowAction`) removes that row's message and whatever stands above the list
-  (D2, D3). A view change, "Try again" and "Close" remove every failure, a successful create every
-  message, as today. On students, "Remove", "Change email", add and bulk add still clear all.
+  `/admin` the "Wrong address?" Save) removes that row's message and what is shown above the list
+  (D2, D3). A successful create removes every message, as today.
+- **Resend (D15).** "Send again" and the notice's "Try again" remove what is shown above the list
+  but not their own row's follow-row message (`runRowAction` skips the row removal for `resend`;
+  students' `resend` likewise; on students the removal result goes as today). A resend answered
+  with a link removes that row's message.
+- **Above the list (D20).** At most one row message is shown there, the latest of those whose row
+  is hidden. A press that removes it does not let an older hidden one surface: that one is marked to
+  show only in its row.
+- **What else clears, per page (D18).** `/admin`: a view change, "Try again" and "Close" remove
+  every failure, as today. `/teacher/students`: "Close" and the list's "Try again" remove no
+  message, as today; "Remove", "Change email", the "Wrong address?" Save, add and bulk add remove
+  all rows' messages.
 - **`follow`** holds the message first, then the box or notice, in a `ui/Stack`
   (`--space-block`). Pass `undefined` when both are absent: an element with two empty children is
   truthy and would add an empty row.
 - **Width.** A small new `src/ui` wrapper caps the message at `--content-width`, the width of the
   link box's `Panel`; pages set no `className`.
-- **Focus (D7).** On every failure of a row button, focus returns to it when the request ends, if
-  unmoved (`focusUnmoved`; on `/admin` set `refusedIssuer` for every link failure and do the same
-  for "Reactivate", also after a 204 whose reload fails). On `/admin` a 409 deactivated link press
-  sets the `reactivate` refocus intent, and that effect tests `focusUnmoved` instead of `<body>`
-  alone. A 404 sets the intent that sends focus to "Add teacher" once the row has left; it must
-  survive until the reload lands. A failed held Deactivate after Back and Forward focuses her new
-  "Deactivate" (a `TeacherRow` effect branch and a ref), without consuming the 404 intent. On
-  students a 404 moves focus to "Add student" once the reload has dropped the row.
+- **Focus (D7, D16, D19).** Only when focus is unmoved (`focusUnmoved`). After a failed row
+  button, focus returns to it when the request ends; on `/admin` set the restore for every link
+  failure and for "Reactivate", also after a 204 whose reload fails. On `/admin` a 409 deactivated
+  link press sets the `reactivate` intent, and that effect tests `focusUnmoved` instead of `<body>`
+  alone.
+  - Row gone or not in the view, after any failure: focus goes to "Add teacher" / "Add student". At
+    the request's end: if the view shown does not hold the row, move it at once. Else restore the
+    button and remember the press until a load that is running or that the answer starts has
+    landed; if the row left with it, move to "Add ...". With no load running (a 403 does not reload)
+    nothing is waited for. A button that is no longer connected is dropped from `refusedIssuer`.
+  - `/admin` runs several rows at once: the restore slot and the refocus intent belong to the
+    latest press (a counter), so an earlier row's failure moves no focus (D19).
+  - A failed held Deactivate after Back and Forward focuses her new "Deactivate" (a `TeacherRow`
+    effect branch and a ref), without consuming the row-gone intent.
 - **Send again (D10):** both `/admin` resends use `focusUnmoved(null) || noticeHost.contains(active)`,
   as `StudentsPage`.
 - **Try again (D11):** `ErrorWithRetry` in `MailedLinkNotice` gets
@@ -53,11 +69,13 @@ No Flyway migration, no new dependency, no new token.
 ## Risks / Trade-offs
 
 - [Another row's link box closes when this row's link arrives and moves the pressed row] → #1216.
-- [A message above the list, or a failed reload banner, still moves rows] → #1216. "Remove",
-  "Change email", add and "Close" of a box also still clear row messages as today.
-- ["Send again" of a notice is a row action: it clears its row's message, which stands above the
-  notice, so the notice and its button move up while the request runs] → kept as today's clearing;
-  open for the engineer (no decision covers it).
+- [A message above the list, or a failed reload banner, still moves rows] → #1216. On both pages
+  "Remove", "Change email" and add, and on `/admin` "Close" of a box, also still clear messages as
+  today.
+- [A reload that drops a row with a message moves it above the list and shifts every row (D20)] →
+  #1216.
+- [After "Send again" the row's older message stays, though the resend worked] → accepted (D15), so
+  the pressed button does not move; the next row press removes it.
 - [A repeated press on the last row of a page scrolled to its end: removing that row's old message
   shortens the page and the scroll clamps until the new message arrives] → accepted; the
   no-movement scenarios start without a message in the pressed row.
@@ -69,7 +87,7 @@ No Flyway migration, no new dependency, no new token.
 
 | Test | Change | Strength |
 |---|---|---|
-| `AdminTeachersPage.test.tsx`, R4-S10 table, `'another row action'` | for the row alert ("could not be shown") the press is on the same row, plus a run where another row's press keeps it; the 404 and no-link alerts stand above the list and keep the other-row press | stronger |
+| `AdminTeachersPage.test.tsx`, R4-S10 table (`KINDS`, `staleBackend`), `'another row action'` | add a row-failure kind (500), which every run clears (today's `failure` kind is a 404, above the list); for a row alert the press is on the same row, plus a run where another row's press keeps it; the 404 and no-link alerts stand above the list and keep the other-row press | stronger |
 | `AdminStudentLookup.test.tsx`, R9-S13 | the order no longer holds the row alert; assert it is in the follow row after its teacher | stronger |
 | `AdminStudentLookup.test.tsx`, R11-S2 `row error` | assert the alert's row | stronger |
 | `StudentsPage.test.tsx`, R3-S7, R6-S23, R6-S24, R6-S22 | assert the place (row, or above the list for 404) | stronger |
@@ -168,7 +186,14 @@ New tokens: none.
   leaves the view. Not visual.
 - Safari mouse: `/admin` "Send again" answered with a link focuses the field (teacher and found
   student). Focus, not a shot.
-- Keyboard pass on both pages for the focus targets of D7. Not a shot.
+- Keyboard pass on both pages for the focus targets of D7 and D16. Not a shot.
+- `/admin` (admin, en) 1280: row message above a mailed-link notice; press "Send again" and "Try
+  again": neither button moves. Needs a browser.
+- `/teacher/students` (teacher, ru) 360 and 1280: row message above a mailed-link notice, with the
+  same "Send again" press.
+- `/teacher/students` (teacher, ru) 1280: row message above a link box.
+- Both pages: page scrolled to its end, a second failing press on the last row; note whether the
+  button moves (D17).
 
 ### Design rules in play
 

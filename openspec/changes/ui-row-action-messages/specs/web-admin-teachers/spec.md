@@ -4,7 +4,7 @@
 
 ### Requirement: R4 Deactivate and reactivate
 
-Deactivating SHALL first open a modal dialog naming the teacher and warning what is lost for good (R4-S1). Only confirming SHALL send it, once. Reactivating SHALL need no confirmation and shows a returned link (R3) or notice (R8). After either action, successful or not, the list SHALL load again. A row action's error SHALL show in its row (R4-S19, S22). A same-row action, a successful create, Close, Try again or a view change SHALL clear it; a next-step message only the first two (R4-S10).
+Deactivating SHALL first open a dialog naming the teacher and the loss (R4-S1); only confirming sends it, once. Reactivating SHALL need no confirmation and shows a link (R3) or notice (R8). Both, even failed, SHALL reload the list. A row action error SHALL show in its row, else above the list, where any row action clears it. In a row, its next action or saved address, a resend's link box, a create, Close, Try again or view change SHALL clear it; a next-step one outlasts the last three (R4-S10).
 
 #### Scenario: web-admin-teachers/R4-S1 Deactivate asks first
 - **GIVEN** an active teacher "Anna Smith" in the list
@@ -56,7 +56,7 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **AND** the safe dismissal is labeled «Оставить активной», the confirmation is labeled «Деактивировать», and no request has been sent
 
 #### Scenario: web-admin-teachers/R4-S10 An old action error is cleared
-- **GIVEN** a row action failed, its translated error alert is shown (in its teacher's row, or above the list, R4-S22) and the list has loaded again; the alert stays after that load, also when the load answers past the end and the page replaces the URL (R6-S22)
+- **GIVEN** a row action failed, in separate runs with 500 `INTERNAL_ERROR` (its translated error alert is shown in its teacher's row) and with 404 `NOT_FOUND` (above the list, R4-S22), and the list has loaded again; the alert stays after that load, also when the load answers past the end and the page replaces the URL (R6-S22)
 - **WHEN** the admin, in separate runs, creates a teacher and receives a link, presses "Close" on a shown link box, presses "Try again" after a failed reload, searches, presses the pager's Next, goes Back, goes Forward, or starts another row action of the same teacher's row
 - **THEN** the old error alert is gone
 - **AND** in further runs where the alert is the "No set-password link was received for …" text (R2-S24) or the "could not be shown" text (R5-S8), searching, the pager, Back, Forward, "Try again" and "Close" leave it shown
@@ -116,7 +116,7 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **AND** when her row is still in the view, focus returns to her "Deactivate" (R4-S8, web-client R32-S6)
 
 #### Scenario: web-admin-teachers/R4-S19 A row action error stands in its teacher's row
-- **GIVEN** the teachers "Anna Smith" and "Bob Brown" in the view, and in separate runs a "Reactivate" answered 500, a link button answered 403, 409 `LINK_CONFLICT`, 429, 500 and a network failure, a confirmed "Deactivate" answered 500, and a link answer that cannot be shown (R5-S8)
+- **GIVEN** the teachers "Anna Smith" and "Bob Brown" in the view, and in separate runs a "Reactivate" answered 500, a link button answered 403, 409 `LINK_CONFLICT`, 422 `EMAIL_NOT_DELIVERABLE`, 429, 500 and a network failure, a "Reactivate" answered 422 `EMAIL_NOT_DELIVERABLE`, a confirmed "Deactivate" answered 500, and a link answer that cannot be shown (R5-S8)
 - **WHEN** the answer arrives for Anna
 - **THEN** exactly one alert with that case's translated message is shown in the full-span row directly after Anna's row
 - **AND** no alert is shown above the list, and no follow row is added to another teacher
@@ -141,6 +141,7 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **AND** the same holds for a 404 to "Reactivate" and to a confirmed "Deactivate", also when the reload fails and her row stays
 - **AND** in a further run the "could not be shown" text (R5-S8) stands in her row, moves above the list when a search drops her row, and back into her row when a search shows her again
 - **AND** the next row action of any row removes a message that stands above the list
+- **AND** in a further run where two rows with messages have both left the view, only the latest of the two is shown above the list; the older one stands in its row when that row is shown again, and a press that removes the latest does not bring the older one above the list
 
 #### Scenario: web-admin-teachers/R4-S23 The message stands above the row's link box or notice
 - **GIVEN** Anna's link box is shown after her row, and in a second run her notice (R8)
@@ -149,10 +150,12 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **AND** the box or notice is unchanged, and no second follow row is added
 
 #### Scenario: web-admin-teachers/R4-S24 Focus after a failed Reactivate or link press
-- **GIVEN** a teacher's "Reactivate" fails, in separate runs, with 403, 409 `LINK_CONFLICT`, 429, 500 and a network failure, and her link button fails with 409 `LINK_CONFLICT`, 429, 500 and a network failure (403: R5-S7)
+- **GIVEN** a teacher's "Reactivate" fails, in separate runs, with 403, 409 `LINK_CONFLICT`, 422 `EMAIL_NOT_DELIVERABLE`, 429, 500 and a network failure, and her link button fails with 409 `LINK_CONFLICT`, 422 `EMAIL_NOT_DELIVERABLE`, 429, 500 and a network failure (403: R5-S7)
 - **WHEN** the message is shown and the button is enabled again, with focus lost to `<body>` or `<main>` while it was disabled
 - **THEN** focus is on the pressed button
 - **AND** in a further run where the admin moved focus to another control while the request ran, that control keeps it, also after the list reloads
+- **AND** in a further run where the reload after a 500 no longer holds her row, focus, when it was lost or still on the pressed button, is on "Add teacher"
+- **AND** in a further run the admin presses the button of one row and, while its request is held, of a second row: when the first fails, while the second runs or after the second took focus, it moves no focus; a later failure of the second puts focus on the second row's button
 
 #### Scenario: web-admin-teachers/R4-S25 Focus after a link press on a deactivated account
 - **GIVEN** the link button of a teacher is answered 409 `TARGET_ACCOUNT_DEACTIVATED` and the reload shows her as deactivated
@@ -160,13 +163,14 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **THEN** the alert is shown in her row and focus, when it was lost, is on her "Reactivate"
 - **AND** in a further run where the admin moved focus to another control, that control keeps it
 - **AND** in a run where the reload fails and the link button stays, focus is on that button
+- **AND** in a run where the reload no longer holds her row, focus, when it was lost or still on the pressed button, is on "Add teacher"
 
 #### Scenario: web-admin-teachers/R4-S26 Focus after an action on a teacher who is gone
-- **GIVEN** a link button, and in a second run "Reactivate", is answered 404 `NOT_FOUND`
+- **GIVEN** a link button, in a second run "Reactivate", and in a third a confirmed "Deactivate", is answered 404 `NOT_FOUND`
 - **WHEN** the reload no longer holds the row
 - **THEN** the alert is above the list and focus, when it was lost, is on "Add teacher", not on `<body>`
 - **AND** in a further run where the admin moved focus to another control, that control keeps it
-- **AND** in a run where the reload fails and the row stays, focus is on the pressed button
+- **AND** in a run where the reload fails and the row stays, focus is on the pressed button (for "Deactivate", her "Deactivate")
 
 #### Scenario: web-admin-teachers/R4-S27 Focus after a reactivation whose reload fails
 - **GIVEN** a "Reactivate" answered 204 whose list reload then fails
@@ -185,6 +189,20 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning what
 - **WHEN** the page is measured
 - **THEN** there is no horizontal scroll, the messages wrap and no text is cut
 - **AND** no message touches a button or a box
+
+#### Scenario: web-admin-teachers/R4-S30 Send again keeps the row's message
+- **GIVEN** Anna's row shows the alert of a failed link press above her mailed-link notice (R4-S23), with no message above the list
+- **WHEN** the admin presses the notice's "Send again", and in further runs its "Try again", answered 202, 429 and 500
+- **THEN** the alert stays in her row, while the request runs and after it ends, so the pressed button does not move
+- **AND** in a run answered 201 `{link}`, the link box replaces the notice and the alert is gone
+- **AND** in a run with a message of another row above the list, the press removes that message
+- **AND** in a run where the admin saves a new address in "Wrong address?" (R12), her row's alert is gone
+
+#### Scenario: web-admin-teachers/R4-S31 Focus after a failure whose row left the view
+- **GIVEN** a teacher's "Reactivate", and in a second run her link button, is pressed and held, and the admin goes Back to a view without her row
+- **WHEN** the request is answered, in separate runs, 500 and 403
+- **THEN** focus, when it was lost or still on the pressed button, is on "Add teacher", not on `<body>`
+- **AND** in a further run where the admin moved focus to the search field, it stays there
 
 ### Requirement: R6 Search and pager
 

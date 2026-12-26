@@ -13,23 +13,23 @@ change".
 - [ ] 1.1 Take the "before" shot of design.md "Shot list" (`.agents/zshots.md`) before any UI edit; verify the file exists under `frontend/screenshots/ui-row-action-messages/before/`
 - [ ] 1.2 The `src/ui` width wrapper for a row message (`--content-width`); verify with a unit test of its rendering and `scripts/frontend-files check`
 - [ ] 1.3 The two texts of design.md "Copy" in `en.json` and `ru.json`; change the literals in `api/client.test.ts` (R2-S4, add the `ru` one to R2-S5) and `ui/SearchField.test.tsx`; verify those two files pass, and test admin R6-S1 in `pages/AdminTeachersPage.test.tsx`
-- [ ] 1.4 `ui/MailedLinkNotice.tsx`: "Try again" disabled while another request runs (D11); verify with tests in `ui/MailedLinkNotice.test.tsx` titled `[web-admin-teachers/R8-S20]` and `[web-teacher-students/R6-S28]`
+- [ ] 1.4 `ui/MailedLinkNotice.tsx`: "Try again" disabled while another request runs (D11); verify the existing `ui/MailedLinkNotice.test.tsx` passes (R8-S20 and R6-S28 are page scenarios, proven in 3.3 and 4.1)
 
 ## 2. `/admin` messages (frontend)
 
-- [ ] 2.1 Per-row and no-row messages in `pages/AdminTeachersPage.tsx`, in the follow row above the box or notice, `follow` undefined when empty; verify with tests for R4-S19, S21, S22, S23 in `pages/AdminTeachersPage.test.tsx`
-- [ ] 2.2 Change the existing R4-S10 table (same-row press for the row alert, another row's press keeps it, the above-list alerts still go), R9-S13 and R11-S2 in `pages/AdminStudentLookup.test.tsx`; verify both files pass
+- [ ] 2.1 Per-row and no-row messages in `pages/AdminTeachersPage.tsx`, in the follow row above the box or notice, `follow` undefined when empty; verify with tests for R4-S19, S21, S22, S23, S30 in `pages/AdminTeachersPage.test.tsx`
+- [ ] 2.2 Change the existing R4-S10 table (a row-failure kind, 500, in `KINDS`/`staleBackend`; same-row press for the row alert, another row's press keeps it, the above-list alerts still go), R9-S13 and R11-S2 in `pages/AdminStudentLookup.test.tsx`; verify both files pass
 
 ## 3. `/admin` focus and notice (frontend)
 
-- [ ] 3.1 The focus targets of D7 in `pages/AdminTeachersPage.tsx`; verify with tests for R4-S24 to S28 (focus lost and focus moved runs; drop focus by hand, jsdom keeps it on a disabled button)
+- [ ] 3.1 The focus targets of D7 in `pages/AdminTeachersPage.tsx`; verify with tests for R4-S24 to S28 and S31, including the two-rows run of S24 and the row-gone runs (focus lost and focus moved runs; drop focus by hand, jsdom keeps it on a disabled button)
 - [ ] 3.2 Both resends use `focusUnmoved` (D10); delete the local `NoticeSlot` and import `ui/NoticeSlot.tsx`, updating its comment (D9); verify with a test for R8-S21 (teacher and found student, focus on `<main>`) and the existing R8-S13 tests green
-- [ ] 3.3 Run the three admin Vitest files (`AdminTeachersPage`, `AdminStudentLookup`, `MailedLinkNotice`) and verify they pass
+- [ ] 3.3 Test R8-S20 in the page tests, the teacher's run in `pages/AdminTeachersPage.test.tsx` and the found student's in `pages/AdminStudentLookup.test.tsx`; run both and `ui/MailedLinkNotice.test.tsx` and verify they pass
 
 ## 4. `/teacher/students` (frontend)
 
-- [ ] 4.1 Per-row and no-row messages in `pages/StudentsPage.tsx`, in the follow row above the box or notice; verify with tests for R3-S15, S17, S18, S19 in `pages/StudentsPage.test.tsx`, the place assertions added to R3-S7 and R6-S22 to S24, and R5-S12 green
-- [ ] 4.2 The 404 focus to "Add student" and the other targets; verify with a test for R3-S20
+- [ ] 4.1 Per-row and no-row messages in `pages/StudentsPage.tsx`, in the follow row above the box or notice; verify with tests for R3-S15, S17, S18, S19, S22 and R6-S28 in `pages/StudentsPage.test.tsx`, the place assertions added to R3-S7 and R6-S22 to S24, and R5-S12 green
+- [ ] 4.2 Focus after a failed link request, to "Add student" when the reload dropped the row after any failure; verify with a test for R3-S20
 
 ## 5. Browser specs (frontend)
 

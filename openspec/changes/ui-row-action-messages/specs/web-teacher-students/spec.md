@@ -4,7 +4,7 @@
 
 ### Requirement: R3 Password link
 
-Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link from it or "Add student" SHALL show once as plain text in a full-span row after its student, with Copy, Close, a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL focus its issuer or "Add student".
+Rows SHALL have a quiet "Password reset link" action, named for the student, requesting a link once; with `hasPassword` `false` it reads "Send invite again" (R3-S9). A link SHALL show once as text in a row after its student, with Copy, Close, a note; one link or notice (R6) shows; Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above the list. Its next link press, "Remove", "Change email", a saved address, an add or a resend's link box clears it (R3-S17).
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
@@ -56,6 +56,7 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **WHEN** `/teacher/students` is shown in `en` and in `ru`
 - **THEN** Anna's row has, between "Dictionary" and "Remove", a button with the `link` icon, the text "Send invite again" («Отправить приглашение снова») and the name "Send invite again: Anna Smith", then a button with the `pencil` icon, the text "Change email" («Изменить email») and the name "Change email: Anna Smith", both in the quiet look of the row actions, and no "Password reset link"
 - **AND** Boris's row has "Password reset link" and no "Change email", and the new strings come from keys present in `en.json` and `ru.json`
+- **AND** where another scenario says "Password reset link" for a student without a password, it means "Send invite again", and Tab counts add "Change email"
 
 #### Scenario: web-teacher-students/R3-S10 Send invite again sends the same request and shows the link
 - **GIVEN** "Anna Smith" without a password and the answer to `POST /api/teacher/students/{id}/reset-link` held, then 201 with a link
@@ -105,7 +106,8 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **THEN** Anna's alert stays in her row, while the request runs and after it ends
 - **AND** after a failure each of the two rows shows its own alert
 - **AND** pressing Anna's link button then removes her alert and leaves Boris's
-- **AND** "Remove", "Change email" and adding one or several students remove the alerts of all rows, as before (R5-S12, R8-S16, R10-S11)
+- **AND** "Remove", "Change email", a saved address in "Wrong address?" and adding one or several students remove the alerts of all rows, as before (R5-S12, R8-S16, R10-S11)
+- **AND** "Close" of a link box or notice and the list's "Try again" keep every alert
 
 #### Scenario: web-teacher-students/R3-S18 An alert without its row stands above the list
 - **GIVEN** Anna's link request is answered, in separate runs, 404 `NOT_FOUND`, and 409 `TARGET_ACCOUNT_DEACTIVATED` with a reload that no longer lists her
@@ -113,6 +115,7 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **THEN** the alert is shown above the list
 - **AND** a 404 alert is above the list at once, also while her row is still shown and when the reload fails
 - **AND** pressing another row's link button removes it
+- **AND** in a further run where a reload drops two rows that show alerts, only the latest of the two is shown above the list; the older one stands in its row if that row is listed again, and a press that removes the latest does not bring the older one above the list
 
 #### Scenario: web-teacher-students/R3-S19 The alert stands above the row's link box or notice
 - **GIVEN** Anna's link box is shown after her row, and in a second run her notice (R6)
@@ -121,9 +124,9 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **AND** the box or notice is unchanged, and no second follow row is added
 
 #### Scenario: web-teacher-students/R3-S20 Focus after a refused link request
-- **GIVEN** a row action fails, in separate runs, with 403, 409, 429, 500, a network failure and 404
+- **GIVEN** a row action fails, in separate runs, with 403, 409, 422, 429, 500, a network failure and 404, and with 409 `TARGET_ACCOUNT_DEACTIVATED` and 500 whose reload no longer lists the student
 - **WHEN** the answer arrives, with focus lost while the button was disabled
-- **THEN** focus is on the pressed button, and for a 404 on "Add student" once the reload has dropped the row
+- **THEN** focus is on the pressed button while the row stays, and on "Add student" once a reload has dropped the row, after any of these failures, when focus was lost or still on the pressed button
 - **AND** focus never ends on `<body>`, and in a 404 run where the reload fails and the row stays it is on the pressed button
 - **AND** in a further run where the teacher moved focus to another control while the request ran, that control keeps it
 
@@ -132,6 +135,13 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **WHEN** the page is measured
 - **THEN** there is no horizontal scroll, the alert wraps and no text is cut
 - **AND** the alert touches no button or box
+
+#### Scenario: web-teacher-students/R3-S22 Send again keeps the row's alert
+- **GIVEN** Anna's row shows the alert of a failed link request above her mailed-link notice (R3-S19), with no message above the list
+- **WHEN** the teacher presses the notice's "Send again", and in further runs its "Try again", answered 202, 429 and 500
+- **THEN** the alert stays in her row, while the request runs and after it ends, so the pressed button does not move
+- **AND** in a run answered 201 `{link}`, the link box replaces the notice and the alert is gone
+- **AND** in a run with a 404 alert above the list, the press removes that alert
 
 ### Requirement: R5 Remove a student
 
