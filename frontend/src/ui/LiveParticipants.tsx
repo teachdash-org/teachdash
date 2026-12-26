@@ -96,7 +96,11 @@ function RowAnswersBlock({
               })}
             </span>
             <ProgressCounts
-              counts={answers}
+              counts={{
+                ...answers,
+                // Not listed; the type of the counts asks for it.
+                unanswered: answers.answerable - answers.answered,
+              }}
               show={['correct', 'wrong', 'unchecked']}
               words={{
                 correct: t('live.answers.correct'),
