@@ -11,6 +11,7 @@ import en from '../src/i18n/en.json' with { type: 'json' }
 import {
   createTeacherAndLoginInUi,
   csrfHeaders,
+  fillChecked,
   loginContext,
   loginInUi,
 } from './accounts'
@@ -18,13 +19,15 @@ import { post } from './itemSetup'
 import {
   expectNoSideScroll,
   greetings,
+  resultBlock,
   seedStudent,
+  teacherReview,
   type Seeded,
 } from './studentSetup'
 
-// The teacher's live page (web-live-lesson R2, R3) and the start from the lesson page (R1)
-// where the real application or a real layout is needed. The rest is in
-// LiveTeacherPage.test.tsx and StartLiveDialog.test.tsx.
+// The teacher's live page (web-live-lesson R2, R3), the start from the lesson page (R1) and
+// the student's live page (R5) where the real application or a real layout is needed. The
+// rest is in LiveTeacherPage.test.tsx, StartLiveDialog.test.tsx and StudentLivePage.test.tsx.
 
 const copy = {
   students: 'Students',
@@ -541,4 +544,90 @@ test('[web-live-lesson/R1-S31] starting by keyboard on the real application', as
   await expect(teacher).toHaveURL(liveUrl)
   await expect(count).toBeVisible()
   await expect(heading).toHaveText(greetings.title)
+})
+
+test('[web-live-lesson/R5-S15] a live lesson on the real application', async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+}) => {
+  test.slow()
+  const day = {
+    type: 'free-text',
+    title: 'Your day',
+    payload: { prompt: 'Describe your day.', minLength: 5, maxLength: 500 },
+  }
+  const seed = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Past tense',
+      open: true,
+      parts: [{ title: 'Warm-up', items: [day] }],
+    },
+  ])
+  const sessionId = await startLive(seed)
+  // A `goto` while the course list loads cancels the request, and WebKit reports that.
+  await expect(
+    page.getByRole('link', { name: seed.courseTitle, exact: true }),
+  ).toBeVisible()
+
+  await page.goto('/student/live')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    seed.lessons[0].title,
+  )
+  await expect(
+    page.getByText(en.live.teacherNotConnected, { exact: true }),
+  ).toBeVisible()
+
+  const answer = page.getByRole('textbox', {
+    name: en.items.freeText.view.answerLabel,
+    exact: true,
+  })
+  await fillChecked(answer, 'I walked in the park.')
+  const send = page.getByRole('button', {
+    name: en.studentLesson.send,
+    exact: true,
+  })
+  await expect(send).toBeEnabled()
+  await send.focus()
+  await expect(send).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  const result = resultBlock(page.locator('main form')).locator('p').first()
+  await expect(result).toHaveText(en.studentLesson.result.unchecked)
+
+  const comment = 'Good use of the past tense.'
+  await teacherReview(playwright, baseURL, seed, seed.lessons[0].itemIds[0], {
+    result: 'correct',
+    comment,
+  })
+
+  await expect(result).toHaveText(en.studentLesson.result.correct)
+  await expect(page.getByText(comment, { exact: true })).toBeVisible()
+
+  const teacher = await loginContext(
+    playwright,
+    baseURL,
+    seed.teacher.email,
+    seed.teacher.password,
+  )
+  const ended = await teacher.post(
+    `/api/teacher/live-sessions/${sessionId}/end`,
+    { headers: await csrfHeaders(teacher) },
+  )
+  expect(ended.status(), 'ending the live lesson').toBe(204)
+  await teacher.dispose()
+
+  await expect(page.getByText(en.live.ended, { exact: true })).toBeVisible()
+  await expect(answer).toBeDisabled()
+  const toLesson = page.getByRole('link', {
+    name: en.live.toLesson,
+    exact: true,
+  })
+  await expect(toLesson).toBeVisible()
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  await expect(toLesson).toBeVisible()
+  await expectNoSideScroll(page, "the student's live page at 360")
 })
