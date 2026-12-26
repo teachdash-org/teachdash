@@ -52,7 +52,19 @@ export function StudentLivePage() {
   const navigate = useNavigate()
   const auth = useAuth().state
   const [read, setRead] = useState<Read>({ status: 'loading' })
+  // Latched: no later word of the stream brings the running page back.
   const [ended, setEnded] = useState(false)
+  const end = useCallback(() => setEnded(true), [])
+  // The items with a typed value that was not sent.
+  const [unsent, setUnsent] = useState<ReadonlySet<string>>(new Set())
+  const onUnsavedChange = useCallback((itemId: string, unsaved: boolean) => {
+    setUnsent((before) => {
+      const next = new Set(before)
+      if (unsaved) next.add(itemId)
+      else next.delete(itemId)
+      return next
+    })
+  }, [])
   // From the stream only; null until its first `state`.
   const [teacherConnected, setTeacherConnected] = useState<boolean | null>(null)
   // Counts the session reads that may have removed the focused element.
@@ -81,6 +93,7 @@ export function StudentLivePage() {
     titleRef: title,
     retryRef: retryButton,
     identity: session?.id,
+    onGone: end,
   })
   useLayoutEffect(() => {
     lessonShown.current = loaded.status === 'ready'
@@ -133,7 +146,7 @@ export function StudentLivePage() {
   }, [refocus])
 
   const running = session !== undefined && !ended
-  useLiveStream(
+  const stream = useLiveStream(
     running ? `${SESSION_URL}/events` : null,
     {
       state: (data) => {
@@ -148,6 +161,19 @@ export function StudentLivePage() {
     },
     { sessionUrl: SESSION_URL },
   )
+  if (stream.status === 'ended' && !ended) setEnded(true)
+  const lost = !ended && stream.status === 'lost'
+
+  useLayoutEffect(() => {
+    if (!ended) return
+    // A second session read still pending would replace the kept lesson.
+    readSeq.current += 1
+    // The focused control went or is disabled with the end: the h1 takes focus.
+    const active = document.activeElement
+    if (!active || active === document.body || active.matches(':disabled')) {
+      title.current?.focus()
+    }
+  }, [ended])
 
   // The course of the lesson before must not name this one.
   const course = found?.id === courseId ? found : undefined
@@ -178,9 +204,12 @@ export function StudentLivePage() {
   )
   const heading = session?.lessonTitle || t('live.title')
   const ready = loaded.status === 'ready' ? loaded : undefined
+  const again = read.status === 'ready' && !ended ? read.again : undefined
 
   function lessonState() {
     if (loaded.status === 'notFound') {
+      // The lesson ended before it loaded: the ended notice stands alone.
+      if (ended) return null
       return (
         <>
           <StatusMessage tone="danger">
@@ -193,14 +222,18 @@ export function StudentLivePage() {
       )
     }
     if (loaded.status === 'loading') return <Text>{t('ui.loading')}</Text>
-    if (loaded.status === 'ready' && loaded.lesson.parts.length === 0) {
-      return <Text>{t('studentLesson.empty')}</Text>
+    // One "Try again" at a time: the lesson of a session that is over is not offered.
+    if (loaded.status === 'failed' && again) return null
+    if (loaded.status === 'ready' && !loaded.reloadFailed) {
+      if (loaded.lesson.parts.length === 0) {
+        return <Text>{t('studentLesson.empty')}</Text>
+      }
+      if (!loaded.answersFailed) return null
     }
-    if (loaded.status === 'ready' && !loaded.answersFailed) return null
     return (
       <ErrorWithRetry
         message={t(
-          loaded.status === 'failed'
+          loaded.status === 'failed' || loaded.reloadFailed
             ? 'studentLesson.loadFailed'
             : 'studentLesson.answersFailed',
         )}
@@ -235,8 +268,26 @@ export function StudentLivePage() {
       />
       <PageIntro ref={intro}>
         <LiveHead
-          notice={ended ? t('live.ended') : null}
-          announcement=""
+          notice={
+            ended
+              ? [t('live.ended'), unsent.size > 0 ? t('live.unsent') : '']
+                  .join(' ')
+                  .trim()
+              : lost
+                ? t('liveStream.lost')
+                : null
+          }
+          // The lost and the ended text stand in the notice only.
+          announcement={ended || lost ? '' : stream.announcement}
+          action={
+            ended && ready ? (
+              <TextLink
+                to={`${courseLink}/lessons/${encodeURIComponent(lessonId ?? '')}`}
+              >
+                {t('live.toLesson')}
+              </TextLink>
+            ) : undefined
+          }
           started={
             session &&
             t('live.started', {
@@ -248,7 +299,7 @@ export function StudentLivePage() {
           }
           // null keeps the line's room until the first `state`.
           connected={
-            !running || (read.status === 'ready' && read.again)
+            !running || again
               ? undefined
               : teacherConnected === null
                 ? null
@@ -280,11 +331,11 @@ export function StudentLivePage() {
           </>
         ) : (
           <>
-            {read.again ? (
+            {again ? (
               <ErrorWithRetry
                 message={t('live.loadFailed')}
                 retryVariant="secondary"
-                busy={read.again === 'retrying'}
+                busy={again === 'retrying'}
                 onRetry={() => {
                   setRead({ ...read, again: 'retrying' })
                   void readSession('again')
@@ -309,6 +360,8 @@ export function StudentLivePage() {
         probe={probe}
         onNotFound={notAvailable}
         onStoredChange={report}
+        readOnly={ended}
+        onUnsavedChange={onUnsavedChange}
       />
     </Page>
   )

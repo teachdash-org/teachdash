@@ -4,6 +4,7 @@ import {
   deleteItemAnswer,
   listAnswers,
   submitAnswer,
+  type SentAnswer,
   type StoredAnswer,
   type LessonItem as LessonItemData,
   type StudentLessonView,
@@ -33,6 +34,9 @@ export function StudentLessonParts({
   probe,
   onNotFound,
   onStoredChange,
+  readOnly,
+  onSaved,
+  onUnsavedChange,
 }: {
   courseId: string
   lessonId: string
@@ -45,11 +49,15 @@ export function StudentLessonParts({
   generation: number
   lang: Lang
   translation: ReturnType<typeof translationFor>
-  onReload: () => Promise<void>
+  onReload: () => Promise<void | boolean>
   recheck: () => Promise<'gone' | 'there'>
   probe: () => Promise<'gone' | 'there' | 'failed'>
   onNotFound: () => void
   onStoredChange: (itemId: string, change: StoredChange) => void
+  // Every frame is locked and says nothing about it: the page says why.
+  readOnly?: boolean
+  onSaved?: (itemId: string, sent: SentAnswer) => void
+  onUnsavedChange?: (itemId: string, unsaved: boolean) => void
 }) {
   const { t } = useTranslation()
 
@@ -89,6 +97,10 @@ export function StudentLessonParts({
               onNotFound={onNotFound}
               onReload={onReload}
               onStoredChange={onStoredChange}
+              readOnly={readOnly}
+              hideLockLine={readOnly}
+              onSaved={onSaved}
+              onUnsavedChange={onUnsavedChange}
             />
           )}
         />
