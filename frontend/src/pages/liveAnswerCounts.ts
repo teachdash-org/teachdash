@@ -1,4 +1,5 @@
 import { entryFor, type AnyItemTypeEntry } from '../items/registry'
+import type { RowAnswers } from '../ui/AnswerSummary'
 import type { LiveAnswersEntry } from './useLiveAnswers'
 import type { PreviewPart } from './useLessonPreview'
 
@@ -10,19 +11,6 @@ export type NumberedItem = {
   // Its position among the shown items of its part, theory included, from 1.
   number: number
 }
-
-export type RowAnswers =
-  | { status: 'loading' }
-  | { status: 'failed'; retrying: boolean }
-  | {
-      status: 'ready'
-      answered: number
-      // How many items there are to answer.
-      answerable: number
-      correct: number
-      wrong: number
-      unchecked: number
-    }
 
 export type ItemCounts = {
   number: number

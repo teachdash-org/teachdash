@@ -1543,9 +1543,10 @@ test('[web-live-lesson/R9-S11] The open participant leaves the list', async () =
 })
 
 test('[web-live-lesson/R9-S12] The open participant leaves while a comment is typed', async () => {
-  for (const cancelled of [false, true]) {
+  for (const run of ['save', 'cancel', 'return'] as const) {
+    const read = json([full('i2', 'wrong')])
     backend({
-      [answersOf('b')]: inTurn(json([full('i2', 'wrong')]), missing),
+      [answersOf('b')]: run === 'return' ? read : inTurn(read, missing),
       [commentOf('b', 'i2')]: missing,
     })
     const view = await running()
@@ -1561,7 +1562,20 @@ test('[web-live-lesson/R9-S12] The open participant leaves while a comment is ty
     expect(region().textContent).toBe('')
     expect(calls(answersOf('b'))).toHaveLength(1)
 
-    if (cancelled) {
+    if (run === 'return') {
+      await emitState()
+      expect(screen.queryByText(LEFT)).toBeNull()
+      expect(answersPanel('Борис Ёлкин')).toBeTruthy()
+      expect(field.value).toBe('Черновик')
+      await press(backButton())
+      await pressButton('Discard changes')
+      // With nothing typed the next leave is announced; a panel opened after it empties that.
+      await openAnswers('Борис Ёлкин')
+      await emitState(ONLY_A)
+      expect(region().textContent).toBe(LEFT)
+      await openAnswers('Анна Петрова')
+      expect(region().textContent).toBe('')
+    } else if (run === 'cancel') {
       await pressButton('Cancel: Пропуски')
       await pressButton('Discard changes')
       expect(answersPanel('Борис Ёлкин')).toBeTruthy()
@@ -1578,7 +1592,7 @@ test('[web-live-lesson/R9-S12] The open participant leaves while a comment is ty
       await pressButton('Discard changes')
     }
     expect(answersPanel('Борис Ёлкин')).toBeNull()
-    await waitForFocus(studentsHeading)
+    if (run !== 'return') await waitForFocus(studentsHeading)
     view.unmount()
     fetchMock.mockReset()
     FakeEventSource.instances = []
@@ -1846,14 +1860,22 @@ test('[web-live-lesson/R3-S16] Closing the kept panel', async () => {
 
 test('[web-live-lesson/R3-S17] The end closes a panel with nothing to lose', async () => {
   for (const editor of [false, true]) {
+    const answers = [
+      full('i2', 'correct'),
+      full('i3', 'unchecked', { comment: 'Хорошо' }),
+    ]
     backend({
-      [answersOf('a')]: json([
-        full('i2', 'correct'),
-        full('i3', 'unchecked', { comment: 'Хорошо' }),
-      ]),
+      [answersOf('a')]: inTurn(
+        json(answers),
+        json([...answers, full('i4', 'correct')]),
+      ),
     })
     const view = await running()
     await openAnswers('Анна Петрова')
+    // An announced answer, for the end to take away.
+    await saved('a', 'i4')
+    const news = region()
+    expect(news.textContent).toContain('answered item 4')
     if (editor) {
       await pressButton('Edit comment: Мой день')
       screen.getByRole('textbox', { name: 'Comment: Мой день' }).focus()
@@ -1868,6 +1890,8 @@ test('[web-live-lesson/R3-S17] The end closes a panel with nothing to lose', asy
     expect(students()).toBeNull()
     expect(screen.getByText(ENDED)).toBeTruthy()
     expect(document.activeElement).toBe(heading1())
+    expect(news.isConnected).toBe(true)
+    expect(news.textContent).toBe('')
     view.unmount()
     fetchMock.mockReset()
     FakeEventSource.instances = []

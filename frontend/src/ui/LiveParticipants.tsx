@@ -1,8 +1,7 @@
 import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RowAnswers } from '../pages/liveAnswerCounts'
 import { AnswersLoadError } from './AnswersLoadError'
-import { AnswerSummary } from './AnswerSummary'
+import { AnswerSummary, type RowAnswers } from './AnswerSummary'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
 import { FocusWatch } from './FocusWatch'
@@ -37,7 +36,11 @@ function RowAnswersBlock({
   const { t } = useTranslation()
   if (answers.status === 'failed') {
     return (
-      <FocusWatch key="failed" onLeaveFocused={onLeaveFocused}>
+      <FocusWatch
+        key="failed"
+        className={styles.failed}
+        onLeaveFocused={onLeaveFocused}
+      >
         <AnswersLoadError
           compact
           name={name}

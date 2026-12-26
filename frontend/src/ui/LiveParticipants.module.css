@@ -36,3 +36,8 @@
   flex-direction: column;
   gap: var(--space-inline);
 }
+
+/* The banner is a filled box like the badge above it: it stands further off than text lines. */
+.failed {
+  padding-block-start: var(--space-inline);
+}

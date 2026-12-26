@@ -441,7 +441,7 @@ function Live({ sessionId }: { sessionId: string }) {
             notice={ended ? t('live.ended') : lost ? announcement : null}
             // Each text stands in one region only.
             announcement={ended || lost ? '' : announcement}
-            answerAnnouncement={answerNews}
+            answerAnnouncement={ended ? '' : answerNews}
             started={
               session &&
               t('live.started', {

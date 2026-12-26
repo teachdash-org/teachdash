@@ -1,7 +1,20 @@
 import { useTranslation } from 'react-i18next'
-import type { RowAnswers } from '../pages/liveAnswerCounts'
 import styles from './AnswerSummary.module.css'
 import { ProgressCounts } from './ProgressCounts'
+
+// What is known of one student's answers to the items the page counts.
+export type RowAnswers =
+  | { status: 'loading' }
+  | { status: 'failed'; retrying: boolean }
+  | {
+      status: 'ready'
+      answered: number
+      // How many items there are to answer.
+      answerable: number
+      correct: number
+      wrong: number
+      unchecked: number
+    }
 
 // The two summary lines of one student's answers, on their row and above their answers.
 export function AnswerSummary({
