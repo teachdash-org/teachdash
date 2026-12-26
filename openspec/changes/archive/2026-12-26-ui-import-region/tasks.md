@@ -41,6 +41,6 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## Workflow follow-up
 
-- Code review gate (reviews, with the visual review).
-- Archive in the same PR. Before it, if `main` changed `web-import/R3`, copy it again and redo the edits of R3's text and of R3-S13.
-- Mark the PR ready for the final code owner review.
+- [x] Code review gate (reviews, with the visual review).
+- [x] Archive in the same PR. `main` had not changed `web-import/R3` since the branch; the Purpose of `web-import` now names the region, the draft and saving it.
+- [ ] Mark the PR ready for the final code owner review: `scripts/flow/pr-ready` runs right after the push of the commit that holds this line, so it stays open here.
