@@ -575,7 +575,7 @@ test('[web-live-lesson/R5-S11] answering on the live page', async () => {
   })
 
   // The re-read of the first `state` first, so that the next one is the send's.
-  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+  await bodiesRead(ANSWERS, 2)
 
   fireEvent.change(field('Мой день'), { target: { value: 'Я читал' } })
   fireEvent.click(
@@ -978,7 +978,7 @@ const causes: [string, Record<string, Handler>, () => Promise<void>][] = [
     },
     async () => {
       // The re-read of the first `state` first: its 404 would end the page by itself.
-      await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+      await bodiesRead(ANSWERS, 2)
       type('Мой день', 'Я читал')
       press('Мой день', en.studentLesson.send)
       await screen.findByText(en.studentLesson.resultLoadFailed)
@@ -1235,7 +1235,7 @@ test('[web-live-lesson/R6-S18] a restart answered 404 on a running page ends it'
 async function offeringReload(routes: Record<string, Handler>) {
   await running({ [PUT]: refused, ...routes })
   // The re-read of the first `state` first: it must not stand in for a later read.
-  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+  await bodiesRead(ANSWERS, 2)
   type('Мой вечер', 'Вечером я')
   type('Мой день', 'Я читал')
   press('Мой день', en.studentLesson.send)

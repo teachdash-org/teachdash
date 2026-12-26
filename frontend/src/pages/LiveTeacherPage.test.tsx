@@ -136,6 +136,17 @@ const user = (role: string) =>
     nativeLanguage: 'en',
   })
 
+// The URLs whose answer bodies the page has read, for the current `backend`.
+let answered: string[] = []
+
+// Waits until the page has read `times` bodies of `path`; `calls()` counts requests sent.
+const bodiesRead = (path: string, times: number) =>
+  waitFor(() =>
+    expect(answered.filter((url) => url === `/api/${path}`)).toHaveLength(
+      times,
+    ),
+  )
+
 // Every route answers its default unless the test replaces it.
 function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
   const all: Record<string, Route> = {
@@ -165,9 +176,21 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
       ]),
     ...routes,
   }
+  const mine: string[] = []
+  answered = mine
   fetchMock.mockImplementation((url: string) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
-    return Promise.resolve(handler ? handler() : missing())
+    return Promise.resolve(handler ? handler() : missing()).then((response) => {
+      for (const kind of ['json', 'text'] as const) {
+        const read = response[kind].bind(response)
+        response[kind] = async () => {
+          const body = await read()
+          mine.push(String(url))
+          return body
+        }
+      }
+      return response
+    })
   })
 }
 
@@ -418,6 +441,7 @@ test('[web-live-lesson/R2-S5] A state of another session reads the session again
   emitState([['a', true]], 's2')
   await waitFor(() => expect(calls(SESSION)).toHaveLength(2))
   await second.release()
+  await bodiesRead(SESSION, 2)
 
   expect(title().textContent).toBe(TITLE)
   expect(rows()).toEqual([
@@ -1065,6 +1089,8 @@ test('[web-live-lesson/R3-S8] The ended event before the answer', async () => {
 
     await held.release()
     await act(async () => {})
+    // The success answer has no body; the failure is read from one.
+    if (answer === failing) await bodiesRead(END, 1)
     expectEnded()
     expect(document.activeElement).toBe(title())
     view.unmount()
