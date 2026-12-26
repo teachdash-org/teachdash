@@ -17,8 +17,9 @@
 }
 
 /* Takes the free room of one row, so the button stays at its end; on its own line the button
-   takes the whole width. */
+   takes the whole width. The checkbox itself is as wide as its words. */
 .follow {
+  display: flex;
   flex: 999 1 auto;
   min-inline-size: 0;
 }
