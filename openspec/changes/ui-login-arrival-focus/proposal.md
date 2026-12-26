@@ -24,6 +24,7 @@ The restated request: when the person arrives at `/login` inside the running app
 14. On an in-app arrival web-auth R17 wins over the "unless the person moved focus" clause of web-auth R2-S7, and says so. R2 is unchanged. (decided by the main agent on the engineer's delegation)
 15. The `/set-password` run of web-auth R17-S2 is dropped (no link leads there; the mailed link loads a new document). R17-S5 uses Back after a Log out onto a cabinet entry as the in-app redirect. (decided by the main agent on the engineer's delegation)
 16. The exception "a redirect moves no focus" is recorded in `.agents/design/design-code.md` (Accessibility) by a task of this change. Engineer must look (design code text). (decided by the main agent on the engineer's delegation)
+17. A successful startup retry ("Try again" on `/` or a cabinet path answered 401) opens the login page with focus on its h1 (web-auth R2-S7): an exception to "a redirect moves no focus". It is existing behaviour of main and only the texts changed (web-auth R17, web-client R36-S10, `design-code.md`, design). The code-gate review found it after the spec approval. (decided by the main agent on the engineer's delegation)
 
 ## Research
 

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R17 Focus on arrival at the login page
-The login page SHALL focus its h1 once when the person arrives at `/login` inside the running app, Back and Forward included. It SHALL NOT do so on a first load, a reload, a redirect from `/` or a guarded route, or a session end. After a Log out, focus is as web-client R36 says. On such an arrival the h1 SHALL take focus even if the person moved focus while the page loaded; this wins over R2-S7's "unless the person moved focus" clause.
+The login page SHALL focus its h1 once when the person arrives at `/login` inside the running app, Back and Forward included. It SHALL NOT do so on a first load, a reload, a redirect from `/` or a guarded route, or a session end, apart from a successful startup retry (web-auth R2-S7). After a Log out, focus is as web-client R36 says. On such an arrival the h1 SHALL take focus even if the person moved focus while the page loaded; this wins over R2-S7's "unless the person moved focus" clause.
 
 #### Scenario: web-auth/R17-S1 A "Sign in" link focuses the title
 - **GIVEN** a visitor, in separate runs on `/forgot-password`, on `/join` with a live link and on `/verify-email` with an incomplete link

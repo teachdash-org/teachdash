@@ -40,7 +40,7 @@ Nothing is stored, no URL changes, and no request is added.
 ## Risks / Trade-offs
 
 - A future `replace` link to `/login` would not focus the title. Accepted: it is a redirect by this rule.
-- A redirect leaves focus on `<body>`, also after an in-app move or the not-found "start page" link, an exception to design-code.md (Accessibility), where a view change focuses the heading; this change records it there (clarifications 5, 6 and 16).
+- A redirect, apart from a successful startup retry (web-auth R2-S7) and the Log out focus of D1, leaves focus on `<body>`, also after an in-app move or the not-found "start page" link, an exception to design-code.md (Accessibility), where a view change focuses the heading; this change records it there (clarifications 5, 6 and 16).
 - A remount of an already open login page (a late join or email verification that ends in the status `error` after the person left to `/login`) would focus again. Very narrow, accepted.
 - Startup error, then an in-app arrival, then "Try again" answered 401 after the person focused the language select: the arrival takes focus back. web-auth R17 says it wins over the clause of R2-S7 (clarifications 8 and 14).
 - Back to `/login` that loads a new document (for example after an emailed `/set-password` link was opened in the same tab) is a first load and focuses nothing.
