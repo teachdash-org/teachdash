@@ -12,7 +12,7 @@ One slice, all under `backend/src/test`. Every new or changed test is proven abl
 
 ## 2. Engineer approves tests
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend
 
