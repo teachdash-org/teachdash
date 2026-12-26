@@ -60,15 +60,18 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 ## 6. Delete and cleanup (backend)
 
-- [ ] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass,
+- [x] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass,
   that `S13` fails without the lock and `S10` without the kill of a render no longer wanted
-- [ ] 6.2 Retention cleanup (import rows locked, null keys), run directory sweep, repair task;
-  verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass
+- [x] 6.2 Retention cleanup (import rows locked, null keys), run directory sweep, repair task;
+  verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass. No test
+  fails without the import lock of retention (it keeps a finish from changing the sizes and keys
+  between the read and the delete) or of repair (it keeps a last run that lost its lease from
+  ending the import between the check and the write)
 
 ## 7. Image and documents (backend)
 
-- [ ] 7.1 `Dockerfile` and `Dockerfile.ci` (design D-11); verify both images build
-- [ ] 7.2 `application.properties` comments for every property of design D-10, and a "PDF
+- [x] 7.1 `Dockerfile` and `Dockerfile.ci` (design D-11); verify both images build
+- [x] 7.2 `application.properties` comments for every property of design D-10, and a "PDF
   import" section in `docs/deployment.md`: the backend heap of 40% of the host RAM, one render
   process of up to about 1 GB beside it, the settings, and what to lower on a small server;
   verify the text against design D-10
