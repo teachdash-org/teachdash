@@ -7,6 +7,8 @@ import java.util.Map;
 import com.teachdash.items.domain.AnswerResult;
 import com.teachdash.items.domain.Unit;
 
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -28,6 +30,15 @@ record UnitState(
 			states.put(unit.key(), new UnitState(0, correctRow || right));
 		}
 		return states;
+	}
+
+	/** Null for the null state of a row written before unit state. */
+	static Map<String, UnitState> read(ObjectMapper mapper, String json) {
+		if (json == null) {
+			return null;
+		}
+		return mapper.readValue(json, new TypeReference<LinkedHashMap<String, UnitState>>() {
+		});
 	}
 
 	static String json(Map<String, UnitState> states) {

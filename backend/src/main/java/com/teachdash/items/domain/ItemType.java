@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import com.teachdash.common.FieldErrorDetail;
 
@@ -94,6 +95,11 @@ public interface ItemType<P> {
 	 */
 	default List<AnswerResult> marks(P payload, JsonNode answer, AnswerContext context) {
 		return null;
+	}
+
+	/** The unit key of each of the {@code count} elements of {@link #marks} of this answer. */
+	default List<String> markedKeys(P payload, JsonNode answer, int count) {
+		return IntStream.range(0, count).mapToObj(Integer::toString).toList();
 	}
 
 	/**

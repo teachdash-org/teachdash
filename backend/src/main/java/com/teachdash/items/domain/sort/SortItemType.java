@@ -176,6 +176,13 @@ public class SortItemType implements ItemType<SortPayload> {
 	}
 
 	@Override
+	public List<String> markedKeys(SortPayload payload, JsonNode answer, int count) {
+		return placedWords(storedColumns(payload), answer).stream()
+				.map(Placed::word)
+				.toList();
+	}
+
+	@Override
 	public List<List<String>> acceptedAnswers(SortPayload payload, JsonNode answer) {
 		List<SortColumn> columns = storedColumns(payload);
 		requireList(answer);

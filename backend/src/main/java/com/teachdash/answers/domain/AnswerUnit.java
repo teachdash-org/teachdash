@@ -6,7 +6,7 @@ import java.util.Map;
 import com.teachdash.items.domain.AnswerResult;
 import com.teachdash.items.domain.Unit;
 
-/** One unit of a stored answer, as a response shows it to the student who has just submitted. */
+/** One unit of a stored answer, as a response shows it. */
 public record AnswerUnit(
 		String key,
 		String mark,
@@ -15,9 +15,12 @@ public record AnswerUnit(
 		boolean finished,
 		List<String> acceptedAnswers) {
 
-	/** {@code state} is null on a row written before unit state: its marks are those of the rules of now. */
+	/**
+	 * {@code state} is null on a row written before unit state: its marks are those of the rules of now. A student of a
+	 * limited item gets the accepted answers of a finished unit only; {@code teacher} gets them all.
+	 */
 	static List<AnswerUnit> of(List<Unit> units, Map<String, UnitState> state, boolean correctRow,
-			Integer maxAttempts, boolean redo) {
+			Integer maxAttempts, boolean redo, boolean teacher) {
 		Map<String, UnitState> states = state != null ? state : UnitState.ofOldRow(units, correctRow);
 		return units.stream()
 				.map(unit -> {
@@ -29,7 +32,7 @@ public record AnswerUnit(
 						AnswerResult stored = known.ok() ? AnswerResult.CORRECT : AnswerResult.WRONG;
 						mark = (state != null ? stored : unit.mark()).code();
 					}
-					List<String> accepted = maxAttempts == null || finished ? unit.accepted() : null;
+					List<String> accepted = teacher || maxAttempts == null || finished ? unit.accepted() : null;
 					return new AnswerUnit(unit.key(), mark, known.n(), max, finished, accepted);
 				})
 				.toList();

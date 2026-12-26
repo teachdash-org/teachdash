@@ -19,10 +19,10 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 
 ## 3. Backend
 
-- [ ] 3.1 `ItemType`: `Unit`, `units`, `merge`, the default methods and the types that override them; matching "used once" moved out of `validateAnswer` (design.md "ItemType"). Verify: the per-type tests that need no storage pass
-- [ ] 3.2 Storage and submit: `AnswerRepository` (conflict lock, select, update, the upsert of items not checked automatically) and `AnswerService` as in design.md "Submit". Verify: the tests of 1.1 to 1.5 pass except for reads added in 3.3
-- [ ] 3.3 Reads: `units` and `complete` on the submit response and the entries, the redo set query, hiding per unit (design.md "Reads"). Verify: the read tests of 1.4 and 1.6 pass
-- [ ] 3.4 Counts: `complete` in `countByLesson`, both `GroupResultsRepository` queries and `findStudentList`. Verify: answers/R32-S1, S2 pass
+- [x] 3.1 `ItemType`: `Unit`, `units`, `merge`, the default methods and the types that override them; matching "used once" moved out of `validateAnswer` (design.md "ItemType"). Verify: the per-type tests that need no storage pass
+- [x] 3.2 Storage and submit: `AnswerRepository` (conflict lock, select, update, the upsert of items not checked automatically) and `AnswerService` as in design.md "Submit". Verify: the tests of 1.1 to 1.5 pass except for reads added in 3.3
+- [x] 3.3 Reads: `units` and `complete` on the submit response and the entries, the redo set query, hiding per unit (design.md "Reads"). Verify: the read tests of 1.4 and 1.6 pass
+- [x] 3.4 Counts: `complete` in `countByLesson`, both `GroupResultsRepository` queries and `findStudentList`. Verify: answers/R32-S1, S2 pass
 - [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. Every line below is proven by a real break, not by reasoning. Verify: the report lists each
   - Races: R31-S31 fails in both runs when the row is read before the wait instead of under the lock; S32 without the increment of a unit's count (its row `attempts` too); S34 when the new update keeps `comment_text`, and its comment sent second leaves no current comment
   - Finished unit skipped ("state.ok, or used up"): R19-S4, S5 (first and third submit), S6 (fifth), S8, S13, R19-S10 (putBefore row); stored values of R31-S1 (second, third), S3, S4, S5, S6, S7 (two columns); R31-S14, S16, S18 (fourth submit), S22, S25 (0 attempts); item-label-pictures/R4-S8 read entries

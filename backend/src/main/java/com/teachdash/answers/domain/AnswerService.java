@@ -32,7 +32,6 @@ import com.teachdash.items.domain.normalise.CourseNormalisation;
 import com.teachdash.media.domain.AnswerMediaService;
 
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -190,7 +189,7 @@ public class AnswerService {
 		if (same) {
 			state = row.unitAttempts() == null
 					? UnitState.ofOldRow(previous, correctRow)
-					: readState(row.unitAttempts());
+					: UnitState.read(mapper, row.unitAttempts());
 		}
 		UnitMerge merge = submit.merge(sent, previous, state);
 		List<FieldErrorDetail> usedTwice = merge.usedOnceErrors(submit.type());
@@ -221,16 +220,11 @@ public class AnswerService {
 		List<Unit> units = submit.type().units(payload, mapper.readTree(row.answer()), submit.context());
 		List<AnswerUnit> views = null;
 		if (units != null) {
-			Map<String, UnitState> state = row.unitAttempts() == null ? null : readState(row.unitAttempts());
-			views = AnswerUnit.of(units, state, AnswerResult.CORRECT.code().equals(row.result()),
-					submit.item().maxAttempts(), submit.redo());
+			views = AnswerUnit.of(units, UnitState.read(mapper, row.unitAttempts()),
+					AnswerResult.CORRECT.code().equals(row.result()), submit.item().maxAttempts(), submit.redo(),
+					false);
 		}
 		return new Submitted(submit.item().id(), row.result(), row.submittedAt(), row.complete(), views);
-	}
-
-	private Map<String, UnitState> readState(String json) {
-		return mapper.readValue(json, new TypeReference<LinkedHashMap<String, UnitState>>() {
-		});
 	}
 
 	private Instant now() {
