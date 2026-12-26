@@ -474,6 +474,9 @@ test('[web-item-audio/R1-S6] A ticked box sends scriptHidden true only with a sc
   await press(saveButton())
   await waitFor(() => expect(writes()).toHaveLength(1))
   expect(bodyOf('POST').payload).toEqual({ mediaId: F1 })
+  await waitFor(() =>
+    expect(footer()).toContain(bundle().items.editor.note.saved),
+  )
 
   // with a script the ticked box sends the flag
   const patch = 'PATCH teacher/courses/c1/lessons/l1/parts/p1/items/l'
@@ -487,6 +490,9 @@ test('[web-item-audio/R1-S6] A ticked box sends scriptHidden true only with a sc
     script: 'Hello',
     scriptHidden: true,
   })
+  await waitFor(() =>
+    expect(footer()).toContain(bundle().items.editor.note.saved),
+  )
 
   // unticked: the key is gone, `false` is never sent
   fireEvent.click(checkbox())
