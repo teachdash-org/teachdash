@@ -32,7 +32,8 @@ it is out of scope and unchanged.
 - blocks with an entity name outside HTML 4 and `apos`, a code span with a space or line break
   at both ends, an autolink that touches other text, a `]` when the string holds `]:`, or a
   web link with a label without a letter or digit or an address whose host is not plain ASCII
-  (also a userinfo part, punycode, an IP number or a five-digit port);
+  (for example a Cyrillic domain; also a userinfo part, punycode, an IP number or a five-digit
+  port);
 - blocks that start or end with U+2028, U+2029 or U+FEFF; a quote whose marks have different
   indents; a list with an item text of signs only; a heading line with `|` above a sign line.
 
@@ -143,10 +144,10 @@ stands above a sign line is not split off: the page may read it as a table heade
   without `"` or backslash. A link gives its label, plus one space when the address starts with
   `http://` or `https://`; an image gives its alt text with no space. Label and alt text are
   reduced on their own. Address and title are dropped. The page shows no hint, so no space,
-after a web link whose label shows nothing or whose address the client's `new URL` refuses. So
-the block is copied unless the reduced label holds a visible letter or digit and the host is
-ASCII labels of letters, digits and `-`, the last one starting with a letter and none holding
-`xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`.
+  after a web link whose label shows nothing or whose address the client's `new URL` refuses. So
+  the block is copied unless the reduced label holds a visible letter or digit and the host is
+  ASCII labels of letters, digits and `-`, the last one starting with a letter and none holding
+  `xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`.
 
 A block is copied WHOLE when it holds a `](`, a `][`, or a `<` before a letter or a digit,
 unless the pass has read that `](` as part of a listed link form, or that `<` as the start of an
@@ -228,6 +229,9 @@ is unchanged; the scenarios cover `en` and `ru`. No migration.
 
 ## Decisions to check
 
+- Engineer must look: size (D54). Four new classes, 1,248 lines, about 980 of them code, for
+  this bug. A CommonMark library would replace most of it, but a new dependency is on the stop
+  list, so the reducer stays; the PR is not split, as the reducer is one unit.
 - Engineer must look: `translation/R1-S8` changes its THEN. "café" and "unbreakable" from
   `caf&eacute; un*break*able` were refused and are accepted now, because that is the bug of
   issue #1153. S8 gets new refusals in their place.

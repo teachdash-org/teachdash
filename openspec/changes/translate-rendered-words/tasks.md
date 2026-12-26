@@ -64,6 +64,8 @@
     (NUL).
   - S19: check Markdown fields only in the rendered form. Red: S19 "un break able", S23
     "zqaddress".
+  - S19: match Markdown fields in neither form. Red: S19 "snake case", "p q r", "2 3" (and
+    "un break able", with the other accepted cases).
   - S20: render every translatable string, the title included.
   - Code span: reduce its content as text. Red: S21 "codex", S27 "unbreakable".
   - Column-0 fence: ignore a fence sign at column 0. Red: S21 "fenced", S31 "undergo" and
