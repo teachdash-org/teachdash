@@ -23,16 +23,9 @@ public class AccountEmailService {
 	}
 
 	/**
-	 * Locks the account and checks that its address may be corrected to {@code newEmail}.
+	 * Locks the account and checks it exists, is active and has no password yet.
 	 * Callers that spend a budget run this first, so a refusal spends nothing.
 	 */
-	@Transactional
-	public void requireCorrectable(UUID userId, String newEmail) {
-		requireCorrectableState(userId);
-		requireEmailFree(userId, newEmail);
-	}
-
-	/** Locks the account and checks it exists, is active and has no password yet. */
 	@Transactional
 	public void requireCorrectableState(UUID userId) {
 		lockCorrectable(userId);
