@@ -395,7 +395,7 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 - **THEN** the part delete response is 204, each item delete response is 204 or 404 and none is 500, the part is not stored, and no item row references it
 
 ### Requirement: R10 A teacher moves an item to another part, lesson or course
-`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part: 200, the item as R1; `id`, `version`, `teacherOnly`, `hint`, `maxAttempts`, media, `createdAt` stay, `updatedAt` is now. `position`: absent, null (end) or an R6 integer, clamped to the target. Order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`targetPartId` `INVALID_FORMAT`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409.
+`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part: 200 as R1; only its place and `updatedAt` change. `position`: null or absent is the end, else an R6 integer, clamped. Order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`targetPartId` `INVALID_FORMAT`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409, hidden target and item of an open homework 409 `ITEM_IN_HOMEWORK`.
 
 #### Scenario: items/R10-S1 Move an item to another part of the same lesson, an English and a Russian item
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the parts "Warm-up" (items "One", "Two", "Three" of the type `test-note`, "Two" with the title "Second" and a media link) and "Reading" (items "Four" and "Five"), and the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Падежи" that has the parts "Разминка" (items "Один" and "Два") and "Итоги" (the item "Три"), all items created at a time T with `version` 1, a teacher B with a part with two items created at T, and the clock advanced by one hour
@@ -457,6 +457,26 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 - **GIVEN** a logged-in teacher A with the parts "P1" and "P2" in two lessons of two courses of the same language pair, each holding 5 items at the positions 1 to 5, whose ids are read in GIVEN
 - **WHEN** teacher A sends 10 move requests at the same time (`support.Parallel.run`), each moving a different item to the other part at position 1, so that five go from "P1" to "P2" and five from "P2" to "P1"
 - **THEN** every response is 200, the two parts together hold the 10 items, and each part holds the positions 1..count without gaps and without duplicates
+
+#### Scenario: items/R10-S13 Moving into a hidden part hides the item and moving it out shows it
+- **GIVEN** a student with an open Russian lesson with a visible part holding a plain item, answered by the student, and a teacher-only item, and a hidden part
+- **WHEN** teacher A moves both items into the hidden part, the student reads the lesson and the answers, teacher A moves both back and the student reads again
+- **THEN** every move is 200 with `teacherOnly` unchanged; while in the hidden part neither item nor its answer is read; after the move back the plain item and its answer are read as before and the teacher-only item stays out
+
+#### Scenario: items/R10-S14 An item of a homework not yet completed cannot move into a hidden part, and nothing is lost
+- **GIVEN** teacher A with items in a `new`, an `on review` and a `returned` homework, each item answered, and hidden parts in the same lesson, in another lesson of the course and in a lesson of another course of the same language pair
+- **WHEN** teacher A moves each item into each hidden part, and then one of them into a visible part of the same lesson
+- **THEN** every move into a hidden part is 409 `ITEM_IN_HOMEWORK` with no `errors` property, and every item, answer row, answer file link and homework row is unchanged; the last move is 200
+
+#### Scenario: items/R10-S15 The homework refusal is the last check, and a completed homework does not block
+- **GIVEN** an item in a `new` homework, a hidden part with 50 items, a hidden part of a course of another language pair, and an item in a `completed` homework only
+- **WHEN** teacher A moves the first item to the full hidden part and to the part of the other language pair, and the second item into a hidden part of the same lesson
+- **THEN** the responses are 409 `ITEM_LIMIT_REACHED`, 409 `LANGUAGE_PAIR_MISMATCH` and 200
+
+#### Scenario: items/R10-S16 A move into a hidden part racing a homework create never leaves both
+- **GIVEN** two runs each for a homework create and for adding an item to a `new` homework, with the test holding the teacher row `FOR UPDATE`
+- **WHEN** the move of the item into a hidden part and the homework call are sent in both orders, each waiting behind the held row before the next is sent, and the row is released
+- **THEN** with the move first it is 200 and the homework call 409 `ITEM_TEACHER_ONLY`; with the homework call first it succeeds and the move is 409 `ITEM_IN_HOMEWORK`; never an item of a hidden part in a homework not completed
 
 ### Requirement: R11 A move to another lesson deletes the answers and homework of the item
 A move inside one lesson SHALL keep the answers and homework of the item. A move to another lesson (of the same or another course) SHALL delete the answers to the item of every student, also with the lesson closed, with their media links and files, and remove the item from every homework (a homework left empty is deleted); other answers and homework are unchanged. A live focus on the moved item is cleared.

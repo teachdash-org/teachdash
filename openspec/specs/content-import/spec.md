@@ -1,7 +1,7 @@
 # content-import Specification
 
 ## Purpose
-Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived import store, apart from the media library, with its own limits, quota and retention. A PDF is rendered by a background job, in a separate process with bounded time and memory, into one image per page, and its own bytes are then deleted; a PDF that cannot be rendered whole ends as failed with a code and keeps no page. A stored page is read back only by its owner, except that the region a teacher marks for an extraction, or in an analysis the whole page and its blocks, is sent to the external LLM provider; the import is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors. Accepted answers of a gap and extra words of a word box beyond their limits are left out of the draft, and only their number is logged; an exercise that is too large, or that needs a recording whose answers are not all printed, is not drafted. The backend can also analyse a whole page: it finds the blocks of the page, in reading order, and returns a draft or a failure code for each. An analysis stores nothing itself, is metered and has a bound on its calls. A teacher can draft whole pages of an import into a lesson: background jobs analyse the pages one by one and save each as a new part with its blocks as items, where a block that could not be read becomes an image of its rectangle. The teacher can read the progress, page by page, and cancel the draft; what is already saved stays.
+Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived import store, apart from the media library, with its own limits, quota and retention. A PDF is rendered by a background job, in a separate process with bounded time and memory, into one image per page, and its own bytes are then deleted; a PDF that cannot be rendered whole ends as failed with a code and keeps no page. A stored page is read back only by its owner, except that the region a teacher marks for an extraction, or in an analysis the whole page and its blocks, is sent to the external LLM provider; the import is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors. Accepted answers of a gap and extra words of a word box beyond their limits are left out of the draft, and only their number is logged; an exercise that is too large, or that needs a recording whose answers are not all printed, is not drafted. The backend can also analyse a whole page: it finds the blocks of the page, in reading order, and returns a draft or a failure code for each. An analysis stores nothing itself, is metered and has a bound on its calls. A teacher can draft whole pages of an import into a lesson: background jobs analyse the pages one by one and save each as a new hidden part, which no student sees until the teacher shows it, with its blocks as items, where a block that could not be read becomes an image of its rectangle. The teacher can read the progress, page by page, and cancel the draft; what is already saved stays.
 
 ## Requirements
 
@@ -977,12 +977,12 @@ The analysis SHALL serve only the teacher's own ready page and course, take no R
 - **THEN** both drafts are still `done` with their `partId`, the list names both and `draftedPages` [1, 2], and both posts are 409 `PAGE_ALREADY_DRAFTED`
 
 ### Requirement: R15 A drafted page is saved as a new part of the lesson
-Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in one transaction as one new part "Page N" at the end of the lesson, its blocks in reading order as items; a failed or refused block SHALL become an image item of its rectangle, visible like any item. A provider outage or stop code SHALL save nothing of the page. The part and media limits SHALL never be passed. Logs, exceptions and job rows SHALL hold no content.
+Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in one transaction as one new hidden part "Page N" at the end of the lesson, its blocks in reading order as items; a failed or refused block SHALL become an image item of its rectangle, not teacher-only. A provider outage or stop code SHALL save nothing of the page. The part and media limits SHALL never be passed. Logs, exceptions and job rows SHALL hold no content.
 
 #### Scenario: content-import/R15-S1 Pages become parts after the existing ones, with items in reading order
 - **GIVEN** teacher A with an "en" course, a lesson with the part "Warm-up", and a two-page import whose page 1 is scripted to a `theory` and a `gap-fill` block and page 2 to a `true-false` block, all about an invented bakery
 - **WHEN** A drafts the pages [2, 1] and the jobs run
-- **THEN** the lesson's parts are "Warm-up", "Page 1", "Page 2" in that order; "Page 1" holds the theory and then the gap fill, "Page 2" the true or false exercise, each with the extracted payload, no title and visible to students; "Warm-up" is unchanged
+- **THEN** the lesson's parts are "Warm-up", "Page 1", "Page 2" in that order; "Page 1" holds the theory and then the gap fill, "Page 2" the true or false exercise, each with the extracted payload, no title and not teacher-only; "Page 1" and "Page 2" are hidden; "Warm-up" is unchanged
 
 #### Scenario: content-import/R15-S2 Russian content is saved unchanged
 - **GIVEN** teacher A with a course of instruction "ru", a lesson and a page scripted to a `theory` and a `matching` block with invented Russian text
@@ -992,7 +992,7 @@ Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in o
 #### Scenario: content-import/R15-S3 Every failed block becomes an image item of its rectangle
 - **GIVEN** `teachdash.import.max-calls-per-page` 7 and a page whose blocks end, in reading order, as: extracted, `NOTHING_RECOGNISED`, `NOT_THIS_TYPE`, `EXTRACTION_INVALID`, `LLM_TIMEOUT`, `LLM_PROVIDER_ERROR`, `UNKNOWN_TYPE` and `CALL_LIMIT`
 - **WHEN** teacher A drafts the page
-- **THEN** the part holds the extracted item and then seven `image` items in block order, each with a JPEG library file of A of that rectangle, linked to the item, with no `alt` and no `caption`, and each visible to students like every other item (not teacher-only); the page is `done` with `items` `{saved: 1, asImage: 7, failed: 0}` and `imageItemIds` the seven ids in order
+- **THEN** the part holds the extracted item and then seven `image` items in block order, each with a JPEG library file of A of that rectangle, linked to the item, with no `alt` and no `caption`, and each not teacher-only like every other item, in a hidden part; the page is `done` with `items` `{saved: 1, asImage: 7, failed: 0}` and `imageItemIds` the seven ids in order
 
 #### Scenario: content-import/R15-S4 A page without usable blocks is one image, a tiny one fails
 - **GIVEN** a 400 by 600 pixel page 1 whose layout answer is an empty block list and a 400 by 31 pixel page 2
@@ -1044,10 +1044,10 @@ Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in o
 - **WHEN** teacher A drafts the page
 - **THEN** the first block is an `image` item of its rectangle and the second its extracted item; the page is `done` with `items` `{saved: 1, asImage: 1, failed: 0}`
 
-#### Scenario: content-import/R15-S14 A student sees the part once it is saved, also during a live session
+#### Scenario: content-import/R15-S14 No student sees the page after the save, also during a live session, until it is shown
 - **GIVEN** a lesson open for a student, teacher A in a live session of it with a stored state, and a draft of one page whose provider call is held
-- **WHEN** the student reads the lesson, the call is released, the jobs finish and the student reads it again
-- **THEN** the first read does not have "Page 1" and the second has it with its items; the live session is still running with the same stored state
+- **WHEN** the student reads the lesson, the call is released, the jobs finish, the student reads it again, and after teacher A shows the part the student reads it once more
+- **THEN** the first two reads do not have "Page 1" and the third has it with its items; the live session is still running with the same stored state
 
 #### Scenario: content-import/R15-S15 Logs, exceptions and job rows hold no content
 - **GIVEN** marked strings in the course title, the lesson title, the block answers and the message of an unexpected exception raised while a page is saved, the log output being captured
