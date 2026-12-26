@@ -664,11 +664,15 @@ test('[web-item-test/R1-S5] Typing emits the questions as typed, mounting emits 
       q('Which word is a verb?', [['runs', true], ['table'], ['blue']]),
       second,
     ],
+    unchecked: false,
   })
   expect(note().textContent).toBe(en.items.editor.note.unsaved)
   typeOption(1, 1, 'run')
   expect(emitted).toHaveLength(2)
-  expect(emitted[1]).toEqual({ questions: [first, second] })
+  expect(emitted[1]).toEqual({
+    questions: [first, second],
+    unchecked: false,
+  })
   expect(note().textContent).toBe(en.items.editor.note.saved)
   expect(discardButton().disabled).toBe(true)
 
@@ -682,6 +686,7 @@ test('[web-item-test/R1-S5] Typing emits the questions as typed, mounting emits 
       q('Line one\nLine two', [['go ', true], ['go'], ['blue']]),
       second,
     ],
+    unchecked: false,
   })
   for (const { questions } of emitted as { questions: unknown[] }[]) {
     for (const question of questions as ReturnType<typeof q>[]) {
