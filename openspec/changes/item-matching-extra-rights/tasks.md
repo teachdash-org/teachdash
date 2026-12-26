@@ -11,8 +11,8 @@
 
 ## 3. Backend
 
-- [ ] 3.1 `MatchingPayload`: add `extraRights` with its count limit and the one-argument constructor (D13); R4-S1 proves the JSON binding.
-- [ ] 3.2 `MatchingItemType`: limits of 100 (left) and 500 (right), checks of the extras, the student view, `validateAnswer` (design.md, "Files"). Run the matching and import list test classes.
+- [x] 3.1 `MatchingPayload`: add `extraRights` with its count limit and the one-argument constructor (D13); R4-S1 proves the JSON binding.
+- [x] 3.2 `MatchingItemType`: limits of 100 (left) and 500 (right), checks of the extras, the student view, `validateAnswer` (design.md, "Files"). Run the matching and import list test classes.
 
 ## 4. Changed tests
 
