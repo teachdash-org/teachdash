@@ -56,6 +56,7 @@ afterEach(() => {
   cleanup()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 test('start: 200 from me gives the user', async () => {
@@ -320,16 +321,10 @@ const signIns = {
     fetchMock.mockResolvedValueOnce(json(second))
     return auth.setPasswordWithLink('tok', 'longenough')
   },
-  'a visitor join': () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  'an email verification': () => {
+    fetchMock.mockResolvedValueOnce(json({ teacherName: 'Maria' }, 201))
     fetchMock.mockResolvedValueOnce(json(second))
-    return auth.joinWithLink('tok', {
-      name: 'Bob',
-      email: 'bob@example.com',
-      timeZone: 'UTC',
-      nativeLanguage: 'en',
-      password: 'longenough',
-    })
+    return auth.verifyEmail('tok')
   },
 }
 const signInWays = Object.keys(signIns) as (keyof typeof signIns)[]
@@ -466,6 +461,34 @@ test.each(
 
     // then
     expect(auth.state).toEqual({ status: 'user', user: second })
+  },
+)
+
+test.each([
+  ['204', true],
+  ['401', true],
+  ['500', false],
+  ['a network error', false],
+] as const)(
+  '[web-auth/R16-S4] Log out removes the value only when it ends the session (%s)',
+  async (answer, removed) => {
+    // given a signed-in student, no page that could open `/login`, and a stored value
+    const stored = JSON.stringify({ path: '/join', token: 'fake-token' })
+    fetchMock.mockResolvedValueOnce(json({ ...user, role: 'STUDENT' }))
+    mount()
+    await waitFor(() => expect(auth.state.status).toBe('user'))
+    sessionStorage.setItem('returnTo', stored)
+    const held = holdNext()
+
+    // when "Log out" is chosen and answered
+    await act(async () => {
+      const leaving = auth.logout().catch(() => undefined)
+      logoutAnswers[answer](held)
+      await leaving
+    })
+
+    // then
+    expect(sessionStorage.getItem('returnTo')).toBe(removed ? null : stored)
   },
 )
 

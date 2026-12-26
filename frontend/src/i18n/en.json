@@ -179,7 +179,7 @@
     "submitting": "Creating account…",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
-    "emailTaken": "An account with this email already exists. Sign in, then open this link again to join {{teacher}}, or use another email.",
+    "emailTaken": "An account with this email already exists. Sign in to join {{teacher}}, or use another email.",
     "linkIncomplete": "This link is incomplete. Ask your teacher for a new link.",
     "signedInAs": "You are signed in as {{name}}.",
     "joinButton": "Join {{teacher}}",
