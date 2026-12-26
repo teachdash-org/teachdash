@@ -1,10 +1,12 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import { Choice } from './Choice'
 import styles from './FollowBar.module.css'
+import { revealCoveredFocus } from './keepFieldClear'
+import { useIsWide } from './useIsWide'
 import { SHORT_NARROW_QUERY, useMediaQuery } from './useMediaQuery'
-import { useReservedBottomBar } from './useReservedBottomBar'
+import { reserveBottomBars, useReservedBottomBar } from './useReservedBottomBar'
 
 // The bar of the student's live lesson page, sticky at the bottom of its text: whether the
 // page follows the teacher, and the way back while it does not.
@@ -29,6 +31,16 @@ export function FollowBar({
   // end of the page and nothing is reserved for it (as web-live-lesson R4-S31).
   const flows = useMediaQuery(SHORT_NARROW_QUERY)
   useReservedBottomBar(bar, !flows)
+  const wide = useIsWide()
+
+  // "Go" can make the bar taller, over the focused control: the new height is reserved
+  // first, since the observer of the reserve speaks later.
+  useEffect(() => {
+    const main = bar.current?.closest('main')
+    if (!away || !main) return
+    reserveBottomBars(wide)
+    revealCoveredFocus(main)
+  }, [away, wide])
 
   // Runs as "Go" leaves the page, while it can still be the focused element.
   const go = useCallback((element: HTMLButtonElement | null) => {

@@ -909,6 +909,51 @@ test('[web-live-lesson/R11-S21] a focused control is scrolled clear of the bar',
   )
 })
 
+test('[web-live-lesson/R11-S21] a focused control is scrolled clear when the bar grows', async () => {
+  // The bar is taller with "Go" in it, and covers the field only then.
+  const grown = () => goButton() !== null
+  const height = vi
+    .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      if (!this.hasAttribute('data-bottom-bar')) return 0
+      return grown() ? 116 : 64
+    })
+  const rects = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      if (this.hasAttribute('data-bottom-bar')) {
+        return grown()
+          ? new DOMRect(0, 555, 360, 116)
+          : new DOMRect(0, 607, 360, 64)
+      }
+      return this.tagName === 'TEXTAREA'
+        ? new DOMRect(0, 508, 328, 98)
+        : new DOMRect()
+    })
+  onTestFinished(() => {
+    height.mockRestore()
+    rects.mockRestore()
+  })
+  await running()
+  await change(I1)
+  fireEvent.click(checkbox())
+  const answer = field('Мой день')
+  act(() => answer.focus())
+  const reserved: string[] = []
+  scrollIntoView.mockReset()
+  scrollIntoView.mockImplementation(() => {
+    reserved.push(document.documentElement.style.scrollPaddingBottom)
+  })
+
+  await change(I2)
+
+  expect(scrollIntoView.mock.contexts).toEqual([answer])
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+  // The taller bar is reserved before the field is scrolled clear of it.
+  expect(reserved).toEqual(['116px'])
+  expect(document.activeElement).toBe(answer)
+})
+
 test('[web-live-lesson/R11-S22] following is turned off before the first state', async () => {
   backend()
   open()
