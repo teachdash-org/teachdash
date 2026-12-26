@@ -57,6 +57,7 @@ Questions and answers (2026-12-26):
 2. **What about the other three (R31, student-enrolment R16, R19)?** Accept and specify. Undo: revert the text.
 3. **A WARN when a live entry is evicted?** No. Consequence: such an attack leaves no log line of its own.
 4. **The form of the change?** Text only in the 4 MODIFIED requirements: no new scenario, no tests phase, no tests gate; spec gate, code gate, archive. No scenario covers the forgotten count; one unit test, `TeacherLookupLimiterTest.aFullStoreEvictsTheEntryBelowTheLimitFirst`, does, for that limiter only (a correction found by the critic, spec-critic round 1; the decision is unchanged). Precedent: PR #782.
+5. **Does the failed Vitest half of `scripts/full-build` block the code gate?** (code phase, decided by the main agent on the engineer's delegation) No. The build ran once, on 46efbb01b: backend, checks, coverage and bridge ok; Vitest failed with 2 tests, `src/pages/AdminTeachersPage.test.tsx` [web-admin-teachers/R6-S2] and `src/pages/TeacherVocabularyPage.test.tsx` [web-vocabulary/R11-S4]. The machine load was 14-33 from other sessions. The PR CI on the same head is green, its three Vitest jobs included, and those jobs stand in for the Vitest half, because the PR changes nothing outside `openspec/` and does not touch the two test files. The cause of the 2 failures was not investigated. Undo: run `scripts/full-build` again on a quiet machine.
 
 Options not taken, and why. No stop-list option was chosen (B, C, E and possibly F are stop-list items).
 
