@@ -59,6 +59,9 @@ public interface LiveEventHub {
 	 */
 	void lessonContentDeleted(UUID lessonId);
 
+	/** STUB (live-events-followups): tells the active sessions of the lesson that its content changed. */
+	void lessonContentChanged(UUID lessonId);
+
 	/** On the hub executor: sends ended to every stream of the session, then completes them. */
 	void sessionEnded(UUID sessionId, Instant endedAt);
 

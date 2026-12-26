@@ -414,6 +414,15 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		});
 	}
 
+	/** STUB (live-events-followups): does nothing yet. */
+	@Override
+	public void lessonContentChanged(UUID lessonId) {
+	}
+
+	/** STUB (live-events-followups): queues content-changed on every stream of the session; does nothing yet. */
+	void contentChanged(UUID sessionId) {
+	}
+
 	/** Drops the drafts of the items the students of the lesson no longer see, with draft-changed; one select, none without drafts. */
 	private void dropDraftsOfDeletedItems(UUID lessonId, List<UUID> sessionIds) {
 		List<UUID> holding = sessionIds.stream().filter(drafts::holdsDraftsOf).toList();

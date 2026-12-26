@@ -5,8 +5,8 @@ file changes.
 
 ## 1. Failing tests (pass 1)
 
-- [ ] 1.1 Stubs only, marked `STUB`: `common/LessonContentChanged`, the listener method, `LiveEventHub.lessonContentChanged` and the package-private `contentChanged(sessionId)`, all doing nothing. Verify the tests compile; list the stubs in `stubs.md`.
-- [ ] 1.2 `live/support/SseStream`: `ping` with data `{}` is a heartbeat item, any other data stays an event. Verify the existing stream tests stay green.
+- [x] 1.1 Stubs only, marked `STUB`: `common/LessonContentChanged`, the listener method, `LiveEventHub.lessonContentChanged` and the package-private `contentChanged(sessionId)`, all doing nothing. Verify the tests compile; list the stubs in `stubs.md`.
+- [x] 1.2 `live/support/SseStream`: `ping` with data `{}` is a heartbeat item, any other data stays an event. Verify the existing stream tests stay green.
 - [ ] 1.3 `ping`: new tests for live-lesson/R18-S1 and R18-S2; change R4-S3 (`LiveEventStreamApiTest`, raw lines, display name as in D9), the `LiveEventClosingApiTest` helper (R6-S3) and the `event:ping` counts in `InProcessLiveEventHubPresenceTickTest`. Verify they fail at THEN.
 - [ ] 1.4 4 h: change live-lesson/R2-S4, R2-S6 (`LiveSessionTeacherReadApiTest`) and R6-S6 (`LiveEventClosingOtherApiTest`). Verify they fail at THEN.
 - [ ] 1.5 New `live/api/LiveContentChangedApiTest` for live-lesson/R19-S1 to S9 (S5 drives the draft save as `ImportDraftSaveTest` does and reads as in D8); R19-S6 and S7 keep their positive control, so they fail now. New `live/api/LiveContentChangedExpiredApiTest` for R19-S11 (long heartbeat, D8). Verify each fails at THEN.
