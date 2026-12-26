@@ -125,7 +125,7 @@ with `LLM_API_KEY` in this clone, and none is needed.
 - K2: removed are `whitespace_only`, `ws_norm`, `ws_start_ok`, `ws_only`, their comments and the
   `(whitespace only)` line in `gate-check`; the zero-report call of `gate-check tests` and
   `gate-approve tests` (now a usage error, as for the other gates); the cap exception in
-  `gate-approve`; the A3 text and the two "whitespace-only" half sentences in `workflow.md`
+  `gate-approve`; the whitespace-range text and the two "whitespace-only" half sentences in `workflow.md`
   "Gates". `span_a`, `union_s`, `s_full` and `gap_has_tests` stay, the union path reads them.
   In `scripts/flow/test` the whitespace cases go and `tests formatting:` comes (a formatting-only
   range is refused without a report and passes with a `reapproval` report). Cases that test
