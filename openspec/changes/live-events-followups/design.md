@@ -50,7 +50,9 @@ implies a content change: its writers publish no second event for that lesson.
 | `ItemService.moveToPart`, another lesson | also Changed | target |
 
 The import draft save (`PageSaver`) calls `parts.create` and `items.create`, so it needs no publish of
-its own. `ItemService.setMaxAttempts` publishes nothing until part 2. Lesson create, move, delete and
+its own. `ItemService.setMaxAttempts` publishes nothing until part 2. `PartService.hide` (#1295)
+publishes `LessonContentDeleted` on `main`, so by D2 it already sends `content-changed` too; `show` and
+`showAll` publish nothing until part 2, which also adds hide and show to R19. Lesson create, move, delete and
 copy, share copy and course rename publish nothing.
 
 ### D4 Coalescing
@@ -125,6 +127,7 @@ Existing test files that change:
 | `live/api/LiveStateApiTest` | R7-S12 allows no event at all; now only `content-changed` | no |
 | `live/domain/LiveEventListenerShutdownTest` | R6-S11 announces the content change too | yes (WHEN) |
 | `live/domain/InProcessLiveEventHubStateTest`, `InProcessLiveEventHubReconnectStateTest` | their `events` helper skips `ping` with data `{}`, as it skipped the comment | no |
+| `live/api/HiddenPartLiveStateApiTest` (from #1295) | R7-S18 allows no event at all after a hide; now exactly one `content-changed`, after the `state-changed` when the followed part is hidden; after a show still no event | no |
 
 The draft tests filter by name or by heartbeat and need no edit. `items/api/ItemHintTest` holds the
 second test of R13-S14 (the `on review` and `completed` items); it has no live session and no stream,
@@ -145,6 +148,7 @@ edited by hand in the main specs at archive; the tests' display names take the n
 - [One extra select per content write, up to 51 for an import page] → the query is small: unended
   sessions are few (one per teacher).
 - [An attempts write gives an open page no `content-changed`] → accepted until part 2 (B2).
+- [Showing a part gives an open page no `content-changed`] → accepted until part 2 (B3).
 - [A session older than 4 h at deploy] → it counts as ended at once: reads show `endedAt` = start +
   4 h, a reconnecting stream gets 404 (no `ended`, the restart closed the old stream).
 

@@ -71,9 +71,14 @@ Tests phase, decided by the main agent on the engineer's delegation:
 
 Code phase, decided by the main agent on the engineer's delegation:
 
-- 2026-12-26, before the code gate: #1295 is still open, so hide and show of a part go to part 2 (B3).
-  #1297 is merged, so nothing blocks part 2 for the attempt-limit writes; they stay there (B2),
-  because this spec was approved without `items` R12.
+- 2026-12-26: #1295 and #1297 were merged to `main` before the code gate. B3 is revised: this PR adds no
+  publish for hide and show of a part and R19 stays as approved. Both go to part 2 with the attempt-limit
+  writes (B2). Reason: a new scenario and an edit of R19 would need all three gates again.
+- With both changes on `main`, hiding a part still sends `content-changed`: #1295 publishes
+  `LessonContentDeleted` for it, and that event implies a content change (D2). Suppressing it would need
+  extra code that part 2 removes again. Showing a part (one or all) sends nothing until part 2.
+- `HiddenPartLiveStateApiTest` (#1295) changes for that: its scenario R7-S18 says "no `state-changed`",
+  the test allowed no event at all. It now expects exactly the `content-changed` of each hide.
 - Approved tests changed after pass 2, no assertion lost: the `events` helper of
   `InProcessLiveEventHubStateTest` and `InProcessLiveEventHubReconnectStateTest` skips `ping`. A tick
   in the middle of a test was an invisible comment before and is a named event now, so the full build

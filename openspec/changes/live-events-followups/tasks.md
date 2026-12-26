@@ -29,12 +29,12 @@ file changes.
 - [x] 4.1 Listener and hub: the lookup, `contentChanged` with the per-stream flag (D2, D4). Verify R19-S10 and R6-S11 pass. Prove with breaks, each restored: R19-S10 fails with the flag cleared after the write, and fails with no coalescing (every call queues); R6-S11 fails when `lessonContentChanged` hands its task to the scheduler directly instead of through `dispatch`, so the stopped scheduler throws.
 - [x] 4.2 `lessonContentDeleted` in one task, state then content, with the state step extracted (D5). Verify R19-S9, R7 and the draft drop tests pass.
 - [x] 4.3 Publish from every writer of D3. Verify R19-S1 to S8 and S11, R13-S14 (both tests), R7-S12, R7-S15 and items/R11-S5 (`MoveItemLiveTest`, changed in 1.7) pass, and `ItemAttemptsAnswersTest` still passes unchanged. Prove R19-S11 by a break: it fails when the lookup drops the maximum-duration cutoff.
-- [x] 4.4 Before the code gate, check whether #1295 is on `main`. If it is, merge `main`, publish on hide and show of a part, add "part hide or show" to R19 with a scenario and its test (the test change needs approval, a HARD STOP, before the publish). If it is not, record that hide and show of a part go to part 2. Verify the PR description says which.
+- [x] 4.4 #1295 is on `main` and merged into the branch. By the revised B3 this PR adds no publish for hide and show of a part and no scenario; they go to part 2 with the attempt-limit writes. A hide already sends `content-changed` through `LessonContentDeleted` (D3). Verify the PR description says so.
 - [ ] 4.5 `scripts/full-build` is green, scenario coverage included.
 
 ## Workflow follow-up
 
-- The PR is opened with `scripts/flow/pr-draft ... --part` ("Part of #1242"). Part 2, after #1297 is merged: attempt-limit writes send `content-changed` (`items` R12 MODIFIED), and hide and show of a part if not done here.
+- The PR is opened with `scripts/flow/pr-draft ... --part` ("Part of #1242"). Part 2, after #1297 is merged: attempt-limit writes send `content-changed` (`items` R12 MODIFIED), and show of a part sends it too, with hide and show in R19.
 - Code review gate.
 - At archive, in the same PR: re-diff every MODIFIED requirement against `main`; edit by hand the Purpose line of `openspec/specs/live-lesson/spec.md` ("12 h" to "4 h") and two scenario titles (D9): live-lesson/R4-S3 to "A ping event follows each heartbeat", items/R13-S14 to "A hint is not part of an answer, sends content-changed and adds no translatable words".
 - Mark the PR ready for the final code owner review.
