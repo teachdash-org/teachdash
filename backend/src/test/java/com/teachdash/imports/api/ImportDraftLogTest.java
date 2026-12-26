@@ -4,14 +4,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
@@ -32,6 +41,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -173,6 +183,89 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 		assertTrue(thrown.get(), "the exception was raised");
 		String trace = ThrowableProxyUtil.asString(new ThrowableProxy(failure));
 		assertFalse(trace.contains(EXCEPTION), trace);
+
+		// and when the next attempt fails with a class of its own
+		doThrow(new UnsupportedOperationException(EXCEPTION)).when(analyser)
+				.analyse(any(), any(), anyInt(), any(), any());
+		when(ctx.attempt()).thenReturn(2);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+		root.addAppender(appender);
+		List<String> lines;
+		try {
+			assertThrows(RuntimeException.class, () -> handler.handle(ctx));
+			lines = appender.list.stream().map(ImportDraftLogTest::textOf).toList();
+		}
+		finally {
+			root.detachAppender(appender);
+			appender.stop();
+		}
+
+		// then one line names the draft and that class, and none holds the message
+		assertEquals(1, lines.stream()
+				.filter(line -> line.contains(draft.id().toString()) && line.contains("UnsupportedOperationException"))
+				.count(), "lines: " + lines);
+		assertFalse(String.join("\n", lines).contains(EXCEPTION), "lines: " + lines);
+	}
+
+	@Test
+	@DisplayName("Draft job: each page that settle ends gets its line, after the commit")
+	void thePagesThatSettleEndsAreLoggedAfterTheCommit() {
+		// given a running draft of two pages whose job failed
+		Desk a = desk("a@example.com", 2);
+		Draft draft = draft(a).status("running").job(job -> job.status("failed")
+				.attempts(5)
+				.lastError("IllegalStateException")
+				.finishedAt(Instant.now(clock))).pages(PageSpec.running(1), PageSpec.pending(2)).insert();
+		List<String> lines = new CopyOnWriteArrayList<>();
+		List<String> committed = new CopyOnWriteArrayList<>();
+		AppenderBase<ILoggingEvent> appender = new AppenderBase<>() {
+
+			@Override
+			protected void append(ILoggingEvent event) {
+				String line = event.getFormattedMessage();
+				if (event.getLevel() == Level.INFO && line.contains(draft.id().toString())
+						&& line.contains("outcome ")) {
+					lines.add(line);
+					committed.add(statusSeenFromOutside(draft.id()));
+				}
+			}
+		};
+		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+		appender.setContext(root.getLoggerContext());
+		appender.start();
+		root.addAppender(appender);
+		try {
+			// when a read settles the draft
+			assertEquals("200", status(a.client().get(draftPath(a.importId(), draft.id()))));
+		}
+		finally {
+			root.detachAppender(appender);
+			appender.stop();
+		}
+
+		// then
+		assertEquals(2, lines.size(), "page lines: " + lines);
+		assertPageLine(lines.get(0), draft.id().toString(), a.importId(), 1, "IMPORT_DRAFT_FAILED", 0, 0, 0);
+		assertPageLine(lines.get(1), draft.id().toString(), a.importId(), 2, "IMPORT_DRAFT_FAILED", 0, 0, 0);
+		assertEquals(List.of("failed", "failed"), committed, "the status another connection saw at each line");
+	}
+
+	/** Read on a connection of its own: the logging thread's transaction would show what it has not committed. */
+	private String statusSeenFromOutside(UUID draftId) {
+		try (Connection connection = dataSource.getConnection();
+				PreparedStatement statement = connection
+						.prepareStatement("select status from import_drafts where id = ?")) {
+			statement.setObject(1, draftId);
+			try (ResultSet row = statement.executeQuery()) {
+				row.next();
+				return row.getString(1);
+			}
+		}
+		catch (SQLException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** The line holds each value after its name. */

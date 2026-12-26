@@ -22,7 +22,7 @@ import com.teachdash.imports.support.ImportDraftRaceTestBase;
 /**
  * The parts of the fence of a run (design D-5), one at a time, in the callback, in the page save and in the page fail. The scenarios
  * R16-S5 and S15 change several of them at once, so no one of these can be broken alone there. No scenario reaches the
- * fence of the page fail with a stale run.
+ * fence of the page fail with a stale run, nor the conditions of the page start.
  */
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
 class ImportDraftFenceTest extends ImportDraftRaceTestBase {
@@ -51,6 +51,41 @@ class ImportDraftFenceTest extends ImportDraftRaceTestBase {
 
 	private void apply(Change change, Draft draft) {
 		jdbc.sql(change.sql).param("id", draft.id()).update();
+	}
+
+	/** Why the queued job of a draft has nothing to start. */
+	private enum NotToStart {
+
+		ANOTHER_JOB("update import_drafts set job_id = gen_random_uuid() where id = :id"),
+		LATER_ATTEMPT("update import_drafts set job_attempt = 2 where id = :id"),
+		DRAFT_DONE("update import_drafts set status = 'done' where id = :id"),
+		DRAFT_FAILED("update import_drafts set status = 'failed' where id = :id");
+
+		private final String sql;
+
+		NotToStart(String sql) {
+			this.sql = sql;
+		}
+	}
+
+	@ParameterizedTest
+	@EnumSource(NotToStart.class)
+	@DisplayName("Fence of a run: the page start leaves a draft that is not this run's to start")
+	void thePageStartLeavesADraftThatIsNotThisRuns(NotToStart why) {
+		// given a queued draft with its due job, then one thing that makes it not the run's
+		Desk a = desk("a@example.com", 1);
+		Draft draft = heldDraft(a);
+		jdbc.sql(why.sql).param("id", draft.id()).update();
+		DraftRow changed = draftRow(draft.id());
+
+		// when
+		runJobs();
+
+		// then
+		assertEquals(0, provider.requests().size(), "provider requests");
+		assertEquals(changed, draftRow(draft.id()), "the draft");
+		assertEquals(List.of(PageSpec.pending(1)), draftPages(draft.id()), "its pages");
+		assertEquals(List.of("done 1"), jobStates(), "the run ended quietly and queued no job");
 	}
 
 	@ParameterizedTest

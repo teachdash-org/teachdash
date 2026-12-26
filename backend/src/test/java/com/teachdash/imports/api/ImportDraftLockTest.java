@@ -16,8 +16,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 
 import com.teachdash.answers.support.HeldLock;
+import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.HeldProvider;
 import com.teachdash.imports.support.ImportDraftRaceTestBase;
 import com.teachdash.support.TestClient;
@@ -36,6 +38,19 @@ class ImportDraftLockTest extends ImportDraftRaceTestBase {
 	private static final String IMPORT_ROW = "select id from import_files where id = ? for update";
 
 	private static final String DRAFT_ROW = "select id from import_drafts where id = ? for update";
+
+	/*
+	 * The rows as a run's locks meet them: a foreign key check of an insert, such as of a usage row, passes these, so
+	 * only an explicit lock of the run waits.
+	 */
+
+	private static final String USER_ROW_OF_A_RUN = "select id from users where id = ? for no key update";
+
+	private static final String IMPORT_ROW_OF_A_RUN = "select id from import_files where id = ? for no key update";
+
+	private static final String COURSE_ROW = "select id from courses where id = ? for no key update";
+
+	private static final String LESSON_ROW = "select id from lessons where id = ? for no key update";
 
 	private HeldLock hold(String select, UUID id) throws SQLException {
 		return new HeldLock(dataSource, select, id);
@@ -291,6 +306,300 @@ class ImportDraftLockTest extends ImportDraftRaceTestBase {
 		// then
 		assertEquals("204", answer(cancel));
 		assertEquals("done", draftRow(draft.id()).status());
+	}
+
+	// ----- the locks of the runs
+
+	/** A queued one-page draft of one theory block: two provider calls. */
+	private Draft queuedDraft(Desk desk) {
+		Draft draft = draft(desk).pages(PageSpec.pending(1)).insert();
+		willDraftTheoryPage("The bakery opens at seven.");
+		return draft;
+	}
+
+	/** A run held in the layout call, which is refused with a stop code, so the next write is the page fail. */
+	private Future<?> runHeldBeforeThePageFail() {
+		llm.willFail(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LLM_LIMIT_REACHED"));
+		return startHeldRun();
+	}
+
+	private boolean isFree(String table, UUID id) {
+		return !jdbc.sql("select id from " + table + " where id = :id for update skip locked")
+				.param("id", id)
+				.query(UUID.class)
+				.list()
+				.isEmpty();
+	}
+
+	private void assertNothingSaved(Desk desk) {
+		assertEquals(List.of(), partsOf(desk.lesson()), "parts");
+		assertEquals(0, countRows("items"), "items");
+		assertEquals(List.of("done 1"), jobStates());
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page start waits for the user row and reads the teacher after it")
+	void thePageStartWaitsForTheUserRow() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+
+		// when the teacher is deactivated while the run waits
+		Future<?> run;
+		boolean waited;
+		try (HeldLock user = hold(USER_ROW_OF_A_RUN, a.teacher())) {
+			run = runInBackground(worker);
+			waited = waitsOrEnds(user, run);
+			user.execute("update users set active = false where id = ?", a.teacher());
+			user.commit();
+		}
+		join(run);
+
+		// then
+		assertTrue(waited, "the run waited");
+		assertEquals(0, provider.requests().size(), "provider requests");
+		assertEquals(List.of(PageSpec.failed(1, "TEACHER_INACTIVE")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page save waits for the user row and saves nothing of a deactivated teacher")
+	void thePageSaveWaitsForTheUserRow() throws SQLException {
+		// given a run held in its last call
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+		Future<?> run = startHeldRun();
+		boolean held = holdRequest(run, 2);
+
+		// when the teacher is deactivated while the save waits
+		boolean waited;
+		try (HeldLock user = hold(USER_ROW_OF_A_RUN, a.teacher())) {
+			provider.release();
+			waited = waitsOrEnds(user, run);
+			user.execute("update users set active = false where id = ?", a.teacher());
+			user.commit();
+		}
+		join(run);
+
+		// then
+		assertTrue(held && waited, "held in the last call, then waiting: " + held + " " + waited);
+		assertEquals("failed", draftRow(draft.id()).status());
+		assertEquals(List.of(PageSpec.failed(1, "TEACHER_INACTIVE")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page fail waits for the user row")
+	void thePageFailWaitsForTheUserRow() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = draft(a).pages(PageSpec.pending(1)).insert();
+		Future<?> run = runHeldBeforeThePageFail();
+		boolean held = holdRequest(run, 1);
+
+		// when
+		boolean waited;
+		try (HeldLock user = hold(USER_ROW_OF_A_RUN, a.teacher())) {
+			provider.release();
+			waited = waitsOrEnds(user, run);
+		}
+		join(run);
+
+		// then
+		assertTrue(held && waited, "held in the call, then waiting: " + held + " " + waited);
+		assertEquals(List.of(PageSpec.failed(1, "LLM_LIMIT_REACHED")), draftPages(draft.id()));
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page fail waits for the import row")
+	void thePageFailWaitsForTheImport() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = draft(a).pages(PageSpec.pending(1)).insert();
+		Future<?> run = runHeldBeforeThePageFail();
+		boolean held = holdRequest(run, 1);
+
+		// when
+		boolean waited;
+		try (HeldLock importRow = hold(IMPORT_ROW_OF_A_RUN, a.importId())) {
+			provider.release();
+			waited = waitsOrEnds(importRow, run);
+		}
+		join(run);
+
+		// then
+		assertTrue(held && waited, "held in the call, then waiting: " + held + " " + waited);
+		assertEquals(List.of(PageSpec.failed(1, "LLM_LIMIT_REACHED")), draftPages(draft.id()));
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page start locks the course")
+	void thePageStartLocksTheCourse() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+
+		// when the lesson is deleted while the run waits for the course
+		Future<?> run;
+		try (HeldLock course = hold(COURSE_ROW, a.course())) {
+			run = runInBackground(worker);
+			assertTrue(waitsOrEnds(course, run), "the run waited");
+			// a run that waits later, at the save, has called the provider by now
+			assertEquals(0, provider.requests().size(), "provider requests before the wait");
+			course.execute("delete from lessons where id = ?", a.lesson());
+			course.commit();
+		}
+		join(run);
+
+		// then
+		assertEquals(0, provider.requests().size(), "provider requests");
+		assertEquals(List.of(PageSpec.failed(1, "LESSON_DELETED")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page start locks the lesson")
+	void thePageStartLocksTheLesson() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+
+		// when the lesson is deleted while the run waits for it
+		Future<?> run;
+		try (HeldLock lesson = hold(LESSON_ROW, a.lesson())) {
+			run = runInBackground(worker);
+			assertTrue(waitsOrEnds(lesson, run), "the run waited");
+			assertEquals(0, provider.requests().size(), "provider requests before the wait");
+			lesson.execute("delete from lessons where id = ?", a.lesson());
+			lesson.commit();
+		}
+		join(run);
+
+		// then
+		assertEquals(0, provider.requests().size(), "provider requests");
+		assertEquals(List.of(PageSpec.failed(1, "LESSON_DELETED")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page save locks the course before the lesson")
+	void thePageSaveLocksTheCourse() throws SQLException {
+		// given a run held in its last call
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+		Future<?> run = startHeldRun();
+		boolean held = holdRequest(run, 2);
+
+		// when the lesson is deleted while the save waits for the course
+		try (HeldLock course = hold(COURSE_ROW, a.course())) {
+			provider.release();
+			assertTrue(held && waitsOrEnds(course, run), "held in the last call, then waiting");
+			// a later lock of the course, such as that of the new part, would hold the lesson already
+			assertTrue(isFree("lessons", a.lesson()), "the lesson is not locked before the course");
+			course.execute("delete from lessons where id = ?", a.lesson());
+			course.commit();
+		}
+		join(run);
+
+		// then
+		assertEquals(List.of(PageSpec.failed(1, "LESSON_DELETED")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page save waits for the lesson and saves nothing of a deleted one")
+	void thePageSaveLocksTheLesson() throws SQLException {
+		// given a run held in its last call
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+		Future<?> run = startHeldRun();
+		boolean held = holdRequest(run, 2);
+
+		// when the lesson is deleted while the save waits for it
+		boolean waited;
+		try (HeldLock lesson = hold(LESSON_ROW, a.lesson())) {
+			provider.release();
+			waited = waitsOrEnds(lesson, run);
+			lesson.execute("delete from lessons where id = ?", a.lesson());
+			lesson.commit();
+		}
+		join(run);
+
+		// then
+		assertTrue(held && waited, "held in the last call, then waiting: " + held + " " + waited);
+		assertEquals(List.of(PageSpec.failed(1, "LESSON_DELETED")), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page start reads the draft under the lock of its row")
+	void thePageStartLocksTheDraftRow() throws SQLException {
+		// given
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+
+		// when another job takes the draft while the run waits for its row
+		Future<?> run;
+		boolean waited;
+		try (HeldLock draftRow = hold(DRAFT_ROW, draft.id())) {
+			run = runInBackground(worker);
+			waited = waitsOrEnds(draftRow, run);
+			draftRow.execute("update import_drafts set job_id = gen_random_uuid() where id = ?", draft.id());
+			draftRow.commit();
+		}
+		join(run);
+
+		// then
+		assertTrue(waited, "the run waited");
+		assertEquals(0, provider.requests().size(), "provider requests");
+		assertEquals(List.of(PageSpec.pending(1)), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: the page save reads the fence under the lock of the draft row")
+	void thePageSaveLocksTheDraftRow() throws SQLException {
+		// given a run held in its last call
+		Desk a = desk("a@example.com", 1);
+		Draft draft = queuedDraft(a);
+		Future<?> run = startHeldRun();
+		boolean held = holdRequest(run, 2);
+
+		// when another job takes the draft while the save waits for its row
+		boolean waited;
+		try (HeldLock draftRow = hold(DRAFT_ROW, draft.id())) {
+			provider.release();
+			waited = waitsOrEnds(draftRow, run);
+			draftRow.execute("update import_drafts set job_id = gen_random_uuid() where id = ?", draft.id());
+			draftRow.commit();
+		}
+		join(run);
+
+		// then
+		assertTrue(held && waited, "held in the last call, then waiting: " + held + " " + waited);
+		assertEquals(List.of(PageSpec.running(1)), draftPages(draft.id()));
+		assertNothingSaved(a);
+	}
+
+	@Test
+	@DisplayName("Draft lock: settle reads the dead drafts under the locks of their rows")
+	void settleLocksTheDraftRow() throws SQLException {
+		// given a dead draft
+		Desk a = desk("a@example.com", 1);
+		Draft draft = deadDraft(a);
+
+		// when the draft ends while settle waits for its row
+		Future<Response> read;
+		try (HeldLock draftRow = hold(DRAFT_ROW, draft.id())) {
+			read = readBehind(draftRow, a, draft);
+			draftRow.execute("update import_drafts set status = 'done' where id = ?", draft.id());
+			draftRow.commit();
+		}
+
+		// then
+		assertEquals("200", answer(read));
+		assertEquals("done", draftRow(draft.id()).status());
+		assertEquals(List.of(PageSpec.running(1)), draftPages(draft.id()));
 	}
 
 	@Test

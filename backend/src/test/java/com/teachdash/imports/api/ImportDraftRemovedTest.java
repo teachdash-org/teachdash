@@ -2,6 +2,9 @@ package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 
 import java.time.Duration;
 import java.util.List;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.teachdash.accounts.domain.TeacherAdminService;
+import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.ImportDraftRaceTestBase;
 
 /** content-import R16: a draft whose import or teacher goes away during a run. */
@@ -103,5 +107,26 @@ class ImportDraftRemovedTest extends ImportDraftRaceTestBase {
 		assertEquals(List.of(), mediaRows());
 		assertEquals(1, provider.requests().size(), "no further provider request");
 		assertEquals(List.of("done 1", "done 1"), jobStates(), "no further job");
+	}
+
+	@Test
+	@DisplayName("Draft job: a lesson that the analysis no longer finds ends the draft as deleted")
+	void aLessonNotFoundByTheAnalysisEndsTheDraft() {
+		// given a two-page draft whose lesson is deleted while page 1 is analysed
+		Desk a = desk("a@example.com", 2);
+		Draft draft = draft(a).pages(PageSpec.pending(1), PageSpec.pending(2)).insert();
+		doAnswer(invocation -> {
+			jdbc.sql("delete from lessons where id = :id").param("id", a.lesson()).update();
+			throw ApiException.notFound();
+		}).when(analyser).analyse(any(), any(), anyInt(), any(), any());
+
+		// when
+		runJobs();
+
+		// then
+		assertEquals("failed", draftRow(draft.id()).status());
+		assertEquals(List.of(PageSpec.failed(1, "LESSON_DELETED"), PageSpec.failed(2, "LESSON_DELETED")),
+				draftPages(draft.id()));
+		assertEquals(List.of("done 1"), jobStates(), "no further job");
 	}
 }
