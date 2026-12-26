@@ -83,7 +83,8 @@ No Flyway migration and no new dependency.
   e2e.
 - `e2e/adminTeachers.spec.ts`, the tests R6-S16 and R6-S17: the section moves the list down by
   about 137 px, so `window.scrollY` below 200 after a bottom pager press no longer holds. Both
-  assert that the list table's top is at the top of the viewport (the THEN of R6-S17). Not a
+  assert that the list table's top is at the top of the viewport (the THEN of R6-S17), in
+  WebKit that it is inside the window (#694); R6-S16 gets a 400 px high window (D18). Not a
   weakening.
 - No other existing unit test was found to break, by reading the queries of the files that open
   `/admin` (grep, not a run): the create dialog's "Email" lookups are exact or scoped to the

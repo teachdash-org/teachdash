@@ -23,8 +23,11 @@ delegation. There is no stop-list item.
 - **D18. The e2e tests `e2e/adminTeachers.spec.ts` R6-S16 and R6-S17 expect `window.scrollY` below
   200 after a bottom pager press; the new section moves the list down by about 137 px** (decided by
   the main agent on the engineer's delegation). The assertion becomes "the list table's top is at
-  the top of the viewport", which is the THEN of R6-S17; it is not weakened. Undo: revert with the
-  section.
+  the top of the viewport" (within 1 px), which is the THEN of R6-S17; it is not weakened. R6-S16
+  gets a 400 px high window before its bottom press, because its 5 rows cannot scroll that far in
+  600 px. On WebKit the page goes back to its top after the scroll, with and without this change
+  (comment on #694), so there both ask only that the list top is inside the window. Undo: revert
+  with the section.
 - **D21. The full build is red on the machine of this run** (decided by the main agent on the
   engineer's delegation). It has no JDK, so the backend half of `scripts/full-build` cannot start;
   Vitest, the checks and the coverage are green. The change has no backend file, and the backend
