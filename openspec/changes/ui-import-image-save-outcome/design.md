@@ -20,7 +20,8 @@ new requests, texts or components; the limit D8.
 ## Decisions
 
 1. In `useRegionImageForm`, a ref `shown = { alert, note }` is written in a `useLayoutEffect`
-   without dependencies: what the last commit showed.
+   without dependencies: what the last commit showed. It holds a quiet alert (decision 3) too, so a
+   failure the form showed at the caption, by the image or by the lists is not repeated (D3).
 2. `close({ unavailable })`, used by the `keepSaved` path of `stopSelecting`, does not clear the
    two messages outright: `setAlert(a => a === shown.current.alert ? undefined : a)`, the same
    for `note`. Updates queued before are applied first, so both orders work. Cancel and Done
@@ -109,6 +110,7 @@ Screen `/teacher/imports/:id`, import gone or not ready. Existing places only.
   Vitest `ImportRegionImageFailures.test.tsx` R13 rows and the first live-check item.
 - Note after the import is gone: no shot: same; Vitest note rows.
 - "Image saved." after the import is gone on page 2: no shot: same; Vitest `?n=2` row.
+- Form open (import ready): no shot: unchanged; Vitest R13-S5 and R13-S7 rows.
 
 ### Design rules in play
 
@@ -134,7 +136,7 @@ Screen `/teacher/imports/:id`, import gone or not ready. Existing places only.
   existing token first".
 - refactoring-ui-patterns.md#Text wrapping and truncation: "Don't truncate: body text, important
   information, search results, error messages."
-- critique-rubric.md#Deliberate stress tester: "Report: silent failures or wrong results; ...
+- critique-rubric.md#4. Deliberate stress tester: "Riley": "Report: silent failures or wrong results; ...
   data lost on refresh or navigation".
 - accessibility.md#Live regions (4.1.3): "`src/ui/StatusMessage` renders error banners with
   `role="alert"` and success or neutral banners with `role="status"`."

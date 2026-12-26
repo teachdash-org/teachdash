@@ -41,8 +41,8 @@ engineer's delegation.
   issue; both orders of D2, both answers in one `act` with the order fixed, for create 500,
   create 404, quota and crop 400 on `rect`; the import gone during the lists' re-read after a
   404; the row of the issue's comment (an unanswered create, the second press reads that part,
-  the import goes, the read answers 404 -> `closedFailed`). The two tests that are green on
-  main are proven by a deliberate break. Existing tests are not changed. No e2e scenario: the
+  the import goes, the read answers 404 -> `closedFailed`). The tests that are green on main
+  (R13-S13, S14, S15) are proven by a deliberate break. Existing tests are not changed. No e2e scenario: the
   race cannot be timed reliably there.
 - D10 Screenshots: `no screenshots: only an existing message appears in its existing place`,
   and no visual-reviewer. Confirmed by the research.
