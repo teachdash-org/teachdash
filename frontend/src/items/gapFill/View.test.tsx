@@ -19,7 +19,7 @@ import type { ViewProps } from '../registry'
 import { gapFillEntry, type GapFillContent } from './entry'
 
 // The gap-fill View, the "How students see it" box (web-content-items R11-S1, R11-S2, R11-S3,
-// R11-S5), over the application's registry on the lesson page with `fetch` stubs. The computed
+// R11-S5, R30-S9), over the application's registry on the lesson page with `fetch` stubs. The computed
 // sizes of R11-S1 and R11-S4 are in `e2e/itemGapFill.spec.ts`.
 
 const fetchMock = vi.fn()
@@ -443,6 +443,7 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
   expect(order.slice(start)).toEqual([
     'title',
     'text',
+    'checkbox',
     en.items.editor.save,
     en.items.editor.discard,
     'attempts',
@@ -459,4 +460,43 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
   fireEvent.keyDown(gapInput(1), { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(writes()).toEqual([])
+})
+
+test('[web-content-items/R30-S9] Toggling "Ignore punctuation" does not change the preview', async () => {
+  // given a saved item with two gaps and "puppy" typed into the first preview input
+  const view = vi.spyOn(
+    gapFillEntry as {
+      View: FunctionComponent<ViewProps<GapFillContent, string[]>>
+    },
+    'View',
+  )
+  await openSaved(dogs)
+  await waitFor(() => expect(gapInputs()).toHaveLength(2))
+  typeInto(1, 'puppy')
+  const shown = box().innerHTML
+  const flag = () =>
+    within(pane()).getByRole('checkbox', {
+      name: en.items.gapFill.ignorePunctuation,
+    }) as HTMLInputElement
+
+  // when the teacher ticks and then unticks, and the preview delay passes each time
+  for (const checked of [true, false]) {
+    fireEvent.click(flag())
+    expect(flag().checked).toBe(checked)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+
+    // then the box holds the same text and inputs, with no note about punctuation
+    expect(gapInput(1).value).toBe('puppy')
+    expect(box().innerHTML).toBe(shown)
+    expect(box().parentElement!.textContent).not.toMatch(/punctuation/i)
+  }
+  expect(writes()).toEqual([])
+
+  // and the View's content, which `project` builds, holds no flag
+  for (const [props] of view.mock.calls) {
+    expect(props.content).not.toHaveProperty('ignorePunctuation')
+  }
+  expect(
+    gapFillEntry.project!({ segments: dogs, ignorePunctuation: true }),
+  ).not.toHaveProperty('ignorePunctuation')
 })
