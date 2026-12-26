@@ -102,7 +102,7 @@ As the lesson page's first save: run the check the editor registered (nothing se
 
 Preselection: the first draft takes `lessonId` and `partId` of the URL when listed; a later draft of the same course takes the lesson and part chosen before, after Save and after Discard, when still listed; a draft of another course takes neither. Otherwise: the only lesson or none; the only part, else the last. A full part is known only from the 409.
 
-After "Check again" or the pickers' "Try again" focus goes to the first select that appeared, or stays on "Check again" when nothing was added; focus moved elsewhere stays.
+After "Check again" or the pickers' "Try again" focus goes to the first select that appeared, else to the "Check again" or "Try again" that is shown now, else to the editor heading; focus moved elsewhere stays.
 
 The draft given to `EditorPane`: a synthetic item (`id: 'new'`, `title: null`, the answered payload), `draftNumber` counted per draft, `partTitle` undefined until a part is chosen (then the position line shows), `phone` below 64rem. Its `notice` holds the lesson and part selects and, under them, the suggestion banner, in a `ui` component as wide as the column. The editor's `draftPayload` of the registry is not used.
 
@@ -168,7 +168,7 @@ For #594 (save the region as an image):
 - The save function has one point between the "Save" press (after checks and the in-flight guard) and the create call.
 - The mode is offered with no extractor listed. Its crop request also answers 429 `RATE_LIMITED` (its own limit, `Retry-After` 30).
 
-For #503 ("Convert by region"): link to `/teacher/imports/{importId}?n={n}&courseId={c}&lessonId={l}&partId={p}`. `n` opens the page; when the teacher starts the mode, `courseId` preselects the course, and after a draft `lessonId` and `partId` preselect the pickers. The link does **not** start the mode; #503 may add that. URL writes of `n` keep the other parameters; links between the import list and the viewer carry only `courseId` and `lessonId`.
+For #503 ("Convert by region"): link to `/teacher/imports/{importId}?n={n}&courseId={c}&lessonId={l}&partId={p}`. `n` opens the page; when the teacher starts the mode, `courseId` preselects the course (not again after a course was found gone: then none is chosen until the teacher chooses), and after a draft `lessonId` and `partId` preselect the pickers. The link does **not** start the mode; #503 may add that. URL writes of `n` keep the other parameters; links between the import list and the viewer carry only `courseId` and `lessonId`.
 
 ## Where each scenario is proven
 
@@ -276,7 +276,7 @@ Reused: `items.moveTo.lesson`, `.part`, `.chooseLesson`, `.choosePart`, `.lesson
 - Focus order in the mode: way back, thumbnails, pager, "Done", the selection surface, type, course, "Get draft". The image area group is no tab stop.
 - Keyboard: R4-S4. Without dragging: two corners (WCAG 2.5.7).
 - One `LiveStatus` for position (500 ms after the last key, at pointer release, nothing during a drag), corner, cleared, canceled, ready; with `suggested`, `ready` followed by the `suggested` text, since a banner mounted with its text is not announced. Success and neutral banners `role="status"`, failures `role="alert"` in a focusable wrapper.
-- Named focus targets: "Cancel" when a request starts; "Get draft" after Cancel and Discard; the editor heading when a draft opens; the alert after a failure (unless focus moved elsewhere); the surface after Save and after a refused region; "Select exercise" after Escape or "Done"; after a failed Save the first invalid field or select, else "Save"; after "Check again" or the pickers' "Try again" the select that appeared, else "Check again" keeps it. Focus the person has moved elsewhere is left alone.
+- Named focus targets: "Cancel" when a request starts; "Get draft" after Cancel and Discard; the editor heading when a draft opens; the alert after a failure (unless focus moved elsewhere); the surface after Save and after a refused region; "Select exercise" after Escape or "Done"; after a failed Save the first invalid field or select, else "Save"; after "Check again" or the pickers' "Try again" the select that appeared, else "Check again" or "Try again", else the editor heading. Focus the person has moved elsewhere is left alone.
 - Draft fields, option texts and course names carry the course's content language as `lang`.
 - Targets: `--control-height`; handle hit area 24 CSS px for a mouse, 44 for touch.
 
@@ -314,6 +314,8 @@ Density: that of the builder editor.
 - Same, teacher, ru, 360 and 1280 px: help, failure texts, footer wrap. Reason: locale not shot.
 - `/teacher/imports/<id>`, teacher, en, 1280 px, mode on: "Loading…" in the setup column (slow network); no types (server with no extractor listed); no courses (teacher account without a course). Reason: same layout as a shot state, not shot.
 - Same, draft open: a course with no lesson (link and "Check again"); the course deleted in another tab, then "Save" (course gone). Reason: same layout as `region-no-part` and `region-part-full`.
+- Same, teacher, en, 1280 px wide and about 400 px high, mode on: the setup column stays in view and scrolls by itself; from "Get draft", PageDown reaches the help. Reason: window height not shot.
+- Same, draft open, the import deleted in another tab, then "Save": "Item saved." with its link stands above "This file is not available". Reason: state not shot.
 - One real region by hand through the #1126 bridge with a self-drawn page on the local stack: draft, save, open the item. Reason: real provider path. An extra check, not a gate; no paid provider and no key.
 
 ### Design rules in play
