@@ -293,10 +293,10 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 				new Case(MATCHING, pairs(pair(chars.apply(101), "x"), pair("c", "d"), spare), INVALID_ONCE));
 		cases.put("left of 100",
 				new Case(MATCHING, pairs(pair(chars.apply(100), "x"), pair("c", "d")), OK_ONCE));
-		cases.put("right of 501",
-				new Case(MATCHING, pairs(pair("x", chars.apply(501)), pair("c", "d"), spare), INVALID_ONCE));
-		cases.put("right of 500",
-				new Case(MATCHING, pairs(pair("x", chars.apply(500)), pair("c", "d")), OK_ONCE));
+		cases.put("right of 101",
+				new Case(MATCHING, pairs(pair("x", chars.apply(101)), pair("c", "d"), spare), INVALID_ONCE));
+		cases.put("right of 100",
+				new Case(MATCHING, pairs(pair("x", chars.apply(100)), pair("c", "d")), OK_ONCE));
 		cases.put("same left twice", new Case(MATCHING, pairs(pair("a", "b"), pair("a", "d"), spare), INVALID_ONCE));
 		cases.put("same right twice", new Case(MATCHING, pairs(pair("a", "b"), pair("c", "b"), spare), INVALID_ONCE));
 

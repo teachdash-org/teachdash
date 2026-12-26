@@ -50,11 +50,11 @@ class MatchingPayloadTest extends ItemApiTest {
 		// given a logged-in teacher A with a part
 		var setup = teacherWithPart();
 
-		// when teacher A adds four items: 2 pairs, 25 pairs, Cyrillic values of 100 and 500 letters and emoji values of 50 and 250 emoji
+		// when teacher A adds four items: 2 pairs, 25 pairs, 100-letter Cyrillic values and 50-emoji values
 		var twoPairs = payload(pair("a", "b"), pair("c", "d"));
 		var twentyFive = payload(numberedPairs(25));
-		var cyrillic = payload(pair("Я".repeat(100), "Я".repeat(500)), pair("x", "y"));
-		var emoji = payload(pair(EMOJI.repeat(50), EMOJI.repeat(250)), pair("x", "y"));
+		var cyrillic = payload(pair("Я".repeat(100), "Я".repeat(100)), pair("x", "y"));
+		var emoji = payload(pair(EMOJI.repeat(50), EMOJI.repeat(50)), pair("x", "y"));
 		var responses = List.of(
 				add(setup, twoPairs),
 				add(setup, twentyFive),
@@ -77,9 +77,9 @@ class MatchingPayloadTest extends ItemApiTest {
 		// when teacher A adds five items, each over one limit
 		var pairs26 = add(setup, payload(numberedPairs(26)));
 		var longLeft = add(setup, payload(pair("a".repeat(101), "t"), pair("w2", "t2")));
-		var longCyrillicRight = add(setup, payload(pair("w", "Я".repeat(501)), pair("w2", "t2")));
+		var longCyrillicRight = add(setup, payload(pair("w", "Я".repeat(101)), pair("w2", "t2")));
 		var longEmojiLeft = add(setup, payload(pair(EMOJI.repeat(51), "t"), pair("w2", "t2")));
-		var longEmojiRight = add(setup, payload(pair("w", EMOJI.repeat(251)), pair("w2", "t2")));
+		var longEmojiRight = add(setup, payload(pair("w", EMOJI.repeat(51)), pair("w2", "t2")));
 
 		// then the responses are 400 VALIDATION_FAILED with the TOO_LONG error of the scenario
 		expectValidation(pairs26, error("payload.pairs", "TOO_LONG"));
