@@ -5,7 +5,8 @@ import en from '../../i18n/en.json'
 import ru from '../../i18n/ru.json'
 import { AnswerResultItem } from '../../ui/AnswerResultItem'
 import rows from '../../ui/ResultRows.module.css'
-import { testEntry, type TestContent, type TestPayload } from './entry'
+import type { TestPayload } from './Editor'
+import { testEntry, type TestContent } from './entry'
 
 // The teacher's rows of a test answer nobody marked (web-item-test R7-S14 to R7-S16).
 
