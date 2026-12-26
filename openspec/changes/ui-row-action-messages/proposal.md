@@ -78,6 +78,12 @@ All decided by the main agent on the engineer's delegation.
 - Spec critic findings F1, F2, F5, F8, F10 and F11: fixed as each finding says.
 - D14. `e2e/errorBanner.spec.ts` (web-client R31-S12, students) must not pass trivially: it asserts
   the row alert in its follow row and the reload banner above the list.
+- D22 (code phase). On `/admin`, a failed row action restores focus to the pressed button only if,
+  at the press, focus was on it, on `<body>` or on `<main>` (`tookFocus` in `runRowAction`,
+  `pages/AdminTeachersPage.tsx`). A browser click puts focus on the button or drops it to the page,
+  so users see no difference; without the rule a failure pulls focus from a control the person was
+  already on, which the unchanged test R8-S13 catches. (Not taken: always restore, and change
+  R8-S13.)
 
 ## Research
 

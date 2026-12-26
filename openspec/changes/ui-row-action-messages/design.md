@@ -55,6 +55,8 @@ overlay, toast or reserved space.
     nothing is waited for. A button that is no longer connected is dropped from `refusedIssuer`.
   - `/admin` runs several rows at once: the restore slot and the refocus intent belong to the
     latest press (a counter), so an earlier row's failure moves no focus (D19).
+  - `/admin` restores the pressed button after a failure only if, at the press, focus was on it,
+    `<body>` or `<main>` (`tookFocus` in `runRowAction`, D22).
   - A failed held Deactivate after Back and Forward focuses her new "Deactivate" (a `TeacherRow`
     effect branch and a ref), without consuming the row-gone intent.
 - **Send again (D10):** both `/admin` resends use `focusUnmoved(null) || noticeHost.contains(active)`,
