@@ -23,6 +23,7 @@ import io.restassured.response.Response;
 
 import com.teachdash.answers.support.AnswerReviewApiTest;
 import com.teachdash.answers.support.HeldLock;
+import com.teachdash.items.support.MatchingPayloads;
 import com.teachdash.support.TestClient;
 
 /**
@@ -41,6 +42,10 @@ class AnswerUnitRaceTest extends AnswerReviewApiTest {
 	private static final String FIRST_RIGHT = "{\"0\": {\"n\": 1, \"ok\": true}}";
 
 	private static final String BOTH_RIGHT = "{\"0\": {\"n\": 1, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": true}}";
+
+	private static final String PAIRS = MatchingPayloads.json(MatchingPayloads.payload(
+			MatchingPayloads.pair("Dog", "bark"), MatchingPayloads.pair("Cat", "meow"),
+			MatchingPayloads.pair("Cow", "moo")));
 
 	private static Executable status(Response response, int status) {
 		return () -> assertEquals(status, response.statusCode(), response.asString());
@@ -269,6 +274,35 @@ class AnswerUnitRaceTest extends AnswerReviewApiTest {
 				() -> assertNull(commentOf(open.student(), commentFirst).text()),
 				() -> assertEquals("Почти", previousComment(open.student(), commentFirst)),
 				() -> assertEquals(firstBefore, previousSubmittedAt(open.student(), commentFirst)));
+	}
+
+	@Test
+	@DisplayName("Two submits at once, one with a matching value sent twice, keep both")
+	void twoSubmitsOneWithAMatchingValueSentTwiceKeepBoth() throws Exception {
+		// given a matching item with a limit of 1 whose first pair holds the right of the second, so it is finished
+		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
+		UUID item = createItem(open.teacher(), open.part(), "matching", PAIRS, 2);
+		setMaxAttempts(item, 1);
+		createUnitAnswer(open.student(), item, "wrong", "[\"meow\", null, null]", ONE_WRONG, false, 1);
+		TestClient student = loggedInAs("anna@example.com");
+		TestClient other = student.snapshot();
+
+		// when a submit of the third pair waits for the held answer row, then one that sends that value for the second
+		// pair too: it has nothing to insert, and it must not read the row before the first one is stored
+		List<Response> both = behind(answerRow(open.student(), item),
+				step("the third pair", () -> submitRaw(student, open.course(), open.lesson(), item,
+						"{\"answer\": [null, null, \"moo\"]}")),
+				step("the value sent twice", () -> submitRaw(other, open.course(), open.lesson(), item,
+						"{\"answer\": [\"meow\", \"meow\", null]}")));
+
+		// then both are 200 and the row holds all three values, the first pair counted as before
+		assertAll(
+				status(both.get(0), 200),
+				status(both.get(1), 200),
+				row(open.student(), item, "wrong", "[\"meow\", \"meow\", \"moo\"]",
+						"{\"0\": {\"n\": 1, \"ok\": false}, \"1\": {\"n\": 1, \"ok\": true}, "
+								+ "\"2\": {\"n\": 1, \"ok\": true}}",
+						true, 1));
 	}
 
 	private String previousComment(UUID student, UUID item) {
