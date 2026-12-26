@@ -18,7 +18,7 @@ No question was put to the engineer: the run is unattended. The points below are
 
 Unattended run. Every "D" below is "decided by the main agent on the engineer's delegation" (taken by the orchestrator, no researcher needed: the code and specs were read). The "Decisions" of issue #1231 are the engineer's and stay as written; the points here fill gaps.
 
-Checked 2026-12-26: `content-import` R23 is free (used: R1-R22 without gaps in what we need, R33; #1226 reserves R24, #1236 R26). No open PR modifies a `content-import` requirement: #1315 (#1238) says in its proposal that it modifies none, only `items`, and it touches the `ItemService.create` call in `PageSaver`: one-line edits there. Look again before each gate.
+Checked 2026-12-26: `content-import` R23 is free (used: R1-R22 without gaps in what we need, R33; #1226 reserves R24, #1236 R26). One open PR modifies a `content-import` requirement: #1320 (`item-matching-extra-rights`) changes R10, which this change does not modify. #1315 (#1238) modifies only `items`, and it touches the `ItemService.create` call in `PageSaver`: one-line edits there. No open PR modifies R6, R7, R11, R15 or R23. Look again before each gate.
 
 Requirements: ADDED `content-import` R23 (instruction as title). MODIFIED R6 (response), R7 (answer shape), R11 (block shape, layout prompt), R15 (items have titles), each copied whole from main with the smallest edit; new scenarios of them continue after their last number. R8, R12, R20, R21, R22 and `items` are not modified.
 
@@ -66,6 +66,11 @@ Requirements: ADDED `content-import` R23 (instruction as title). MODIFIED R6 (re
 
 - F7 taken, by one general rule instead of a third layout case, since the class came back (F1, F7). It replaces every layout-specific sentence of D13, D14 and fix round 1 F1; D13 and D14 above hold the new text.
 - F8 taken: the passage is "listed before the exercise wherever it is printed".
+
+#### Tests phase (decided by the main agent on the engineer's delegation)
+
+- T1. The prompt tests (R23-S1, R11-S12) look for the phrases of design.md "The prompt (D12)" and "Layout prompt (D13-D15)", compared with every run of white space as one space. Pass 2 uses that wording.
+- T2. R23-S8 also asserts that the accepted response has the marked title, whole and cut. Without it the scenario passes while no title exists at all. It adds a check and changes no THEN.
 
 ### Research angles
 
