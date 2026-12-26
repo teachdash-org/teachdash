@@ -72,7 +72,7 @@ if some fresh unit is not empty, and the "used once" rule holds for them:
 row = select ... for update
 if no row:
     "used once" broken -> 400; else answer "nothing stored" (O6)
-same = row.item_snapshot.payload equals the item payload (JSON)
+same = row.item_snapshot.payload equals the item payload in content (below)
 stored = same ? row.answer : none
 state  = !same ? empty : row.unit_attempts ?? from the old row (below)
 for each sent unit:
@@ -97,6 +97,9 @@ else:
     announce
 ```
 
+- Equal in content: both payloads as JSON without the object members that are `null`, `false` or an empty array, at every depth, are equal. For each optional field of the automatically checked types (`unchecked`, `multiple`, `allowNotStated`, `ignorePunctuation`, `extraWords`, `extraLabels`, `unit`, `hint`, `alt`) such a value means the same as no member, and a blank text is refused by the save. List elements are never left out, so no unit moves. The stored payload is not changed: the comparison alone uses this form. A later optional field must keep the rule (absent means `false` or empty) or say otherwise here.
+- Other places that ask whether an item changed: `itemChanged` of the entries compares `version` on purpose (the teacher saved the item since, whatever changed); the equality of a repeated answer (R24) compares unit values and reads them only when the payloads are equal in content, so it is the same rule; the redo state comes from the homework and compares nothing; an item not checked automatically stores every submit and compares nothing.
+- A stored row whose snapshot, answer or unit state cannot be read: `IllegalStateException` with the ids of item and student, no cause, as in `AnswerReadService.project`; the errors of the sent value (400) are not wrapped.
 - "Used up" is `n >= attemptsMax` with the current `maxAttempts`, never on a `redo` item.
 - `on conflict ... do update ... where false` locks the conflicting row and writes nothing (PostgreSQL, INSERT, "ON CONFLICT Clause": rows that do not meet the condition are still locked). A following `select` in READ COMMITTED sees the committed row, and no delete can pass the lock.
 - A row inserted by the same transaction is never updated: the second write would check the foreign keys again and can deadlock.
@@ -132,6 +135,7 @@ The migration adds two columns and changes no value: no row is lost, no `result`
 | attempts at the limit | as today (accepted answers given) | wrong units have attempts again (E6) |
 | unchecked test made checked | no units | new payload: checked from 1 |
 | item edited since | old units, `itemChanged` | from the sent value alone |
+| item saved since, equal in content | old units, `itemChanged` | as if not edited |
 | `redo` item | right finished, others open | D9 |
 | reviewed | as its result | the first write moves the review to `previous` |
 
@@ -156,7 +160,7 @@ No attempt is counted twice: a count is read and written under one row lock. No 
 
 ### 3. Item edited between attempts
 
-Counts and `ok` are read only when the stored payload equals the current one, so a key always means the same unit. After a payload edit everything starts from the sent value, so no count and no value moves to another gap. This is the only case where a stored value of a unit goes: a unit sent empty does not keep its old value, because that value may belong to another gap. Nothing goes before the student submits something that can be checked. A save of title, hint, limit or nothing keeps the payload and the counts (D6).
+Counts and `ok` are read only when the stored payload equals the current one in content ("Submit"), so a key always means the same unit. After a payload edit everything starts from the sent value, so no count and no value moves to another gap. This is the only case where a stored value of a unit goes: a unit sent empty does not keep its old value, because that value may belong to another gap. Nothing goes before the student submits something that can be checked. A save of title, hint, limit or nothing keeps the payload and the counts (D6).
 
 ### 4. What the student sees
 
@@ -197,6 +201,7 @@ Notes for the next issues: #596 takes "Answered" and the unanswered items of the
 
 - Each checked gap moves `submittedAt`, so a teacher who is writing a comment gets `ANSWER_CHANGED` more often, and after the first checked gap the comment is in `previous`.
 - Some scenario titles of `answers` R19 and R24 still name the old rule: OpenSpec refuses a renamed scenario inside a MODIFIED requirement. Their text is the current rule.
+- After a rollback to the version before this change, that version overwrites answers and leaves `unit_attempts` as it was. Before this version starts again, `unit_attempts` of the rows written meanwhile must be set to null.
 - Other lanes add migrations: the number is compared with `origin/main` again right before the merge.
 
 ## Size

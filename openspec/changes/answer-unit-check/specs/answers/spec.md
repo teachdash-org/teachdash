@@ -222,6 +222,12 @@ An automatically checked item's units SHALL be its gaps, questions, statements, 
 - **WHEN** the student reads the answers and the homework
 - **THEN** the first entry has `acceptedAnswers` and `marks` null; the other two have them as today's rule gives them
 
+#### Scenario: answers/R31-S43 A save that only writes out a default keeps values and counts
+- **GIVEN** items with `maxAttempts` 1, stored without an optional field: `test` (one without `unchecked`, one without `multiple`), `true-false` (`allowNotStated`), word box (`extraWords`), label pictures (`extraLabels`) and gap-fill (`ignorePunctuation`); each with an answer whose first unit is right and whose second is wrong and used up, and the same again with answers written without unit state; and one gap-fill item stored with `ignorePunctuation` false
+- **WHEN** teacher A saves each with a new title and the same payload with the missing field written as `false` or `[]`, the last item without its field, and the student submits another value for both units
+- **THEN** with unit state the response is 200 and the row is unchanged; without it the first unit keeps its value and the second is checked with 1 attempt
+- **AND** after a save that sets `ignorePunctuation` true, a submit of both gaps is checked from the sent value alone, each gap with 1 attempt
+
 ### Requirement: R32 An answer is complete when every unit has a value
 An answer SHALL be `complete` when every unit has a value or it is not checked automatically; a stored true stays while the payload is the same. An incomplete one counts as not answered (R17, R18, `homework` R4, `groups` R7). Submit responses and entries give `units` `{key, mark, attempts, attemptsMax, finished, acceptedAnswers}` of the stored answer, else `null`. With no stored answer and nothing to store, `result` and `submittedAt` are `null`, `complete` false.
 

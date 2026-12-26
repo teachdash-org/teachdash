@@ -39,7 +39,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **D3** n-1: `attemptsMax` = min(`maxAttempts`, max(1, n-1)). true-false n = 2, or 3 with `allowNotStated`; `test` n = options, only when `multiple` is not set (never decided by the number of right options); dropdown options; sort columns; matching pairs; word box distinct words of the pool; label pictures `pick` and `drag` pool. No n: gap-fill, numeric, reorder, label `type`, `test` with `multiple`. (decided by the main agent on the engineer's delegation)
 - **D4** Sort: `units` follow the student's shuffled word order, never the payload order. (decided by the main agent on the engineer's delegation)
 - **D5** A unit's stored state holds the count AND ok. A right unit never turns wrong when check rules change. An equal value that was wrong and is right by the rules of now becomes right without a counted attempt (an old `wrong` row included), and `result` follows (answers/R4-S20, R24-S5). (decided by the main agent on the engineer's delegation)
-- **D6** LOOK. Counts restart only when the item's payload differs from the payload in the row's `item_snapshot` (JSON equality), not on a save of title, hint, limit or nothing. `itemChanged` still means another version. Narrows E5. (decided by the main agent on the engineer's delegation)
+- **D6** LOOK. Counts restart only when the item's payload differs from the payload in the row's `item_snapshot` (equal content, T7), not on a save of title, hint, limit or nothing. `itemChanged` still means another version. Narrows E5. (decided by the main agent on the engineer's delegation)
 - **D7** LOOK. Old rows: right units finished, others 0. Until the first new submit an old row shows what it shows today: entry `attempts` = the column, `acceptedAnswers` and `marks` by today's rule. (decided by the main agent on the engineer's delegation)
 - **D8** `complete` of an old row is true and stays true while the payload is the same. (decided by the main agent on the engineer's delegation)
 - **D9** LOOK. A submit of a `redo` item always stores a new `submittedAt`, moves the review to `previous` and sends the event, also when nothing is checked; then no count changes. Right units stay finished. (No stored answer and nothing filled in: nothing to store.) (decided by the main agent on the engineer's delegation)
@@ -82,9 +82,13 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **T4** item-test/R5-S11: the GIVEN names three options. With two options a question has one attempt (E2, D3), so Anna's question would be finished after her wrong answer and her `marks` and `acceptedAnswers` would not be hidden. item-test/R5-S12, the same class: with two options the submit that waits first would find a finished question and write nothing, so it would not race the save. Both tests get a third option too. No THEN changes. Searched for more: every scenario of the deltas and the main specs and every backend test that sets an attempt limit on a choice of n options; no other one needs a second check on a unit with one attempt. (decided by the main agent on the engineer's delegation)
 - **T5** design.md "ItemType" names the hook `markedKeys`, which "Reads" needs for a sort. Only the design text changes. (decided by the main agent on the engineer's delegation)
 
+- **T6** items/R15-S13 (#1315, merged after the spec gate) says that a submit returns exactly three properties. It names the five of O6 now; its test follows. `main` is merged into the branch. (decided by the main agent on the engineer's delegation)
+- **T7** LOOK. D6 compared the raw JSON of the payloads. The editor of a test (#1302) writes `"unchecked": false` into an item stored without it, so a save of the title alone would have started all counts again and could have lost right answers. Two payloads are equal now when they differ only in members that are absent, `null`, `false` or an empty list; for every such field of every item type this is the default. All other differences, a changed text included, are a new payload. (decided by the main agent on the engineer's delegation)
+- **T8** A stored answer or snapshot that cannot be read gives a submit a 500 that names ids only, as the reads do (R8-S13): no stored value reaches the log. (decided by the main agent on the engineer's delegation)
+
 ### Open pull requests (2026-12-26)
 
-None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration was V55; #1308 (import-file-name) took V55 on `main` in the tests phase, so it was V56; #1315 (import-suggested-answers) took V56 on `main` in the code phase, so it is V57 now. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only. The migration number is compared with `main` again right before the merge. One PR.
+None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration was V55; #1308 (import-file-name) took V55 on `main` in the tests phase, so it was V56; #1315 (import-suggested-answers) took V56 on `main` in the code phase, so it is V57 now. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only, but what its editor saves led to T7. #1320 (item-matching-extra-rights, open) adds right options without a left: the number of options of a matching pair (D3) must then count them; the pull request merged second does it. The migration number is compared with `main` again right before the merge. One PR.
 
 ## Research
 
@@ -101,7 +105,7 @@ None.
 ### Modified Capabilities
 
 - `answers`: R31 and R32 added; R1, R2, R4, R5, R8, R9, R17, R18, R19, R20, R21, R24 changed (R19 and R24 also renamed).
-- `items`: R12, the limit is per unit.
+- `items`: R12, the limit is per unit; R15-S13, the properties of the submit response (T6).
 - `item-gap-fill`: R3-S3 to S7 submitted several answers to one item; each submit is now a first answer. No requirement text or result changes.
 - `homework`: R4, R7, counts of complete answers and the new entry properties.
 - `groups`: R7, counts of complete answers.

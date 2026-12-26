@@ -45,3 +45,71 @@
 - **GIVEN** a gap-fill item of teacher A, the test holding its part row `FOR UPDATE`
 - **WHEN** in one run the item `DELETE` and then the limit `PUT` wait and the row is released; in two more runs the limit `PUT` and an item edit wait, in each order
 - **THEN** in the first run the delete is 204 and the `PUT` 404; in the others both are 200 and the stored item has both the new limit and the new payload
+
+### Requirement: R15 An item remembers that the model proposed its answers
+A page draft (`content-import` R15) SHALL set an item's `answersSuggested` true for a block with `answerSource` "suggested": the model proposed at least one answer. A new item is otherwise false; a sent value is ignored. Copies, moves and hint, attempt limit and teacher-only calls keep it; R16 clears it. The teacher item calls, R12's included, and the admin lesson read return it, besides the properties their scenarios list; no student, share, homework or live response does. It blocks nothing.
+
+#### Scenario: items/R15-S1 A page draft sets it for each block
+- **GIVEN** teacher A with an English course and a ready import of one page whose layout is, in reading order, a gap fill, a true or false exercise, a theory block and a second gap fill
+- **WHEN** the draft runs with the answers: a gap fill of the text "The baker bakes ", a gap with the answers ["bread"] and the text " every morning." with `answerSource` "suggested"; a true or false exercise with `answerSource` "page"; a theory text; and, for the second gap fill, `answerSource` "suggested" with only the text "The shop is closed." and no gap, which the item rules refuse; and teacher A lists the items of "Page 1"
+- **THEN** the items are `gap-fill`, `true-false`, `theory` and `image` with `answersSuggested` true, false, false and false, and each stored flag is the same
+
+#### Scenario: items/R15-S2 A Russian page keeps the two sources apart
+- **GIVEN** teacher A with a Russian course and a ready import of one page with a matching block, a gap fill and a theory block
+- **WHEN** the draft runs with the pairs `{left "мука́", right "тесто"}` and `{left "печь", right "ещё горячая"}` and `answerSource` "suggested", the gap fill "Пекарь печёт " + gap ["хлеб"] + " по утрам." with `answerSource` "page", and the theory text "Пекарь встаёт рано.", and teacher A lists the items
+- **THEN** the matching item has `answersSuggested` true and the other two false, and the Cyrillic payloads are stored as answered
+
+#### Scenario: items/R15-S3 Joined and cut accepted answers keep the flag
+- **GIVEN** teacher A with an English page of one gap-fill block
+- **WHEN** the draft runs with `answerSource` "suggested", the text "I ", a gap with the answers ["can't", "can’t", "cannot", "could not", "can not", "am unable to", "may not"] and the text " go."
+- **THEN** the stored gap has exactly the answers ["can't", "cannot", "could not", "can not", "am unable to"] (`content-import` R22) and the item has `answersSuggested` true
+
+#### Scenario: items/R15-S4 An item added by hand or from a region draft is false, and a sent value is ignored
+- **GIVEN** teacher A with a part and a ready import with a page
+- **WHEN** teacher A adds a gap fill by hand with the extra body field `answersSuggested` true; extracts a region as `gap-fill`, gets `answerSource` "suggested" and adds the returned `payload`, again with `answersSuggested` true; and edits the first item with `{"version": 1, "payload": <the same payload>, "answersSuggested": true}`
+- **THEN** both adds are 201 and the edit is 200, each with `answersSuggested` false, and both stored flags are false
+
+#### Scenario: items/R15-S5 The teacher item responses carry the flag
+- **GIVEN** teacher A with a part with a gap fill "Flagged" and a theory item "Plain", the flag of "Flagged" stored true, and another own part in the same lesson
+- **WHEN** teacher A lists the part; moves "Flagged" to position 2; sends the `PUT` and the `DELETE` of its teacher-only flag, of its hint (with a text) and of its attempt limit (5); and moves it to the other part
+- **THEN** every response is 200; the list shows `answersSuggested` true for "Flagged" and false for "Plain", and each of the other responses, the two attempt limit ones with `maxAttempts` 5 and null included, has `answersSuggested` true
+
+#### Scenario: items/R15-S6 Moves, hint, attempt limit and teacher-only keep the stored flag
+- **GIVEN** a gap fill of teacher A with the flag stored true, another part of the same lesson and a part in a lesson of another course of the same language pair
+- **WHEN** teacher A moves it to another position, to the other part and to the lesson of the other course, sets and clears its teacher-only flag, sets and clears its hint, and sets and clears its attempt limit
+- **THEN** every call is 200 and after each the stored flag is true
+
+#### Scenario: items/R15-S7 The admin lesson read carries it
+- **GIVEN** an English and a Russian item of teacher A in one lesson, the first with the flag stored true
+- **WHEN** an admin reads the lesson (`admin-content` R3)
+- **THEN** the response is 200 and the first item has `answersSuggested` true and the second false
+
+#### Scenario: items/R15-S8 The student lesson and the share previews do not carry it
+- **GIVEN** a student with an open lesson of teacher A whose item has the flag true, a lesson link and a course link to it, and teacher B
+- **WHEN** the student reads the lesson, and teacher B opens the lesson preview and the preview of the lesson under the course link
+- **THEN** each response is 200 with the item and none holds `answersSuggested`
+
+#### Scenario: items/R15-S9 The student homework and the live state do not carry it
+- **GIVEN** a student with a homework holding a flagged item of teacher A, and an active live session on that item's lesson with the focus on the item
+- **WHEN** the student reads the homework and the live state
+- **THEN** both responses are 200, name the item and hold no `answersSuggested`
+
+#### Scenario: items/R15-S10 A lesson copy keeps each value
+- **GIVEN** teacher A with an English lesson with a gap fill whose flag is true, a gap fill whose flag is false and an image item whose flag is true
+- **WHEN** teacher A copies the lesson (content-copy R1)
+- **THEN** the response is 201 and the three items of the copy have the flags true, false and true at the positions of the originals, which keep theirs
+
+#### Scenario: items/R15-S11 A share copy of a lesson keeps each value
+- **GIVEN** teacher A with a lesson link to a Russian lesson with a gap fill whose flag is true, a gap fill whose flag is false and an image item whose flag is true, and teacher B
+- **WHEN** teacher B copies the shared lesson (content-sharing R7)
+- **THEN** the response is 201, the copied items have the flags true, false and true (the image with teacher B's own file), and teacher A's are unchanged
+
+#### Scenario: items/R15-S12 A share copy of a course keeps each value
+- **GIVEN** teacher A with a course link to a course with two lessons, each with a gap fill whose flag is true and one whose flag is false, and teacher B
+- **WHEN** teacher B copies the course
+- **THEN** the response is 201 and in both copied lessons the flags are true and false as in the source
+
+#### Scenario: items/R15-S13 The flag blocks nothing
+- **GIVEN** a student of teacher A, and a flagged gap fill with one gap accepting "bread" in a hidden part
+- **WHEN** teacher A shows the part, creates a homework with the item, starts a live session on the lesson and puts the focus on the item, and the student reads the lesson and submits `{"answer": ["bread"]}` to the item (`answers` R2)
+- **THEN** the calls succeed as for an item without the flag (200, 201, 201, 204, 200 and 200), the student reads the item, the submit returns exactly `itemId`, `result` "correct", `submittedAt`, `complete` true and `units` (`answers` R32), and the stored flag stays true
