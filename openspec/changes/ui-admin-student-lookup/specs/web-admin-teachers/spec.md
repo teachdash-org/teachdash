@@ -239,7 +239,7 @@ An active student found SHALL have "Send password link", which SHALL call `POST 
 - **GIVEN** a teacher's mailed-link notice with "Wrong address?" is shown and a student is found
 - **WHEN** the admin presses "Send password link" and the request is held, and then it fails
 - **THEN** "Wrong address?" is natively disabled while the request runs and enabled again when it ends
-- **AND** in a run where a teacher row's link button brings a teacher's link or notice while the student's request is held, the student's link or notice that answers later replaces it, focus is never on `<body>`, and it is the only box
+- **AND** in a run where a teacher row's link button brings a teacher's link or notice while the student's request is held, the student's link or notice that answers later replaces it and is the only box; focus that was inside the replaced box goes to "Send password link", never to `<body>`
 - **AND** in a run where the held request is the student's "Send again" and such a teacher's notice replaces the student's, the teacher's "Wrong address?" is disabled until that request ends
 
 ## MODIFIED Requirements

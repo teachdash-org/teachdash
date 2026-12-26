@@ -39,7 +39,8 @@ toolbar or row messages (#931); correcting a student's address.
 - **A student's request and a teacher's box**: while either student link request runs, the page
   disables "Wrong address?" (`rowBusy` or the student's request), so no late answer can remove the
   opener of an open dialog (R8-S18). The answer of "Send password link" replaces a teacher's box
-  that arrived meanwhile: the newest link wins and is the only valid one for that student. A late
+  that arrived meanwhile: the newest link wins and is the only valid one for that student; focus
+  that was inside the replaced box goes to "Send password link". A late
   answer of the student's "Send again" after its notice is gone is dropped, status included, as
   R8-S9.
 - **A 409 deactivated on the button** removes the student's own box or notice (the deactivation
