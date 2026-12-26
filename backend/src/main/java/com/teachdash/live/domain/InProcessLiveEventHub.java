@@ -509,6 +509,9 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 			close(stream, CloseReason.FIRST_STATE_FAILED);
 			return;
 		}
+		if (statePresence.participants() != null) {
+			statePresence.participants().forEach(participant -> stream.known.add(participant.studentId()));
+		}
 		write(stream, SseEmitter.event()
 				.name("state")
 				.data(new LiveState(request.sessionId(), request.lessonId(), null, state.partId(), state.itemId(),
@@ -532,8 +535,18 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 	@Override
 	public void participantsAdded(UUID sessionId, List<UUID> studentIds) {
-		for (UUID studentId : studentIds) {
-			publish(sessionId, Audience.TEACHERS, "participant-added", new LiveParticipantAdded(studentId));
+		for (Stream stream : streams.getOrDefault(sessionId, List.of())) {
+			if (stream.request.student()) {
+				continue;
+			}
+			for (UUID studentId : studentIds) {
+				submit(stream, () -> {
+					stream.known.add(studentId);
+					write(stream, SseEmitter.event()
+							.name("participant-added")
+							.data(new LiveParticipantAdded(studentId), MediaType.APPLICATION_JSON));
+				});
+			}
 		}
 	}
 
@@ -836,13 +849,27 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		switch (decision) {
 			case Ended ended -> sendEnded(stream, ended.endedAt());
 			case Close close -> close(stream, CloseReason.TICK_REVOKED);
-			case Keep keep -> {
+			case Keep keep -> sendRemoved(stream, keep.participantIds());
+		}
+	}
+
+	/** Tells a teacher stream of each known student who is no longer a participant, once per removal. */
+	private void sendRemoved(Stream stream, Set<UUID> participantIds) {
+		for (UUID studentId : List.copyOf(stream.known)) {
+			if (!participantIds.contains(studentId)) {
+				stream.known.remove(studentId);
+				write(stream, SseEmitter.event()
+						.name("participant-removed")
+						.data(new LiveParticipantRemoved(studentId), MediaType.APPLICATION_JSON));
 			}
 		}
 	}
 
 	private Decision check(Stream stream) {
 		StreamRequest request = stream.request;
+		// Read before the checks below: a deactivation, delete or end that lands in between is then seen by them.
+		Set<UUID> participantIds = stream.known.isEmpty() ? Set.of()
+				: liveSessions.findParticipantIds(request.sessionId());
 		User user = users.findById(request.userId()).orElse(null);
 		if (user == null || !user.isActive() || user.getSessionVersion() != request.sessionVersion()
 				|| httpSessions.findById(request.httpSessionId()) == null) {
@@ -857,7 +884,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		if (request.student() && !liveSessions.isParticipant(request.sessionId(), request.userId())) {
 			return new Close();
 		}
-		return new Keep();
+		return new Keep(participantIds);
 	}
 
 	/** The end time of an ended or expired session, or null while it is running. */
@@ -872,7 +899,8 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 	private sealed interface Decision permits Keep, Ended, Close {
 	}
 
-	private record Keep() implements Decision {
+	private record Keep(
+			Set<UUID> participantIds) implements Decision {
 	}
 
 	private record Ended(
@@ -1133,6 +1161,12 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 		/** Set while a check of this stream runs, so a stalled client is not checked twice at once. */
 		final AtomicBoolean ticking = new AtomicBoolean();
+
+		/**
+		 * The participants a teacher stream has been told of, always empty on a student stream. Read and written only
+		 * by tasks on this stream's queue.
+		 */
+		final Set<UUID> known = new HashSet<>();
 
 		Stream(StreamRequest request, SseEmitter emitter) {
 			this.request = request;
