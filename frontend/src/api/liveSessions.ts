@@ -137,3 +137,34 @@ export async function getStudentLiveSession(
   }
   return { id, courseId, lessonId, lessonTitle, teacherName, startedAt }
 }
+
+// The part and item the session is at (web-live-lesson R10).
+export type LiveState = { partId: string | null; itemId: string | null }
+
+// 204 with no body. Both keys are always sent.
+export async function putLiveState(
+  sessionId: string,
+  { partId, itemId }: LiveState,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiRequest(`${session(sessionId)}/state`, {
+    method: 'PUT',
+    body: { partId, itemId },
+    signal,
+  })
+}
+
+export async function getLiveState(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<LiveState> {
+  const response = await apiRequest(`${session(sessionId)}/state`, { signal })
+  const body = (await response.json()) as unknown
+  const raw = isRecord(body) ? body : {}
+  const partId = raw.partId === null ? null : toId(raw.partId)
+  const itemId = raw.itemId === null ? null : toId(raw.itemId)
+  if (partId === undefined || itemId === undefined) {
+    throw new Error('Response is not a live state')
+  }
+  return { partId, itemId }
+}
