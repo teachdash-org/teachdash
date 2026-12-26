@@ -81,8 +81,12 @@ No Flyway migration and no new dependency.
   `getByRole('heading')` is strict and idle `/admin` gets a second heading, so it becomes
   `getByRole('heading', { level: 1 })`. Not a weakening: every page there has one h1. No agent runs
   e2e.
-- No other existing unit or e2e test was found to break, by reading the queries of the files that
-  open `/admin` (grep, not a run): the create dialog's "Email" lookups are exact or scoped to the
+- `e2e/adminTeachers.spec.ts`, the tests R6-S16 and R6-S17: the section moves the list down by
+  about 137 px, so `window.scrollY` below 200 after a bottom pager press no longer holds. Both
+  assert that the list table's top is at the top of the viewport (the THEN of R6-S17). Not a
+  weakening.
+- No other existing unit test was found to break, by reading the queries of the files that open
+  `/admin` (grep, not a run): the create dialog's "Email" lookups are exact or scoped to the
   dialog.
 
 ## UI design
@@ -181,7 +185,11 @@ Reused: `adminTeachers.create.email`, `students.columns.timeZone` and
 
 ### Components and tokens
 
-- New: `ui/DetailList`; a `first` variant of `Section` (its bottom margin is in "Layout").
+- New: `ui/DetailList` (no outer margin); `ui/Stack`, a column with `--space-block` between blocks,
+  which spaces it and replaces the unused `ListArea` of `ui/List.tsx` (deleted); a `first` variant
+  of `Section` (its bottom margin is in "Layout"); an opt-in compact variant of `ErrorWithRetry`
+  (`--space-group` between banner and button, banner text on the baseline of the "Teacher" label),
+  used only in the Teacher row.
 - Reused: `Section`, `TextInput` (`adornment` for the button), `Button`, `useFieldErrors`,
   `StatusBadge`, `TimeZoneCell`, `Text`, `TextLink`, `ErrorWithRetry` (secondary),
   `StatusMessage`, `LiveStatus`, `IssuedLink`, `MailedLinkNotice`, `NoticeSlot`.
@@ -285,4 +293,9 @@ Desktop 1280x800, `frontend/screenshots/ui-admin-student-lookup/`.
   - link button busy, with "Find" disabled: both states of one request;
   - link request error (429): the banner below the button;
   - 409 alert (mocked): the banner where the button stood, under "Deactivated";
-  - unshowable-link alert (mocked): the longest text below the button.
+  - unshowable-link alert (mocked): the longest text below the button;
+  - link error with the earlier box kept (R11-S10): the banner and the box together;
+  - "Send again" busy, "Send password link" and "Find" disabled (R11-S7): one request, three
+    controls;
+  - 409 inside the notice (R11-S9): the alert with "Deactivated" and only "Close";
+  - teacher retry pending (R10-S4): the pending "Try again" inside the row.

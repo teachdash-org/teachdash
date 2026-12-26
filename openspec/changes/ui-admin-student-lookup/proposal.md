@@ -20,6 +20,11 @@ delegation. There is no stop-list item.
   textbox on the page and expects 1; the new email field makes it 2.** Change only that count:
   it stays page-wide and leaves out only the lookup's email field, so a second link field still
   fails it. It is not weakened and its THEN is the same.
+- **D18. The e2e tests `e2e/adminTeachers.spec.ts` R6-S16 and R6-S17 expect `window.scrollY` below
+  200 after a bottom pager press; the new section moves the list down by about 137 px** (decided by
+  the main agent on the engineer's delegation). The assertion becomes "the list table's top is at
+  the top of the viewport", which is the THEN of R6-S17; it is not weakened. Undo: revert with the
+  section.
 
 ### Routine
 
@@ -71,6 +76,14 @@ delegation. There is no stop-list item.
   link request runs. The answer of "Send password link" that arrives later than a teacher's box
   replaces it (R3: the newest link wins, it is the only valid one for that student). A late answer
   of the student's "Send again" after its notice is gone is dropped, as R8-S9.
+- **D19. The stack component** (decided by the main agent on the engineer's delegation). `ui/Stack`
+  (a column with `--space-block` between blocks) is new and replaces the unused `ListArea` of
+  `ui/List.tsx`, which is deleted. `DetailList` has no outer margin; the section spaces it with
+  `Stack`.
+- **D20. The teacher error in the Teacher row** (decided by the main agent on the engineer's
+  delegation). An opt-in compact variant of `ErrorWithRetry`, used only there, puts
+  `--space-group` between the banner and "Try again"; the banner text stands on the baseline of the
+  "Teacher" label.
 - **Critique round 1** (`frontend-spec-critic` 1, F1-F13, no questions): all fixed in the spec
   with the critic's fixes. Among them, a 409 on the button also removes the student's own box or
   notice, and `e2e/skeleton.spec.ts` asks for the level 1 heading.
