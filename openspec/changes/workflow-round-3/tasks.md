@@ -92,7 +92,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
       worker; a racy test fails late and passes normally. Neither is committed.
 - [x] 7.2 G3, G4: `late` in `scripts/frontend-files` (test files only; header and usage) and the role
       line. Proof: one run through it; a non-test file is refused.
-- [ ] 7.3 G5: `testTimeout`; `issue-comment` on #1144. Proof: diff and the comment link; no test
+- [x] 7.3 G5: `testTimeout`; `issue-comment` on #1144. Proof: diff and the comment link; no test
       gets a higher limit.
 - [x] 7.4 G1: no edit expected. Proof: late run of `items/voice-recording/Review.test.tsx`, R3-S1
       and R3-S2 green; else fix in that file.
@@ -132,7 +132,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
       - G-ws: as in 2.1.
       - G-build `'full.build|[Ff]ull build'`: none asks for a second local build after a fix round.
       - G-rules `'800 lines|re-reads|real browser|frontend-files late|llmCheck'`: each found.
-- [ ] 9.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
+- [x] 9.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
 - [x] 9.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
       on cases with a wrong answer.
 - [ ] 9.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
