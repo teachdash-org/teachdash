@@ -44,7 +44,7 @@ public class PageAnalyser {
 			"LLM_UNAVAILABLE");
 
 	/** A call that was sent and got no usable answer in time. */
-	private static final Set<String> PROVIDER_FAILURES = Set.of("LLM_TIMEOUT", "LLM_PROVIDER_ERROR");
+	public static final Set<String> PROVIDER_FAILURES = Set.of("LLM_TIMEOUT", "LLM_PROVIDER_ERROR");
 
 	/** What fails one block and leaves the others. */
 	private static final Set<String> BLOCK_FAILURES = Set.of("NOTHING_RECOGNISED", "NOT_THIS_TYPE",
