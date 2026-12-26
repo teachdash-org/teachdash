@@ -18,7 +18,8 @@ public final class HostilePatterns {
 	/** Each pattern by name; the function gives a text of exactly the given number of UTF-16 units. */
 	public static Map<String, IntFunction<String>> all() {
 		Map<String, IntFunction<String>> patterns = new LinkedHashMap<>();
-		for (String unit : new String[] { "` ", "`` ", "$a ", "$$ ", "[", "[](", "[a](x \"", "![", "<", "*a ", "a* ",
+		for (String unit : new String[] { "` ", "`` ", "\\`` ", "$a ", "$$ ", "[", "[](", "[a](x \"", "![", "<", "*a ",
+				"a* ",
 				"_a ", "*a_ ", "&", "&#", "\\", "|", "<a ", "](" }) {
 			patterns.put(unit, length -> repeated(unit, length));
 		}

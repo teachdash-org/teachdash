@@ -152,7 +152,10 @@ stands above a sign line is not split off: the page may read it as a table heade
   after a web link whose label shows nothing or whose address the client's `new URL` refuses. So
   the block is copied unless the reduced label holds a visible letter or digit and the host is
   ASCII labels of letters, digits and `-`, the last one starting with a letter and none holding
-  `xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`.
+  `xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`. In the
+  differential check's page (Node's `new URL`) a punycode host, an empty label and a non-ASCII
+  host still make a link, so these three refusals only cost there; they stay, as a browser may
+  refuse them.
 
 A block is copied WHOLE when it holds:
 
@@ -244,7 +247,7 @@ is unchanged; the scenarios cover `en` and `ru`. No migration.
 
 ## Decisions to check
 
-- Engineer must look: size (D54). Four new classes, 1,248 lines, about 980 of them code, for
+- Engineer must look: size (D54). Four new classes, 1,163 lines, about 910 of them code, for
   this bug. A CommonMark library would replace most of it, but a new dependency is on the stop
   list, so the reducer stays; the PR is not split, as the reducer is one unit.
 - Engineer must look: `translation/R1-S8` changes its THEN. "café" and "unbreakable" from

@@ -134,7 +134,14 @@ class RenderedTextTest {
 				new MadeUp("code span with spaces at both ends", "`a`b` b `", "ab"),
 				new MadeUp("heading line that heads a table", "# a*b||*\n-|-|-", "ab"),
 				new MadeUp("cell that starts with U+FEFF", " |\ufeff*\u00b0a*b*a|b\n -|-", "aba"),
-				new MadeUp("list item of signs only", "  1. ___\n    `d`c", "dc"));
+				new MadeUp("list item of signs only", "  1. ___\n    `d`c", "dc"),
+				new MadeUp("email autolink that starts with punctuation", "<*a*b@c.de>", "ab"),
+				new MadeUp("web port of five digits", "b[a](http://b.io:99999)b", "ba"),
+				new MadeUp("last label of a web host starts with a digit", "b[a](http://1.2.3.999)b", "ba"),
+				new MadeUp("user info in a web address", "b[a](http://a.io@)b", "ba"),
+				new MadeUp("entity in an address that shows no web scheme", "b[a](&#104;ttp://b.io)b", "bab"),
+				new MadeUp("web link labelled with a Hangul filler", "a*b*[\u3164](http://x.example)c", "ab\u3164"),
+				new MadeUp("link address that holds brackets", "[h](/u(x)b*c*d)", "bcd"));
 
 		// when, then
 		assertAll(cases.map(made -> () -> {
@@ -142,5 +149,15 @@ class RenderedTextTest {
 			assertFalse(TranslationWords.of(TranslationWords.clean(rendered)).contains(made.word()),
 					made.rule() + ": " + made.word());
 		}));
+	}
+
+	@Test
+	@DisplayName("[translation/R1-S16] A web link to a host that the page may refuse stays as stored")
+	void aWebLinkToAHostThatThePageMayRefuseStaysAsStored() {
+		// given: punycode, an empty label and a host that is not ASCII, which only some browsers may refuse
+		Stream<String> sources = Stream.of("b[a](http://xn--a)b", "b[a](http://a..io)b", "b[a](http://\u00e9.io)b");
+
+		// when, then
+		assertAll(sources.map(source -> () -> assertEquals(source, RenderedText.of(source))));
 	}
 }

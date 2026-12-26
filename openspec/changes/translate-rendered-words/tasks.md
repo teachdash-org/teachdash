@@ -13,7 +13,8 @@
   S31 (at "reading") fail on an assertion in the THEN step; S19-S22, S27-S30 and S32-S35 pass (negative and "stays accepted"
   cases, proven in 3.4).
 - [x] 1.3 Add `translation/domain/RenderedTextTest` for `translation/R1-S24` with the counting
-  `CharSequence` and the hostile patterns: rows of one and of two backticks, `$a `, `$$ `, `[`,
+  `CharSequence` and the hostile patterns: rows of one and of two backticks, rows of ` \`` ` (with
+  its space, D69), `$a `, `$$ `, `[`,
   `[](`, `[a](x "`, `![`, `<`, `*a `, `a* `, `_a `, `*a_ `, `&`, `&#`, `\`, `|`, `# ` lines,
   `- ` lines, `> ` lines, `<a `, `](`, table rows after a header and a delimiter row. No pattern
   holds three backticks or tildes anywhere, which would make the last paragraph literal. Verify:
@@ -35,7 +36,7 @@
   item type and top-level key, only after no stored string matched; update the comments that
   describe the match. Verify: `TranslationRenderedWordsTest` and `TranslationSelectionTest`
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
-- [ ] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
+- [x] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
   nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every
   shape, exclusion, link form, emphasis, entity, escape and line break, with tables after a list
   item, non-ASCII spaces, control characters and autolinks that start with punctuation, `$` and
@@ -47,7 +48,7 @@
   words of the page that the reducer misses. Fix each found word and add it as a test case.
   Verify: no such word, every shape count above zero; seed, counts and result are in the report
   and the PR block "Proofs".
-- [ ] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
+- [x] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
   tests use `assertAll`), restore, and record break and failure.
   - Another string: match the words of all strings joined into one list. Red: S8's two
     statements.
@@ -63,8 +64,9 @@
   - Lone asterisk: drop every unpaired `*`. Red: S8 "23", S22 "anks", "sted" and "lone", S28
     first "unbreak", "bcd" (the one without `|-`), "ped" and "anks", and the found word "ba"
     (NUL).
-  - S19: check Markdown fields only in the rendered form. Red: S19 "un break able", S23
-    "zqaddress".
+  - S19: check Markdown fields only in the rendered form. Red: S23 "zqaddress" (S19 stays
+    green: its string holds two `$`, so its rendered form is the stored text; the next break
+    proves all four of its words).
   - S19: match Markdown fields in neither form. Red: S19 "snake case", "p q r", "2 3" (and
     "un break able", with the other accepted cases).
   - S20: render every translatable string, the title included.
@@ -118,15 +120,17 @@
   - Cells: make a table row one block. Red: S28 "ped" and the found word "cell that starts with
     U+FEFF".
   - Indented table: drop the indent condition of the table shape. Red: S29 "abc".
-  - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32
-    "unbreakable".
+  - Unlisted link form: copy only the form and reduce the rest of its block. Red: the found word
+    "link address that holds brackets" (S32's "unbreakable" stays refused: the `<` rule copies
+    its block).
   - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"); let `\` be an
     ordinary label character (red: S32 "cde" on `![a\](zq)`); let a label hold `<` and leave that
     `<` out of the `<` rule (red: S32 "cde" on `[<ab:](q)>`).
-  - Guards of a web link (D62): one found word in `RenderedTextTest` per guard of the address and
-    the label (punycode, a five-digit port, a last label that starts with a digit, userinfo, a
-    non-ASCII host, `&` in a non-web address, a Hangul filler); break each guard in turn. Red:
-    its case.
+  - Guards of a web link (D62): in `RenderedTextTest`, a found word for a five-digit port, a
+    last label that starts with a digit, userinfo, `&` in a non-web address and a Hangul filler
+    label; for punycode, an empty label and a non-ASCII host, where the refusal only costs on the
+    page of the check, a case that the string stays as stored (`translation/R1-S16`). `_` has no
+    line of its own: it is outside the host characters. Break each guard in turn. Red: its case.
   - Link form in a code span: skip code spans in the `](` search. Red: S32 "cde" on the code
     span.
   - Control character: let a link address hold one. Red: S32 "ab".
