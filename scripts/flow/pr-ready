@@ -2,7 +2,8 @@
 # Marks the current branch's PR ready for review, then waits up to FLOW_CI_WAIT seconds
 # (default 60, polled every 30 s, never sleeping past it) for the run the ready starts
 # and prints its result, or `CI running` with the re-check command. Exits 0 once the PR
-# is ready; the result of CI does not change that (the archived gate checks it).
+# is ready; the result of CI does not change that (the archived gate checks it). On a conflict
+# with main it warns and does not wait: GitHub starts no CI for such a PR.
 # Usage: scripts/flow/pr-ready
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -17,6 +18,10 @@ pr_base=$(retry gh pr view --json baseRefName --jq .baseRefName) || retry_exit "
 # The timeline can list the ready event late; runs created before this time are the draft's.
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 gh pr ready
+# Before any wait; an unreadable base only warns.
+rc=0
+warn_conflict "$pr_base" "" || rc=$?
+[ "$rc" -ne 1 ] || exit 0
 recheck="gh run list --workflow ci.yml --commit $head --event pull_request"
 # The PR is ready from here on: a failing CI read warns and still exits 0.
 warn_exit() {

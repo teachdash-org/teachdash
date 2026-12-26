@@ -4,6 +4,8 @@
 # Usage: scripts/flow/test
 set -uo pipefail
 export FLOW_RETRY_SLEEP=0
+# CI sets it on a re-run; the main-red cases read the reports of attempt 1.
+unset GITHUB_RUN_ATTEMPT
 
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib.sh
@@ -416,6 +418,28 @@ SH
   printf '{"jobs":[{"name":"backend","conclusion":"success"},{"name":"frontend","conclusion":"failure"},{"name":"e2e","conclusion":null}]}\n' >"$pr_fix/jobs-4.json"
   pr_ready 60
   check "pr-ready with a failed job in a running run: names it, the rest pending" "CI: not green: frontend (fail), e2e (pending), ci-ok (pending) 0" "$pr_out $(wc -l <"$work/sleep.log" | tr -d ' ')"
+
+  # conflict warning: (C5) pr-ready warns and does not wait.
+  cw_main=$(git -C "$sync_remote" rev-parse refs/heads/main)
+  git clone -q "$sync_remote" "$work/conf-main" 2>/dev/null
+  echo other >"$work/conf-main/file.txt"
+  git -C "$work/conf-main" add file.txt
+  gitc -C "$work/conf-main" commit -q -m "main takes file.txt"
+  git -C "$work/conf-main" push -q origin HEAD:main 2>/dev/null
+  printf '[{"databaseId":1,"status":"in_progress","createdAt":"2099-12-05T12:00:00Z"}]\n' >"$pr_fix/runs.json"
+  pr_ready 60
+  check "conflict warning: pr-ready names the files and what to do" 1 "$(printf '%s\n' "$pr_out" | grep -c '^warning: the branch conflicts with main in: file.txt. merge main once')"
+  check "conflict warning: pr-ready still marks ready, exits 0 and does not wait" "1 0 0 0" "$(grep -c '^pr ready' "$work/ghlog") $pr_rc $(wc -l <"$work/sleep.log" | tr -d ' ') $(grep -c '^run list' "$work/ghlog")"
+  git -C "$sync_remote" update-ref refs/heads/main "$cw_main"
+  mkdir -p "$work/nofetch"
+  real_git=$(command -v git)
+  # shellcheck disable=SC2016 # expands in the fake git
+  printf '%s\n' '#!/bin/sh' 'case "$*" in *"+refs/heads/main:"*) exit 1 ;; esac' "exec $real_git \"\$@\"" >"$work/nofetch/git"
+  chmod +x "$work/nofetch/git"
+  printf '[{"databaseId":2,"status":"completed","createdAt":"2099-12-05T12:00:00Z"}]\n' >"$pr_fix/runs.json"
+  pr_out=$(cd "$sync" && SLEEP_LOG=$work/sleep.log PR_FIX=$pr_fix GH_LOG=$work/ghlog FLOW_CI_WAIT=0 PATH="$work/nofetch:$work/fakeprsleep:$work/fakepr:$PATH" "$here/pr-ready" 2>&1)
+  pr_rc=$?
+  check "conflict warning: pr-ready warns on an unreadable base and goes on" "1 1 0" "$(printf '%s\n' "$pr_out" | grep -c '^warning: could not read origin/main, conflicts were not checked') $(printf '%s\n' "$pr_out" | grep -c '^CI: ci-ok is green') $pr_rc"
 
   printf '#!/bin/sh\ncase "$*" in "pr ready"*) exit 0 ;; "pr view"*baseRefName*) echo main ;; "pr view"*) echo 7 ;; *) exit 1 ;; esac\n' >"$work/fakepr/gh"
   pr_ready 0
@@ -2058,6 +2082,24 @@ if [ "$have_jq" = 1 ]; then
   check "gate-check: failing CI is exit 1, not 3" 1 "$(gc_has 'rc=1$' "$out")"
   echo "$gc_ci_ok" >"$gc_fix/checks.json"
 
+  # ci notice: (C4) the line comes before the first sleep, once, and reaches gate-approve's caller.
+  mkdir -p "$work/noticesleep"
+  # shellcheck disable=SC2016 # expands in the fake sleep
+  printf '%s\n' '#!/bin/sh' 'if [ -n "${NOTICE_ERR:-}" ] && [ ! -f "$NOTICE_SNAP" ]; then cp "$NOTICE_ERR" "$NOTICE_SNAP"; fi' 'echo slept' >"$work/noticesleep/sleep"
+  chmod +x "$work/noticesleep/sleep"
+  printf '[{"name":"backend","bucket":"pass"},{"name":"ci-ok","bucket":"pending"}]\n' >"$gc_fix/checks.json"
+  nt_run() { (cd "$gc" && GH_FIX=$gc_fix FLOW_CI_WAIT=$1 FLOW_STATE_FILE=$gc_state PATH="$work/noticesleep:$work/fakegc:$PATH" "$here/gate-check" code "$rep/code-gate-reviewer-1.md" 2>&1); }
+  out=$(nt_run 90)
+  check "ci notice: the line is printed once, before the first of the sleeps" "CI is running; waiting up to 90 s|slept|slept|slept" "$(printf '%s\n' "$out" | grep -E '^(CI is running|slept)' | tr '\n' '|' | sed 's/|$//')"
+  out=$(nt_run 0)
+  check "ci notice: no wait, no line" 0 "$(gc_has 'CI is running; waiting' "$out")"
+  ga_reset
+  printf '[{"name":"backend","bucket":"pass"},{"name":"ci-ok","bucket":"pending"}]\n' >"$gc_fix/checks.json"
+  rm -f "$work/notice.snap"
+  (cd "$gc" && GH_FIX=$gc_fix FLOW_CI_WAIT=30 FLOW_STATE_FILE=$gc_state NOTICE_ERR=$work/notice.err NOTICE_SNAP=$work/notice.snap PATH="$work/noticesleep:$work/fakegc:$PATH" "$here/gate-approve" code "$rep/code-gate-reviewer-1.md" >"$work/notice.out" 2>"$work/notice.err")
+  check "ci notice: gate-approve shows it on stderr while gate-check still waits" 1 "$(grep -c '^CI is running; waiting up to 30 s$' "$work/notice.snap")"
+  echo "$gc_ci_ok" >"$gc_fix/checks.json"
+
   # The CI reader: newest pull_request run of ci.yml for the head (D7, D16, D19).
   ci_t1=2026-12-05T10:00:00Z
   ci_t2=2026-12-05T11:00:00Z
@@ -2160,6 +2202,16 @@ if [ "$have_jq" = 1 ]; then
   ci_jobs 4 backend=cancelled frontend=cancelled ci-ok=cancelled
   out=$(ci_code)
   check "ci reader: a lone cancelled run exits 1" 1 "$(gc_has 'rc=1$' "$out")"
+  ci_clean
+  # ci reader tie: (C1) a cancelled run with the higher id and the same createdAt is superseded.
+  ci_runs "$(ci_run 5 completed $ci_t2 ',"conclusion":"success"')" "$(ci_run 6 completed $ci_t2 ',"conclusion":"cancelled"')"
+  ci_jobs 5 "${ci_green[@]}"
+  ci_jobs 6 backend=cancelled frontend=cancelled ci-ok=cancelled
+  out=$(ci_code)
+  check "ci reader tie: a tied cancelled run with the higher id is skipped" 1 "$(gc_has 'gate-check code: PASSED' "$out")"
+  ci_runs "$(ci_run 5 completed $ci_t1 ',"conclusion":"success"')" "$(ci_run 6 completed $ci_t2 ',"conclusion":"cancelled"')"
+  out=$(ci_code)
+  check "ci reader tie: a later cancelled run with a higher id is not green" 1 "$(gc_has 'FAIL ci-ok is not green' "$out")"
   ci_clean
   ci_runs "$(ci_run 1 completed $ci_t1)"
   ci_jobs 1 "${ci_green[@]}"
@@ -3294,6 +3346,17 @@ SH
   cw_run code
   check "ci-watch: a newer live run is used over an older cancelled one" "run view 5" "$(grep '^run view' "$cw/calls.log" | head -n 1 | cut -c1-10)"
 
+  # ci reader tie: the same through ci-watch.
+  cw_reset
+  printf '[{"databaseId":5,"status":"completed","conclusion":"success","createdAt":"2026-12-01T09:00:00Z"},{"databaseId":6,"status":"completed","conclusion":"cancelled","createdAt":"2026-12-01T09:00:00Z"}]\n' >"$cw/runs-1.json"
+  cw_jobs "$cw/view-1.json" 1 backend:success ci-ok:success
+  cw_run code
+  check "ci reader tie: ci-watch skips a tied cancelled run with the higher id" "CI green 0" "$cw_out $cw_rc"
+  cw_reset
+  printf '[{"databaseId":5,"status":"completed","conclusion":"success","createdAt":"2026-12-01T09:00:00Z"},{"databaseId":6,"status":"completed","conclusion":"cancelled","createdAt":"2026-12-01T10:00:00Z"}]\n' >"$cw/runs-1.json"
+  cw_jobs "$cw/view-1.json" 1 backend:success ci-ok:success
+  cw_run code
+  check "ci reader tie: ci-watch does not take the older pass over a later cancelled run" "CI FAIL timeout (cancelled) 1" "$cw_out $cw_rc"
   # A cancelled run is not a failure: keep polling to the limit, or until a real result.
   cw_reset
   cw_run_json "$cw/runs-1.json" 5 completed '"cancelled"'
@@ -3733,6 +3796,69 @@ if [ "$have_jq" = 1 ]; then
   check "flake with a non-number is a usage error" 2 "$fk_rc"
 fi
 
+# spec-dropped: (C6) the sentences of a MODIFIED requirement that the new block lacks.
+sd=$work/sd
+git init -q -b main "$sd"
+mkdir -p "$sd/openspec/specs/cap" "$sd/openspec/changes/chg/specs/cap"
+cat >"$sd/openspec/specs/cap/spec.md" <<'MD'
+# cap
+
+## Requirements
+
+### Requirement: R1 Old name
+The system SHALL save **the item**. It MUST log the
+save. A blank title is refused.
+
+#### Scenario: cap/R1-S1 Save
+- **WHEN** a teacher saves
+- **THEN** the item is saved
+- **AND** a toast appears
+
+### Requirement: R2 Untouched
+Other text.
+MD
+cat >"$sd/openspec/changes/chg/specs/cap/spec.md" <<'MD'
+## RENAMED Requirements
+
+- FROM: `### Requirement: R1 Old name`
+- TO: `### Requirement: R1 New name`
+
+## MODIFIED Requirements
+
+### Requirement: R1 New name
+A blank title is refused. The system SHALL save the
+item.
+
+#### Scenario: cap/R1-S1 Save
+- **THEN** the item is saved
+- **WHEN** a teacher saves
+MD
+mkdir -p "$work/nogh"
+# shellcheck disable=SC2016 # expands in the fake gh
+printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$NOGH_LOG"' 'exit 1' >"$work/nogh/gh"
+chmod +x "$work/nogh/gh"
+: >"$work/nogh.log"
+sd_run() { sd_rc=0; sd_out=$(cd "$sd" && NOGH_LOG=$work/nogh.log PATH="$work/nogh:$PATH" "$here/spec-dropped" "$@" 2>&1) || sd_rc=$?; }
+sd_run chg
+check "spec-dropped: lists a dropped sentence and a dropped scenario line, not a moved, reflowed or unbolded one" "cap / R1 New name: It MUST log the save.
+cap / R1 New name: AND a toast appears
+rc=0" "$sd_out
+rc=$sd_rc"
+check "spec-dropped: calls no gh" "" "$(cat "$work/nogh.log")"
+sed -i.bak 's/^A blank title is refused\. /A blank title is refused. It MUST log the save. /' "$sd/openspec/changes/chg/specs/cap/spec.md"
+echo '- **AND** a toast appears' >>"$sd/openspec/changes/chg/specs/cap/spec.md"
+git -C "$sd" checkout -q -b chg
+sd_run
+check "spec-dropped: nothing dropped is none; the change defaults to the branch" "none 0" "$sd_out $sd_rc"
+printf '\n### Requirement: R9 Nowhere\nText.\n' >>"$sd/openspec/changes/chg/specs/cap/spec.md"
+sd_run chg
+check "spec-dropped: a requirement that is not in the main spec exits 1" "1 1" "$(printf '%s\n' "$sd_out" | grep -c "the MODIFIED requirement 'R9 Nowhere' is not in openspec/specs/cap/spec.md") $sd_rc"
+
+# openspec pin: (C7) CI validates the main specs with the version change-start pins.
+pin_re='@fission-ai/openspec@[0-9]+\.[0-9]+\.[0-9]+'
+pin_ci=$(grep -E "npx -y $pin_re validate --specs\$" "$here/../../.github/workflows/ci.yml" | grep -oE "$pin_re")
+check "openspec pin: ci.yml runs validate --specs with the version of change-start" "$(grep -oE "$pin_re" "$here/change-start")" "$pin_ci"
+
 # Permission patterns: each flow script named below is allowed in both forms (`scripts/flow/x *`
 # and `./scripts/flow/x *`) in the three permission files, and no `gh run rerun` entry exists
 # (the scripts call it inside, behind their refusals). restack (section D) is in the list; no raw
@@ -3891,6 +4017,24 @@ SH
   check "pr-draft H7: a failed gh pr create exits non-zero" 1 "$(PD_FAIL_CREATE=1 pd2_run pdb-h)"
   check "pr-draft H7: says the branch is pushed, no PR, run again" 1 "$(grep -c 'pdb-h is pushed but no PR was opened; run pr-draft again' "$work/pd2.out")"
   check "pr-draft H7: the branch is on origin" 1 "$(git -C "$cb" ls-remote --heads origin pdb-h | wc -l | tr -d ' ')"
+  # conflict warning: pr-draft warns after it opened the PR; the exit code does not change.
+  git -C "$cb" checkout -q -f -B conf-base main
+  echo theirs >"$cb/conf.txt"
+  git -C "$cb" add conf.txt
+  gitc -C "$cb" commit -q -m theirs
+  git -C "$cb" push -q origin conf-base 2>/dev/null
+  pd2_branch pdb-i
+  echo ours >"$cb/conf.txt"
+  git -C "$cb" add conf.txt
+  gitc -C "$cb" commit -q -m ours
+  printf '%s\n' 'change: pdb-i' 'issue: 7' 'base: conf-base' >"$cb_state"
+  : >"$work/pd2.log"
+  check "conflict warning: pr-draft with a conflict still exits 0" 0 "$(pd2_run pdb-i)"
+  check "conflict warning: pr-draft opened the PR" 1 "$(grep -c '^pr create' "$work/pd2.log")"
+  check "conflict warning: pr-draft names the base, the files and the stacked help" 1 "$(grep -c '^warning: the branch conflicts with conf-base in: conf.txt. the PR is stacked' "$work/pd2.out")"
+  pd2_branch pdb-j
+  printf '%s\n' 'change: pdb-j' 'issue: 7' >"$cb_state"
+  check "conflict warning: pr-draft without a conflict says nothing" "0 0" "$(pd2_run pdb-j) $(grep -c 'conflict' "$work/pd2.out")"
   git -C "$cb" checkout -q -f main
 fi
 

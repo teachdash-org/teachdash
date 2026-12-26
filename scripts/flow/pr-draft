@@ -3,6 +3,7 @@
 # Usage: scripts/flow/pr-draft <name> <issue> [--base <branch>]
 # A stacked change opens its PR against the parent change's branch: the state file key `base`
 # (written by the main agent) or --base; the key wins, and a different --base is refused.
+# After opening it warns on a conflict with the base (GitHub starts no CI then); exit code unchanged.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -67,6 +68,7 @@ fi
 
 gh pr create --draft ${base_args[@]+"${base_args[@]}"} --title "$title" --body "$body" ||
   die "the branch $name is pushed but no PR was opened; run pr-draft again"
+warn_conflict "${base:-main}" "$key_base" || true
 if ! gh issue edit "$issue" --remove-label needs-spec >/dev/null 2>&1; then
   echo "warning: could not remove the needs-spec label from issue #$issue" >&2
 fi

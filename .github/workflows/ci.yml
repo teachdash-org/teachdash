@@ -221,6 +221,9 @@ jobs:
         run: scripts/check-scenario-coverage.sh
       - run: scripts/test-scenario-coverage.sh
       - run: scripts/test-ci-retry-download.sh
+      # The same version as scripts/flow/change-start (the flow tests compare them).
+      - name: Validate main specs
+        run: npx -y @fission-ai/openspec@1.15.0 validate --specs
       - name: LLM bridge
         run: python3 -I scripts/test-llm-bridge.py
       - name: Migration order

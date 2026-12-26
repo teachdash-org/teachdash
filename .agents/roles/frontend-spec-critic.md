@@ -28,6 +28,11 @@ is query-only: read-only `search.py` queries or grep, never its data files whole
 {{snippet:re-review}}
 {{snippet:tooling-change}}
 
+For a change with a MODIFIED requirement, run `scripts/flow/spec-dropped <change>` and check
+each line it prints: it is a sentence of the main spec that the new block deletes, and one the
+change does not mean to delete is a finding. When the call is refused, do not work around it:
+say `spec-dropped: not run` and compare each MODIFIED requirement with the main spec by reading.
+
 Walk through each requirement as each role: admin, teacher, another teacher, student,
 and someone deactivated or removed. Ask:
 - **Access:** who should lose or gain access? Can they keep it another way, such as

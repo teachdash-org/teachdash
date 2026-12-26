@@ -22,6 +22,8 @@
 # Exit: 0 all checks pass; 1 a check failed; 2 only a `CHECK diff` is left (low
 # findings fixed without a re-review: read the printed diff range, then decide);
 # 3 CI is still running after FLOW_CI_WAIT seconds (default 60, polled every 30 s, never sleeping past it).
+# Before the first wait it prints `CI is running; waiting up to <n> s` on the descriptor
+# FLOW_NOTICE_FD (default 1; gate-approve passes its stderr).
 # Report format: one fenced `findings` JSON block (parse_report in lib.sh); prose is not read;
 # finding and Q numbers continue across rounds of one role.
 # A WARN line (a reuse of a finding number that cannot change which findings are open)
@@ -785,6 +787,7 @@ if [ "$gate" = code ] || [ "$gate" = archived ]; then
   ci_wait=${FLOW_CI_WAIT:-60}
   waited=0
   while [ "$checks_ok" = 1 ] && any_pending && [ "$(ci_state)" = pending ] && [ $((waited + 30)) -le "$ci_wait" ]; do
+    [ "$waited" -gt 0 ] || echo "CI is running; waiting up to $ci_wait s" >&"${FLOW_NOTICE_FD:-1}"
     sleep 30
     waited=$((waited + 30))
     read_checks || checks_ok=0

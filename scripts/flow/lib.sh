@@ -462,6 +462,20 @@ base_conflict() {
   return "$rc"
 }
 
+# warn_conflict <pr base> <base in the state block, or "">: the conflict warning of pr-draft and
+# pr-ready, on stderr. Returns base_conflict's status (1 is a conflict); never stops the caller.
+warn_conflict() {
+  local out rc=0
+  out=$(base_conflict "$1") || rc=$?
+  case $rc in
+    0) ;;
+    1) echo "warning: the branch conflicts with $1 in: $(printf '%s' "$out" | tr '\n' ' '). $(conflict_help "$1" "$2")" >&2 ;;
+    2) echo "warning: could not read origin/$1, conflicts were not checked" >&2 ;;
+    *) echo "warning: $out; conflicts were not checked" >&2 ;;
+  esac
+  return "$rc"
+}
+
 # conflict_help <pr base> <base in the state block, or "">: what to do about a conflict.
 conflict_help() {
   if [ "$1" != main ] || { [ -n "$2" ] && [ "$2" != main ]; }; then
@@ -471,11 +485,19 @@ conflict_help() {
   fi
 }
 
+# The jq filter that picks the run to read out of `gh run list`, shared by ci_read and ci-watch.
+# shellcheck disable=SC2016 # jq variables
+LIVE_RUN_JQ='map(select(.conclusion != "cancelled")) as $live
+  | map(. as $run | select(.conclusion != "cancelled"
+      or ($live | any(.databaseId > $run.databaseId or .createdAt == $run.createdAt) | not)))
+  | sort_by([.createdAt, .databaseId]) | last // empty'
+
 # ci_read <pr> <sha>: prints one line `<bucket>\t<job>` per CI job of the head, in the
 # buckets gh pr checks used (pass, fail, pending, skipping). It reads the newest
 # `pull_request` run of ci.yml for the sha (a workflow_dispatch run is not considered).
-# A cancelled run is skipped when a non-cancelled run has a higher id (it was superseded),
-# and a createdAt tie goes to the higher id.
+# A cancelled run is skipped when a non-cancelled run has a higher id or the same createdAt (it
+# was superseded); a later cancelled run with a higher id counts. Any other createdAt tie goes to
+# the higher id.
 # No run, or a run expected after the PR's latest ready_for_review event or after the
 # optional <since> (UTC, 2006-01-02T15:04:05Z) and not listed yet, gives the single line
 # `pending<TAB>ci-ok`; the timeline can list the ready event late, so pr-ready passes the
@@ -485,12 +507,9 @@ conflict_help() {
 ci_read() {
   local pr=$1 sha=$2 since=${3:-} run id status created ready jobs
   local map='if (.conclusion // "") == "" then "pending" elif .conclusion == "success" then "pass" elif .conclusion == "skipped" then "skipping" else "fail" end'
-  # shellcheck disable=SC2016 # $live is a jq variable
   run=$(gh run list --workflow ci.yml --commit "$sha" --event pull_request \
     --json databaseId,status,conclusion,createdAt \
-    --jq '(map(select(.conclusion != "cancelled") | .databaseId) | max // 0) as $live
-      | map(select(.conclusion != "cancelled" or .databaseId > $live))
-      | sort_by([.createdAt, .databaseId]) | last // empty
+    --jq "$LIVE_RUN_JQ"'
       | [.databaseId, .status, .createdAt] | @tsv') ||
     { echo "could not read the CI runs (gh run list failed)" >&2; return 1; }
   ready=$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/timeline" \

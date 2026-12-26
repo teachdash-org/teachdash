@@ -52,7 +52,8 @@ fi
 
 rc=0
 clauses=""
-out=$("$here/gate-check" "$gate" ${reports[@]+"${reports[@]}"} 2>&1) || rc=$?
+# 3>&2 before 2>&1: the notice of a wait reaches the caller at once, not with the captured output.
+out=$(FLOW_NOTICE_FD=3 "$here/gate-check" "$gate" ${reports[@]+"${reports[@]}"} 3>&2 2>&1) || rc=$?
 if [ "$rc" -eq 3 ]; then
   printf '%s\n' "$out"
   if printf '%s\n' "$out" | grep -q '^RETRY '; then

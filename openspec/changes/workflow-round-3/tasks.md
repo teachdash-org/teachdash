@@ -8,22 +8,24 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 1. Flow scripts (section 4 of the issue)
 
-- [ ] 1.1 C1 in `ci_read` and `ci-watch`. Proof: `ci reader tie:` (tie skipped; later cancelled run
+- [x] 1.1 C1 in `ci_read` and `ci-watch`. Proof: `ci reader tie:` (tie skipped; later cancelled run
       not green; the same through `ci-watch`).
-- [ ] 1.2 C8. Proof: `GITHUB_RUN_ATTEMPT=2 scripts/flow/test` passes.
+- [x] 1.2 C8. Proof: `GITHUB_RUN_ATTEMPT=2 scripts/flow/test` passes.
 - [ ] 1.3 C3 in `gate-check tests`, and the two sentences in `workflow.md` "Gates". Proof:
       `tests link:` (skipped: stub, migration, change's own design, report; refused without a
       review: production code, a filled file that keeps a `STUB` line, build file, properties;
       hand-edited merge; no test link at all; re-approval); grep `Each link needs|reviewed the head`: both name the exception.
-- [ ] 1.4 C4. Proof: `ci notice:` (line before the first sleep; seen through `gate-approve`).
-- [ ] 1.5 C5 in `pr-draft` and `pr-ready`. Proof: `conflict warning:`.
+- [x] 1.4 C4. Proof: `ci notice:` (line before the first sleep; seen through `gate-approve`).
+- [x] 1.5 C5 in `pr-draft` and `pr-ready`. Proof: `conflict warning:`.
 - [ ] 1.6 C2: `pr_issue`, `pr-draft --part`, the four readers, earlier `approved` entries ignored;
       say in `workflow.md` when to use it. Proof: `part of:` (a `Closes #` below the first `## ` not
       read; body without a heading; a second PR passes `gate-check tests` with part 1's entry).
-- [ ] 1.7 C6: `scripts/flow/spec-dropped`; `spec-writer` and both spec critic roles. No
+- [x] 1.7 C6: `scripts/flow/spec-dropped`; `spec-writer` and both spec critic roles. No
       permission file is edited (C9); the role says what to report when the call is refused.
       Proof: `spec-dropped:`; `scripts/setup-agents --check`.
 - [ ] 1.8 C7 in `ci.yml`. Proof: `openspec pin:`; the `coverage` job is green on the PR.
+      (Local: the test passes and the same `validate --specs` command gives 84 passed; the CI job is
+      still to be read.)
 
 ## 2. The whitespace-only path goes (section 8)
 

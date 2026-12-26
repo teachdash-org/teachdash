@@ -18,6 +18,8 @@
 # failure: the poll goes on until the limit. A failed gh read is a poll with the reason
 # `gh error`; a successful poll resets the count of failed polls in a row.
 set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
 
 usage() {
   echo "usage: scripts/flow/ci-watch <pr> <spec|tests|code>" >&2
@@ -41,13 +43,8 @@ fail() {
 
 read_head() { gh pr view "$pr" --json headRefOid --jq .headRefOid; }
 
-# The newest pull_request run; a cancelled run is skipped when a non-cancelled one has a
-# higher id (as ci_read does).
-# shellcheck disable=SC2016 # $live is a jq variable
-RUN_JQ='(map(select(.conclusion != "cancelled") | .databaseId) | max // 0) as $live
-  | map(select(.conclusion != "cancelled" or .databaseId > $live))
-  | sort_by([.createdAt, .databaseId]) | last // empty
-  | [.databaseId, .status, (.conclusion // "")] | @tsv'
+# The newest pull_request run, picked as ci_read does.
+RUN_JQ="$LIVE_RUN_JQ"' | [.databaseId, .status, (.conclusion // "")] | @tsv'
 # Line 1 is the attempt; then one line per job: name, conclusion, failed step names.
 # shellcheck disable=SC2016
 VIEW_JQ='"attempt\t\(.attempt // 1)",
