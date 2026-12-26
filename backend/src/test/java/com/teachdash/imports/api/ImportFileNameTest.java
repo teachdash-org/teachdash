@@ -211,6 +211,7 @@ class ImportFileNameTest extends ImportApiTest {
 				"\u00A0", null,
 				"\u200B\u200F", null,
 				"\t\u0001", null,
+				"\u200F \u200F", null,
 				"\u3164", "\u3164");
 
 		// when teacher A uploads a valid PNG under each name, then each is 201 with null, the last as sent

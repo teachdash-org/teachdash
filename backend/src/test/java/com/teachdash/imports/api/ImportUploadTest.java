@@ -205,7 +205,7 @@ class ImportUploadTest extends ImportApiTest {
 		// and the key holds neither the id of teacher A nor the returned id
 		assertFalse(row.storageKey().contains(teacherA.toString()));
 		assertFalse(row.storageKey().contains(response.jsonPath().getString("id")));
-		// and no text column of the rows holds the upload name
+		// and no other text column of the rows holds the upload name
 		List<String> texts = new ArrayList<>(List.of(row.contentType(), row.sha256(), row.storageKey(), row.status()));
 		texts.add(pageRows().get(0).storageKey());
 		// every other column of both rows, whatever its type
