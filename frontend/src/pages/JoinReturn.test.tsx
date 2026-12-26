@@ -102,6 +102,17 @@ function go(path: string) {
   })
 }
 
+// jsdom moves in history later: wait for the move itself.
+async function back() {
+  await act(async () => {
+    const moved = new Promise((resolve) =>
+      window.addEventListener('popstate', resolve, { once: true }),
+    )
+    window.history.back()
+    await moved
+  })
+}
+
 function address() {
   const { pathname, search, hash } = window.location
   return pathname + search + hash
@@ -273,10 +284,10 @@ test('[web-auth/R15-S2] The "Already have an account?" link by keyboard', async 
   await returned()
 
   // when
-  await act(async () => window.history.back())
+  await back()
 
   // then: the login entry was replaced
-  await waitFor(() => expect(address()).toBe('/join#token=abc'))
+  expect(address()).toBe('/join#token=abc')
 })
 
 test('[web-auth/R15-S3] A failed login keeps the return', async () => {
@@ -316,7 +327,7 @@ test('[web-auth/R15-S4] A reload or Back to the login page keeps the return', as
       view.unmount()
       view = start()
     } else {
-      await act(async () => window.history.back())
+      await back()
       await joinForm()
       await act(async () => window.history.forward())
     }
@@ -741,17 +752,20 @@ test('[web-auth/R16-S7] The token is not written to the console', async () => {
       ...args: string[]
     ) {
       if (this === window.sessionStorage) {
-        // As a browser might: the message repeats what was being written.
-        throw new DOMException(args.join(' '), 'QuotaExceededError')
+        // As a browser might, the message repeats what was being written: logging the
+        // error would show the token.
+        throw new DOMException('no room for abc', 'QuotaExceededError')
       }
       return real.apply(this, args) as never
     })
   }
 
-  // when
+  // when: the login, then a Log out, which removes the value again
   await followAndLogin(link)
+  await studentCabinet()
+  await logOut()
 
   // then
-  await studentCabinet()
+  await onLogin()
   expect(output()).not.toContain('abc')
 })

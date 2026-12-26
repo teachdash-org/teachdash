@@ -4,9 +4,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 1. The return (frontend)
 
-- [ ] 1.1 `src/auth/returnTo.ts`; the marker and the click handler on the two links of `JoinPage.tsx`; the removal effect and the read after `login()` in `LoginPage.tsx`; `clearReturnTo()` in `AuthProvider.tsx` (design decisions 1 to 4). The preview effect of `JoinPage.tsx` is not touched.
-- [ ] 1.2 Focus on arrival (design decision 5).
-- [ ] 1.3 New `src/pages/JoinReturn.test.tsx` with `BrowserRouter`: R15-S1 to S10, R16-S1 to S3 and S5 to S7.
+- [x] 1.1 `src/auth/returnTo.ts`; the marker and the click handler on the two links of `JoinPage.tsx`; the removal effect and the read after `login()` in `LoginPage.tsx`; `clearReturnTo()` in `AuthProvider.tsx` (design decisions 1 to 4). The preview effect of `JoinPage.tsx` is not touched.
+- [x] 1.2 Focus on arrival (design decision 5).
+- [x] 1.3 New `src/pages/JoinReturn.test.tsx` with `BrowserRouter`: R15-S1 to S10, R16-S1 to S3 and S5 to S7.
 
 ## 2. Copy, stale texts and e2e (frontend)
 
