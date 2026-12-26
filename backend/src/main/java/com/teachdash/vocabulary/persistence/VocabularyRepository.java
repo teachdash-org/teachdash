@@ -188,7 +188,10 @@ public class VocabularyRepository {
 				.list();
 	}
 
-	/** A teacher-only item or one of a hidden part is not found; the flags are tested by the locking select. */
+	/**
+	 * A teacher-only item or one of a hidden part is not found. The item flag is tested by the locking select; for the
+	 * part flag the caller holds the teacher's row, which a part hide waits for.
+	 */
 	public boolean itemInLesson(UUID itemId, UUID lessonId) {
 		return jdbc.sql("""
 				select 1
