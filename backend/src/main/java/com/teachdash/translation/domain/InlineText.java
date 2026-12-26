@@ -8,16 +8,13 @@ import org.springframework.web.util.HtmlUtils;
 
 /**
  * The inline content of one block, read in place through the positions of its characters in the source: one pass from
- * left to right, then the pairing of emphasis. It follows the page's rules (markdown-it with the client's formulas) for
- * the forms it lists. A block that may hide text in another form is left as stored.
+ * left to right, then the pairing of emphasis. It follows the page's rules (markdown-it) for the forms it lists. A
+ * block that may hide text in another form, a formula or an autolink among them, is left as stored.
  */
 final class InlineText {
 
 	/** The position of a line break between two lines of a block. */
 	static final int LINE_BREAK = -1;
-
-	/** As the client: a formula with a longer source stays text. */
-	private static final int MAX_FORMULA_LENGTH = 2000;
 
 	private static final int MAX_ENTITY_LENGTH = 32;
 
@@ -35,16 +32,15 @@ final class InlineText {
 
 	private final Map<Integer, String> inserted = new HashMap<>();
 
-	/** The {@code ]} of listed links and the {@code <} of autolinks. */
+	/** The {@code ]} of listed links. */
 	private final BitSet understood = new BitSet();
 
-	/** A code span closer of one or two backticks that is not there: no later opener finds one either. */
+	/**
+	 * A code span closer of one or two backticks that is not there: no later opener finds one either. Without this a
+	 * row of an escaped backtick before a real one would cost quadratic time: the escape leaves an opener of one, while
+	 * every closer is a run of two.
+	 */
 	private final boolean[] noCloser = new boolean[3];
-
-	/** The range already searched with no formula closer. */
-	private int searchedFrom;
-
-	private int searchedTo;
 
 	private final boolean mayDefineReferences;
 
@@ -95,8 +91,6 @@ final class InlineText {
 			switch (c) {
 				case '\\' -> i = escape(i, to);
 				case '`' -> i = codeSpan(i, to);
-				case '$' -> i = formula(i, to);
-				case '<' -> i = autolink(i, to);
 				case '&' -> i = entity(i, to);
 				case '*', '_' -> i = delimiterRun(emphasis, i, from, to, before, after);
 				case '!', '[' -> i = link(i, to);
@@ -170,85 +164,6 @@ final class InlineText {
 			i++;
 		}
 		return i;
-	}
-
-	// Formulas and autolinks, copied as they stand
-
-	/** The client's {@code $...$}; {@code $$} never gets here, as a run that holds it is not reduced. */
-	private int formula(int i, int to) {
-		int open = i + 1;
-		if (open >= to || i > 0 && charAt(i - 1) == '$' || isFormulaSpace(charAt(open)) || charAt(open) == '$') {
-			return open;
-		}
-		boolean resumed = open >= searchedFrom && open < searchedTo;
-		int j = resumed ? searchedTo : open;
-		for (; j < to && j - open <= MAX_FORMULA_LENGTH; j++) {
-			char c = charAt(j);
-			if (c == '\\') {
-				if (holds(j + 1, to, '\n')) {
-					break;
-				}
-				j++;
-			}
-			else if (c == '\n') {
-				break;
-			}
-			else if (c == '$' && closesFormula(j, open, to)) {
-				return isAllWhiteSpace(open, j) ? open : j + 1;
-			}
-		}
-		searchedFrom = resumed ? searchedFrom : open;
-		searchedTo = resumed ? Math.max(searchedTo, j) : j;
-		return open;
-	}
-
-	private boolean closesFormula(int j, int open, int to) {
-		return j > open && !isFormulaSpace(charAt(j - 1)) && charAt(j - 1) != '\\'
-				&& !(j + 1 < to && charAt(j + 1) >= '0' && charAt(j + 1) <= '9');
-	}
-
-	private boolean isAllWhiteSpace(int from, int to) {
-		for (int i = from; i < to; i++) {
-			if (!isWhiteSpace(charAt(i))) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	/**
-	 * {@code <scheme:...>}. The page hides its brackets, so a word next to one could join the address there: the block
-	 * stays as stored unless a space, a round bracket or sentence punctuation separates them.
-	 */
-	private int autolink(int i, int to) {
-		int j = i + 1;
-		while (j < to && j - i <= 32 && isSchemeCharacter(charAt(j), j == i + 1)) {
-			j++;
-		}
-		if (j - i < 3 || !holds(j, to, ':')) {
-			return i + 1;
-		}
-		for (j++; j < to; j++) {
-			char c = charAt(j);
-			if (c == '>') {
-				understood.set(i);
-				boolean apart = (i == 0 || isOneOf(charAt(i - 1), "("))
-						&& (j + 1 == positions.length || isOneOf(charAt(j + 1), ").,;:?"));
-				return apart ? j + 1 : UNSURE;
-			}
-			if (c == '<' || c <= ' ') {
-				break;
-			}
-		}
-		return i + 1;
-	}
-
-	private static boolean isOneOf(char c, String punctuation) {
-		return isMarkdownSpace(c) || c == '\n' || punctuation.indexOf(c) >= 0;
-	}
-
-	private static boolean isSchemeCharacter(char c, boolean first) {
-		return isAsciiLetter(c) || !first && (c >= '0' && c <= '9' || c == '+' || c == '.' || c == '-');
 	}
 
 	// Entities
@@ -502,16 +417,20 @@ final class InlineText {
 	}
 
 	/**
-	 * A {@code ](}, {@code ][} or tag-like {@code <} that was not understood, or any other {@code ]} when the string may
-	 * define references: the page may hide text there.
+	 * Whether the block holds a form that the pass does not read, so that the page may hide text there: a {@code ](} or
+	 * {@code ][} of no listed link, any other {@code ]} when the string may define references, a {@code <} before
+	 * anything but white space (it may start an autolink), or two or more {@code $} (they may make a formula). Escapes
+	 * and code spans are not told apart here: they only refuse more.
 	 */
 	private boolean holdsUnknownForm() {
 		int length = positions.length;
+		int dollars = 0;
 		for (int i = 0; i < length; i++) {
 			char c = charAt(i);
-			boolean form = c == ']' && (mayDefineReferences || holds(i + 1, length, '(') || holds(i + 1, length, '['))
-					|| c == '<' && i + 1 < length && Character.isLetterOrDigit(codePointAt(i + 1, length));
-			if (form && !understood.get(i)) {
+			boolean link = c == ']' && !understood.get(i)
+					&& (mayDefineReferences || holds(i + 1, length, '(') || holds(i + 1, length, '['));
+			boolean autolink = c == '<' && i + 1 < length && !isWhiteSpace(charAt(i + 1));
+			if (link || autolink || c == '$' && ++dollars == 2) {
 				return true;
 			}
 		}
@@ -529,10 +448,6 @@ final class InlineText {
 	private static boolean isMarkdownSpace(int c) {
 		return c >= 0x2000 && c <= 0x200A || c >= 9 && c <= 13 || c == ' ' || c == 0xA0 || c == 0x1680
 				|| c == 0x202F || c == 0x205F || c == 0x3000;
-	}
-
-	private static boolean isFormulaSpace(char c) {
-		return c == ' ' || c == '\t' || c == '\n';
 	}
 
 	/** Unicode punctuation or symbol. */
