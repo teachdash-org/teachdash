@@ -12,8 +12,8 @@ Existing tests keep their assertions, except that [web-import/R3-S13] gets "Add 
 
 ## 2. Dialog and start (frontend/)
 
-- [ ] 2.1 `pages/useLessonTarget.ts` and `pages/ImportPagesDialog.tsx` with the notice, full and room lines, empty and failed states, their focus targets; the one-page entry. Vitest (`pages/ImportPagesDialog.test.tsx`): [web-import/R8-S4] in `en` and `ru`, and the one-page run of [web-import/R8-S3]
-- [ ] 2.2 Start in `usePageDrafts` (guard, lookup by the new draft's own read, refusals, a 409's draft over a shown result), focus and the start announcement; `ui/PageDraftPanel.tsx` with its heading only; `submitting` in `BUSY_KEYS`. Vitest (same file): [web-import/R8-S5], [web-import/R8-S6], [web-import/R8-S7], [web-import/R8-S8], [web-import/R8-S9]
+- [x] 2.1 `pages/useLessonTarget.ts` and `pages/ImportPagesDialog.tsx` with the notice, full and room lines, empty and failed states, their focus targets; the one-page entry. Vitest (`pages/ImportPagesDialog.test.tsx`): [web-import/R8-S4] in `en` and `ru`, and the one-page run of [web-import/R8-S3]
+- [x] 2.2 Start in `usePageDrafts` (guard, lookup by the new draft's own read, refusals, a 409's draft over a shown result), focus and the start announcement; `ui/PageDraftPanel.tsx` with its heading only; `submitting` in `BUSY_KEYS`. Vitest (same file): [web-import/R8-S5], [web-import/R8-S6], [web-import/R8-S7], [web-import/R8-S8], [web-import/R8-S9]
 
 ## 3. Panel, following, stop and reload (frontend/)
 

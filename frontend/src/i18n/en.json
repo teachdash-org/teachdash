@@ -851,6 +851,21 @@
       "loadFailed": "The added pages could not be loaded.",
       "status": {
         "done": "Added"
+      },
+      "dialogTitle": "Add pages to a lesson",
+      "submit": "Add pages",
+      "submitting": "Starting…",
+      "notice": "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers.",
+      "lessonFull": "This lesson already has 20 parts. Choose another lesson.",
+      "room_one": "This lesson has room for {{count, number}} more part. Later pages will not be added.",
+      "room_other": "This lesson has room for {{count, number}} more parts. Later pages will not be added.",
+      "title": "Adding pages to “{{lesson}}”",
+      "titleEnded": "Pages for “{{lesson}}”",
+      "titleNoLesson": "Added pages",
+      "errors": {
+        "DRAFT_RUNNING": "Pages are already being added to this lesson. Wait until that ends or choose another lesson.",
+        "PAGE_ALREADY_DRAFTED": "Some pages are already added and are no longer selected.",
+        "start": "The pages could not be added. Try again."
       }
     },
     "failure": {

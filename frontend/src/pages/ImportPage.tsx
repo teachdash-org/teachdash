@@ -32,6 +32,7 @@ import { formatLongDate } from '../ui/formatLongDate'
 import { PAGE_PATTERN } from '../ui/listQuery'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageContent } from '../ui/Page'
+import { PageDraftPanel } from '../ui/PageDraftPanel'
 import { PageHeader } from '../ui/PageHeader'
 import { PageImage } from '../ui/PageImage'
 import { Pager } from '../ui/Pager'
@@ -44,6 +45,11 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { explainFailure, offersImage } from './extractionFailure'
+import {
+  ImportPagesDialog,
+  type StartChoice,
+  type StartRefusal,
+} from './ImportPagesDialog'
 import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
@@ -111,6 +117,7 @@ function Viewer({ id }: { id: string }) {
       | 'surface'
       | 'choose'
       | 'pages'
+      | 'panel'
   }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
@@ -127,6 +134,10 @@ function Viewer({ id }: { id: string }) {
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
   // "Choose a lesson" was pressed with nothing ticked.
   const [noneTicked, setNoneTicked] = useState(false)
+  // The open dialog of the chosen pages, with the button its "Cancel" goes back to.
+  const [draftDialog, setDraftDialog] = useState<{
+    opener: HTMLButtonElement | null
+  }>()
   const pageDrafts = usePageDrafts(
     id,
     !gone && detail?.status === 'ready',
@@ -198,6 +209,7 @@ function Viewer({ id }: { id: string }) {
   const modeButton = useRef<HTMLButtonElement>(null)
   const pagesButton = useRef<HTMLButtonElement>(null)
   const chooseButton = useRef<HTMLButtonElement>(null)
+  const panelHeading = useRef<HTMLHeadingElement>(null)
   // The pager button that may have to hand its focus on after a page change.
   const handOff = useRef<PagerButton>(undefined)
   const left = useRef(new AbortController())
@@ -290,6 +302,7 @@ function Viewer({ id }: { id: string }) {
       surface: surface.current ? surface : area,
       choose: chooseButton,
       pages: pagesButton,
+      panel: panelHeading,
     }[focusOn.to]
     target.current?.focus()
   }, [focusOn, imageCourseSelect])
@@ -392,6 +405,11 @@ function Viewer({ id }: { id: string }) {
     setFocusAfter({ to: 'heading' })
   }
 
+  if ((choosing || draftDialog) && unavailable) {
+    endChoosing()
+    setFocusAfter({ to: 'heading' })
+  }
+
   // The import as it is now, shown by the viewer.
   async function readImportAgain(signal: AbortSignal) {
     try {
@@ -448,24 +466,100 @@ function Viewer({ id }: { id: string }) {
   }
 
   function startChoosing() {
-    // One page has no strip to choose from.
-    if (count < 2) return
     clearSaved()
+    // One page has no strip to choose from: the dialog takes it.
+    if (count < 2) {
+      setAnnouncement('')
+      setDraftDialog({ opener: pagesButton.current })
+      return
+    }
     changeTicked(new Set())
     setChoosing(true)
     setFocusOn({ to: 'choose' })
   }
 
-  function stopChoosing() {
+  // Closes the dialog and the select mode.
+  function endChoosing() {
+    setDraftDialog(undefined)
     setChoosing(false)
     changeTicked(new Set())
+  }
+
+  function stopChoosing() {
+    endChoosing()
     setFocusOn({ to: 'pages' })
   }
 
   function chooseLesson() {
-    if (chosenPages.length > 0) return
+    if (chosenPages.length > 0) {
+      setAnnouncement('')
+      setDraftDialog({ opener: chooseButton.current })
+      return
+    }
     setNoneTicked(true)
     setAnnouncement(t('imports.pages.none'))
+  }
+
+  // The pages the dialog sends.
+  const dialogPages = count === 1 ? selectable : chosenPages
+
+  function cancelDialog() {
+    if (pageDrafts.showFound()) {
+      endChoosing()
+      setFocusOn({ to: 'panel' })
+    } else {
+      setDraftDialog(undefined)
+    }
+  }
+
+  async function startDraft({
+    courseId,
+    lessonId,
+    title,
+    lang,
+  }: StartChoice): Promise<StartRefusal | undefined> {
+    const chosen = dialogPages
+    const outcome = await pageDrafts.start(
+      { courseId, lessonId, pages: chosen },
+      { title, lang },
+    )
+    switch (outcome.kind) {
+      case 'left':
+        return
+      case 'started':
+        endChoosing()
+        setAnnouncement(t('imports.pages.running'))
+        setFocusOn({ to: 'panel' })
+        return
+      case 'draftRunning':
+        return 'DRAFT_RUNNING'
+      case 'notReady':
+        return 'notReady'
+      case 'notFound':
+        try {
+          const status = await readImportAgain(left.current.signal)
+          // A file that is gone or not ready closes the dialog by itself.
+          return status === 'ready' ? 'targetGone' : undefined
+        } catch {
+          return 'start'
+        }
+      case 'pagesTaken': {
+        const { draftedPages } = outcome
+        if (!draftedPages) return 'start'
+        const remaining = chosen.filter((n) => !draftedPages.includes(n))
+        if (remaining.length > 0) {
+          setTicked(new Set(remaining))
+          return 'PAGE_ALREADY_DRAFTED'
+        }
+        endChoosing()
+        setAnnouncement(t('imports.pages.errors.PAGE_ALREADY_DRAFTED'))
+        if (pageDrafts.showFound()) setFocusOn({ to: 'panel' })
+        else setFocusAfter({ to: 'pages' })
+        return
+      }
+      default:
+        return 'start'
+    }
   }
 
   async function retryDrafts() {
@@ -695,6 +789,12 @@ function Viewer({ id }: { id: string }) {
     if (pageTooSmall) area.current?.focus()
   }
 
+  // The region mode and an open draft have no panel.
+  const panel =
+    pageDrafts.shown && !selecting && !draft ? (
+      <PageDraftPanel {...pageDrafts.shown} headingRef={panelHeading} />
+    ) : undefined
+
   return (
     <Page layout="full">
       {wide && !gone ? (
@@ -797,6 +897,7 @@ function Viewer({ id }: { id: string }) {
           </StatusMessage>
         ) : null}
       </PageContent>
+      {!wide && shown && panel ? <PageContent>{panel}</PageContent> : null}
       {shown || draft ? (
         <PageViewer
           label={shown ? label : ''}
@@ -1026,6 +1127,8 @@ function Viewer({ id }: { id: string }) {
                   </Fragment>,
                 ]),
               ]
+            ) : wide ? (
+              panel
             ) : undefined
           }
         >
@@ -1064,6 +1167,18 @@ function Viewer({ id }: { id: string }) {
         </PageViewer>
       ) : null}
       <LiveStatus message={announcement} />
+      {draftDialog ? (
+        <ImportPagesDialog
+          address={{
+            courseId: searchParams.get('courseId'),
+            lessonId: searchParams.get('lessonId'),
+          }}
+          pageCount={dialogPages.length}
+          opener={draftDialog.opener}
+          onCancel={cancelDialog}
+          onStart={startDraft}
+        />
+      ) : null}
       {dialog}
     </Page>
   )

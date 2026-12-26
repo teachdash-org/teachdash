@@ -1,0 +1,7 @@
+.title {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+  overflow-wrap: anywhere;
+}
