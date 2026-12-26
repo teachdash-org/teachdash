@@ -8,7 +8,11 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { getLiveSession, type LiveSession } from '../api/liveSessions'
+import {
+  endLiveSession,
+  getLiveSession,
+  type LiveSession,
+} from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
@@ -21,6 +25,7 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { useLessonPreview } from './useLessonPreview'
 
@@ -36,7 +41,7 @@ type Read =
   | { status: 'notFound' }
   | { status: 'ready'; session: LiveSession }
 
-// The teacher's page of a live lesson (web-live-lesson R2). One tree serves every state, so
+// The teacher's page of a live lesson (web-live-lesson R2, R3). One tree serves every state, so
 // the h1 is never remounted.
 function Live({ sessionId }: { sessionId: string }) {
   const { t, i18n } = useTranslation()
@@ -51,6 +56,9 @@ function Live({ sessionId }: { sessionId: string }) {
   const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
   // A retry has taken the "Try again" button away.
   const [retried, setRetried] = useState(false)
+  // The "End live lesson" button while its confirmation is open.
+  const [ending, setEnding] = useState<HTMLElement | null>(null)
+  const ownEnd = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
   const head = useRef<HTMLDivElement>(null)
   const headings = useRef(new Map<string, HTMLHeadingElement>())
@@ -105,7 +113,7 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
-  const { status } = useLiveStream(
+  const { status, announcement } = useLiveStream(
     running ? `${sessionUrl}/events` : null,
     {
       state: (data) => {
@@ -136,6 +144,30 @@ function Live({ sessionId }: { sessionId: string }) {
     { sessionUrl },
   )
   if (status === 'ended' && !ended) setEnded(true)
+  const lost = status === 'lost'
+
+  // The end of a running page. Focus goes to the h1 after an own end, and when the end has
+  // removed the focused element (it is then on <body>); else it stays. `lesson` is unset for
+  // a session that had already ended when it was read.
+  const wasRunning = lesson !== undefined
+  useLayoutEffect(() => {
+    if (!ended || !wasRunning) return
+    if (ownEnd.current || document.activeElement === document.body) {
+      title.current?.focus()
+    }
+  }, [ended, wasRunning])
+
+  // A 404 means the lesson was deleted meanwhile: the session is over too. Any other
+  // failure is the dialog's error.
+  async function end() {
+    try {
+      await endLiveSession(sessionId)
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error
+    }
+    ownEnd.current = true
+    setEnded(true)
+  }
 
   const preview = useLessonPreview(
     lesson?.courseId ?? null,
@@ -226,8 +258,9 @@ function Live({ sessionId }: { sessionId: string }) {
           <LiveHead
             ref={head}
             error={notFound ? t('live.notFound') : undefined}
-            notice={ended ? t('live.ended') : null}
-            announcement=""
+            notice={ended ? t('live.ended') : lost ? announcement : null}
+            // Each text stands in one region only.
+            announcement={ended || lost ? '' : announcement}
             started={
               session &&
               t('live.started', {
@@ -248,7 +281,12 @@ function Live({ sessionId }: { sessionId: string }) {
             }
             action={
               running ? (
-                <Button variant="secondary">{t('live.end.action')}</Button>
+                <Button
+                  variant="secondary"
+                  onClick={(event) => setEnding(event.currentTarget)}
+                >
+                  {t('live.end.action')}
+                </Button>
               ) : undefined
             }
           />
@@ -281,6 +319,20 @@ function Live({ sessionId }: { sessionId: string }) {
       ) : (
         lessonArea()
       )}
+      {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
+      {ending && !ended ? (
+        <ConfirmCloseDialog
+          title={t('live.end.title')}
+          body={t('live.end.body')}
+          keepLabel={t('live.end.keep')}
+          confirmLabel={t('live.end.confirm')}
+          confirmingLabel={t('live.end.confirming')}
+          opener={ending}
+          fallbackFocus={title}
+          onCancel={() => setEnding(null)}
+          onConfirm={end}
+        />
+      ) : null}
     </HomeworkLayout>
   )
 }

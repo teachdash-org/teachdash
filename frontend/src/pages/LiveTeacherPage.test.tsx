@@ -16,6 +16,7 @@ import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
 import { waitForFocus } from '../test-focus'
 import { setWide } from '../test-viewport'
+import liveStatusStyles from '../ui/LiveStatus.module.css'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
@@ -680,8 +681,18 @@ test('[web-live-lesson/R2-S14] The running page in Russian', async () => {
   expect(
     screen.getByText('Ученики не видят то, что вы вводите здесь.'),
   ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Завершить онлайн-урок' }))
+  const dialog = screen.getByRole('dialog', { name: 'Завершить онлайн-урок?' })
   expect(
-    screen.getByRole('button', { name: 'Завершить онлайн-урок' }),
+    within(dialog).getByText(
+      'Ученики будут отключены. Завершённый онлайн-урок нельзя продолжить.',
+    ),
+  ).toBeTruthy()
+  expect(
+    within(dialog).getByRole('button', { name: 'Не завершать' }),
+  ).toBeTruthy()
+  expect(
+    within(dialog).getByRole('button', { name: 'Завершить онлайн-урок' }),
   ).toBeTruthy()
 })
 
@@ -707,4 +718,362 @@ test('[web-live-lesson/R2-S16] The participants panel is one named tab stop', as
   await running()
   expect(panel().getAttribute('tabindex')).toBe('0')
   expect(within(panel()).getByRole('list').getAttribute('tabindex')).toBeNull()
+})
+
+const END = `${SESSION}/end`
+const noContent = () => new Response(null, { status: 204 })
+const LOST = 'Connection lost. Reconnecting…'
+const RESTORED = 'Connection restored.'
+const CONNECTED: Presence = [
+  ['a', true],
+  ['b', false],
+]
+
+const dialog = () =>
+  screen.queryByRole('dialog', { name: 'End the live lesson?' })
+const inDialog = (name: string) =>
+  within(dialog()!).getByRole('button', { name }) as HTMLButtonElement
+const keepButton = () => inDialog('Keep it running')
+const confirmButton = () => inDialog('End live lesson')
+
+// As a person does it: the pressed button has focus.
+function openConfirmation() {
+  const button = endButton()!
+  button.focus()
+  fireEvent.click(button)
+  return button
+}
+
+// The texts of every live region that holds `text`.
+const regionsWith = (text: string) =>
+  Array.from(
+    document.querySelectorAll(
+      '[role="status"], [role="alert"], [role="log"], [aria-live]',
+    ),
+    (region) => region.textContent,
+  ).filter((content) => content.includes(text))
+
+const emit = (name: string, data: unknown) =>
+  act(() => stream().emit(name, data))
+const emitEnded = () =>
+  emit('ended', { sessionId: 's1', endedAt: '2026-03-02T10:00:00Z' })
+
+// Runs `ms` of fake time and what it starts.
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+// Fake timers from before the page opens, so the stream's timers are fake too.
+async function runningWithFakeTimers(presence: Presence) {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  return running(presence)
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+function expectEnded() {
+  expect(screen.getByText(en.live.ended)).toBeTruthy()
+  expect(
+    screen.getByRole('link', { name: 'Go to the lesson' }).getAttribute('href'),
+  ).toBe(LESSON)
+  expect(title().textContent).toBe(TITLE)
+  expect(screen.getByText(/^Started: /)).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Students' })).toBeNull()
+  expect(screen.queryByText(en.live.localOnly)).toBeNull()
+  expect(screen.queryByText('читал')).toBeNull()
+  expect(endButton()).toBeNull()
+  expect(dialog()).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(stream().readyState).toBe(FakeEventSource.CLOSED)
+}
+
+test('[web-live-lesson/R3-S1] Ending after a confirmation', async () => {
+  const held = gate(noContent)
+  backend({ [END]: held.route })
+  await running(CONNECTED)
+
+  openConfirmation()
+  const texts = within(dialog()!)
+    .getAllByRole('button')
+    .map((button) => button.textContent)
+    .filter(Boolean)
+  expect(texts).toEqual(['Keep it running', 'End live lesson'])
+  expect(
+    within(dialog()!).getByText(
+      'Students will be disconnected. An ended live lesson cannot be resumed.',
+    ),
+  ).toBeTruthy()
+  expect(document.activeElement).toBe(keepButton())
+  expect(calls(END)).toHaveLength(0)
+
+  const confirm = confirmButton()
+  fireEvent.click(confirm)
+  // The idle label stays in the button, hidden, to hold its width.
+  expect(inDialog('Ending…')).toBe(confirm)
+  expect(confirm.disabled).toBe(true)
+  expect(keepButton().disabled).toBe(true)
+  expect(inDialog(en.ui.closeDialog).disabled).toBe(true)
+
+  await held.release()
+  await waitFor(() => expect(dialog()).toBeNull())
+  expectEnded()
+  expect(document.activeElement).toBe(title())
+  expect(calls(END)[0][1]).toMatchObject({ method: 'POST' })
+})
+
+test('[web-live-lesson/R3-S2] Keeping the lesson running', async () => {
+  backend()
+  await running(CONNECTED)
+
+  for (const close of [
+    () => fireEvent.click(keepButton()),
+    () => fireEvent(dialog()!, new Event('cancel', { cancelable: true })),
+    () => fireEvent.click(inDialog(en.ui.closeDialog)),
+  ]) {
+    const opener = openConfirmation()
+    expect(dialog()).not.toBeNull()
+    close()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  }
+  expect(calls(END)).toHaveLength(0)
+  expect(connectedLine()).toBe('Connected: 1 of 2')
+  expect(screen.getByText('читал')).toBeTruthy()
+  expect(screen.queryByText(en.live.ended)).toBeNull()
+  expect(stream().readyState).not.toBe(FakeEventSource.CLOSED)
+})
+
+test('[web-live-lesson/R3-S3] A double press sends one request', async () => {
+  const held = gate(noContent)
+  backend({ [END]: held.route })
+  await running()
+
+  openConfirmation()
+  const confirm = confirmButton()
+  // Both presses before React has rendered the disabled button.
+  act(() => {
+    confirm.click()
+    confirm.click()
+  })
+  expect(calls(END)).toHaveLength(1)
+  await held.release()
+  await waitFor(() => expect(dialog()).toBeNull())
+  expect(calls(END)).toHaveLength(1)
+})
+
+test('[web-live-lesson/R3-S4] A 404 on ending gives the ended state', async () => {
+  backend({ [END]: missing })
+  await running(CONNECTED)
+
+  openConfirmation()
+  fireEvent.click(confirmButton())
+  await waitFor(() => expect(dialog()).toBeNull())
+  expectEnded()
+  expect(document.activeElement).toBe(title())
+})
+
+test('[web-live-lesson/R3-S5] A failed end and its retry', async () => {
+  let attempts = 0
+  backend({ [END]: () => (++attempts === 1 ? failing() : noContent()) })
+  await running(CONNECTED)
+
+  openConfirmation()
+  const confirm = confirmButton()
+  confirm.focus()
+  fireEvent.click(confirm)
+  const alert = await within(dialog()!).findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.INTERNAL_ERROR)
+  expect(
+    confirm.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  await waitFor(() => expect(document.activeElement).toBe(confirm))
+  expect(screen.queryByText(en.live.ended)).toBeNull()
+  expect(connectedLine()).toBe('Connected: 1 of 2')
+  expect(screen.getByText('читал')).toBeTruthy()
+  expect(stream().readyState).not.toBe(FakeEventSource.CLOSED)
+
+  fireEvent.click(confirm)
+  await waitFor(() => expect(dialog()).toBeNull())
+  expect(calls(END)).toHaveLength(2)
+  expectEnded()
+})
+
+test('[web-live-lesson/R3-S6] Ended from another tab', async () => {
+  backend()
+  await running(CONNECTED)
+  const control = screen.getByRole('link', { name: `Back: ${TITLE}` })
+  control.focus()
+  expect(document.activeElement).toBe(control)
+  const region = screen.getAllByRole('status')[0]
+  expect(region.textContent).toBe('')
+
+  emitEnded()
+
+  expectEnded()
+  expect(region.isConnected).toBe(true)
+  expect(region.textContent).toBe(en.live.ended)
+  expect(regionsWith(en.live.ended)).toHaveLength(1)
+  expect(document.activeElement).toBe(title())
+  await act(async () => {})
+  expect(calls(END)).toHaveLength(0)
+  expect(calls(SESSION)).toHaveLength(1)
+})
+
+test('[web-live-lesson/R3-S7] Ended elsewhere while the confirmation is open', async () => {
+  backend()
+  await running(CONNECTED)
+  openConfirmation()
+  expect(dialog()).not.toBeNull()
+
+  emitEnded()
+
+  expectEnded()
+  expect(document.activeElement).toBe(title())
+  await act(async () => {})
+  expect(calls(END)).toHaveLength(0)
+})
+
+test('[web-live-lesson/R3-S8] The ended event before the answer', async () => {
+  for (const answer of [noContent, failing]) {
+    const held = gate(answer)
+    backend({ [END]: held.route })
+    const view = await running(CONNECTED)
+    openConfirmation()
+    fireEvent.click(confirmButton())
+    expect(calls(END)).toHaveLength(1)
+
+    emitEnded()
+    expectEnded()
+    expect(document.activeElement).toBe(title())
+
+    await held.release()
+    await act(async () => {})
+    expectEnded()
+    expect(document.activeElement).toBe(title())
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R3-S9] The lesson is deleted during the session', async () => {
+  for (const deleted of [() => emitEnded(), () => act(() => stream().fail())]) {
+    let reads = 0
+    backend({
+      [paths.session]: () =>
+        ++reads === 1 ? Response.json(session()) : missing(),
+    })
+    const view = await running(CONNECTED)
+    deleted()
+    await screen.findByText(en.live.ended)
+    expectEnded()
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R3-S10] The session read after a give-up says ended', async () => {
+  let reads = 0
+  backend({
+    [paths.session]: () => Response.json(++reads === 1 ? session() : ended()),
+  })
+  await runningWithFakeTimers(CONNECTED)
+  const button = endButton()!
+  button.focus()
+  expect(document.activeElement).toBe(button)
+
+  act(() => stream().fail())
+  await screen.findByText(en.live.ended)
+
+  expectEnded()
+  expect(calls(SESSION)).toHaveLength(2)
+  expect(document.activeElement).toBe(title())
+  await pass(60_000)
+  expect(FakeEventSource.instances).toHaveLength(1)
+})
+
+test('[web-live-lesson/R3-S11] A lost connection', async () => {
+  backend({ [END]: noContent })
+  await runningWithFakeTimers(CONNECTED)
+  const control = screen.getByRole('link', { name: `Back: ${TITLE}` })
+  control.focus()
+  const region = screen.getAllByRole('status')[0]
+
+  act(() => stream().drop())
+  await pass(7_000)
+  expect(screen.queryByText(LOST)).toBeNull()
+  await pass(1_000)
+
+  expect(screen.getAllByText(LOST)).toHaveLength(1)
+  expect(regionsWith(LOST)).toEqual([LOST])
+  expect(region.textContent).toBe(LOST)
+  expect(
+    title().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(rows()).toEqual([
+    ['Анна Петрова', 'Connected'],
+    ['Борис Ёлкин', 'Not connected'],
+  ])
+  expect(connectedLine()).toBe('Connected: 1 of 2')
+  expect(document.activeElement).toBe(control)
+  expect(main().querySelector(':disabled, [aria-disabled="true"]')).toBeNull()
+
+  act(() => stream().drop())
+  await pass(30_000)
+  expect(screen.getAllByText(LOST)).toHaveLength(1)
+  expect(regionsWith(LOST)).toEqual([LOST])
+
+  openConfirmation()
+  fireEvent.click(confirmButton())
+  await waitFor(() => expect(dialog()).toBeNull())
+  expectEnded()
+  expect(screen.queryByText(LOST)).toBeNull()
+})
+
+test('[web-live-lesson/R3-S12] A restored connection', async () => {
+  backend()
+  await runningWithFakeTimers(CONNECTED)
+  const control = screen.getByRole('link', { name: `Back: ${TITLE}` })
+  control.focus()
+
+  // A short drop shows and announces nothing.
+  act(() => stream().drop())
+  await pass(5_000)
+  emitState(CONNECTED)
+  await pass(10_000)
+  expect(statuses().filter(Boolean)).toEqual([])
+
+  act(() => stream().drop())
+  await pass(8_000)
+  expect(screen.getByText(LOST)).toBeTruthy()
+
+  emitState([['b', true]])
+
+  expect(screen.queryByText(LOST)).toBeNull()
+  expect(screen.getAllByText(RESTORED)).toHaveLength(1)
+  expect(regionsWith(RESTORED)).toEqual([RESTORED])
+  const region = screen.getByText(RESTORED)
+  expect(region.getAttribute('role')).toBe('status')
+  expect(region.className).toBe(liveStatusStyles.status)
+  expect(rows()).toEqual([['Борис Ёлкин', 'Connected']])
+  expect(connectedLine()).toBe('Connected: 1 of 1')
+  expect(document.activeElement).toBe(control)
+  await pass(1_000)
+  expect(calls(SESSION)).toHaveLength(1)
+})
+
+test('[web-live-lesson/R3-S13] Focus that stays', async () => {
+  backend()
+  await running(CONNECTED)
+  const item = screen.getByRole('link', { name: en.rail.courses })
+  item.focus()
+  expect(document.activeElement).toBe(item)
+
+  emitEnded()
+
+  expectEnded()
+  await act(async () => {})
+  expect(document.activeElement).toBe(item)
 })
