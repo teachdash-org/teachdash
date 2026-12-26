@@ -6,8 +6,8 @@ Scenario IDs below are `item-gap-fill/R3-S<n>`. Test paths are under `backend/sr
 
 No stub and no production code in this pass: the tests use HTTP, direct database rows and JSON only. A flagged item of a GIVEN is inserted into the database with its JSON payload. Each test fails at a THEN or when-then step, never in setup.
 
-- [ ] 1.1 `items/api/GapFillPunctuationItemTest`: R3-S1, R3-S2, R3-S8 (raw JSON bodies). Verify: each fails at its THEN (S1 and S2 get `UNKNOWN_FIELD` for `payload`; S8 at teacher A's own add).
-- [ ] 1.2 `answers/api/GapFillPunctuationTest`: R3-S3 to R3-S7, R3-S9, R3-S10. Verify: each fails at a THEN that needs the new step (a flagged answer is `wrong` today).
+- [x] 1.1 `items/api/GapFillPunctuationItemTest`: R3-S1, R3-S2, R3-S8 (raw JSON bodies). Verify: each fails at its THEN (S1 and S2 get `UNKNOWN_FIELD` for `payload`; S8 at teacher A's own add).
+- [x] 1.2 `answers/api/GapFillPunctuationTest`: R3-S3 to R3-S7, R3-S9, R3-S10. Verify: each fails at a THEN that needs the new step (a flagged answer is `wrong` today).
 
 ## 2. Test review
 
