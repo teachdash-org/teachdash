@@ -43,18 +43,26 @@ overlay, toast or reserved space.
   truthy and would add an empty row.
 - **Width.** A small new `src/ui` wrapper caps the message at `--content-width`, the width of the
   link box's `Panel`; pages set no `className`.
-- **Focus (D7, D16, D19).** Only when focus is unmoved (`focusUnmoved`). After a failed row
-  button, focus returns to it when the request ends; on `/admin` set the restore for every link
-  failure and for "Reactivate", also after a 204 whose reload fails. On `/admin` a 409 deactivated
-  link press sets the `reactivate` intent, and that effect tests `focusUnmoved` instead of `<body>`
-  alone.
+- **Focus (D7, D16, D19, D23, D24).** Only when focus is unmoved (`focusUnmoved`). After a failed
+  row button, focus returns to it when the request ends; on `/admin` set the restore
+  (`failedButton`) for every link failure and for "Reactivate". After a Reactivate answered 204
+  whose reload fails, `load()` turns the `'link'` intent into `'reactivate'`, so her "Reactivate"
+  takes focus. On `/admin` a 409 deactivated link press sets the `'reactivate'` intent, and that
+  effect tests `focusUnmoved` instead of `<body>` alone.
   - Row gone or not in the view, after any failure: focus goes to "Add teacher" / "Add student". At
     the request's end: if the view shown does not hold the row, move it at once. Else restore the
     button and remember the press until a load that is running or that the answer starts has
     landed; if the row left with it, move to "Add ...". With no load running (a 403 does not reload)
-    nothing is waited for. A button that is no longer connected is dropped from `refusedIssuer`.
+    nothing is waited for. A button that is no longer connected is dropped from `failedButton`.
+  - `/admin`, row in the view but the pressed button gone (D23): when the reload after a failed or
+    unanswered row action has landed, focus was lost and the row now shows another button, focus
+    goes to its current link button or "Reactivate". A pending `'reactivate'` intent ends there when
+    the row is still active.
+  - `/admin`, both the request and a view load fail (D24): a press, then Back, the request fails
+    before the new view's list arrives, and that list load fails too: lost focus goes to "Add
+    teacher". The focus of a pressed list "Try again" still wins.
   - `/admin` runs several rows at once: the restore slot and the refocus intent belong to the
-    latest press (a counter), so an earlier row's failure moves no focus (D19).
+    latest press (a counter), so an earlier row's failure or success moves no focus (D19).
   - `/admin` restores the pressed button after a failure only if, at the press, focus was on it,
     `<body>` or `<main>` (`tookFocus` in `runRowAction`, D22).
   - A failed held Deactivate after Back and Forward focuses her new "Deactivate" (a `TeacherRow`
@@ -79,8 +87,9 @@ No Flyway migration, no new dependency, no new token.
 - [After "Send again" the row's older message stays, though the resend worked] → accepted (D15), so
   the pressed button does not move; the next row press removes it.
 - [A repeated press on the last row of a page scrolled to its end: removing that row's old message
-  shortens the page and the scroll clamps until the new message arrives] → accepted; the
-  no-movement scenarios start without a message in the pressed row.
+  shortens the page and the scroll clamps, so the button moves down by about the old message's
+  height (about 60 px measured) and stays there] → accepted (D17); the no-movement scenarios start
+  without a message in the pressed row.
 - [A message of the last visible row starts below the fold] → D6.
 - [`role="alert"` mounted with its text is not always announced; a message moving between row and
   list remounts and may be announced twice] → same mechanism as today; live check.
@@ -139,9 +148,9 @@ the person's block, inside `--space-group` padding, and wraps; no horizontal scr
 ### A11y (focus order, keyboard, aria-*)
 
 The message stays `role="alert"`, mounted with its text. DOM order: row, message, box or notice,
-next row; the message has no focusable control, so Tab order is unchanged. Focus targets: D7 and the
-scenarios. "Try again" is natively disabled during another request and `aria-disabled` during its
-own retry.
+next row; the message has no focusable control, so Tab order is unchanged. Focus targets: D7, D16,
+D23, D24 and the scenarios. "Try again" is natively disabled during another request and
+`aria-disabled` during its own retry.
 
 ### Components and tokens
 
@@ -233,3 +242,5 @@ Valid for this change only; on a conflict `design-code.md` wins.
 4. Crop: `/admin` row with a banner above its link box. Order and spacing.
 5. Crop: `/admin` row with the deactivated-account text and "Reactivate". New copy.
 6. Crop: mailed-link notice with the error and a disabled "Try again". New state.
+7. Crop: `/admin` with two failed rows, one of them with its banner above her mailed-link notice.
+   Several errors, and order and spacing above a notice.

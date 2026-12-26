@@ -69,9 +69,9 @@ All decided by the main agent on the engineer's delegation.
   add clear other rows' messages, as today: the dialog covers the rows.
 - D18. "Close" and the list's "Try again": per page as today. On `/admin` they clear failures; on
   `/teacher/students` they do not, and a scenario says so.
-- D19. With two rows' requests in flight the later press wins: an earlier row's failure moves no
-  focus while a later pressed row's request runs or after it took focus; the later row's failure
-  restores its own button.
+- D19. With two rows' requests in flight the later press wins: an earlier row's failure or success
+  moves no focus while a later pressed row's request runs or after it took focus; the later row's
+  failure restores its own button.
 - D20. Above the list at most one row message is shown, the latest; an older one of another hidden
   row is not shown there and stands in its row when that row is shown again. A reload that drops a
   row with a message moves that message above the list and shifts the rows: a risk, on #1216.
@@ -84,6 +84,13 @@ All decided by the main agent on the engineer's delegation.
   so users see no difference; without the rule a failure pulls focus from a control the person was
   already on, which the unchanged test R8-S13 catches. (Not taken: always restore, and change
   R8-S13.)
+- D23 (code phase). On `/admin`, when the reload after a failed or unanswered row action has landed,
+  the row is in the view and focus was lost, but the pressed button is gone because the row now
+  shows another one, focus goes to the row's current link button or "Reactivate". A pending
+  `reactivate` intent ends there when the row is still active. Focus the person moved is kept.
+- D24, applying D16. A press, then Back, the request fails before the new view's list arrives, and
+  that list load fails too: lost focus goes to "Add teacher"; the focus of a pressed list "Try
+  again" still wins.
 
 ## Research
 
