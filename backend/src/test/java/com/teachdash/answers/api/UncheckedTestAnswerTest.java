@@ -53,13 +53,13 @@ class UncheckedTestAnswerTest extends AnswerReviewApiTest {
 		return submitRaw(student, open.course(), open.lesson(), open.item(), "{\"answer\": " + answer + "}");
 	}
 
-	private static void assertResult(Response response, Open open, String result) {
+	private static void assertResult(Response response, Open open, String result, Completion expected) {
 		assertAll(
 				() -> assertEquals(200, response.statusCode(), response.asString()),
 				() -> assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet()),
 				() -> assertEquals(open.item().toString(), response.jsonPath().getString("itemId")),
 				() -> assertEquals(result, response.jsonPath().getString("result")),
-				() -> assertCompleteAndUnits(tree(response), !"unchecked".equals(result)));
+				() -> assertCompleteAndUnits(tree(response), expected));
 	}
 
 	private static Response edit(TestClient teacher, Open open, Map<String, Object> payload) {
@@ -156,8 +156,8 @@ class UncheckedTestAnswerTest extends AnswerReviewApiTest {
 						"Think about last Sunday."),
 				() -> assertLessonItem("russian lesson", tree(lessons.get(1)).get("parts").get(0).get("items").get(0),
 						"Вспомните прошлое воскресенье."),
-				() -> assertResult(submits.get(0), english, "unchecked"),
-				() -> assertResult(submits.get(1), russian, "unchecked"),
+				() -> assertResult(submits.get(0), english, "unchecked", NOT_CHECKED),
+				() -> assertResult(submits.get(1), russian, "unchecked", NOT_CHECKED),
 				() -> assertReads("english", studentReads.get(0), teacherReads.get(0), freeDayEnglish()),
 				() -> assertReads("russian", studentReads.get(1), teacherReads.get(1), freeDayRussian()));
 	}
@@ -271,7 +271,7 @@ class UncheckedTestAnswerTest extends AnswerReviewApiTest {
 				() -> assertConflict(oldDelete, "ANSWER_AUTO_CHECKED"),
 				() -> assertEquals(0, okEntries(list, 0).size()),
 				// and the resubmit is unchecked with null marks and itemChanged false, and the verdict is 204
-				() -> assertResult(resubmit, open, "unchecked"),
+				() -> assertResult(resubmit, open, "unchecked", NOT_CHECKED),
 				() -> assertEquals(json("null"), only(studentNew).get("marks")),
 				() -> assertFalse(only(studentNew).get("itemChanged").asBoolean()),
 				() -> assertNoContent(newPut));
@@ -309,7 +309,7 @@ class UncheckedTestAnswerTest extends AnswerReviewApiTest {
 				() -> assertEquals(open.item().toString(), okEntries(list, 1).get(0).get("itemId").asString()),
 				() -> assertNoContent(oldPut),
 				// and the resubmit is correct with marks, and the new verdict is refused
-				() -> assertResult(resubmit, open, "correct"),
+				() -> assertResult(resubmit, open, "correct", completeUnits(1)),
 				() -> assertEquals(json("[\"correct\"]"), only(studentNew).get("marks")),
 				() -> assertConflict(newPut, "ANSWER_AUTO_CHECKED"));
 	}

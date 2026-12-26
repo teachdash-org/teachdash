@@ -80,7 +80,7 @@ class SubmitAnswerTest extends AnswersApiTest {
 		assertEquals(java.time.Instant.now(clock), timeOf(response));
 		// and complete is true and the units give the accepted answers, with no limit
 		JsonNode submitted = tree(response);
-		assertCompleteAndUnits(submitted, true);
+		assertCompleteAndUnits(submitted, completeUnits(2));
 		assertEquals(json("true"), submitted.get("complete"));
 		assertEquals(2, submitted.get("units").size());
 		assertUnit(submitted, "0", "correct", 1, null, true, List.of("кот"));

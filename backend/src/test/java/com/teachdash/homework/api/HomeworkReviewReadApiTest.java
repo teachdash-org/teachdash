@@ -85,9 +85,9 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 			assertEquals(TEACHER_ENTRY, names(items.get(i).get("answer")));
 			assertFalse(items.get(i).get("answer").has("locked"));
 		}
-		assertCompleteAndUnits(items.get(0).get("answer"), true);
-		assertCompleteAndUnits(items.get(2).get("answer"), false);
-		assertCompleteAndUnits(items.get(3).get("answer"), true);
+		assertCompleteAndUnits(items.get(0).get("answer"), completeUnits(1));
+		assertCompleteAndUnits(items.get(2).get("answer"), NOT_CHECKED);
+		assertCompleteAndUnits(items.get(3).get("answer"), completeUnits(1));
 		// and the one of "Cats" has the result wrong and a previous holding the comment, and the answer of "Dogs" is null
 		assertEquals("wrong", items.get(0).get("answer").get("result").asString());
 		assertEquals("Add the article", items.get(0).get("answer").get("previous").get("comment").asString());

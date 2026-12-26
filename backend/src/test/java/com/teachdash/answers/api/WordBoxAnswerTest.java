@@ -68,12 +68,12 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 		// then the word-box type is checked automatically
 		assertTrue(new WordBoxItemType().autoChecked());
 		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no word outside the units
-		assertSubmitted(submitted, open.item(), "correct");
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(3));
 		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "cat", "dog", "bird");
 		// and the read has one entry with the exact properties, marks and accepted answers without the extra word
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"cat\", \"dog\", \"cat\"]", false,
-				"[[\"cat\"], [\"dog\"], [\"cat\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"cat\"], [\"dog\"], [\"cat\"]]", "[\"correct\", \"correct\", \"correct\"]", completeUnits(3));
 	}
 
 	@Test
@@ -95,16 +95,17 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(partialUnits(3), partialUnits(3), completeUnits(3)), "wrong", "wrong", "correct");
 		// and the first read has the answer with the third gap still empty, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", jsonStrings("dog", "zebra", BLANKS), false,
-				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"wrong\", \"wrong\", \"wrong\"]");
+				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"wrong\", \"wrong\", \"wrong\"]", partialUnits(3));
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"  CAT \", \"dog\", \" FOX \"]",
 				false,
-				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"correct\", \"correct\", \"correct\"]", completeUnits(3));
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -135,13 +136,14 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 		Response comma = submitRaw(en, english.course(), english.lesson(), english.item(), body(jsonStrings("2,5")));
 
 		// then the Russian submits are 200 with the results wrong, correct and correct
-		assertResults(List.of(first, second, third), russian.item(), "wrong", "correct", "correct");
+		assertResults(List.of(first, second, third), russian.item(),
+				List.of(completeUnits(3), completeUnits(3), completeUnits(3)), "wrong", "correct", "correct");
 		// and the read has the result wrong, its marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), russian.item(), "wrong", "[\"сосна\", \"лис\", \"2,5\"]", false,
-				"[[\"ёлка\"], [\"Лис\"], [\"2.5\"]]", "[\"wrong\", \"correct\", \"correct\"]");
+				"[[\"ёлка\"], [\"Лис\"], [\"2.5\"]]", "[\"wrong\", \"correct\", \"correct\"]", completeUnits(3));
 		// and the English submit is 200 with the result correct
-		assertSubmitted(comma, english.item(), "correct");
+		assertSubmitted(comma, english.item(), "correct", completeUnits(1));
 	}
 
 	@Test
@@ -175,7 +177,8 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 					errors("answer[1]", "TOO_LONG"),
 					errors("answer[0]", "TOO_LONG")), "qqqqq", "zzzzz");
 			// and the last three are 200 with the result wrong
-			assertResults(responses.subList(7, 10), open.item(), "wrong", "wrong", "wrong");
+			assertResults(responses.subList(7, 10), open.item(),
+					List.of(completeUnits(2), partialUnits(2), completeUnits(2)), "wrong", "wrong", "wrong");
 			// and no captured log output contains a sent word
 			for (String word : List.of("zebra", "qqqqq", "zzzzz")) {
 				assertFalse(capture.text().contains(word), "The log holds " + word);
@@ -232,11 +235,12 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 		// then the teacher's entry has the exact properties and the item as answered
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[\"cat\", \"bird\"]", true,
-				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]", "gap-fill-word-box", "Pets", json(answered));
+				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]", "gap-fill-word-box", "Pets", json(answered),
+				completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[\"cat\", \"bird\"]", true,
-				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]");
+				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]", completeUnits(2));
 	}
 
 	@Test

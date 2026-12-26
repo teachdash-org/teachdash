@@ -59,11 +59,12 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		Response read = studentReads(anna, open.course(), open.lesson());
 
 		// then the submit is 200 with exactly itemId, result, submittedAt, complete and units and the result "correct"
-		assertSubmitted(submitted, open.item(), "correct");
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(3));
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[[1, 0], [0], []]", false,
-				"[[\"apple\", \"pear\"], [\"Paris\"], []]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"apple\", \"pear\"], [\"Paris\"], []]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(3));
 	}
 
 	@Test
@@ -88,15 +89,17 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the four submits are 200 with the results wrong, wrong, wrong and correct
-		assertResults(List.of(first, second, third, fourth), open.item(), "wrong", "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third, fourth), open.item(),
+				List.of(completeUnits(2), completeUnits(2), completeUnits(2), completeUnits(2)), "wrong", "wrong",
+				"wrong", "correct");
 		// and the first read has the result wrong, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[[0, 1], [0]]", false,
-				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"wrong\"]");
+				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"wrong\"]", completeUnits(2));
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[[0, 1], [1]]", false,
-				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"correct\"]");
+				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"correct\"]", completeUnits(2));
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -115,15 +118,16 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		Response third = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0], [0]]"));
 
 		// then all three responses are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(partialUnits(2), partialUnits(2), completeUnits(2)), "wrong", "wrong", "correct");
 		// and the first read has the answer [null, [0]] and the marks [wrong, correct]
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, [0]]", false,
-				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]");
+				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]", partialUnits(2));
 		// and the second read has the answer [null, [0]] still and the marks [wrong, correct]
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[null, [0]]", false,
-				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]");
+				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]", partialUnits(2));
 	}
 
 	@Test
@@ -142,15 +146,16 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		Response thirdRead = studentReads(student, open.course(), open.lesson());
 
 		// then the responses are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(completeUnits(2), completeUnits(2), completeUnits(2)), "wrong", "wrong", "correct");
 		// and the three reads have the marks and the accepted answers as listed, the null question keeping [1]
 		String accepted = "[[\"apple\", \"pear\"], []]";
 		assertStudentChoiceEntry(okEntries(firstRead, 1).get(0), open.item(), "wrong", "[[0, 1], [1]]", false,
-				accepted, "[\"correct\", \"wrong\"]");
+				accepted, "[\"correct\", \"wrong\"]", completeUnits(2));
 		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[[0, 1], [1]]", false,
-				accepted, "[\"correct\", \"wrong\"]");
+				accepted, "[\"correct\", \"wrong\"]", completeUnits(2));
 		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "correct", "[[0, 1], []]", false,
-				accepted, "[\"correct\", \"correct\"]");
+				accepted, "[\"correct\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test
@@ -180,7 +185,7 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer[0]", "INVALID_FORMAT"),
 				errors("answer", "TOO_SHORT", "answer[0]", "INVALID_FORMAT")), "[3]", "[-1]");
 		// and the ninth is 200 and answers has only the row of the last submit
-		assertSubmitted(responses.get(8), open.item(), "wrong");
+		assertSubmitted(responses.get(8), open.item(), "wrong", completeUnits(3));
 		assertEquals(1, countAnswers());
 		assertEquals(json("[[0, 2], [2], [1]]"), answerOf(readAnswer(open.student(), open.item())));
 	}
@@ -254,11 +259,12 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		// then the teacher's entry has the exact properties and the item as answered
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[[0], [0]]", true,
-				"[[\"apple\", \"pear\"], [\"Paris\"]]", "[\"wrong\", \"correct\"]", "test", "Quiz", json(answered));
+				"[[\"apple\", \"pear\"], [\"Paris\"]]", "[\"wrong\", \"correct\"]", "test", "Quiz", json(answered),
+				completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[[0], [0]]", true,
-				"[[\"apple\", \"pear\"], [\"Paris\"]]", "[\"wrong\", \"correct\"]");
+				"[[\"apple\", \"pear\"], [\"Paris\"]]", "[\"wrong\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test

@@ -49,12 +49,12 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		// then the matching type is checked automatically
 		assertTrue(new MatchingItemType().autoChecked());
 		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no right outside the units
-		assertSubmitted(submitted, open.item(), "correct");
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(3));
 		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "яблоко", "собака", "дом");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"яблоко\", \"собака\", \"дом\"]", false,
-				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"correct\", \"correct\", \"correct\"]", completeUnits(3));
 	}
 
 	@Test
@@ -78,19 +78,21 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		Response thirdRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(partialUnits(3), completeUnits(3), completeUnits(3)), "wrong", "wrong", "correct");
 		// and the first read has the result wrong, the answer as sent, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, \"собака\", null]", false,
-				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]");
+				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]", partialUnits(3));
 		// and the second read keeps "собака" and has its marks
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[\"дом\", \"собака\", \"яблоко\"]", false,
-				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]");
+				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]", completeUnits(3));
 		// and the third read has the result correct, its marks and a later submittedAt
 		JsonNode thirdEntries = okEntries(thirdRead, 1);
 		assertStudentChoiceEntry(thirdEntries.get(0), open.item(), "correct", "[\"яблоко\", \"собака\", \"дом\"]",
-				false, "[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				false, "[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(3));
 		assertTrue(submittedAt(thirdEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -116,16 +118,16 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 				body(jsonStrings("ёж", "ёлка", "елка")));
 
 		// then the first submit is 200 wrong
-		assertSubmitted(first, open.item(), "wrong");
+		assertSubmitted(first, open.item(), "wrong", completeUnits(3));
 		// and the second and the third are 400 at answer[0] without the sent value
 		assertErrors(second, errors("answer[0]", "INVALID_FORMAT"), "еж");
 		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"), "Ёж");
 		// and the read has the first answer with its marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "wrong", "[\"ёж\", \"елка\", \"ёлка\"]", false,
-				"[[\"ёж\"], [\"ёлка\"], [\"елка\"]]", "[\"correct\", \"wrong\", \"wrong\"]");
+				"[[\"ёж\"], [\"ёлка\"], [\"елка\"]]", "[\"correct\", \"wrong\", \"wrong\"]", completeUnits(3));
 		// and the last submit is 200 correct
-		assertSubmitted(fourth, open.item(), "correct");
+		assertSubmitted(fourth, open.item(), "correct", completeUnits(3));
 	}
 
 	@Test
@@ -218,11 +220,12 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[\"собака\", \"яблоко\", \"дом\"]",
 				true, "[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"wrong\", \"correct\"]", "matching",
-				"Animals", json(ANIMALS));
+				"Animals", json(ANIMALS), completeUnits(3));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[\"собака\", \"яблоко\", \"дом\"]",
-				true, "[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"wrong\", \"correct\"]");
+				true, "[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"wrong\", \"correct\"]",
+				completeUnits(3));
 	}
 
 	@Test

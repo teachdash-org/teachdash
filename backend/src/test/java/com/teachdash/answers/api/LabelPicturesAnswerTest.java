@@ -75,12 +75,13 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		// then the label-pictures type is checked automatically
 		assertTrue(new LabelPicturesItemType().autoChecked());
 		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no label outside the units
-		assertSubmitted(submitted, open.item(), "correct");
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(3));
 		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "cat", "dog", "bird of prey", "fish");
 		// and the read has one entry with the exact properties, marks and accepted answers without the extra label
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"cat\", \"dog\", \"bird of prey\"]", false,
-				"[[\"cat\"], [\"dog\"], [\"Bird of prey\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"cat\"], [\"dog\"], [\"Bird of prey\"]]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(3));
 	}
 
 	@Test
@@ -102,16 +103,17 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(partialUnits(3), partialUnits(3), completeUnits(3)), "wrong", "wrong", "correct");
 		// and the first read has the answer with the third picture still empty, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", jsonStrings("dog", "zebra", "  "), false,
-				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"wrong\", \"wrong\", \"wrong\"]");
+				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"wrong\", \"wrong\", \"wrong\"]", partialUnits(3));
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"  CAT \", \"dog\", \" FOX \"]",
 				false,
-				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"correct\", \"correct\", \"correct\"]", completeUnits(3));
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -138,11 +140,12 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 				body(jsonStrings("ёж", "лиса", "ёж")));
 
 		// then the three submits are 200 with the results wrong, correct and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "correct", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(completeUnits(3), completeUnits(3), completeUnits(3)), "wrong", "correct", "correct");
 		// and the read has the result wrong, its marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "wrong", "[\"ёж\", \"лиса\", \"волк\"]", false,
-				"[[\"ёж\"], [\"Лиса\"], [\"Еж\"]]", "[\"correct\", \"correct\", \"wrong\"]");
+				"[[\"ёж\"], [\"Лиса\"], [\"Еж\"]]", "[\"correct\", \"correct\", \"wrong\"]", completeUnits(3));
 	}
 
 	@Test
@@ -176,7 +179,8 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 					errors("answer[1]", "TOO_LONG"),
 					errors("answer[0]", "TOO_LONG")), "qqqqq", "zzzzz", "x\\u0000", "x\u0000");
 			// and the last three are 200 with the result wrong
-			assertResults(responses.subList(7, 10), open.item(), "wrong", "wrong", "wrong");
+			assertResults(responses.subList(7, 10), open.item(),
+					List.of(completeUnits(2), completeUnits(2), completeUnits(2)), "wrong", "wrong", "wrong");
 			// and no captured log output contains a sent text
 			for (String text : List.of("zebra", "qqqqq", "zzzzz", "x\\u0000", "x\u0000")) {
 				assertFalse(capture.text().contains(text), "The log holds " + text);
@@ -239,11 +243,11 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[\"cat\", \"bird\"]", true,
 				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]", TYPE, "Pets",
-				json(LabelPicturesPayloads.json(answered)));
+				json(LabelPicturesPayloads.json(answered)), completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[\"cat\", \"bird\"]", true,
-				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]");
+				"[[\"cat\"], [\"dog\"]]", "[\"correct\", \"wrong\"]", completeUnits(2));
 	}
 
 	@Test
@@ -301,7 +305,8 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		// then for each item the responses are 200 wrong, 200 wrong, 200 correct and 400 TOO_LONG at answer[1]
 		for (int i = 0; i < items.size(); i++) {
 			List<Response> own = responses.get(i);
-			assertResults(own.subList(0, 3), items.get(i), "wrong", "wrong", "correct");
+			assertResults(own.subList(0, 3), items.get(i),
+					List.of(completeUnits(2), completeUnits(2), completeUnits(2)), "wrong", "wrong", "correct");
 			assertRejected(own.subList(3, 4), List.of(errors("answer[1]", "TOO_LONG")), "qqqqq");
 			// and the stored answer is ["cat", " DOG "] in the three modes alike
 			assertEquals(json("[\"cat\", \" DOG \"]"), answerOf(readAnswer(open.student(), items.get(i))));

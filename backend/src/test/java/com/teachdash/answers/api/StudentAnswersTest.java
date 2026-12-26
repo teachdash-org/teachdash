@@ -61,7 +61,8 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		JsonNode entries = okEntries(response, 3);
 		// and "Cats" is wrong with the answer of its second submit and its accepted answers
 		assertStudentEntry(entries.get(0), cats, "wrong", strings("dog", "rug"), false,
-				perGap(new String[] { "cat", "kitty" }, new String[] { "mat", "rug" }), strings("wrong", "correct"));
+				perGap(new String[] { "cat", "kitty" }, new String[] { "mat", "rug" }), strings("wrong", "correct"),
+				completeUnits(2));
 		assertEquals(catsTime, submittedAt(entries.get(0)));
 		// and complete is true in all three, with two units for "Cats" and none for the others
 		for (JsonNode entry : entries) {
@@ -71,10 +72,10 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		assertUnit(entries.get(0), "0", "wrong", 2, null, false, List.of("cat", "kitty"));
 		assertUnit(entries.get(0), "1", "correct", 1, null, true, List.of("mat", "rug"));
 		// and the voice item is unchecked with its file and no accepted answers
-		assertStudentEntry(entries.get(1), voice, "unchecked", voiceAnswer(recording), false, null, null);
+		assertStudentEntry(entries.get(1), voice, "unchecked", voiceAnswer(recording), false, null, null, NOT_CHECKED);
 		assertEquals(voiceTime, submittedAt(entries.get(1)));
 		// and the photo item is unchecked with its files and no accepted answers
-		assertStudentEntry(entries.get(2), photo, "unchecked", photoAnswer(photos), false, null, null);
+		assertStudentEntry(entries.get(2), photo, "unchecked", photoAnswer(photos), false, null, null, NOT_CHECKED);
 		assertEquals(photoTime, submittedAt(entries.get(2)));
 		// and checkedAt, comment, commentedAt and previous are null in all three
 		assertCheckedAtNull(entries);
@@ -114,9 +115,10 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// then the entries are "Дом" and "Лес", both correct with the accepted answers
 		JsonNode entries = okEntries(response, 2);
 		assertStudentEntry(entries.get(0), house, "correct", strings("кот"), false, perGap(new String[] { "кот" }),
-				strings("correct"));
+				strings("correct"), completeUnits(1));
 		assertStudentEntry(entries.get(1), forest, "correct", strings("ёлка", "ёж"), false,
-				perGap(new String[] { "ёлка" }, new String[] { "Ёж", "ёж" }), strings("correct", "correct"));
+				perGap(new String[] { "ёлка" }, new String[] { "Ёж", "ёж" }), strings("correct", "correct"),
+				completeUnits(2));
 	}
 
 	@Test
@@ -196,7 +198,7 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// then the answers have exactly one entry, for "Cats", with its accepted answers
 		JsonNode entries = okEntries(answers, 1);
 		assertStudentEntry(entries.get(0), open.item(), "wrong", strings("kitten"), false,
-				perGap(new String[] { "cat" }), strings("wrong"));
+				perGap(new String[] { "cat" }), strings("wrong"), completeUnits(1));
 		// and "dog" is nowhere in the body
 		answers.then().body(not(containsString("dog")));
 		// and the lesson read has no acceptedAnswers and no marks property and no accepted answer
@@ -208,7 +210,7 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// and the submit response has exactly itemId, result, submittedAt, complete and units
 		submitted.then().statusCode(200);
 		assertEquals(SUBMIT_PROPERTIES, submitted.jsonPath().getMap("$").keySet());
-		assertCompleteAndUnits(tree(submitted), true);
+		assertCompleteAndUnits(tree(submitted), completeUnits(1));
 	}
 
 	@Test
@@ -240,9 +242,9 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// then the first read has the old accepted answers, one array although the item now has two gaps
 		JsonNode firstEntries = okEntries(first, 2);
 		assertStudentEntry(firstEntries.get(0), open.item(), "correct", strings("cat"), true,
-				perGap(new String[] { "cat" }), strings("correct"));
+				perGap(new String[] { "cat" }), strings("correct"), completeUnits(1));
 		assertStudentEntry(firstEntries.get(1), dogs, "wrong", strings("cow"), true, perGap(new String[] { "dog" }),
-				strings("wrong"));
+				strings("wrong"), completeUnits(1));
 		// and the second read has the same entries in the order "Dogs", "Cats"
 		JsonNode secondEntries = okEntries(second, 2);
 		assertEquals(firstEntries.get(1), secondEntries.get(0));
@@ -251,7 +253,8 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		JsonNode thirdEntries = okEntries(third, 2);
 		assertEquals(secondEntries.get(0), thirdEntries.get(0));
 		assertStudentEntry(thirdEntries.get(1), open.item(), "correct", strings("lion", "tiger"), false,
-				perGap(new String[] { "lion" }, new String[] { "tiger" }), strings("correct", "correct"));
+				perGap(new String[] { "lion" }, new String[] { "tiger" }), strings("correct", "correct"),
+				completeUnits(2));
 		assertEquals(resubmitTime, submittedAt(thirdEntries.get(1)));
 		// and no response before the resubmit contains the new values
 		for (Response response : List.of(first, second)) {
@@ -290,8 +293,10 @@ class StudentAnswersTest extends AnswersReadApiTest {
 
 		// then the voice entry has {mediaId} and the photo entry has {mediaIds} in the order given at submit
 		JsonNode entries = okEntries(response, 2);
-		assertStudentEntry(entries.get(0), voice, "unchecked", json(mediaBody(audioId)), false, null, null);
-		assertStudentEntry(entries.get(1), photo, "unchecked", json(idsBody(secondId, firstId)), false, null, null);
+		assertStudentEntry(entries.get(0), voice, "unchecked", json(mediaBody(audioId)), false, null, null,
+				NOT_CHECKED);
+		assertStudentEntry(entries.get(1), photo, "unchecked", json(idsBody(secondId, firstId)), false, null, null,
+				NOT_CHECKED);
 		// and the media reads are 200 with the uploaded bytes
 		assertEquals(200, audio.statusCode());
 		assertArrayEquals(audioBytes, audio.asByteArray());
@@ -325,7 +330,7 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// and the second read has the entry with its accepted answers
 		JsonNode entries = okEntries(reopened, 1);
 		assertStudentEntry(entries.get(0), open.item(), "wrong", strings("dog"), false, perGap(new String[] { "cat" }),
-				strings("wrong"));
+				strings("wrong"), completeUnits(1));
 	}
 
 	@Test
@@ -350,7 +355,8 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		// then "Лес" is wrong with the marks correct (yo-fold and case folding) and wrong, and its accepted answers
 		JsonNode entries = okEntries(response, 2);
 		assertStudentEntry(entries.get(0), forest, "wrong", strings("Елка", "уж"), false,
-				perGap(new String[] { "ёлка" }, new String[] { "Ёж", "ёж" }), strings("correct", "wrong"));
+				perGap(new String[] { "ёлка" }, new String[] { "Ёж", "ёж" }), strings("correct", "wrong"),
+				completeUnits(2));
 		// and the voice entry has null marks and null accepted answers
 		assertEquals(voice.toString(), entries.get(1).get("itemId").asString());
 		assertEquals(true, entries.get(1).get("marks").isNull());

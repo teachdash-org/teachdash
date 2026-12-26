@@ -121,19 +121,24 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 	}
 
 	/** A 200 with exactly the submit properties, the given result, and complete and units that go with it. */
-	protected static void assertSubmitted(Response response, UUID item, String result) {
+	protected static void assertSubmitted(Response response, UUID item, String result, Completion expected) {
 		response.then().statusCode(200);
 		assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet());
 		assertEquals(item.toString(), response.jsonPath().getString("itemId"));
 		assertEquals(result, response.jsonPath().getString("result"));
-		assertCompleteAndUnits(tree(response), !"unchecked".equals(result));
+		assertCompleteAndUnits(tree(response), expected);
 	}
 
-	/** The responses are 200 with the results in order. */
-	protected static void assertResults(List<Response> responses, UUID item, String... results) {
+	/** The responses are 200 with the results, completeness and units in order. */
+	protected static void assertResults(
+			List<Response> responses,
+			UUID item,
+			List<Completion> expected,
+			String... results) {
 		assertEquals(results.length, responses.size());
+		assertEquals(results.length, expected.size());
 		for (int i = 0; i < results.length; i++) {
-			assertSubmitted(responses.get(i), item, results[i]);
+			assertSubmitted(responses.get(i), item, results[i], expected.get(i));
 		}
 	}
 
@@ -155,7 +160,8 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 			String answerJson,
 			boolean itemChanged,
 			String acceptedAnswersJson,
-			String marksJson) {
+			String marksJson,
+			Completion expected) {
 		assertEquals(STUDENT_CHOICE_ENTRY, names(entry));
 		assertEquals(item.toString(), entry.get("itemId").asString());
 		assertEquals(result, entry.get("result").asString());
@@ -163,7 +169,7 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 		assertEquals(itemChanged, entry.get("itemChanged").asBoolean());
 		assertEquals(json(acceptedAnswersJson), entry.get("acceptedAnswers"));
 		assertEquals(json(marksJson), entry.get("marks"));
-		assertCompleteAndUnits(entry, !"null".equals(acceptedAnswersJson) || !"null".equals(marksJson));
+		assertCompleteAndUnits(entry, expected);
 	}
 
 	/** The properties and values of a teacher entry with marks, and of its item. */
@@ -177,7 +183,8 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 			String marksJson,
 			String type,
 			String title,
-			JsonNode payload) {
+			JsonNode payload,
+			Completion expected) {
 		assertEquals(TEACHER_CHOICE_ENTRY, names(entry));
 		assertEquals(item.toString(), entry.get("itemId").asString());
 		assertEquals(result, entry.get("result").asString());
@@ -185,7 +192,7 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 		assertEquals(itemChanged, entry.get("itemChanged").asBoolean());
 		assertEquals(json(acceptedAnswersJson), entry.get("acceptedAnswers"));
 		assertEquals(json(marksJson), entry.get("marks"));
-		assertCompleteAndUnits(entry, !"null".equals(acceptedAnswersJson) || !"null".equals(marksJson));
+		assertCompleteAndUnits(entry, expected);
 		JsonNode stored = entry.get("item");
 		assertEquals(Set.of("type", "title", "payload"), names(stored));
 		assertEquals(type, stored.get("type").asString());

@@ -159,11 +159,11 @@ class AnswerUnitReadTest extends HomeworkReviewApiTest {
 		}
 		checks.add(() -> assertRussianUnits(ok(russianResponse)));
 		checks.add(() -> assertEnglishUnits(ok(englishResponse)));
-		checks.add(() -> assertCompleteAndUnits(ok(essayResponse), false));
+		checks.add(() -> assertCompleteAndUnits(ok(essayResponse), NOT_CHECKED));
 		for (JsonNode entries : List.of(own, seen)) {
 			checks.add(() -> assertRussianUnits(entryOf(entries, russian)));
 			checks.add(() -> assertEnglishUnits(entryOf(entries, english)));
-			checks.add(() -> assertCompleteAndUnits(entryOf(entries, essay), false));
+			checks.add(() -> assertCompleteAndUnits(entryOf(entries, essay), NOT_CHECKED));
 		}
 		checks.add(() -> assertHomeworkAnswers(ownHomework.get("items"), "id", russian, english, untouched, essay));
 		checks.add(() -> {
@@ -200,7 +200,7 @@ class AnswerUnitReadTest extends HomeworkReviewApiTest {
 				assertEnglishUnits(answer);
 			}
 			else if (essay.toString().equals(id)) {
-				assertCompleteAndUnits(answer, false);
+				assertCompleteAndUnits(answer, NOT_CHECKED);
 			}
 			else {
 				assertEquals(untouched.toString(), id);

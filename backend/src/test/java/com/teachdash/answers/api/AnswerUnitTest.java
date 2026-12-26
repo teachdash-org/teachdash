@@ -468,6 +468,94 @@ class AnswerUnitTest extends AnswerUnitApiTest {
 		assertUnit(moved, "pear", "wrong", 1, null, false, List.of("Fruits"));
 	}
 
+	@Test
+	@DisplayName("sort: a placed word that a submit leaves out keeps its column and count")
+	void sortAWordThatASubmitLeavesOutKeepsItsColumnAndCount() {
+		// given a sort item without a limit and a stored answer with "cat" placed rightly and "apple" wrongly
+		Open open = openItem("sort", "Sorting", SortPayloads.json(SortPayloads.payload(
+				column("Animals", "cat", "dog"), column("Fruits", "apple", "pear"))));
+		createUnitAnswer(open.student(), open.item(), "wrong", "[[\"cat\", \"apple\"], []]",
+				"{\"cat\": {\"n\": 1, \"ok\": true}, \"apple\": {\"n\": 1, \"ok\": false}}", false, 1);
+		TestClient anna = loggedInAs("anna@example.com");
+		testClock().advance(Duration.ofMinutes(1));
+
+		// when the student places only "dog", then submits every column empty
+		Response placedResponse = put(anna, open, open.item(), "[[\"dog\"], []]");
+		List<Set<String>> columnsAfterPlacing = storedColumns(open, open.item());
+		List<String> rows = wholeAnswerRows();
+		testClock().advance(Duration.ofMinutes(1));
+		Response emptyResponse = put(anna, open, open.item(), "[[], []]");
+
+		// then "cat" and "apple" stay where they were, with their counts, and only "dog" is checked
+		JsonNode placed = ok(placedResponse);
+		assertEquals(List.of(Set.of("cat", "apple", "dog"), Set.of()), columnsAfterPlacing);
+		assertUnit(placed, "cat", "correct", 1, null, true, List.of("Animals"));
+		assertUnit(placed, "apple", "wrong", 1, null, false, List.of("Animals"));
+		assertUnit(placed, "dog", "correct", 1, null, true, List.of("Animals"));
+		assertUnit(placed, "pear", null, 0, null, false, List.of("Fruits"));
+		// and the empty submit changes nothing
+		ok(emptyResponse);
+		assertEquals(rows, wholeAnswerRows());
+	}
+
+	@Test
+	@DisplayName("label-pictures: drag counts the pool of labels")
+	void labelPicturesDragCountsThePoolOfLabels() {
+		// given a "drag" item of two pictures with one extra label and a limit of 5
+		Open open = openItem("label-pictures", "Drag", LabelPicturesPayloads.json(LabelPicturesPayloads.payload("drag",
+				pictures(picture(LABEL_PICTURE_IDS.get(0), "a bus"), picture(LABEL_PICTURE_IDS.get(1), "a taxi")),
+				List.of("a ferry"))));
+		setMaxAttempts(open.item(), 5);
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when the student labels the first picture wrongly
+		Response response = put(anna, open, open.item(), "[\"a ferry\", null]");
+
+		// then the pool of three labels gives two attempts, and the wrong label counts once
+		JsonNode submitted = ok(response);
+		assertUnit(submitted, "0", "wrong", 1, 2, false, null);
+		assertUnit(submitted, "1", null, 0, 2, false, null);
+	}
+
+	@Test
+	@DisplayName("gap-fill-word-box: a word that fills two gaps is one word of the pool")
+	void wordBoxARepeatedWordIsOneWordOfThePool() {
+		// given a word box item with the gaps "cat", "cat", "dog", no extra word and a limit of 5
+		Open open = openItem("gap-fill-word-box", "Pets", WordBoxPayloads.json(WordBoxPayloads.payload(
+				WordBoxPayloads.segments(WordBoxPayloads.text("A "), WordBoxPayloads.gap("cat"),
+						WordBoxPayloads.text(" and a "), WordBoxPayloads.gap("cat"),
+						WordBoxPayloads.text(" and a "), WordBoxPayloads.gap("dog")))));
+		setMaxAttempts(open.item(), 5);
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when the student fills the first gap wrongly
+		Response response = put(anna, open, open.item(), "[\"dog\", null, null]");
+
+		// then two distinct words give one attempt
+		JsonNode submitted = ok(response);
+		assertUnit(submitted, "0", "wrong", 1, 1, true, List.of("cat"));
+		assertUnit(submitted, "1", null, 0, 1, false, null);
+		assertUnit(submitted, "2", null, 0, 1, false, null);
+	}
+
+	@Test
+	@DisplayName("gap-fill-word-box: a box of one word still gives one attempt")
+	void wordBoxOfOneWordGivesOneAttempt() {
+		// given a word box item with the one gap "cat", no extra word and a limit of 5
+		Open open = openItem("gap-fill-word-box", "Pets", WordBoxPayloads.json(WordBoxPayloads.payload(
+				WordBoxPayloads.segments(WordBoxPayloads.text("A "), WordBoxPayloads.gap("cat")))));
+		setMaxAttempts(open.item(), 5);
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when the student fills the gap with another word
+		Response response = put(anna, open, open.item(), "[\"dog\"]");
+
+		// then the value is checked and counted once, and the gap is finished
+		JsonNode submitted = ok(response);
+		assertUnit(submitted, "0", "wrong", 1, 1, true, List.of("cat"));
+		assertEquals(1, submitted.get("units").size());
+	}
+
 	/** The words of each column of a stored sort answer, whose order inside a column does not matter. */
 	private List<Set<String>> storedColumns(Open open, UUID item) {
 		List<Set<String>> columns = new ArrayList<>();
