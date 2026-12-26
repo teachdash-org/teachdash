@@ -1145,7 +1145,7 @@ const tokenWidth = (page: Page, token: string) =>
     return width
   }, token)
 
-test('[web-item-label-pictures/R7-S4] A held picture keeps its frame, a failed one still reads, every line starts at the result word, and the rows of another type have no containment', async ({
+test('[web-item-label-pictures/R7-S4] A held picture keeps its frame, a failed one still reads, every line starts at the result word, and the result block of another type has no containment', async ({
   page,
   playwright,
   baseURL,
@@ -1258,9 +1258,8 @@ test('[web-item-label-pictures/R7-S4] A held picture keeps its frame, a failed o
     'lazy',
   )
 
-  // the rows of another type have no containment, anywhere in the result block
+  // the result block of another type has no containment anywhere in it
   const other = resultBlock(form(page, 1))
-  await expect(other.getByRole('list')).toBeVisible()
   const containers = await other.evaluate((block) =>
     [block, ...block.querySelectorAll('*')]
       .map((node) => getComputedStyle(node).containerType)

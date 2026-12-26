@@ -7,7 +7,7 @@ Lets a student or a teacher select words in the text of a lesson item, read thei
 
 ### Requirement: R1 A selection in item text offers a Translate button and a press sends one request
 
-On the student lesson and homework pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language other than the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}` to the translate endpoint; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items, or partly in unmarked text, offers nothing.
+On the student lesson, live and homework pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language not the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}` to the translate endpoint; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items, or partly in unmarked text, offers nothing.
 
 #### Scenario: web-translate/R1-S1 A selection sends nothing and one press sends one request
 - **GIVEN** a student with native language `ru` on an open lesson of an `en` target course with a theory item "I like green apples."
@@ -167,6 +167,12 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **GIVEN** a touch `pointerdown` on an item's text and a selection made while it is down
 - **WHEN** the pointer ends with `pointercancel` and no `pointerup`, as a long press or a handle drag may
 - **THEN** "Translate" is shown
+
+#### Scenario: web-translate/R1-S26 The live lesson page uses the ids of its session
+- **GIVEN** a student with native language `ru` on `/student/live`, where the session read gives `courseId` `c1` of an `en` target course and `lessonId` `l1`, and the lesson has the item `i1` with the text "I like green apples."
+- **WHEN** the student selects "green apples", presses "Translate", and after the translation "зелёные яблоки" presses "Add to dictionary"
+- **THEN** one `POST /api/student/courses/c1/lessons/l1/items/i1/translate` is sent with exactly `{"selection": "green apples", "context": "I like green apples."}`
+- **AND** one `POST /api/student/vocabulary` is sent with `courseId` `c1`, `lessonId` `l1`, `itemId` `i1`, `text` "green apples", `translation` "зелёные яблоки" and `context` "I like green apples."
 
 ### Requirement: R2 The panel shows the translation or a readable error and keeps the page as it was
 

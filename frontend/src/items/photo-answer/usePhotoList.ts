@@ -43,6 +43,7 @@ type Action =
   | { type: 'retry'; key: number }
   | { type: 'remove'; key: number }
   | { type: 'reject'; keys: number[] }
+  | { type: 'drop'; keys: number[] }
 
 function change(state: State, key: number, patch: Partial<Tile>): State {
   if (!state.tiles.some((tile) => tile.key === key)) return state
@@ -112,6 +113,11 @@ function reducer(state: State, action: Action): State {
         tiles: state.tiles.filter((tile) => tile.key !== action.key),
         rev: state.rev + 1,
       }
+    case 'drop':
+      return {
+        tiles: state.tiles.filter((tile) => !action.keys.includes(tile.key)),
+        rev: state.rev + 1,
+      }
   }
 }
 
@@ -165,6 +171,7 @@ export function usePhotoList({
   onAnswer,
   counter,
   errors,
+  removed,
 }: {
   answer: unknown
   // The usable limit, or `undefined` for an item with none.
@@ -174,6 +181,8 @@ export function usePhotoList({
   counter: RefObject<HTMLElement | null>
   // The frame's `errors` of the last send; each object is applied once (see `seen`).
   errors: ErrorsInput
+  // Answers whose files the server deleted.
+  removed: readonly unknown[] | undefined
 }) {
   const { t } = useTranslation()
   const [state, dispatch] = useReducer(reducer, undefined, () => ({
@@ -265,6 +274,33 @@ export function usePhotoList({
     // `state.tiles` is read at the change `rev` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.rev])
+
+  // The tiles of deleted files go; a photo that is not one of them stays.
+  useEffect(() => {
+    if (removed === undefined) return
+    const ids = new Set(
+      removed.flatMap(
+        (one) => (one as PhotoAnswer | undefined)?.mediaIds ?? [],
+      ),
+    )
+    const keys = state.tiles
+      .filter((tile) => tile.mediaId !== undefined && ids.has(tile.mediaId))
+      .map((tile) => tile.key)
+    if (keys.length === 0) return
+    const held = keys.some((key) =>
+      elements.current.get(`${key}:remove`)?.contains(document.activeElement),
+    )
+    if (held) pendingFocus.current = 'counter'
+    for (const key of keys) {
+      const url = urls.current.get(key)
+      if (url !== undefined) URL.revokeObjectURL(url)
+      urls.current.delete(key)
+      blobs.current.delete(key)
+    }
+    dispatch({ type: 'drop', keys })
+    // Only newly removed answers, never a change of the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [removed])
 
   // "All photos are uploaded." when an upload ended well and no photo is busy, failed or
   // rejected: never at mount, never after a removal alone.

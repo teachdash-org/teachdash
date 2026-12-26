@@ -3,6 +3,7 @@ import {
   endLiveSession,
   getCurrentLiveSession,
   getLiveSession,
+  getStudentLiveSession,
   startLiveSession,
 } from './liveSessions'
 
@@ -149,3 +150,67 @@ test('getCurrentLiveSession rejects a body of another shape', async () => {
     new Error('Response is not a live session'),
   )
 })
+
+const STUDENT_SESSION = {
+  id: 's1',
+  courseId: 'c1',
+  lessonId: 'l1',
+  lessonTitle: 'Прошедшее время',
+  teacherName: 'Анна Петрова',
+  startedAt: '2026-03-02T09:00:00Z',
+}
+
+test('[web-live-lesson/R5-S4] getStudentLiveSession reads the student path and passes the signal', async () => {
+  answer(STUDENT_SESSION)
+  const { signal } = new AbortController()
+
+  expect(await getStudentLiveSession(signal)).toStrictEqual(STUDENT_SESSION)
+
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/student/live-session')
+  expect(init.method).toBe('GET')
+  expect(init.signal).toBe(signal)
+})
+
+test('[web-live-lesson/R5-S4] getStudentLiveSession keeps nothing about other participants', async () => {
+  answer({
+    ...STUDENT_SESSION,
+    participants: [{ studentId: 'u2', name: 'Борис Ёлкин' }],
+  })
+
+  const session = await getStudentLiveSession()
+
+  expect(session).not.toHaveProperty('participants')
+  expect(session).toStrictEqual(STUDENT_SESSION)
+})
+
+test('[web-live-lesson/R5-S4] getStudentLiveSession gives null for a 204 without reading a body', async () => {
+  const response = new Response(null, { status: 204 })
+  const json = vi.spyOn(response, 'json')
+  fetchMock.mockResolvedValueOnce(response)
+
+  await expect(getStudentLiveSession()).resolves.toBeNull()
+
+  expect(json).not.toHaveBeenCalled()
+})
+
+test.each<[string, unknown]>([
+  ['a body that is null', null],
+  ['a body that is a list', [STUDENT_SESSION]],
+  ['no id', { ...STUDENT_SESSION, id: undefined }],
+  ['no course id', { ...STUDENT_SESSION, courseId: '' }],
+  ['no lesson id', { ...STUDENT_SESSION, lessonId: undefined }],
+  ['no lesson title', { ...STUDENT_SESSION, lessonTitle: undefined }],
+  ['no teacher name', { ...STUDENT_SESSION, teacherName: null }],
+  ['a start time that is no time', { ...STUDENT_SESSION, startedAt: 'soon' }],
+])(
+  '[web-live-lesson/R5-S4] getStudentLiveSession rejects %s',
+  async (_name, body) => {
+    answer(body)
+
+    await expect(getStudentLiveSession()).rejects.toThrow(
+      new Error('Response is not a live session'),
+    )
+  },
+)

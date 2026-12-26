@@ -225,7 +225,7 @@ is sending, the other's button SHALL be disabled.
 
 When a request from either form gets 401, the web client SHALL show the login page with
 the translated "your session has ended" message (web-auth R6). After the user logs in
-again without reloading, `/profile` SHALL be shown, whatever the user's role.
+again without reloading, `/profile` SHALL be shown, whatever the user's role, except as web-auth R15 says.
 
 #### Scenario: web-profile/R4-S1 A profile save with an ended session
 - **GIVEN** a logged-in teacher on `/profile`, and the backend answers a save with 401 and code `UNAUTHENTICATED`

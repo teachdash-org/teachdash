@@ -1150,6 +1150,26 @@ test('[web-homework/R13-S10] A save refused because the homework was sent', asyn
   expect(screen.queryByText(en.homeworkPage.whenSend.title)).toBeNull()
 })
 
+test('[web-homework/R13-S10] A save refused for want of attempts keeps its line after the re-read', async () => {
+  const data = server({ items: [item({ answer: answer('i1') })] })
+  backend(data.read, {
+    [answerPath('11', 'i1')]: () => problem(409, 'NO_ATTEMPTS_LEFT'),
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'dog')
+  fetchMock.mockClear()
+  press(saveButton(1))
+
+  await waitFor(() => expect(reads()).toHaveLength(1))
+  await settle()
+
+  expect(lockedLine()).toBeTruthy()
+  await waitForFocus(lockFrame)
+  expect(box(1).disabled).toBe(true)
+  expect(question(1).queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
 test('[web-homework/R13-S11] An item locked elsewhere leaves the others as typed', async () => {
   for (const run of ['at load', 'after a save']) {
     const data = server({

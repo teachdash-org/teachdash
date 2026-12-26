@@ -179,7 +179,7 @@
     "submitting": "Creating account…",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
-    "emailTaken": "An account with this email already exists. Sign in, then open this link again to join {{teacher}}, or use another email.",
+    "emailTaken": "An account with this email already exists. Sign in to join {{teacher}}, or use another email.",
     "linkIncomplete": "This link is incomplete. Ask your teacher for a new link.",
     "signedInAs": "You are signed in as {{name}}.",
     "joinButton": "Join {{teacher}}",
@@ -650,6 +650,21 @@
       "next": "Next page",
       "page": "Page {{page}} of {{pages}}"
     }
+  },
+  "studentLookup": {
+    "title": "Find a student",
+    "email": "Student's email",
+    "submit": "Find",
+    "searching": "Finding…",
+    "none": "No student with this email.",
+    "found": "Student found: {{name}}",
+    "status": "Status",
+    "teacher": "Teacher",
+    "noTeacher": "No teacher",
+    "teacherFailed": "The teacher could not be loaded.",
+    "send": "Send password link",
+    "sending": "Creating password link…",
+    "deactivated": "This account is deactivated, so a password link cannot be sent."
   },
   "profile": {
     "title": "Your profile",
@@ -2738,6 +2753,11 @@
       "active": "A live lesson is already running."
     },
     "toCurrent": "Go to the live lesson",
-    "banner": "A live lesson has been running since {{time}}."
+    "banner": "A live lesson has been running since {{time}}.",
+    "none": "There is no live lesson now.",
+    "teacherConnected": "Teacher connected",
+    "teacherNotConnected": "Teacher not connected",
+    "unsent": "Some answers were not sent. They stay on this page until you leave it. You may be able to send them from the lesson page.",
+    "reviewed": "Your teacher reviewed an answer."
   }
 }

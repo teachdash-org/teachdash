@@ -196,6 +196,11 @@ test('[web-auth/R7-S1] A visitor joins and lands in the student cabinet', async 
       holding = false
       return me.gate
     },
+    // a student signed in meanwhile in another tab: the join answers 200
+    'join-links/join': () => {
+      world.session = 'STUDENT'
+      return json({ teacherId: '2' })
+    },
   })
   const view = open()
   await fill()
@@ -464,7 +469,7 @@ test('[web-auth/R7-S9] An email that has an account', async () => {
   // then
   const banner = await screen.findByRole('alert')
   expect(banner.textContent).toContain(
-    en.join.emailTaken.replace('{{teacher}}', 'Мария'),
+    'An account with this email already exists. Sign in to join Мария, or use another email.',
   )
   expect(
     within(banner)
@@ -492,6 +497,31 @@ test('[web-auth/R7-S9] An email that has an account', async () => {
   // when a later submit, then a new request
   fireEvent.click(form.submit())
   await waitFor(() => expect(calls('join-links/join')).toHaveLength(2))
+
+  // given the same in Russian
+  cleanup()
+  await setUiLanguage('ru')
+  open()
+  type(await screen.findByLabelText(ru.join.name), 'Anna Student')
+  type(screen.getByLabelText(ru.join.email), 'anna@example.com')
+  const language = screen.getByLabelText(
+    ru.join.nativeLanguage,
+  ) as HTMLSelectElement
+  await waitFor(() => expect(language.options.length).toBeGreaterThan(1))
+  type(language, 'en')
+  type(screen.getByLabelText(ru.join.password), 'student-pass-1')
+  type(screen.getByLabelText(ru.join.confirm), 'student-pass-1')
+
+  // when
+  fireEvent.click(screen.getByRole('button', { name: ru.join.submit }))
+
+  // then the Russian text, shipped with a non-breaking space after «с» and «к»
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Учётная запись с этой электронной почтой уже существует. Войдите, чтобы присоединиться к учителю: Мария, или укажите другую почту.',
+  )
+  expect((JSON.parse(ruRaw) as typeof ru).join.emailTaken).toBe(
+    'Учётная запись с\u00a0этой электронной почтой уже существует. Войдите, чтобы присоединиться к\u00a0учителю: {{teacher}}, или укажите другую почту.',
+  )
 })
 
 test('[web-auth/R7-S9] Editing another field keeps the banner, and focus goes only to the email', async () => {
@@ -846,7 +876,8 @@ test('[web-auth/R7-S15] The session check fails', async () => {
 })
 
 test('[web-auth/R7-S16] A join that worked but the session load fails', async () => {
-  // given: the join answers 201 and the session load that follows fails
+  // given: the join answers 200, because a student signed in meanwhile in another tab,
+  // and the session load that follows fails
   let meFails = false
   backend({
     me: () =>
@@ -858,7 +889,7 @@ test('[web-auth/R7-S16] A join that worked but the session load fails', async ()
     'join-links/join': () => {
       world.session = 'STUDENT'
       meFails = true
-      return json({ id: '1' }, 201)
+      return json({ teacherId: '2' })
     },
   })
   open()
@@ -1803,7 +1834,7 @@ async function heldSubmit(custom: Record<string, Handler> = {}) {
 
 function joinWorked(join: ReturnType<typeof held>) {
   world.session = 'STUDENT'
-  join.release(json({ id: '1' }, 201))
+  join.release(json({ teacherId: '2' }))
 }
 
 const joinedText = en.join.joined.replace('{{teacher}}', 'Мария')
@@ -1828,7 +1859,7 @@ test('[web-auth/R7-S24] A new link waits for a join that works', async () => {
       .hasAttribute('disabled'),
   ).toBe(true)
 
-  // when the join answers 201
+  // when the join answers 200, because a student signed in meanwhile in another tab
   joinWorked(join)
 
   // then the cabinet, and "def" is never checked
@@ -2165,6 +2196,128 @@ test('[web-auth/R7-S27] A new link is checked when the pending join is answered 
   noNotice()
   expect(previewed()).toEqual(['abc', 'def'])
   expect(document.activeElement).toBe(title())
+})
+
+const switchToRussian = () => act(() => setUiLanguage('ru'))
+
+const ruText = (text: string) => text.replace('{{teacher}}', 'Мария')
+
+test('[web-auth/R7-S28] A language switch keeps the form', async () => {
+  // given a filled form, and a second preview that would fail
+  zoneList = fewTimeZones()
+  zoneList.mockReturnValue(['Asia/Tokyo', 'Europe/Berlin'])
+  const zone =
+    defaultTimeZone() === 'Asia/Tokyo' ? 'Europe/Berlin' : 'Asia/Tokyo'
+  let asked = 0
+  const onlyOnce = () =>
+    ++asked === 1
+      ? json({ teacherName: 'Мария' })
+      : problem(429, 'RATE_LIMITED')
+  backend({ 'join-links/preview': onlyOnce })
+  let view = open()
+  await fill()
+  type(form.zone(), zone)
+
+  // when
+  await switchToRussian()
+
+  // then
+  await screen.findByRole('heading', { name: ru.join.title })
+  expect(calls('join-links/preview')).toHaveLength(1)
+  expect(document.querySelector('form')?.previousSibling?.textContent).toBe(
+    ruText(ru.join.intro),
+  )
+  const value = (label: string) =>
+    screen.getByLabelText<HTMLInputElement>(label).value
+  expect(value(ru.join.name)).toBe('Anna Student')
+  expect(value(ru.join.email)).toBe('Anna@Example.com')
+  expect(value(ru.join.timeZone)).toBe(zone)
+  expect(value(ru.join.nativeLanguage)).toBe('en')
+  expect(value(ru.join.password)).toBe('student-pass-1')
+  expect(value(ru.join.confirm)).toBe('student-pass-1')
+  view.unmount()
+  fetchMock.mockReset()
+  await setUiLanguage('en')
+
+  // given the only preview held during the switch
+  const preview = held()
+  backend({ 'join-links/preview': () => preview.gate })
+  view = open()
+  await waitFor(() => expect(calls('join-links/preview')).toHaveLength(1))
+
+  // when
+  await switchToRussian()
+
+  // then it is neither cancelled nor repeated
+  await screen.findByText(ru.ui.loading)
+  const { signal } = calls('join-links/preview')[0][1] as RequestInit
+  expect(signal?.aborted).toBe(false)
+  expect(calls('join-links/preview')).toHaveLength(1)
+  await act(async () => preview.release(json({ teacherName: 'Мария' })))
+  await screen.findByRole('button', { name: ru.join.submit })
+  expect(document.querySelector('form')?.previousSibling?.textContent).toBe(
+    ruText(ru.join.intro),
+  )
+  expect(calls('join-links/preview')).toHaveLength(1)
+  view.unmount()
+  fetchMock.mockReset()
+  await setUiLanguage('en')
+
+  // given a signed-in student
+  asked = 0
+  backend({ 'join-links/preview': onlyOnce }, 'STUDENT')
+  open()
+  await screen.findByRole('button', { name: joinButton() })
+
+  // when
+  await switchToRussian()
+
+  // then
+  await screen.findByRole('heading', { name: ru.join.title })
+  expect(calls('join-links/preview')).toHaveLength(1)
+  expect(
+    screen.getByRole('button', { name: ruText(ru.join.joinButton) }),
+  ).toBeTruthy()
+})
+
+test('[web-auth/R7-S29] The failed check follows the language', async () => {
+  const runs: Array<{ preview: Handler; english: string; russian: string }> = [
+    {
+      preview: () => problem(429, 'RATE_LIMITED'),
+      english: en.errors.RATE_LIMITED,
+      russian: ru.errors.RATE_LIMITED,
+    },
+    {
+      preview: () => Promise.reject(new TypeError('Failed to fetch')),
+      english: en.errors.generic,
+      russian: ru.errors.generic,
+    },
+    {
+      preview: () => problem(410, 'LINK_INVALID'),
+      english: en.errors.LINK_INVALID,
+      russian: ru.errors.LINK_INVALID,
+    },
+  ]
+  for (const { preview, english, russian } of runs) {
+    // given a failed check
+    backend({ 'join-links/preview': preview })
+    const view = open()
+    expect((await screen.findByRole('alert')).textContent).toBe(english)
+
+    // when
+    await switchToRussian()
+
+    // then
+    await screen.findByRole('heading', { name: ru.join.title })
+    expect(calls('join-links/preview')).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toBe(russian)
+    if (english !== en.errors.LINK_INVALID) {
+      expect(screen.getByRole('button', { name: ru.ui.tryAgain })).toBeTruthy()
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    await setUiLanguage('en')
+  }
 })
 
 // Whether the banner that holds the text has this tone.
@@ -2542,12 +2695,8 @@ test('[web-auth/R11-S11] A resend by someone who has a student account', async (
   }
 })
 
-test('[web-auth/R11-S12] A resend answered 201', async () => {
-  for (const [status, meFails] of [
-    [201, false],
-    [201, true],
-    [200, false],
-  ] as const) {
+test('[web-auth/R11-S12] A resend answered 200', async () => {
+  for (const meFails of [false, true]) {
     // given a notice; the resend signs the person in
     let failing = false
     let asked = 0
@@ -2562,7 +2711,7 @@ test('[web-auth/R11-S12] A resend answered 201', async () => {
         if (asked++ === 0) return mailedTo()
         world.session = 'STUDENT'
         failing = meFails
-        return json({ id: '1' }, status)
+        return json({ teacherId: '2' })
       },
     })
     const view = open()
@@ -2640,7 +2789,7 @@ test('[web-auth/R11-S14] A new link while a resend runs', async () => {
     () => problem(500, 'INTERNAL_ERROR'),
     () => {
       world.session = 'STUDENT'
-      return json({ id: '1' }, 201)
+      return json({ teacherId: '2' })
     },
   ]
   for (const [index, answer] of answers.entries()) {

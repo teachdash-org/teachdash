@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import { useReachability } from '../api/useReachability'
 import { useAuth } from '../auth/AuthProvider'
 import { cabinetPath } from '../auth/guards'
+import { clearReturnTo, takeReturnTo } from '../auth/returnTo'
 import { Button } from '../ui/Button'
 import { Form } from '../ui/Form'
 import { Page } from '../ui/Page'
@@ -55,6 +56,15 @@ export function LoginPage() {
     clearLoggedOut()
   }, [loggedOut, clearLoggedOut])
 
+  // Whether a "Sign in" link of the join page made this history entry (web-auth R15).
+  // Any other login page drops the stored return (R16).
+  const location = useLocation()
+  const fromJoin =
+    (location.state as { fromJoin?: unknown } | null)?.fromJoin === true
+  useEffect(() => {
+    if (!fromJoin) clearReturnTo()
+  }, [fromJoin])
+
   const remembered =
     state.status === 'anonymous' ? state.sessionEnded?.path : undefined
 
@@ -76,9 +86,12 @@ export function LoginPage() {
     try {
       const user = await login(email, password)
       const cabinet = cabinetPath[user.role]
+      // The return to the join page wins over the page that sent a 401.
+      const back = fromJoin ? takeReturnTo() : undefined
       void navigate(
-        remembered && belongsTo(remembered, cabinet) ? remembered : cabinet,
-        { replace: true },
+        back ??
+          (remembered && belongsTo(remembered, cabinet) ? remembered : cabinet),
+        { replace: true, state: back ? { focusTitle: true } : undefined },
       )
     } catch (failure) {
       setPassword('')

@@ -92,6 +92,7 @@ run there in 3, 2 and 5 shards, split by file (`e2e (phone-safari, 1)` and so on
 opens an issue titled `main red: <name>`, one per failed test or step; fix it
 at once. Before the code review run `scripts/full-build` (all tests but
 e2e, lint, format, build, coverage); no step of a change runs e2e.
+`e2e-mail` runs on `main` after the merge, not on a pull request, and proves the mail path end to end against Mailpit (teacher invite, password reset, join verification, and their links).
 
 **Specs reach `main` only at the end.** A change's spec is not on `main` until
 its whole PR merges. A change that depends on another unmerged change branches

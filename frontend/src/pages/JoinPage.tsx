@@ -6,14 +6,16 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
-import { ApiError, errorMessage } from '../api/client'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
+import { ApiError, messageForCode } from '../api/client'
 import { previewJoinLink, type JoinMailed } from '../api/joinLink'
 import { useAuth } from '../auth/AuthProvider'
 import { readToken } from '../auth/linkToken'
+import { saveReturnTo } from '../auth/returnTo'
 import { passwordHints, passwordProblem } from '../passwordRules'
 import { defaultTimeZone, timeZoneOptions } from '../timeZones'
 import { Button } from '../ui/Button'
@@ -35,11 +37,16 @@ import { missingFields, USER_FIELDS } from '../userRules'
 import { SignInLink } from './SignInLink'
 import { useSubmit } from './useSubmit'
 
+// The router state of the "Sign in" links of the form: the login page keeps the return
+// only for an entry that has it. It never holds the token.
+const FROM_JOIN = { fromJoin: true }
+
 // What the link check found. The check starts when the auth status is known.
+// A failure keeps the problem code, so that the message follows a language switch.
 type Check =
   | { kind: 'checking' }
   | { kind: 'invalid' }
-  | { kind: 'failed'; message: string }
+  | { kind: 'failed'; code: string | undefined }
   | { kind: 'ready'; teacher: string }
 
 // A signed-in student's press the backend refused (409): the button gives way to a message.
@@ -59,6 +66,15 @@ export function JoinPage() {
   // token is never one.
   const [shown, setShown] = useState({ token: latest, count: 0 })
   const [hold, setHold] = useState<Hold>('none')
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  // Opened by the login that returns here (web-auth R15). Read once; a reload and Back
+  // are `POP`, so they move no focus.
+  const [arrived] = useState(
+    () =>
+      navigationType !== 'POP' &&
+      (location.state as { focusTitle?: unknown } | null)?.focusTitle === true,
+  )
 
   useEffect(() => {
     const onHashChange = () => setLatest(readToken())
@@ -91,7 +107,7 @@ export function JoinPage() {
     <JoinView
       key={shown.count}
       token={shown.token}
-      focusTitle={shown.count > 0}
+      focusTitle={shown.count > 0 || arrived}
       answered={hold === 'answered'}
       joinWithLink={heldJoin}
     />
@@ -131,7 +147,8 @@ function JoinView({
     state.status === 'anonymous' ||
     (state.status === 'user' && role === 'STUDENT')
 
-  // The view of a changed link replaces the old one: its heading takes focus.
+  // The view of a changed link replaces the old one, and a login returns here: the
+  // heading takes focus.
   useEffect(() => {
     if (focusTitle) {
       titleRef.current?.focus()
@@ -168,13 +185,13 @@ function JoinView({
         } else {
           setCheck({
             kind: 'failed',
-            message: errorMessage(failure, t),
+            code: failure instanceof ApiError ? failure.code : undefined,
           })
         }
       },
     )
     return () => controller.abort()
-  }, [token, asks, joined, attempt, t])
+  }, [token, asks, joined, attempt])
 
   // A finished join, also after the retry of a failed session load: open the cabinet.
   useEffect(() => {
@@ -285,7 +302,7 @@ function JoinView({
       case 'failed':
         return (
           <ErrorWithRetry
-            message={check.message}
+            message={messageForCode(check.code)}
             onRetry={retryCheck}
             retryVariant="secondary"
           />
@@ -584,6 +601,20 @@ function JoinForm({
     )
   }
 
+  // A plain click or Enter on a "Sign in" link keeps the token for the return. A
+  // modified click opens the link elsewhere and keeps nothing.
+  function keepForReturn(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      saveReturnTo('/join', token)
+    }
+  }
+
   const banner = error ? (
     <StatusMessage tone="danger">{error}</StatusMessage>
   ) : null
@@ -716,7 +747,9 @@ function JoinForm({
             {emailTaken ? (
               <StatusMessage tone="danger" id={bannerId}>
                 {t('join.emailTaken', { teacher })}{' '}
-                <TextLink to="/login">{t('join.signIn')}</TextLink>
+                <TextLink to="/login" state={FROM_JOIN} onClick={keepForReturn}>
+                  {t('join.signIn')}
+                </TextLink>
               </StatusMessage>
             ) : null}
             {banner}
@@ -731,7 +764,9 @@ function JoinForm({
           </Form>
           <Text>
             {t('join.haveAccount')}{' '}
-            <TextLink to="/login">{t('join.signIn')}</TextLink>
+            <TextLink to="/login" state={FROM_JOIN} onClick={keepForReturn}>
+              {t('join.signIn')}
+            </TextLink>
           </Text>
         </Fragment>
       )}

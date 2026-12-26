@@ -15,6 +15,17 @@ export type LiveSession = {
   participants: LiveParticipant[]
 }
 
+// The running live session as its student reads it (web-live-lesson R5): nothing about
+// other participants.
+export type StudentLiveSession = {
+  id: string
+  courseId: string
+  lessonId: string
+  lessonTitle: string
+  teacherName: string
+  startedAt: string
+}
+
 const session = (id: string) =>
   `teacher/live-sessions/${encodeURIComponent(id)}`
 
@@ -99,4 +110,30 @@ export async function getCurrentLiveSession(
 // Answers 204 with no body, also for a session that has already ended.
 export async function endLiveSession(sessionId: string): Promise<void> {
   await apiRequest(`${session(sessionId)}/end`, { method: 'POST' })
+}
+
+// The student's running session; 204 with no body when there is none. Built field by field,
+// so whatever else the body carries never reaches the page.
+export async function getStudentLiveSession(
+  signal?: AbortSignal,
+): Promise<StudentLiveSession | null> {
+  const response = await apiRequest('student/live-session', { signal })
+  if (response.status === 204) return null
+  const body = (await response.json()) as unknown
+  const raw = isRecord(body) ? body : {}
+  const { lessonTitle, teacherName, startedAt } = raw
+  const id = toId(raw.id)
+  const courseId = toId(raw.courseId)
+  const lessonId = toId(raw.lessonId)
+  if (
+    id === undefined ||
+    courseId === undefined ||
+    lessonId === undefined ||
+    typeof lessonTitle !== 'string' ||
+    typeof teacherName !== 'string' ||
+    !isTime(startedAt)
+  ) {
+    throw new Error('Response is not a live session')
+  }
+  return { id, courseId, lessonId, lessonTitle, teacherName, startedAt }
 }

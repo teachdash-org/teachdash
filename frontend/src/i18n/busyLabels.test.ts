@@ -33,6 +33,8 @@ const BUSY_KEYS = [
   'imports.region.getting',
   'imports.pages.submitting',
   'imports.pages.stopping',
+  'studentLookup.searching',
+  'studentLookup.sending',
 ]
 
 const enLeaves = new Map(leaves(en))

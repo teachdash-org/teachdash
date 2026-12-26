@@ -43,8 +43,8 @@ class PasswordResetController {
 
 	@PostMapping
 	ResponseEntity<Void> requestReset(@Valid @RequestBody PasswordResetRequest request) {
-		emailLimiter.acquire(request.email());
-		if (delivery.delivery() == MailDelivery.SMTP) {
+		boolean counted = emailLimiter.acquire(request.email());
+		if (counted && delivery.delivery() == MailDelivery.SMTP) {
 			submitMailed(request.email());
 		}
 		return ResponseEntity.accepted().build();

@@ -17,6 +17,7 @@ export function ErrorWithRetry({
   invalid,
   describedBy,
   spaced,
+  compact,
   secondAction,
 }: {
   message: string
@@ -39,6 +40,8 @@ export function ErrorWithRetry({
   describedBy?: string
   // Content follows in the same column: the box keeps a block's distance from it.
   spaced?: boolean
+  // Inside a row of details: the button keeps only a group's distance from its banner.
+  compact?: boolean
   // A second button, in one row with the retry.
   secondAction?: ReactNode
 }) {
@@ -71,8 +74,11 @@ export function ErrorWithRetry({
       {retryLabel ?? t('ui.tryAgain')}
     </Button>
   )
+  const classes = [styles.box]
+  if (spaced) classes.push(styles.spaced)
+  if (compact) classes.push(styles.compact)
   return (
-    <div className={spaced ? `${styles.box} ${styles.spaced}` : styles.box}>
+    <div className={classes.join(' ')}>
       <StatusMessage tone="danger">{message}</StatusMessage>
       {secondAction ? (
         <ButtonRow flush>

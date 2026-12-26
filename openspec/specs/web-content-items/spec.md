@@ -1003,13 +1003,14 @@ The editor head SHALL hold the word buttons "Up", "Down", "Delete" and "Move". "
 #### Scenario: web-content-items/R3-S2 The actions drop under the title when the head is too narrow
 - **GIVEN** the editor column whose inner width is less than the title block's minimum width (20rem, `calc(var(--reading-width) / 2)`, no token) plus the group of the four buttons plus the gap between them: the UI language `ru`, where «Вверх», «Вниз», «Удалить» and «Переместить» are wide, at 1024 CSS px, at 1280 with the tree and at 1280 with the tree hidden, and the UI language `en` at 1280 with the tree
 - **WHEN** the editor head is shown
-- **THEN** the group of buttons wraps below the identity block, start-aligned with the icon, with the same gaps, and the identity block keeps at least the minimum width
-- **AND** the tab order and the accessible names are those of R3-S1, and the same item in `en` at 1280 CSS px with the tree hidden shows R3-S1
+- **THEN** the group of buttons wraps below the identity block, with the same gaps, shifted toward the start so that the label of "Up" («Вверх») starts on the left edge of the type icon, and the identity block keeps at least the minimum width
+- **AND** the tab order and the accessible names are those of R3-S1, and the same item in `en` at 1280 CSS px with the tree hidden shows R3-S1, with the type icon on the left edge of the column
 
 #### Scenario: web-content-items/R3-S3 On phones "Delete" is on the title line and "Up" and "Down" below
 - **GIVEN** the editor view at 360 CSS px with an item "Theory" selected in a part with a short name
 - **WHEN** the head is shown
-- **THEN** the first line holds the muted type icon and the heading "Theory" with "Delete" at the right of that line, the position line "Item 2 of 3 in “Vocabulary”" follows under the title, and "Up", "Down" and "Move" are on the line below, `--space-adjacent` apart and `--space-adjacent` below the line above
+- **THEN** the first line holds the muted type icon and the heading "Theory" with "Delete" at the right of that line, the position line "Item 2 of 3 in “Vocabulary”" follows under the title, and "Up", "Down" and "Move" are on the line below, `--space-adjacent` apart and `--space-adjacent` below the line above; between the position line and these buttons stands the line of the badge of R23, empty for a saved item that is not hidden
+- **AND** the line of "Up", "Down" and "Move" starts `--space-inline` before the column's left edge, so the label of "Up" is nearer that edge
 - **AND** the tab order is "Delete", "Up", "Down", "Move", the visual order
 
 #### Scenario: web-content-items/R3-S4 A long part name or Russian wraps on phones
@@ -1559,8 +1560,9 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 #### Scenario: web-content-items/R8-S32 The footer stays in view
 - **GIVEN** a selected theory item whose textarea is taller than the visible part of the editor, at 1280x800, and in a second run at 360x800 with the tab bar
 - **WHEN** the teacher scrolls the editor (the page on phones) through the form, and moves focus into the Title field and the textarea
-- **THEN** at 1280 the footer stays at the bottom of the pane's visible area with a divider on its top edge while the form passes under it, takes its place in the flow at the form's end, and never covers the "How students see it" box
-- **AND** at 360 the footer stays directly above the tab bar, with its note on its own line above "Save" and "Discard", which share the width
+- **THEN** at 1280 the footer stays at the bottom of the pane's visible area with a divider on its top edge, as wide as the form column, while the form passes under it, takes its place in the flow at the form's end, and never covers the "How students see it" box
+- **AND** from 64rem the divider above the form of attempts and hint (web-content-items/R25) has the same ends as the footer's, while the footer's surface still reaches past each end by the focus ring
+- **AND** at 360 the footer stays directly above the tab bar, with its note on its own line above "Save" and "Discard", which share the width, and its divider runs across the whole footer
 - **AND** a focused field is never entirely hidden behind the footer or the tab bar
 - **AND** in a third run at 360x640 with the UI language `ru` the Save answers 409 (R8-S15), and in a fourth run 404 (R8-S19): the banner is not inside the sticky footer but in the page flow directly above it, after the type's editor, and it is scrolled into view when it appears; the sticky footer keeps its two lines (the note and the buttons), so it never grows with the banner, and the textarea can be scrolled to, focused and copied from
 - **AND** from 64rem every footer banner sits at the top of the footer region, above the note and the buttons (R8-S14)
@@ -1616,6 +1618,19 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 - **WHEN** the `PATCH` of the left Save answers 404 `NOT_FOUND`
 - **THEN** nothing changes: the row of B stays, B stays selected with `?item` naming it, no banner is shown, nothing is announced and focus does not move
 - **AND** the next Save of B answers 404 and shows the state of R8-S19
+
+#### Scenario: web-content-items/R8-S40 Text typed after the 200 and before the screen updates is kept
+- **GIVEN** a theory item with the version 3 whose text "Hello" was changed to "Hello!", the `PATCH` held, and nothing typed while it is held
+- **WHEN** the `PATCH` answers 200 with the version 4 and the text "Hello!", and before the screen has updated for that answer the teacher types "?" at the end of the text, and in a second run "Hi" in the empty Title field
+- **THEN** the textarea holds "Hello!?" (in the second run "Hello!", with the Title field holding "Hi"), the note reads "Unsaved changes", the head reads "Theory" and the row shows the saved "Hello!"
+- **AND** the next press of "Save" sends one `PATCH` with `{"version": 4, "title": null, "payload": {"text": "Hello!?"}}` (in the second run `{"version": 4, "title": "Hi", "payload": {"text": "Hello!"}}`), so it meets no 409 `VERSION_CONFLICT` for the teacher's own Save
+
+#### Scenario: web-content-items/R8-S41 From 64rem a field focused by keyboard is not covered by the footer
+- **GIVEN** at 1280x800 an item of a registered type with an empty multi-line field in the form column that fits in the area of the pane above the sticky footer, a footer of one row with no banner, the pane scrolled so that the field is partly under the footer
+- **WHEN** the teacher moves focus into the field by keyboard
+- **THEN** the pane scrolls to the nearest edge, so that the whole field is visible, not covered by the footer; a field of the item form ends at or above the footer's top edge
+- **AND** with the same footer, every field of the form column that fits in that area is likewise wholly visible, not covered by the footer
+- **AND** a pointer press on the field itself makes no such scroll, and neither does focus on a field in "How students see it", such as a gap input of a gap-fill item
 
 ### Requirement: R14 Skip links from the item rows to the editor head
 
@@ -1834,6 +1849,12 @@ The first Save of a draft SHALL send one `POST` with the type, the payload and t
 - **WHEN** the teacher presses "Save"
 - **THEN** a danger banner with `role="alert"` reads "Something went wrong. Please try again." above the note and the buttons, the typed title and payload stay, the draft and `?item=new` stay, no row is added, and "Save" is enabled with its idle label and focus on it, as R16-S7 says
 - **AND** no gone state is shown and "Close item" does not appear, and the next press of "Save" removes the banner and sends the request again
+
+#### Scenario: web-content-items/R16-S14 Text typed after the 201 and before the screen updates is kept
+- **GIVEN** the draft of R16-S1 at 80rem and wider with the `POST` held, and the teacher typing "!" at the end of the Editor's input "Value" (typed "x") while it is held
+- **WHEN** the `POST` answers 201 with the item (the title "Intro", the version 1, the payload `{"value": "x"}`), and before the screen has updated for that answer the teacher types "?" at the end of "Value", and in a second run "s" at the end of the Title field
+- **THEN** the input holds "x!?" (in the second run "x!", with the Title field holding "Intros"), the note reads "Unsaved changes", and the row and the head show the saved item
+- **AND** the next press of "Save" sends one `PATCH` with `{"version": 1, "title": "Intro", "payload": {"value": "x!?"}}` (in the second run `{"version": 1, "title": "Intros", "payload": {"value": "x!"}}`)
 
 ### Requirement: R17 Discarding a draft and leaving it
 

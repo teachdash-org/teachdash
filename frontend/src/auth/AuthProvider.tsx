@@ -26,6 +26,7 @@ import {
 import { updateProfile as sendProfile } from '../api/profile'
 import { toUser } from '../api/toUser'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { clearReturnTo } from './returnTo'
 
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
@@ -282,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionCheck: false,
       })
       const user = await readUser(response)
+      clearReturnTo()
       signedIn()
       apply({ status: 'user', user })
       return user
@@ -313,6 +315,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (token: string) => {
       const teacherName = await sendEmailVerification(token)
       // The cookie already belongs to the new account: the old session ends here.
+      clearReturnTo()
       signedIn()
       const user = await readSignedInUser()
       apply(user ? { status: 'user', user } : { status: 'error' })
@@ -350,6 +353,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (stale()) {
       return
     }
+    clearReturnTo()
     startSessionEpoch()
     apply({ status: 'anonymous', loggedOut: true })
   }, [apply])

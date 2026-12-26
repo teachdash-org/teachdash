@@ -84,8 +84,8 @@ export function teacherStatus(teacher: Teacher): TeacherStatus {
   return teacher.hasPassword ? 'ACTIVE' : 'WAITING'
 }
 
-// One student of a teacher, for the admin's teacher page. `active` is a contract field the
-// page does not use (no backend path deactivates an enrolled student).
+// One student, for the admin's teacher page and the lookup by email. The teacher page does
+// not use `active`.
 export type TeacherStudent = {
   id: string
   name: string
@@ -229,4 +229,33 @@ export async function listTeacherStudents(
     throw new Error('Response is not a list')
   }
   return body.map(toTeacherStudent)
+}
+
+// The student's teacher: a list of at most one. A body that is not a list throws, so it is
+// never read as "no teacher". A 404 is an ApiError.
+export async function listStudentTeachers(
+  id: string,
+): Promise<TeacherStudent[]> {
+  const response = await apiRequest(
+    `admin/students/${encodeURIComponent(id)}/teachers`,
+  )
+  const body = await readJson(response)
+  if (!Array.isArray(body)) {
+    throw new Error('Response is not a list')
+  }
+  return body.map(toTeacherStudent)
+}
+
+// The student with this address. A 404 is an ApiError. `active` must be a boolean here: a
+// missing one must not read as a deactivated student.
+export async function lookupStudent(email: string): Promise<TeacherStudent> {
+  const response = await apiRequest('admin/students/lookup', {
+    method: 'POST',
+    body: { email },
+  })
+  const body = (await readJson(response)) as { active?: unknown } | null
+  if (typeof body?.active !== 'boolean') {
+    throw new Error('Response is not a student')
+  }
+  return toTeacherStudent(body)
 }

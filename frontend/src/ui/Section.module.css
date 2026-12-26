@@ -2,6 +2,15 @@
   margin-top: var(--space-section);
 }
 
+.first {
+  margin-block-end: calc(var(--space-section) - var(--space-block));
+}
+
+/* The space below is the section's: the last block adds none of its own. */
+.first > :last-child {
+  margin-block-end: 0;
+}
+
 .heading {
   margin: 0 0 var(--space-group);
   font-size: var(--text-large);
