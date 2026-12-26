@@ -1086,7 +1086,12 @@ test('[web-homework/R3-S3] Limits, a locked homework, other refusals and a gone 
       'new',
       refuse(409, 'ITEM_TEACHER_ONLY', 'itemIds[0]'),
       (name) =>
-        `${notCreated(name)} This item cannot be added (ITEM_TEACHER_ONLY).`,
+        `${notCreated(name)} The item is hidden from students. Show it, or the part it is in, to students first.`,
+    ],
+    [
+      'new',
+      refuse(409, 'UNKNOWN_CODE', 'itemIds[0]'),
+      (name) => `${notCreated(name)} This item cannot be added (UNKNOWN_CODE).`,
     ],
     ['new', refuse(404, 'NOT_FOUND'), () => GONE],
     [
@@ -1404,6 +1409,7 @@ test('[web-homework/R3-S9] Leaving the page or the mode stops the requests', asy
 test('[web-homework/R3-S10] The flow reads in Russian', async () => {
   // given the UI in Russian, a theory item, a gap-fill item and "Анна Иванова"
   await i18next.changeLanguage('ru')
+  let refused = false
   backend({
     'GET me': () =>
       json({
@@ -1429,7 +1435,11 @@ test('[web-homework/R3-S10] The flow reads in Russian', async () => {
       ]),
     [STUDENTS]: () => json([assigned('s1', 'Анна Иванова')]),
     [HOMEWORK]: () => json([]),
-    [POST]: () => json({}, 201),
+    [POST]: () => {
+      if (refused) return json({}, 201)
+      refused = true
+      return refuse(409, 'ITEM_TEACHER_ONLY', 'itemIds[0]')()
+    },
   })
   render(
     <MemoryRouter initialEntries={[lessonUrl]}>
@@ -1484,8 +1494,18 @@ test('[web-homework/R3-S10] The flow reads in Russian', async () => {
   expect(box.getByText('Выберите ученика.')).toBeTruthy()
   noEnglish(screen.getByRole('dialog'))
 
-  // and after adding it to a new homework the success reads in Russian
+  // and adding it to a new homework is refused in Russian, the item being hidden
   type(chosen, 's1')
+  fireEvent.click(add)
+  const alert = await box.findByRole('alert')
+  // Unit tests read a plain space after «в»; the shipped U+00A0 is checked by copyRules.test.ts.
+  expect(alert.textContent!.trim()).toBe(
+    `Элемент «${boxes[1].getAttribute('aria-label')}» нельзя добавить, поэтому задание не создано. Элемент скрыт от учеников. Сначала откройте ученикам сам элемент или часть, в которой он находится.`,
+  )
+  noEnglish(screen.getByRole('dialog'))
+  await waitForFocus(add)
+
+  // and pressing again adds it, the success reading in Russian
   fireEvent.click(add)
   expect(
     await screen.findByText(
