@@ -45,6 +45,9 @@ Steps:
 3. Run only these commands, from the repo root:
    - `scripts/frontend-files check <file>...` on the files you changed (ESLint and Prettier);
    - `scripts/frontend-files test <file>...` on the Vitest files you wrote or changed;
+   - `scripts/frontend-files late <file>...` on the same Vitest files, before you report: every JSON answer comes 50 ms
+     late, so a test that does not wait for what follows a request fails. Your new and changed tests
+     pass it; an older test of these files that fails late is named in your report, not fixed;
    - `scripts/frontend-files format <file>...` before each commit, the first one included.
    The full build (types, all tests, lint, scenario coverage) runs once before the code gate,
    not per slice: `scripts/full-build`, only when your brief asks for it.

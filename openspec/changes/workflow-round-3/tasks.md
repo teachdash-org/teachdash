@@ -88,27 +88,27 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 7. Flaky unit tests (section 5, `frontend-implementer`)
 
-- [ ] 7.1 G2. Proof: a throwaway test measures one 50 ms delay in the second and third file of one
+- [x] 7.1 G2. Proof: a throwaway test measures one 50 ms delay in the second and third file of one
       worker; a racy test fails late and passes normally. Neither is committed.
-- [ ] 7.2 G3, G4: `late` in `scripts/frontend-files` (test files only; header and usage) and the role
+- [x] 7.2 G3, G4: `late` in `scripts/frontend-files` (test files only; header and usage) and the role
       line. Proof: one run through it; a non-test file is refused.
 - [ ] 7.3 G5: `testTimeout`; `issue-comment` on #1144. Proof: diff and the comment link; no test
       gets a higher limit.
-- [ ] 7.4 G1: no edit expected. Proof: late run of `items/voice-recording/Review.test.tsx`, R3-S1
+- [x] 7.4 G1: no edit expected. Proof: late run of `items/voice-recording/Review.test.tsx`, R3-S1
       and R3-S2 green; else fix in that file.
-- [ ] 7.5 The other tests of #1144 are out: nothing to do (#1144 is in `15 Red main`).
+- [x] 7.5 The other tests of #1144 are out: nothing to do (#1144 is in `15 Red main`).
 
 ## 8. A check with a real model (section 6)
 
-- [ ] 8.1 H2: tag, `test` exclusion, `llmCheck` task. Proof: a normal test run does not run the
+- [x] 8.1 H2: tag, `test` exclusion, `llmCheck` task. Proof: a normal test run does not run the
       class; `llmCheck` does.
 - [ ] 8.2 H3, H4: translation cases and factories. Proof: the table of 9.5.
 - [ ] 8.3 H5: three drawn pages and import cases, with the real `ImportCropService`.
       Proof: the images in `backend/build/llm-check/` are looked at; the table of 9.5.
-- [ ] 8.4 H1, H6: bridge start, stop and shutdown hook, table with errors apart, exit rule. Proof:
+- [x] 8.4 H1, H6: bridge start, stop and shutdown hook, table with errors apart, exit rule. Proof:
       after a finished run and after one stopped in the middle no bridge process and no temp file is
       left; a wrong answer does not fail the task; an unreachable server does.
-- [ ] 8.5 H9 rule in "Test runs" and `implementer.md`. Proof: G-rules.
+- [x] 8.5 H9 rule in "Test runs" and `implementer.md`. Proof: G-rules.
 
 ## 9. Proof
 
