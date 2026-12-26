@@ -23,11 +23,12 @@ See proposal.md. Paths are relative to `frontend/src/`.
 | Piece | What it does |
 |---|---|
 | `pages/LiveTeacherPage.tsx` | Route page, keyed by `sessionId`. Session read and its states, the stream, marks, the end dialog, focus. One `HomeworkLayout` tree for every state. |
-| `pages/LiveParticipants.tsx` | The panel: `h2` with `courseStudents.title`, one row per participant with its badge, or the empty text. |
-| `pages/LessonParts.tsx` | `renderPart` moved out of the preview: `{parts, lang, headingRef, onRetryPart}`. Each part keeps its loading, failed and empty text; hidden items are filtered here. In `pages/` because it sets no class. |
+| `ui/LiveParticipants.tsx` | The panel: a `<section tabIndex={0}>` named by its `h2` (`courseStudents.title`), with one row per participant and its badge, or the empty text. It is the element that scrolls in the side panel, so the arrow keys scroll it. |
+| `ui/LiveHead.tsx` | The head of the page under the `h1`, as `HomeworkHead` is for the homework page: the notices, the "Started" and "Connected" lines (gap `--space-adjacent`), the End button `--space-block` below them, and `--space-section` under all of it, so the button never touches the local-only line. A banner has `--space-block` under it; an empty status region takes no space. Existing tokens only. Rendered in every state. |
+| `pages/LessonParts.tsx` | `renderPart` moved out of the preview: `{parts, lang, headingRef, onRetryPart}`. Each part keeps its loading, failed and empty text; hidden items are filtered here. In `pages/` because it sets no class (pages set none). |
 | `api/liveSessions.ts` | Only what this PR uses: `getLiveSession(id, signal?)` with a shape check, and `endLiveSession(id)` (204, no `.json()`). |
 | `pages/useLessonPreview.ts` | Accepts a null course id and then loads nothing, so the page can call it before and without a session. |
-| `ui/StateList.tsx` | An opt-out of its own bounded scroll box (no max height, no own tab stop), for a panel that already scrolls. |
+| `ui/StateList.tsx` | An opt-out of its own bounded scroll box and tab stop, used only by `LiveParticipants`; `AllStudentsDialog` is unchanged. |
 | `pages/CloseAllLessonsDialog.tsx` | `ConfirmCloseDialog` passes an optional `fallbackFocus` to `Dialog`. |
 | `App.tsx` | Static `<Route path="/teacher/live/:sessionId">` inside `AppFrame`, `RequireRole role="TEACHER"`. |
 
@@ -45,10 +46,11 @@ See proposal.md. Paths are relative to `frontend/src/`.
 - The dialog is rendered only while open and not `ended`, so an end from elsewhere removes it, and a late answer of its request is dropped by `useSubmit`.
 - `onConfirm` sends the `POST`; 204 and `ApiError` 404 set `endedByPage`; anything else rejects, which is the dialog's error banner.
 - Focus: a layout effect on the change to `ended`. After an own end, or when the focused element was removed (focus is then on `<body>`), it focuses the `h1`; else it does nothing. The dialog gets the `h1` as `fallbackFocus`.
+- A session retry that answers 404 (or with `endedAt`) removes "Try again": focus goes to the `h1`, unless the person moved it.
 
 ### Regions
 
-- One `StatusMessage tone="neutral"` in the head, rendered in every state at the same place in the tree: it holds `live.ended` when ended, else `announcement` while `status === 'lost'`, else nothing.
+- One `StatusMessage tone="neutral"` in the head, after the `h1`, rendered in every state at the same place in the tree: it holds `live.ended` when ended, else `announcement` while `status === 'lost'`, else nothing.
 - One `LiveStatus` beside it: `announcement`, or `''` while lost or ended. So each text stands in one region (hook page rule, O4).
 - Errors (session read, not found) are `role="alert"` through `ErrorWithRetry` and `StatusMessage tone="danger"`. Items keep their own regions, which speak only after the teacher's own presses.
 
@@ -127,7 +129,7 @@ Specs that need MODIFIED deltas then: the head (`web-content-items` R21, `web-ho
 |      |                               |          |    | name              [v] |
 ```
 
-`HomeworkLayout`: the panel (24rem at 1280) sits beside the text from a main width of 59rem and moves below it under 59rem. Head order: `FrameBanner`, status regions, back link (title bar with a back button under 64rem, the course as parent line), `h1`, the muted lines, the secondary button at its own width. Then the local-only line, then the parts.
+`HomeworkLayout`: the panel (24rem at 1280) sits beside the text from a main width of 59rem and moves below it under 59rem. Head order, at every width: back link (under 64rem the title bar with a back button, the course as parent line), `h1`, then `LiveHead`: `FrameBanner` and the status regions, the muted lines, the secondary button at its own width. Then, in the text column, the local-only line and the parts. No notice stands above the `h1` or the title bar. While the lesson title is unknown, the back link and the back button's target read `parts.pageTitleFallback`, as in the preview.
 
 ### States per screen
 
@@ -141,11 +143,11 @@ Specs that need MODIFIED deltas then: the head (`web-content-items` R21, `web-ho
 | No participants | "Connected: 0 of 0" | same | `live.noStudents` |
 | Lesson loading / failed / not found / no parts | `h1` "Live lesson" until the title is known | "Loading…" / the preview's error with retry / `parts.lessonNotFound` / `studentLesson.empty` | as above |
 | Part loading / failed | unchanged | the part's own text, as in the preview | unchanged |
-| Lost | neutral banner above the title | unchanged, nothing disabled | last marks |
+| Lost | neutral banner under the `h1` | unchanged, nothing disabled | last marks |
 | Restored | banner gone, hidden announcement | unchanged | the new `state`'s |
 | Ending (dialog) | unchanged | unchanged | unchanged; dialog controls disabled, "Ending…" |
 | End failed | unchanged | unchanged | unchanged; error banner in the dialog |
-| Ended | `h1`, started, neutral notice | "Go to the lesson" | none |
+| Ended | `h1`, neutral notice, started | "Go to the lesson" | none |
 
 Ended and not found have no back link or back button: their own link is the way out.
 
@@ -173,18 +175,18 @@ New section `live`, appended at the end of `en.json` and `ru.json`; no key is mo
 | `live.end.confirm` | End live lesson | Завершить онлайн-урок |
 | `live.end.confirming` | Ending… | Завершение… |
 
-In `ru` a one-letter word is followed by U+00A0 («в сети»). Reused: `ui.loading`, `ui.tryAgain`, `ui.closeDialog`, `liveStream.lost`, `liveStream.restored`, `lessonPreview.back`, `studentLesson.empty`, `studentLesson.partEmpty`, `items.loadFailed`, `parts.loadFailed`, `parts.lessonNotFound`, `lessons.toCourses`, `courseStudents.title`, `tree.course`. The time is `Intl.DateTimeFormat(language, {dateStyle: 'long', timeStyle: 'short'})` in the browser's zone.
+In `ru` a one-letter word is followed by U+00A0 («в сети»). Reused: `ui.loading`, `ui.tryAgain`, `ui.closeDialog`, `liveStream.lost`, `liveStream.restored`, `lessonPreview.back`, `parts.pageTitleFallback`, `studentLesson.empty`, `studentLesson.partEmpty`, `items.loadFailed`, `parts.loadFailed`, `parts.lessonNotFound`, `lessons.toCourses`, `courseStudents.title`, `tree.course`. The time is `Intl.DateTimeFormat(language, {dateStyle: 'long', timeStyle: 'short'})` in the browser's zone.
 
 ### A11y (focus order, keyboard, aria)
 
-- Order: back link, "End live lesson", lesson controls, panel. No new shortcut; every action is a native button or link.
-- Focus: to the `h1` after an own end, and when an end removes the focused element; else not moved. After a successful session retry or lesson retry to the `h1`, after a part retry to its heading, unless the person moved focus. Dialog: first focus "Keep it running", return to the opener. Lost and restored move no focus.
+- Order: back link, "End live lesson", lesson controls, the participants panel (one tab stop, named "Students", also when it is under the lesson; from 59rem the arrow keys scroll it). No new shortcut; every action is a native button or link.
+- Focus: to the `h1` after an own end, and when an end removes the focused element; else not moved. After a session retry that ends in the running, ended or not-found state, or a successful lesson retry, to the `h1`, after a part retry to its heading, unless the person moved focus. Dialog: first focus "Keep it running", return to the opener. Lost and restored move no focus.
 - Regions: see "Regions". Presence changes are not announced.
 - A mark is an icon and a word, never colour alone. Lesson content carries the course's `lang`.
 
 ### Components and tokens
 
-Reused: `HomeworkLayout`, `BackLink`, `TitleBar`, `FrameBanner`, `StatusMessage`, `LiveStatus`, `ErrorWithRetry`, `TextLink`, `Text`, `Button`, `ConfirmCloseDialog`, `StatusBadge` (connected: success with `right`; not connected: neutral with `clock`), `StateList`, `Section`, `LessonItemView`. New in `pages/`: `LessonParts`, `LiveParticipants`. New tokens, radius, shadow, icon: none.
+Reused: `HomeworkLayout`, `BackLink`, `TitleBar`, `FrameBanner`, `StatusMessage`, `LiveStatus`, `ErrorWithRetry`, `TextLink`, `Text`, `Button`, `ConfirmCloseDialog`, `StatusBadge` (connected: success with `right`; not connected: neutral with `clock`), `StateList`, `Section`, `LessonItemView`. New: `pages/LessonParts`, `ui/LiveHead`, `ui/LiveParticipants`. New tokens, radius, shadow, icon: none.
 
 ### Visual plan
 
@@ -194,8 +196,8 @@ Side panel at 1280: 24rem (`--side-panel-now`); lesson column `--reading-width`.
 - **Running, 360:** title bar (back, course as parent line, lesson), the same head stacked, the lesson, then the participants section with a divider. The End button is visible in the head, no menu. Names wrap (`overflow-wrap: anywhere`), the badge does not shrink.
 - **Loading:** h1 "Live lesson" (or the lesson title once known), "Loading…". The lesson loads on its own with its own "Loading…".
 - **Errors:** session read: `ErrorWithRetry`; a part: the preview's own.
-- **Lost:** neutral banner above the title; badges keep the last values; nothing disabled. **Restored:** banner gone, hidden announcement only.
-- **Ended:** h1, started line, neutral banner, "Go to the lesson" link. One column (`HomeworkLayout` without panel).
+- **Lost:** neutral banner under the `h1`; badges keep the last values; nothing disabled. **Restored:** banner gone, hidden announcement only.
+- **Ended:** h1, neutral banner, started line, "Go to the lesson" link. One column (`HomeworkLayout` without panel).
 - **Not found:** h1 "Live lesson", danger banner, "Go to courses".
 - **Empty:** no participants: muted `live.noStudents` in the panel; no parts: `studentLesson.empty`.
 - **Dialog:** confirmation, anchored top: title, body in `--color-text`, "Keep it running" (secondary, first focus), "End live lesson" (danger, busy "Ending…"), error banner below.
@@ -205,9 +207,10 @@ Side panel at 1280: 24rem (`--side-panel-now`); lesson column `--reading-width`.
 
 Teacher account, `/teacher/live/<id>`.
 
-- `en` and `ru`, 360 px: a running page with 30 long Cyrillic names; no horizontal scroll; End visible (not shot: phone).
+- `en` and `ru`, 360 px: a running page with 30 long Cyrillic names; no horizontal scroll; End visible; the lost notice under the title bar, not behind it (not shot: phone).
+- 1280, 30 students, Safari too: Tab reaches the panel, its focus ring shows, the arrow keys scroll to the last name (needs a keyboard).
 - `ru`, 1280: head lines and dialog buttons wrap cleanly (other locale).
-- Width 1023/1024 and main 59rem: the panel moves below the text (intermediate width).
+- Width 1023/1024 and main 59rem: the panel moves below the text; a notice stays under the title (intermediate width).
 - Backend restart, then a short drop: one notice and one restore, then none (needs a live stack).
 - Two tabs, end in one: the other shows ended, no error (two tabs).
 - Delete the lesson during the session (needs a second tab).
@@ -223,7 +226,7 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - `design-code.md#Components/Banner`: "Error banners are `role="alert"`; success and neutral banners are `role="status"`." "A banner fills its column or container".
 - `design-code.md#Components/Badge`: "Icon (`--icon-size-small`) + word, `--text-small`, weight 600 ... no wrapping. Tones: neutral, success, danger".
 - `design-code.md#Components/Dialog`: "The safe choice comes first"; "First focus skips the head close button and goes to the first field, or to the safe choice when there are no fields"; "A confirmation's top is anchored ... Its request error is a banner under the footer buttons"; "Form dialogs stay centred, their errors above the footer."
-- `design-code.md#Buttons, icons and tooltips/Button roles`: "Primary: accent fill ...; one primary per group"; "Danger: ... only for the destructive confirmation inside a dialog"; "Create and page-level quiet actions are icon + word in text colour". `#.../Tooltips and icon-only buttons`: at 360 only close, chevrons, back and the like are icon-only; "Other buttons show their label."
+- `design-code.md#Buttons, icons and tooltips/Button roles`: "Primary: accent fill ...; one primary per group"; "Danger: ... only for the destructive confirmation inside a dialog"; "Create and page-level quiet actions are icon + word in text colour". `design-code.md#Buttons, icons and tooltips/Tooltips and icon-only buttons`: at 360 only close, chevrons, back and the like are icon-only; "Other buttons show their label."
 - `design-code.md#States`: "Loading (a request in flight): the button is disabled, its label becomes the progressive form ..., `aria-busy="true"`, and its width does not change"; "Page loading is the text "Loading…""; "Empty: text that says what is missing"; "Error: ... A form-level error is a banner."
 - `design-code.md#Space and shape`: "Space by role ... Parents lay children out with `gap`"; "Buttons never touch fields, cards or each other"; "Shadow only on overlays".
 - `design-code.md#Layout and screens`: "At 360 every page fits without horizontal scroll"; "Russian runs 20 to 40 percent longer: layouts absorb it with wrapping ..., not by truncating."
@@ -232,8 +235,8 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - `design-code.md#Copy and languages`: "formal «вы» in lower case"; "action buttons are verbs in the infinitive"; "A busy label on a button is a noun"; "A name stays in the base case through a colon form"; "In Russian copy a one-letter word is followed by a non-breaking space"; "No «пожалуйста»"; "Always write ё".
 - `project-rules.md#Base rules`: "pages ... import no CSS and set no `className`: they use `src/ui/` components." C3 tokens only; C10 "neutral, in the second person, with no apologies"; C12 focus on error follows web-client R14, R17.
 - `frontend-design-copy.md#Writing in the interface`: "An action keeps the same name through the whole flow".
-- `checklist.md`: "Destructive actions need a confirmation in a native `<dialog>`"; "Checkboxes/radios: label + control share single hit target"; "Dates/times: use `Intl.DateTimeFormat`"; "User-generated content: anticipate short, average, and very long inputs".
-- `accessibility.md#Live regions`: "Use live regions to announce dynamic content changes without moving focus."
+- `checklist.md#Rules/Navigation & State`: "Destructive actions need a confirmation in a native `<dialog>`"; `#Rules/Forms`: "Checkboxes/radios: label + control share single hit target"; `#Rules/Locale & i18n`: "Dates/times: use `Intl.DateTimeFormat`"; `#Rules/Content Handling`: "User-generated content: anticipate short, average, and very long inputs".
+- `accessibility.md#Live regions (4.1.3)`: "Use live regions to announce dynamic content changes without moving focus."
 - Code rule, `ui/StatusMessage.tsx`: a neutral message "is announced only if its status region was in the page before it: render the element always".
 - Code rule (archived `ui-live-stream-client` design, "Rules for the pages"): "`<StatusMessage tone="neutral">{status === 'lost' ? announcement : null}</StatusMessage>` + `<LiveStatus message={status === 'lost' ? '' : announcement} />`; neutral, not `alert`; no focus move."
 
@@ -241,14 +244,23 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 Desktop 1280x800, `en` unless said. No "before": the page is new. The preview page must look unchanged after the extraction: no shot, existing tests cover it.
 
+A transient state is made by holding or failing its request or by stubbing the stream.
+
 1. Full: the running page, Cyrillic names, mixed presence (main screen).
-2. Full: the ended state (second main state).
-3. Crop: the end confirmation dialog.
-4. Crop: the lost banner over the head.
-5. Crop: the not-found banner and link.
-6. Crop: the panel with a long Cyrillic name wrapping.
+2. Full: the ended state.
+3. Full: the not-found state.
+4. Crop: head and panel before the first `state`.
+5. Crop: no participants, with a lesson without parts.
+6. Crop: the failed session read with "Try again".
+7. Crop: the lesson loading.
+8. Crop: the lesson load failed, in the lesson area.
+9. Crop: the lost notice under the title.
+10. Crop: the end confirmation, open.
+11. Crop: the confirmation busy ("Ending…").
+12. Crop: the confirmation with an error.
+13. Crop: the panel with a long Cyrillic name wrapping.
 
 ## Tests
 
 - Vitest: `pages/LiveTeacherPage.test.tsx` through `App` in a `MemoryRouter`, `FakeEventSource` from `test-eventsource.ts`, stubbed `fetch`, fake timers for 8 s and the retry waits.
-- E2e (`e2e/liveLesson.spec.ts`, runs first on `main`): what needs the real stack or a real layout (R2-S16, R2-S17, R3-S14). It seeds with `seedStudent` (the page ends logged in as the student and holds the stream by `page.evaluate` with an `EventSource` on `/api/student/live-session/events`), logs the teacher in in a second context, starts the session with `POST /api/teacher/live-sessions`, and waits for the text it reads. One teacher per test, so the one-session limit cannot collide across projects.
+- E2e (`e2e/liveLesson.spec.ts`, runs first on `main`): what needs the real stack or a real layout (R2-S16, R2-S17, R3-S14). It seeds with `seedStudent` (the page ends logged in as the student) and logs the teacher in in a second context. The order matters, because the student stream answers 404 with no session and the source then closes for good: first the teacher starts the session with `POST /api/teacher/live-sessions`; then the student page opens an `EventSource` on `/api/student/live-session/events` by `page.evaluate` and waits for its `state`; only then the teacher page is opened and read. One teacher per test, so the one-session limit cannot collide across projects. The 30-student half of R2-S16 stubs the session read and the events answer (one `state`) by `page.route`, sets the window to 1280x800, and focuses and scrolls the panel by keyboard.

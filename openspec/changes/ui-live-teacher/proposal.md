@@ -27,7 +27,7 @@ Earlier split decision, tentative until the research and confirmed by S1: the is
 
 - **S1. Split.** This PR (`ui-live-teacher`) is the live page: R2 and R3, 2 ADDED requirements. The second PR (`ui-live-start`) is R1: start dialog, head button, `/teacher` banner. Reason: the issue has a page, a dialog flow and a banner, above "one page or one dialog flow". The page comes first so that `main` never has a button that leads nowhere; this order breaks no existing test, while the head button and the poll do. Until PR 2 the page is reachable by url only. #504 stays open: the PR template writes "Closes #504", so the main agent reopens the issue after the merge.
 - **S2. Presence comes from the stream only** (departs from the issue): the first `state` and every later `state` carry the full list of participants with marks, and `presence-changed` updates one. No `GET .../presence`. Names come from the session read. Before the first `state`: names without a mark and no "Connected" line. Reason: one ordered source, so a slow presence read cannot overwrite a newer event, and one request and one error state less.
-- **S3.** After a restore the new `state` is the re-read: marks are replaced and participants missing from it leave the list. No extra session read; the hook does its own when the browser gives up.
+- **S3** (departs from the issue's "re-reads the session and presence"). After a restore the new `state` is the re-read: marks are replaced and participants missing from it leave the list. No extra session read; the hook does its own when the browser gives up.
 - **S4.** A participant removed or closed out during the session: the backend sends no event, so the row stays until the next `state` (reconnect, return to the tab after 60 s, reload). A known limit, stated in the design. A `presence-changed` for an unknown student is ignored. Reason: a backend event is outside a frontend change.
 - **S5.** A `state` whose `sessionId` differs from the session read: the page reads the session again and does not apply that state's marks.
 - **S6.** One ended state for every cause (own end, another tab, 12 h, lesson deleted, session read): heading, start time, neutral notice, link to the lesson; the list, the lesson and the End button go. The page keeps its own `ended` flag beside `status`, because a null url resets the hook. Loading an ended session shows the same without reading the lesson; the heading is the lesson title when it is known, else "Live lesson".
@@ -42,6 +42,20 @@ Earlier split decision, tentative until the research and confirmed by S1: the is
 - **S15.** Times are in the browser's time zone, as on every page. No rail item is current. No per-page title. A static route.
 - **S16.** E2e starts the session through the API; the student's presence is made with an `EventSource` in the student's own browser context (the student page is #505). PR 2 changes the start to the button.
 - **S17.** For PR 2, not now: a start answered 404 re-reads the list, and is not found only if that answers 404 too; at most 30 students ticked; a "Closed" badge; the running session is reached from the lesson page by the 409 message; the banner is its own requirement R15.
+- **S18.** A failed second read after a foreign `sessionId` changes nothing; a lesson 404 during an active session shows the preview's "lesson not found" text without a link; the ended and not-found states have no back link (they have their own link); no participants shows "Connected: 0 of 0". S3 also departs from the issue.
+
+### After the spec critic (round 1)
+
+- F1: the e2e starts the session through the API, then opens the student's `EventSource` and waits for its `state`, then reads the teacher page.
+- F2: the lost, ended and not-found notices stand after the back link and the `h1` at every width.
+- F3: a `src/ui` head component of the live page lays out the head with existing spacing tokens; pages set no class.
+- F4: the participants panel's section is the named tab stop that scrolls; `StateList` gets an opt-out of its own scroll box and tab stop, used only here; `AllStudentsDialog` is unchanged.
+- F5: 3 full screens and crops of the other states.
+- F6: a session retry answered 404 or with `endedAt` puts focus on the `h1`.
+- F7: an admin is sent to `/admin`.
+- F8: `web-client` R50 is MODIFIED to name the end confirmation.
+- F9: while the lesson title is unknown the back link reads with `parts.pageTitleFallback`.
+- F10: the "End live lesson" button, without its dialog, is part of task 2.3.
 
 ### Research angles
 
@@ -69,10 +83,11 @@ None.
 
 ### Modified Capabilities
 
-- `web-live-lesson`: adds R2 (the teacher's page of a running live lesson) and R3 (ending it, and its connection). No existing requirement changes.
+- `web-live-lesson`: adds R2 (the teacher's page of a running live lesson) and R3 (ending it, and its connection). No existing requirement of it changes.
+- `web-client`: R50 (confirmation dialogs) is MODIFIED: "end a live lesson" joins the lists of R50-S1 and R50-S4.
 
 ## Impact
 
-- `frontend/src`: new page, new `api/liveSessions.ts`, a route in `App.tsx`, `LessonParts` extracted from `LessonPreviewPage`, small additions to `useLessonPreview`, `StateList` and `ConfirmCloseDialog`, `i18n/en.json` and `ru.json`.
+- `frontend/src`: new page, new `api/liveSessions.ts`, a route in `App.tsx`, `LessonParts` extracted from `LessonPreviewPage`, new `ui/LiveHead` and `ui/LiveParticipants`, small additions to `useLessonPreview`, `StateList` and `ConfirmCloseDialog`, `i18n/en.json` and `ru.json`.
 - `frontend/e2e`: one new spec file.
 - Uses existing endpoints `GET /api/teacher/live-sessions/{id}`, `POST .../end`, `GET .../events` and the preview's reads. No backend change, no migration, no new dependency. `web-live-lesson` is already in `FRONTEND_CAPABILITIES`.

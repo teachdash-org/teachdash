@@ -50,6 +50,7 @@ For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, th
 - **GIVEN** the lesson has no parts
 - **WHEN** the session is read and the lesson is not yet
 - **THEN** the `h1` is "Live lesson" and the lesson area says "Loading…", with the names and the button shown
+- **AND** the back link reads "Back: Lesson", as also when the lesson answers 404
 - **AND** once the lesson is read, the `h1` is its title and the area says "This lesson has no content yet."
 
 #### Scenario: web-live-lesson/R2-S8 A part that fails to load
@@ -81,6 +82,7 @@ For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, th
 - **THEN** the error "The live lesson could not be loaded." is shown with "Try again", and no stream is opened
 - **AND** a failed retry keeps the error and the focus on the button, and a second press while it is pending sends nothing
 - **AND** a successful retry shows the running page with focus on the `h1`, unless the teacher has moved focus to another control
+- **AND** a retry that answers 404, or with `endedAt` set, shows the not-found or the ended state with focus on the `h1`, on the same condition
 
 #### Scenario: web-live-lesson/R2-S13 An ended live lesson on load
 - **WHEN** the session read answers with `endedAt` set
@@ -94,19 +96,21 @@ For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, th
 - **AND** the confirmation reads «Завершить онлайн-урок?», «Ученики будут отключены. Завершённый онлайн-урок нельзя продолжить.», «Не завершать» and «Завершить онлайн-урок»
 
 #### Scenario: web-live-lesson/R2-S15 Only a teacher gets the page
-- **WHEN** a student opens `/teacher/live/s1`, or a visitor who is not logged in does
-- **THEN** the student is sent to the student home and the visitor to the login page
+- **WHEN** a student opens `/teacher/live/s1`, or an admin does, or a visitor who is not logged in
+- **THEN** the student is sent to the student home, the admin to `/admin` and the visitor to the login page
 - **AND** no session read and no stream request is sent
 
-#### Scenario: web-live-lesson/R2-S16 A phone with long names
+#### Scenario: web-live-lesson/R2-S16 Long names on a phone and many names on a desktop
 - **GIVEN** a window 360 CSS px wide, a lesson with a long title without spaces and a student with a long Cyrillic name without spaces
 - **WHEN** the teacher opens the page
 - **THEN** the page does not scroll sideways, and the name and its mark are both shown
-- **AND** the "End live lesson" button is shown in the page head, not in a menu
+- **AND** the "End live lesson" button is shown in the page head, not in a menu, with a gap between it and the line "Students do not see what you enter here."
+- **AND** in a window of 1280x800 with 30 participants, the panel named "Students" takes keyboard focus and the arrow keys scroll it to the last name
 
 #### Scenario: web-live-lesson/R2-S17 A student's presence on the real application
 - **GIVEN** a teacher's live session with one student, started through the API
-- **WHEN** the teacher opens the page and the student's browser holds the student event stream open
+- **AND** then the student's browser has opened the student event stream, got its `state` and holds it open
+- **WHEN** the teacher opens the page
 - **THEN** the page shows the lesson title and "Connected: 1 of 1", with the student's name marked "Connected"
 
 ### Requirement: R3 The teacher ends a live lesson and is told about its connection
@@ -171,7 +175,7 @@ The teacher SHALL be able to end the session after a confirmation, with one requ
 #### Scenario: web-live-lesson/R3-S11 A lost connection
 - **GIVEN** a connected page
 - **WHEN** the stream drops and no `state` arrives for 8 s
-- **THEN** one notice "Connection lost. Reconnecting…" is shown in a status region, not an alert, and the text stands in no other live region
+- **THEN** one notice "Connection lost. Reconnecting…" is shown below the `h1` in a status region, not an alert, and the text stands in no other live region
 - **AND** the list keeps its last marks, focus does not move and nothing is disabled
 - **AND** further errors add no second notice
 - **AND** "End live lesson" still opens the confirmation, and a confirmed end gives the ended state
