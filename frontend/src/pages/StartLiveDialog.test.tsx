@@ -15,6 +15,7 @@ import '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
+import { watchCallerRead } from '../test-caller-read'
 import { setWide } from '../test-viewport'
 
 // Starting a live lesson from the lesson page (web-live-lesson R1).
@@ -734,6 +735,7 @@ test('[web-live-lesson/R1-S7] While loading only "Cancel" works, and a late answ
   ] as const) {
     // given a pending students request
     const response = late({}) as Response
+    const read = watchCallerRead(response)
     const load = held(() => response)
     await openDialog({ [`GET ${STUDENTS}`]: load.route })
     expect(inDialog().getByText(en.ui.loading), run).toBeTruthy()
@@ -746,7 +748,7 @@ test('[web-live-lesson/R1-S7] While loading only "Cancel" works, and a late answ
     await settle()
 
     // then the answer was read and changes nothing: no dialog, no not-found state
-    expect(response.bodyUsed, run).toBe(true)
+    expect(read(), run).toBeDefined()
     expect(screen.queryByRole('dialog'), run).toBeNull()
     expect(screen.queryByText(en.parts.lessonNotFound), run).toBeNull()
     expect(document.activeElement, run).toBe(startButton())
@@ -758,6 +760,7 @@ test('[web-live-lesson/R1-S7] While loading only "Cancel" works, and a late answ
 test('[web-live-lesson/R1-S7] An answer that a newer load has overtaken changes nothing', async () => {
   // given a strict-mode mount, which loads the list twice; the first load is still pending
   const overtaken = json([student('old', 'Старый Список')])
+  const read = watchCallerRead(overtaken)
   const first = held(() => overtaken)
   // A browser fires "close" later, when a remounted dialog is open again; the setup's stand-in
   // fires it at once.
@@ -786,7 +789,7 @@ test('[web-live-lesson/R1-S7] An answer that a newer load has overtaken changes 
   await settle()
 
   // then it was read and the newer list stays
-  expect(overtaken.bodyUsed).toBe(true)
+  expect(read()).toBeDefined()
   expect(boxNames()).toEqual([anna.name])
   close.mockRestore()
 })
@@ -1502,6 +1505,7 @@ test.each([
   async (_, answerStart) => {
     // given the start request pending
     const response = answerStart({}) as Response
+    const answer = watchCallerRead(response)
     const post = held(() => response)
     await readyWithHistory({ [START]: post.route, [CURRENT]: running })
     await start()
@@ -1513,7 +1517,7 @@ test.each([
 
     // then the answer arrived, nothing more is read, and the address and screen stay
     expect(starts()).toHaveLength(1)
-    expect(response.bodyUsed).toBe(true)
+    expect(answer()).toBeDefined()
     expect(reads()).toHaveLength(1)
     expect(currentReads()).toEqual([])
     expect(seen.path).toBe('/teacher/courses/c1')
@@ -1529,6 +1533,7 @@ test.each([
   async (_, answerStart, key, late) => {
     // given the read that follows the refused start pending
     const response = late({}) as Response
+    const answer = watchCallerRead(response)
     const read = held(() => response)
     await readyWithHistory({
       [START]: answerStart,
@@ -1546,7 +1551,7 @@ test.each([
     await settle()
 
     // then it was read, and the address and screen stay
-    expect(response.bodyUsed).toBe(true)
+    expect(answer()).toBeDefined()
     expect(seen.path).toBe('/teacher/courses/c1')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByText(en.parts.lessonNotFound)).toBeNull()

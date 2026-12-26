@@ -71,12 +71,13 @@ test('[web-client/R12-S2] Backend cannot be reached', async () => {
     [
       'JSON 200 whose body drops',
       async () => {
-        const response = new Response('{}', {
+        const body = new ReadableStream({
+          start: (stream) => stream.error(new TypeError('dropped')),
+        })
+        return new Response(body, {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         })
-        vi.spyOn(response, 'text').mockRejectedValue(new TypeError('dropped'))
-        return response
       },
     ],
   ]
@@ -250,19 +251,17 @@ test('A JSON 200 whose body hangs is unreachable after 10 seconds', async () => 
   vi.useFakeTimers()
   try {
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
-      const response = new Response('{}', {
+      const body = new ReadableStream({
+        start(stream) {
+          init?.signal?.addEventListener('abort', () =>
+            stream.error(init.signal?.reason),
+          )
+        },
+      })
+      return new Response(body, {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       })
-      vi.spyOn(response, 'text').mockImplementation(
-        () =>
-          new Promise<string>((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () =>
-              reject(init.signal?.reason),
-            )
-          }),
-      )
-      return response
     })
     render(
       <MemoryRouter>
@@ -494,24 +493,44 @@ test('The request timer is cleared when the check ends', async () => {
   }
 })
 
-test('A 2xx response that is not JSON has its body discarded', async () => {
-  const cancel = vi.fn()
-  const body = new ReadableStream({ cancel })
-  fetchMock.mockResolvedValue(
-    new Response(body, {
-      status: 200,
-      headers: { 'Content-Type': 'text/html' },
-    }),
-  )
-  render(
-    <MemoryRouter>
-      <LoginPage />
-    </MemoryRouter>,
-  )
-  await comeOnline()
+test('A 2xx response that is not JSON is released by the 10 s limit of the check', async () => {
+  vi.useFakeTimers()
+  try {
+    // given an HTML body that never ends
+    let signal: AbortSignal | null | undefined
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      signal = init?.signal
+      const body = new ReadableStream({
+        start(stream) {
+          init?.signal?.addEventListener('abort', () =>
+            stream.error(init.signal?.reason),
+          )
+        },
+      })
+      return new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    })
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+    await comeOnline()
 
-  expect(await screen.findByText(en.login.unreachable)).toBeTruthy()
-  expect(cancel).toHaveBeenCalledTimes(1)
+    // then nothing before the limit
+    await act(() => vi.advanceTimersByTimeAsync(9_999))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(signal?.aborted).toBe(false)
+
+    // and at the limit the warning, with the body released
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByRole('alert').textContent).toBe(en.login.unreachable)
+    expect(signal?.aborted).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('A hidden tab is checked once, only when the browser comes online', async () => {

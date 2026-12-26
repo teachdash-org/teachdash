@@ -11,6 +11,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import en from '../i18n/en.json'
+import { watchCallerReads } from '../test-caller-read'
 import { setWide } from '../test-viewport'
 import { find } from '../ui/translateTestSupport'
 import { SETTLE_DELAY } from '../ui/useTranslateSelection'
@@ -190,22 +191,13 @@ function backend({
   }
   const mine: string[] = []
   answered = mine
+  const mark = watchCallerReads((path) => mine.push(path))
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const path = String(url).replace('/api/', '').split('?')[0]
     const handler = all[`${init?.method ?? 'GET'} ${path}`]
     return Promise.resolve(
       handler ? handler() : problem(401, 'UNAUTHENTICATED'),
-    ).then((response) => {
-      for (const kind of ['json', 'text'] as const) {
-        const read = response[kind].bind(response)
-        response[kind] = async () => {
-          const body = await read()
-          mine.push(path)
-          return body
-        }
-      }
-      return response
-    })
+    ).then((response) => mark(response, path))
   })
 }
 

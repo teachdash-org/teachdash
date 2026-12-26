@@ -15,6 +15,7 @@ import { App } from '../App'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { entryFor } from '../items/registry'
+import { watchCallerReads } from '../test-caller-read'
 import { setWide } from '../test-viewport'
 
 // A multiple-choice item with no right answers on the lesson page (web-item-test R7): what a
@@ -178,6 +179,7 @@ function backend(...list: Stored[]) {
     },
   }
   pending = 0
+  const answered = watchCallerReads(() => (pending -= 1))
   fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
     const key = `${init.method ?? 'GET'} ${String(url).replace('/api/', '')}`
     const route = routes[key]
@@ -185,12 +187,7 @@ function backend(...list: Stored[]) {
     // the body of a failed answer may go unread
     if (!response.ok) return response
     pending += 1
-    const done = <T,>(body: Promise<T>) => body.finally(() => (pending -= 1))
-    const text = response.text.bind(response)
-    response.text = () => done(text())
-    const json = response.json.bind(response)
-    response.json = () => done(json())
-    return response
+    return answered(response, url)
   })
 }
 

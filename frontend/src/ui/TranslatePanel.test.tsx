@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { translateStudentItem } from '../api/translate'
 import i18n from '../i18n'
 import type { AnyItemTypeEntry } from '../items/registry'
 import { dropdownEntry } from '../items/dropdown/entry'
@@ -27,6 +28,7 @@ import {
   stubLayout,
 } from './translateTestSupport'
 import { BOTTOM_BAR_ATTRIBUTE, reserveBottomBars } from './useReservedBottomBar'
+import { SETTLE_DELAY } from './useTranslateSelection'
 
 beforeEach(stubLayout)
 
@@ -296,6 +298,42 @@ test('[web-translate/R2-S5] A retry that fails the same way announces the error 
   await fail(problem(429, 'LLM_LIMIT_REACHED'))
   expect(retry()).toBeNull()
   expect(document.activeElement).toBe(dialog())
+})
+
+test("[web-client/R51-S11] A page's own failure text stays", async () => {
+  // given the panel with the real translate request, which is never answered
+  const fetchMock = vi.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason),
+        )
+      }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  const { container, translation } = show()
+  translation.translate.mockImplementation(
+    (itemId, selection, context, signal) =>
+      translateStudentItem('c1', 'l1', itemId, { selection, context }, signal),
+  )
+  // `open` sends the request and then lets the selection delay pass
+  open(container)
+  await act(() => vi.advanceTimersByTimeAsync(150_000 - SETTLE_DELAY - 1))
+  expect(retry()).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // when 150 seconds pass
+  await act(() => vi.advanceTimersByTimeAsync(1))
+
+  // then the panel shows its own text with "Try again"
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('alert').textContent).toContain(
+    'No connection to the server. Check your internet and try again.',
+  )
+  expect(retry()).not.toBeNull()
+  expect(document.body.textContent).not.toContain(
+    'The server did not answer in time.',
+  )
 })
 
 test('[web-translate/R2-S6] The course has no translation any more', async () => {

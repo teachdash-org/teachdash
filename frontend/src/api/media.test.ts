@@ -83,6 +83,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   setUnauthorizedHandler(undefined)
   setForbiddenHandler(undefined)
@@ -123,6 +124,23 @@ test('[web-media/R2-S2] uploadMedia reports progress', () => {
     [420, 1000],
     [1000, 1000],
   ])
+})
+
+test('[web-client/R51-S10] A file upload and a live stream have no limit', async () => {
+  // given an upload that is not finished
+  vi.useFakeTimers()
+  const settled = vi.fn()
+  const promise = uploadMedia('/api/teacher/media', new Blob(['x']))
+  void promise.then(settled, settled)
+
+  // when more than 30 seconds pass
+  await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+  // then it is not cancelled, shows no error, and completes when the server answers
+  expect(lastXhr().aborted).toBe(false)
+  expect(settled).not.toHaveBeenCalled()
+  lastXhr().answer(201, 'application/json', JSON.stringify(RESULT))
+  await expect(promise).resolves.toEqual(RESULT)
 })
 
 test('[web-media/R2-S3] The abort signal cancels the request', async () => {
