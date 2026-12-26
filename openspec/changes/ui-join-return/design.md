@@ -113,7 +113,7 @@ No new layout, component or token.
 
 **`/login` reached from `/join`.** No visual change: title, fields, primary "Sign in", "Forgot password?", help line. No notice (D10).
 
-**`/join` after login, student.** The existing R8 view: h1 "Join your teacher" (focused), primary by size; "You are signed in as {name}." secondary; full-width primary "Join {teacher}". First "Loading…" under the focused h1, then the content; nothing else takes focus.
+**`/join` after login, student.** The existing R8 view: h1 "Join your teacher" (focused), primary by size; "You are signed in as {name}." secondary; primary "Join {teacher}", full width below `64rem`. First "Loading…" under the focused h1, then the content; nothing else takes focus.
 
 **Dead link or preview failure.** The existing banner or retry; focus stays on the h1.
 
@@ -126,6 +126,7 @@ No new layout, component or token.
 | `/join#token=<test link>`, visitor, 360, en and ru | email-taken banner with a long teacher name: wraps, no horizontal scroll | phone and locale not shot |
 | `/join` to `/login` to `/join`, student without a teacher, 360, ru | return, focus on the title, Join works | flow, phone |
 | same, Enter only, VoiceOver | the title is announced once on arrival; the next Tab is the button | a11y behaviour |
+| `/join` after login, student, slow network | "Loading…" under the focused title, then the content; focus stays on the title | transient |
 | `/login` from `/join`, reload, wrong password, then the right one | still returns | behaviour |
 | `/join` "Sign in" with Cmd-click and middle click, Safari, Firefox, Chrome | the new tab goes to the cabinet; the old tab is unchanged | per browser |
 | `/join` "Sign in", then "Forgot password?" and "Sign in" | cabinet, not `/join` | behaviour |
