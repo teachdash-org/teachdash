@@ -90,6 +90,7 @@ export function ImportRegionDraft({
             onChoose={state.clearMissing}
             lessonRef={state.lessonSelect}
             partRef={state.partSelect}
+            headingRef={heading}
           />
           {draft.suggested ? (
             <StatusMessage tone="neutral">

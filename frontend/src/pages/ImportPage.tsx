@@ -101,6 +101,8 @@ function Viewer({ id }: { id: string }) {
   // The teacher's own choices, kept for the next time the mode is started.
   const [pickedType, setPickedType] = useState('')
   const [pickedCourse, setPickedCourse] = useState('')
+  // A course was found gone: none is chosen until the teacher does.
+  const [courseLost, setCourseLost] = useState(false)
   const [missing, setMissing] = useState(NOTHING_MISSING)
   const reads = useRegionLists(selecting)
   const regionDraft = useRegionDraft({
@@ -108,7 +110,10 @@ function Viewer({ id }: { id: string }) {
       lessonId: searchParams.get('lessonId'),
       partId: searchParams.get('partId'),
     },
-    onCourseGone: reads.dropCourse,
+    onCourseGone: (courseId) => {
+      reads.dropCourse(courseId)
+      forgetCourse()
+    },
     onSaved: () => {
       setRegion(null)
       setFocusAfter({ to: 'surface' })
@@ -286,12 +291,18 @@ function Viewer({ id }: { id: string }) {
     if (active === pressed || active === document.body) other?.focus()
   }, [current, count])
 
-  function stopSelecting() {
+  function forgetCourse() {
+    setPickedCourse('')
+    setCourseLost(true)
+  }
+
+  // `keepSaved` for an item saved under a draft whose import is gone: it is still to be said.
+  function stopSelecting({ keepSaved = false } = {}) {
     setSelecting(false)
     setRegion(null)
     setMissing(NOTHING_MISSING)
     extraction.reset()
-    regionDraft.clearSaved()
+    if (!keepSaved) regionDraft.clearSaved()
   }
 
   // A file that is gone or not ready ends the mode: the viewer says why.
@@ -300,7 +311,7 @@ function Viewer({ id }: { id: string }) {
     !draft &&
     (gone || (detail !== undefined && detail.status !== 'ready'))
   ) {
-    stopSelecting()
+    stopSelecting({ keepSaved: gone })
     setFocusAfter({ to: 'heading' })
   }
 
@@ -334,6 +345,12 @@ function Viewer({ id }: { id: string }) {
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
+  const savedMessage = regionDraft.saved ? (
+    <>
+      {t('imports.region.saved')}{' '}
+      <TextLink to={regionDraft.saved}>{t('imports.region.open')}</TextLink>
+    </>
+  ) : undefined
   const toList = (event: MouseEvent<HTMLAnchorElement>) =>
     void guard.guardClick(event, () => void navigate(list))
   const shown = pages[current - 1]
@@ -352,10 +369,11 @@ function Viewer({ id }: { id: string }) {
     (offered.length === 1 ? offered[0].code : '')
   const listed = (courseId: string | null) =>
     courses.find((course) => course.id === courseId)?.id
-  const courseId =
-    listed(pickedCourse) ??
-    listed(searchParams.get('courseId')) ??
-    (courses.length === 1 ? courses[0].id : '')
+  const byDefault = courseLost
+    ? ''
+    : (listed(searchParams.get('courseId')) ??
+      (courses.length === 1 ? courses[0].id : ''))
+  const courseId = listed(pickedCourse) ?? byDefault
   const failure = extraction.failure
   const refused = failure?.code === 'region'
   const describedBy = [
@@ -415,9 +433,15 @@ function Viewer({ id }: { id: string }) {
           onFailed: ({ code }) => {
             // What no longer exists is not chosen.
             if (code === 'UNKNOWN_TYPE') setPickedType('')
-            if (code === 'courseGone') setPickedCourse('')
+            if (code === 'courseGone') forgetCourse()
             // Focus moved elsewhere during the request stays.
-            if (!focusUnmoved(cancelButton.current)) return
+            if (!focusUnmoved(cancelButton.current)) {
+              // The message by the image has no live role of its own.
+              if (code === 'region') {
+                setAnnouncement(t('imports.region.tooSmall'))
+              }
+              return
+            }
             if (code === 'region') setFocusAfter({ to: 'surface' })
             else setFocusOn({ to: 'alert' })
           },
@@ -480,6 +504,10 @@ function Viewer({ id }: { id: string }) {
         reserveCount={!detail && !gone && !failed}
       />
       <PageContent ref={content}>
+        {/* A save can end after the import is gone; always in the page, so it is announced. */}
+        <StatusMessage tone="success">
+          {gone ? savedMessage : undefined}
+        </StatusMessage>
         {gone ? (
           <>
             <Text wrap tone="body">
@@ -581,14 +609,7 @@ function Viewer({ id }: { id: string }) {
             ) : selecting ? (
               [
                 <StatusMessage key="saved" tone="success">
-                  {regionDraft.saved ? (
-                    <>
-                      {t('imports.region.saved')}{' '}
-                      <TextLink to={regionDraft.saved}>
-                        {t('imports.region.open')}
-                      </TextLink>
-                    </>
-                  ) : undefined}
+                  {savedMessage}
                 </StatusMessage>,
                 ...byWidth(wide, [
                   <Fragment key="setup">
@@ -607,6 +628,7 @@ function Viewer({ id }: { id: string }) {
                       courseId={courseId}
                       onCourse={(next) => {
                         setPickedCourse(next)
+                        setCourseLost(false)
                         setMissing((before) => ({ ...before, course: false }))
                       }}
                       courseMissing={missing.course}
@@ -666,6 +688,7 @@ function Viewer({ id }: { id: string }) {
                   region={region}
                   readOnly={requesting || draft !== undefined}
                   onChange={changeRegion}
+                  onStart={regionDraft.clearSaved}
                   onAnnounce={setAnnouncement}
                   onEnter={() => getButton.current?.focus()}
                   onLeave={() => {

@@ -160,8 +160,8 @@ function mark(left: number, top: number, width: number, height: number) {
 }
 
 // The mode on with a region, a type and a course.
-async function ready() {
-  window.history.pushState({}, '', '/teacher/imports/i1')
+async function ready(path = '/teacher/imports/i1') {
+  window.history.pushState({}, '', path)
   const view = render(
     <BrowserRouter>
       <App />
@@ -294,10 +294,35 @@ describe('a failed request', () => {
     expect(surface().getAttribute('aria-describedby')).toContain(message.id)
     expectKept()
 
+    // Focus on the selection reads its description: the message is not said twice.
+    expect(statusTexts()).not.toContain(en.imports.region.tooSmall)
+
     fireEvent.keyDown(surface(), { key: 'ArrowRight' })
 
     expect(screen.queryByText(en.imports.region.tooSmall)).toBeNull()
     await settle()
+  })
+
+  test('[web-import/R7-S4] a refused region is announced when focus was moved elsewhere', async () => {
+    const answer = held()
+    answers.extract = () => answer.promise
+    await ready()
+    await send()
+    const elsewhere = button('Page 2')
+    elsewhere.focus()
+
+    await act(async () =>
+      answer.resolve(
+        problem(400, 'VALIDATION_FAILED', [
+          { field: 'rect.width', code: 'TOO_SMALL' },
+        ]),
+      ),
+    )
+    await settle()
+
+    expect(statusTexts()).toContain(en.imports.region.tooSmall)
+    noAlert()
+    expect(document.activeElement).toBe(elsewhere)
   })
 
   test.each([
@@ -356,6 +381,27 @@ describe('a failed request', () => {
     expect(typeSelect().value).toBe('theory')
     expect(document.activeElement).toBe(wrapper())
   })
+
+  test.each([
+    ['one course is left', '/teacher/imports/i1', [COURSES[1]]],
+    [
+      'the address names another',
+      '/teacher/imports/i1?courseId=c2',
+      COURSES.slice(1),
+    ],
+  ])(
+    '[web-import/R7-S5] after a course is found gone none is chosen, also when %s',
+    async (_name, path, left) => {
+      answers.extract = () => problem(404)
+      await ready(path)
+      answers.courses = () => courseList(left)
+      await send()
+
+      expect(courseSelect().value).toBe('')
+      choose(courseSelect(), 'c2')
+      expect(courseSelect().value).toBe('c2')
+    },
+  )
 
   test('[web-import/R7-S5] with the file and the course still there it offers another try', async () => {
     await fail(() => problem(404))

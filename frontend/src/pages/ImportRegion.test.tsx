@@ -333,6 +333,22 @@ describe('the mode', () => {
     expect(extractions()).toHaveLength(0)
   })
 
+  test('[web-import/R4-S4] a second Escape leaves the mode with focus on "Select exercise"', async () => {
+    backend()
+    await open()
+    await startMode()
+    surface().focus()
+    key('Enter')
+
+    key('Escape')
+    expect(outline()).toBeNull()
+    key('Escape')
+
+    expect(noSurface()).toBeNull()
+    expect(queryGet()).toBeNull()
+    expect(document.activeElement).toBe(start())
+  })
+
   test('[web-import/R4-S6] a region under 32 px is refused with its message, and 32 px is not', async () => {
     backend()
     await open()

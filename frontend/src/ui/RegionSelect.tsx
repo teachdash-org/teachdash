@@ -78,6 +78,7 @@ export function RegionSelect({
   size,
   region,
   onChange,
+  onStart,
   onAnnounce,
   onEnter,
   onLeave,
@@ -90,6 +91,8 @@ export function RegionSelect({
   size: Size
   region: Rect | null
   onChange?: (region: Rect | null) => void
+  // A press has become a drag; `onChange` follows only at the release.
+  onStart?: () => void
   onAnnounce?: (message: string) => void
   // Enter on a region, told when the key is released.
   onEnter?: () => void
@@ -228,6 +231,7 @@ export function RegionSelect({
       )
       if (far < DRAG_PX) return
       current.moved = true
+      onStart?.()
       later.cancel()
       setCorner(undefined)
       // So the same position is announced again at the release.

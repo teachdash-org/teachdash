@@ -13,6 +13,9 @@ export type PlaceList<T> = {
 // What a second read added: the select that has appeared.
 export type Appeared = 'lesson' | 'part' | undefined
 
+// Which lists a read after a 404 answered with something to choose from.
+type Found = { lessons: boolean; parts: boolean; lessonGone?: boolean }
+
 type Choice = { courseId: string; lessonId: string; partId: string }
 type Wanted = { lessonId?: string | null; partId?: string | null }
 
@@ -121,7 +124,7 @@ export function useDraftPlace(
 
   // After a save answered 404: what is gone is taken out of the choice, and nothing is chosen
   // in its place.
-  async function reread() {
+  async function reread(): Promise<Found | undefined> {
     const before = chosen.current
     if (!before) return
     const { courseId, lessonId, partId } = before
@@ -136,7 +139,10 @@ export function useDraftPlace(
       lessonList = await listLessons(courseId)
     } catch (failure) {
       if (stale()) return
-      if (isNotFound(failure)) return courseGone(courseId)
+      if (isNotFound(failure)) {
+        courseGone(courseId)
+        return
+      }
       unread.current = true
       setLessons(FAILED)
       return
@@ -147,7 +153,11 @@ export function useDraftPlace(
       keep({ courseId, lessonId: '', partId: '' })
       setParts(LOADING)
       setGone('target')
-      return
+      return {
+        lessons: lessonList.length > 0,
+        parts: false,
+        lessonGone: true,
+      }
     }
     let partList: Part[]
     try {
@@ -164,6 +174,7 @@ export function useDraftPlace(
       keep({ courseId, lessonId, partId: '' })
     }
     setGone('target')
+    return { lessons: true, parts: partList.length > 0 }
   }
 
   // A draft of `courseId` opens.
@@ -214,10 +225,14 @@ export function useDraftPlace(
     async retry(): Promise<Appeared> {
       if (!choice || lessons.retrying || parts.retrying) return
       if (unread.current) {
+        // Without the lesson list no select was shown; without the parts, the lesson one was.
+        const hidden = lessons.status === 'failed'
         setLessons(waiting)
         setParts(waiting)
-        await reread()
-        return
+        const found = await reread()
+        if (hidden) return found?.lessons ? 'lesson' : undefined
+        if (found?.lessonGone) return found.lessons ? 'lesson' : undefined
+        return found?.parts ? 'part' : undefined
       }
       if (lessons.status === 'failed') {
         return loadLessons(choice.courseId, choice, true)

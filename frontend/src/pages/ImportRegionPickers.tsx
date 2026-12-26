@@ -27,6 +27,7 @@ export function ImportRegionPickers({
   onChoose,
   lessonRef,
   partRef,
+  headingRef,
 }: {
   place: DraftPlace
   courseTitle: string
@@ -38,27 +39,37 @@ export function ImportRegionPickers({
   onChoose: () => void
   lessonRef: RefObject<HTMLSelectElement | null>
   partRef: RefObject<HTMLSelectElement | null>
+  // Takes the focus when a second read leaves neither a select nor a button.
+  headingRef: RefObject<HTMLHeadingElement | null>
 }) {
   const { t } = useTranslation()
   const { lessons, parts, lessonId, partId } = place
-  // The select that a second read has added, to take the focus of the pressed button.
-  const [appeared, setAppeared] = useState<{ select: Appeared }>()
+  // A second read that has ended, with the select it added and the button that asked for it.
+  const [settled, setSettled] = useState<{
+    select: Appeared
+    button: HTMLButtonElement | null
+  }>()
   const retryButton = useRef<HTMLButtonElement>(null)
   const checkButton = useRef<HTMLButtonElement>(null)
 
+  // The focus of the pressed button, which may be gone: to the select that appeared, else to
+  // the button that now stands there, else to the heading. Focus moved elsewhere stays.
   useEffect(() => {
-    if (!appeared) return
-    const select = appeared.select === 'lesson' ? lessonRef : partRef
-    select.current?.focus()
-  }, [appeared, lessonRef, partRef])
+    if (!settled || !focusUnmoved(settled.button)) return
+    const select =
+      settled.select &&
+      (settled.select === 'lesson' ? lessonRef : partRef).current
+    const target =
+      select ?? checkButton.current ?? retryButton.current ?? headingRef.current
+    target?.focus()
+  }, [settled, lessonRef, partRef, headingRef])
 
   async function readAgain(
     read: () => Promise<Appeared>,
     button: HTMLButtonElement | null,
   ) {
     const select = await read()
-    // Asked before the button leaves: focus moved elsewhere stays where it is.
-    if (select && focusUnmoved(button)) setAppeared({ select })
+    setSettled({ select, button })
   }
 
   if (place.gone === 'course') {
@@ -103,7 +114,7 @@ export function ImportRegionPickers({
             if (retrying) return
             // Safari gives a pressed button no focus.
             event.currentTarget.focus()
-            void readAgain(place.checkAgain, checkButton.current)
+            void readAgain(place.checkAgain, event.currentTarget)
           }}
         >
           {t('imports.region.checkAgain')}
@@ -138,7 +149,11 @@ export function ImportRegionPickers({
           options={lessons.items.map((lesson) => lesson.id)}
           labels={titles(lessons.items)}
           optionLang={languages(lessons.items, lang)}
-          error={missing.lesson ? t('items.moveTo.lessonRequired') : undefined}
+          error={
+            missing.lesson && !lessonId
+              ? t('items.moveTo.lessonRequired')
+              : undefined
+          }
           inputRef={lessonRef}
           disabled={disabled || lessons.status !== 'ready'}
           onChange={(next) => {
@@ -167,7 +182,9 @@ export function ImportRegionPickers({
           options={lessonId ? parts.items.map((part) => part.id) : []}
           labels={titles(parts.items)}
           optionLang={languages(parts.items, lang)}
-          error={missing.part ? t('items.moveTo.partRequired') : undefined}
+          error={
+            missing.part && !partId ? t('items.moveTo.partRequired') : undefined
+          }
           inputRef={partRef}
           disabled={disabled || !lessonId || parts.status !== 'ready'}
           onChange={(next) => {

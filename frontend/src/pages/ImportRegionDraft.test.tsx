@@ -500,6 +500,44 @@ describe('lesson and part', () => {
     expect(document.activeElement).toBe(title())
   })
 
+  const heading = () => within(editor()).getByRole('heading', { level: 2 })
+
+  test.each([
+    [
+      'an empty list',
+      () => json([]),
+      () => button(en.imports.region.checkAgain),
+    ],
+    ['a course that is gone', () => problem(404), heading],
+  ])(
+    '[web-import/R6-S3] a "Try again" that finds %s leaves focus on a named target',
+    async (_name, found, target) => {
+      let answer: () => Response = () => problem(500)
+      backend({ lessons: () => answer() })
+      await open()
+      await draft()
+      answer = found
+
+      await press(button(en.ui.tryAgain))
+
+      expect(queryButton(en.ui.tryAgain)).toBeNull()
+      await waitForFocus(target)
+    },
+  )
+
+  test('[web-import/R6-S4] a "Check again" whose read fails puts focus on "Try again"', async () => {
+    let answer: () => Response = () => json([])
+    backend({ parts: () => answer() })
+    await open()
+    await draft()
+    answer = () => problem(500)
+
+    await press(button(en.imports.region.checkAgain))
+
+    expect(queryButton(en.imports.region.checkAgain)).toBeNull()
+    await waitForFocus(() => button(en.ui.tryAgain))
+  })
+
   test.each([
     [
       'a lesson with no part',
@@ -596,6 +634,29 @@ describe('Save', () => {
 
     expect(screen.getByText(en.items.moveTo.partRequired)).toBeTruthy()
     expect(creations()).toHaveLength(0)
+
+    // The part that is then chosen by itself takes its message with it.
+    await act(async () => late.resolve(json([P1])))
+    await settle()
+    expect(chosen(partSelect())).toBe('Part one')
+    expect(screen.queryByText(en.items.moveTo.partRequired)).toBeNull()
+    expect(partSelect().getAttribute('aria-invalid')).toBeNull()
+  })
+
+  test('[web-import/R6-S5] a lesson chosen by itself after "Save" takes its message with it', async () => {
+    const late = held()
+    backend({ lessons: () => late.promise })
+    await open()
+    await draft()
+    await press(save())
+    expect(screen.getByText(en.items.moveTo.lessonRequired)).toBeTruthy()
+
+    await act(async () => late.resolve(json([L1])))
+    await settle()
+
+    expect(chosen(lessonSelect())).toBe('Lesson one')
+    expect(screen.queryByText(en.items.moveTo.lessonRequired)).toBeNull()
+    expect(lessonSelect().getAttribute('aria-invalid')).toBeNull()
   })
 
   test('[web-import/R6-S5] a double press creates one item, and the draft is locked while it runs', async () => {
@@ -655,6 +716,20 @@ describe('Save', () => {
           height: 2000,
         } as DOMRect)
         fireEvent.click(surface(), { clientX: 10, clientY: 10 })
+      },
+    ],
+    [
+      'a drag started',
+      () => {
+        vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue({
+          left: 0,
+          top: 0,
+          width: 1000,
+          height: 2000,
+        } as DOMRect)
+        const at = { pointerId: 1, pointerType: 'mouse', button: 0 }
+        fireEvent.pointerDown(surface(), { ...at, clientX: 10, clientY: 10 })
+        fireEvent.pointerMove(surface(), { ...at, clientX: 90, clientY: 90 })
       },
     ],
     [
@@ -851,6 +926,8 @@ describe('Save', () => {
         (option) => option.value,
       ),
     ).not.toContain('c1')
+    // The one course left is not chosen for the teacher.
+    expect(combo(en.imports.region.course).value).toBe('')
   })
 
   test('[web-import/R6-S7] the save stays busy while the lists are read, and a failed read offers "Try again"', async () => {
@@ -876,6 +953,21 @@ describe('Save', () => {
     await press(button(en.ui.tryAgain))
     expect(screen.queryByText(en.items.moveTo.loadFailed)).toBeNull()
     expect(chosen(partSelect())).toBe('Part one')
+    await waitForFocus(lessonSelect)
+  })
+
+  test('[web-import/R6-S7] a "Try again" for the parts alone puts focus on the part', async () => {
+    let parts: () => Response = () => json([P1])
+    backend({ parts: () => parts(), create: () => problem(404) })
+    await open()
+    await draft()
+    parts = () => problem(500)
+    await press(save())
+    parts = () => json([P2])
+
+    await press(button(en.ui.tryAgain))
+
+    await waitForFocus(partSelect)
   })
 
   test.each([
@@ -1050,6 +1142,13 @@ describe('the draft is not lost', () => {
     fireEvent.click(button(en.items.discard.cancel))
     await press(save())
     expect(sentBody(0)).toMatchObject({ title: 'Rivers' })
+    expect(queryEditor()).toBeNull()
+    expect(statusTexts().join()).toContain(en.imports.region.saved)
+    expect(openItem()!.getAttribute('href')).toBe(
+      '/teacher/courses/c1/lessons/l1?item=i9',
+    )
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
   })
 
   test('[web-import/R6-S10] a tab close is asked about while a draft is open or saving, and not otherwise', async () => {
