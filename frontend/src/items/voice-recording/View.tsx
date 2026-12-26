@@ -264,6 +264,13 @@ function Recorder({
     if (!seen.acted) setMark({ ...seen, acted: true })
   }
 
+  // A new `removed` says the server holds no answer, whichever file the note spoke of.
+  const [seenRemoved, setSeenRemoved] = useState(removed)
+  if (removed !== seenRemoved) {
+    setSeenRemoved(removed)
+    setStored(null)
+  }
+
   // The server deleted these files: the stored one and an attached take of theirs go, and
   // the field is empty. A take that is not one of them stays.
   useEffect(() => {
@@ -273,14 +280,10 @@ function Recorder({
     )
     ids.delete(undefined)
     const lost = ids.has(reportable.current?.mediaId)
-    if (lost) {
-      reportable.current = null
-      setStored(null)
-    }
+    if (lost) reportable.current = null
     if (state.upload.tag === 'attached') {
       if (!ids.has(attachedId.current)) return
       reportable.current = null
-      setStored(null)
       setOpener(null)
       drop(rootRef.current?.contains(document.activeElement) === true)
       onAnswer?.(null)

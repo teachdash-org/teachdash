@@ -147,8 +147,12 @@ export function AnswerFrame({
   const [shown, setShown] = useState(stored)
   const [seenStored, setSeenStored] = useState(stored)
   const [busy, setBusy] = useState(false)
-  // A 409 `HOMEWORK_LOCKED` on a send: the item is in sent homework (R8-S9).
-  const [conflict, setConflict] = useState(false)
+  // A 409 on a send or a restart (R8-S9): the error code, and the `submittedAt` of the saved
+  // answer the frame knew of then.
+  const [conflict, setConflict] = useState<{
+    code?: string
+    submittedAt?: string | null
+  } | null>(null)
   const [status, setStatus] = useState('')
   const [restore, setRestore] = useState(0)
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -187,20 +191,35 @@ export function AnswerFrame({
   function forget() {
     setRemoved([seenStored?.answer, shown?.answer, partial?.answer, baseline])
     setPartial(null)
-    setConflict(false)
+    setConflict(null)
     setBaseline(undefined)
   }
 
-  // A new read of the page decides again what the frame shows and whether it is locked; the
-  // typed value stays. One that has the saved answer's full result ends the "details could
+  function lock(code: string | undefined) {
+    setConflict({
+      code,
+      submittedAt: partial?.submittedAt ?? shown?.submittedAt,
+    })
+  }
+
+  // A new read of the page decides again what the frame shows; the typed value stays. It ends
+  // the lock of a refused request only when the entry is gone or is of another save, or the
+  // homework was said to be sent and the read says the item is not locked: a send refused for
+  // another reason keeps its line. One that has the saved answer's full result ends the "details could
   // not be loaded" state.
   if (stored !== seenStored) {
     setSeenStored(stored)
     setShown(stored)
-    setConflict(false)
     if (stored === undefined) {
       forget()
     } else {
+      if (
+        conflict &&
+        (stored.submittedAt !== conflict.submittedAt ||
+          (conflict.code === 'HOMEWORK_LOCKED' && stored.locked !== true))
+      ) {
+        setConflict(null)
+      }
       if (
         partial?.submittedAt &&
         stored.submittedAt &&
@@ -354,7 +373,7 @@ export function AnswerFrame({
     if (detailsRead > 0 && focusInDetails.current) resultLine.current?.focus()
   }, [detailsRead])
 
-  const locked = readOnly || conflict || shown?.locked === true
+  const locked = readOnly || conflict !== null || shown?.locked === true
 
   // Nothing is left to check: no button, and Enter sends nothing.
   const answeredRight =
@@ -380,7 +399,7 @@ export function AnswerFrame({
       setBanner('sendFailed')
     } else if (status === 409) {
       lockedByConflict.current = true
-      setConflict(true)
+      lock(failure instanceof ApiError ? failure.code : undefined)
       onStoredChange?.(itemId, 'locked')
     } else if (status === 413) {
       setBanner('tooLarge')
@@ -668,7 +687,7 @@ export function AnswerFrame({
           onDone={restarted}
           onLocked={() => {
             setRestartOpener(null)
-            setConflict(true)
+            lock('HOMEWORK_LOCKED')
             setLockFocus((count) => count + 1)
             onStoredChange?.(itemId, 'locked')
           }}

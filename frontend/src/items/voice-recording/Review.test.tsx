@@ -1065,3 +1065,16 @@ test('[web-live-lesson/R6-S14] a newer unsent take stays when the stored file is
   expect(onAnswer).toHaveBeenLastCalledWith(null)
   expect(screen.queryByText(/replaces it/)).toBeNull()
 })
+
+test('[web-live-lesson/R6-S14] the note of a stored recording goes at a reset after "Record again"', async () => {
+  const { remove } = renderRemovable({ mediaId: MEDIA_ID })
+  await toReview()
+  await press('Record again')
+  await press('Discard and record again')
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
+
+  await remove(MEDIA_ID)
+
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+  expect(button('Record')).toBeTruthy()
+})

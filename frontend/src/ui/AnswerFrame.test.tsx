@@ -470,12 +470,16 @@ test('[web-live-lesson/R6-S14] a save removed during its re-read shows no result
 
 const locked = () =>
   screen.queryByText('This item is in homework you sent', { exact: false })
-const refused = () =>
-  Promise.reject(new ApiError({ message: 'no attempts', status: 409 }))
+const refusal = (code: string) =>
+  Promise.reject(new ApiError({ message: code, status: 409, code }))
+const refused = () => refusal('NO_ATTEMPTS_LEFT')
 
 test.each([
   ['removes', undefined],
-  ['replaces', { ...storedAnswer(['bus']) }],
+  [
+    'replaces',
+    { ...storedAnswer(['bus']), submittedAt: '2026-03-03T10:00:00Z' },
+  ],
 ])(
   '[web-live-lesson/R6-S14] a read that %s the entry ends the lock of a refused send',
   async (_, next) => {
@@ -489,6 +493,26 @@ test.each([
     expect(locked()).toBeNull()
     expect(gap().disabled).toBe(false)
     expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy()
+  },
+)
+
+test.each([
+  ['NO_ATTEMPTS_LEFT', true],
+  ['HOMEWORK_LOCKED', false],
+])(
+  '[web-live-lesson/R6-S14] a read of the same save keeps the lock of a %s refusal: %s',
+  async (code, stays) => {
+    const frame = setup({
+      stored: storedAnswer(['car']),
+      send: () => refusal(code),
+    })
+    type('bus')
+    await press('Check')
+
+    frame.update({ stored: storedAnswer(['car']), read: 2 })
+
+    expect(locked() !== null).toBe(stays)
+    expect(gap().disabled).toBe(stays)
   },
 )
 

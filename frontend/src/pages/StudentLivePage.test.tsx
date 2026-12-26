@@ -2404,6 +2404,28 @@ test('[web-live-lesson/R6-S14] a reset ends the lock of a refused send', async (
   expect(value('Мой день')).toBe('Ещё раз')
 })
 
+test('[web-live-lesson/R6-S14] a send refused for want of attempts keeps its line across a re-read', async () => {
+  const server = answersServer(stored())
+  await settled({
+    [ANSWERS]: server.route,
+    [PUT]: () =>
+      Response.json({ status: 409, code: 'NO_ATTEMPTS_LEFT' }, { status: 409 }),
+  })
+  type('Мой день', 'Ещё раз')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  const line = screen.getByText(en.studentLesson.locked).closest('[tabindex]')
+  expect(document.activeElement).toBe(line)
+
+  await updated()
+  await reread()
+
+  expect(screen.getByText(en.studentLesson.locked)).not.toBeNull()
+  expect(document.activeElement).toBe(line)
+  expect(disabled('Мой день')).toBe(true)
+  expect(sendButton('Мой день')).toBeNull()
+})
+
 test('[web-live-lesson/R6-S14] the sent text left in the field is unsent after a reset', async () => {
   const server = answersServer()
   await settled({ [ANSWERS]: server.route, [PUT]: accepted })
