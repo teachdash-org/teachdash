@@ -305,7 +305,7 @@ The `View` of `free-text` SHALL be controlled by `answer`, `onAnswer`, `disabled
 
 ### Requirement: R6 The result and the stored answer of a free-text item
 
-The `AnswerResult` of `free-text` SHALL show the sent text read-only under the frame's waiting line (the icon `clock`, "Waiting for the teacher"; the result is always `unchecked`): a group named "Sent answer" holding a box that keeps the whitespace and the line breaks. It draws nothing for an answer that is not a string. After a reload the stored text fills the field, editable. The teacher's results page shows the same box.
+The `AnswerResult` of `free-text` SHALL show the sent text read-only under the frame's waiting line (the icon `clock`, "Waiting for the teacher"; the result is always `unchecked`): a group named "Sent answer" holding a box that keeps the whitespace and the line breaks. It draws nothing for an answer that is not a string. The teacher's results page shows the same box. After a reload the stored text fills the field, editable. The box fills the item column; its text is at most 50ch wide.
 
 #### Scenario: web-item-free-text/R6-S1 After a send the item shows the waiting line and the sent text
 - **GIVEN** the item of R5-S4 on the lesson page over the real backend (a browser test; the component part is over a stubbed lesson), UI language `en` and in a second run `ru`, and the student sending the text `First line\n\nSecond line` (the real backend stores it and gives it back with the result `unchecked` and `marks` and `acceptedAnswers` `null`; the component part has a stub answer `{answer: "First line\n\nSecond line", result: "unchecked", marks: null, acceptedAnswers: null}`)
@@ -317,7 +317,7 @@ The `AnswerResult` of `free-text` SHALL show the sent text read-only under the f
 - **GIVEN** the `AnswerResult` of the entry (a component test, and a browser test of the look) given the answers `"  indented\n\nthree lines\n    and spaces"`, `"<b>bold</b> & <script>x</script> **not strong** # not a heading"`, a word of 60 letters with no space, a text of 10,000 characters, with the content language `en` and in a run `ru`
 - **WHEN** it is shown
 - **THEN** the text is drawn as plain text exactly: leading and inner spaces and every line break are kept (`white-space: pre-wrap`), the markup, the `&` and the Markdown marks are shown literally (no element is made from them), and no `<br>` or paragraph is added
-- **AND** the box has `--color-surface-sunken` as its fill, `--radius`, the padding `--space-group`, `--text-base` and `--line-height`, no border and no shadow, is as wide as the item column, wraps the long word with `overflow-wrap: anywhere` and is never clamped, truncated or made a scroll area; the label stands `--space-adjacent` above it
+- **AND** the box has `--color-surface-sunken` as its fill, `--radius`, the padding `--space-group` (at the end side at least that: in a wide column it grows so that the text stays at most 50ch wide), `--text-base` and `--line-height`, no border and no shadow, is as wide as the item column, wraps the long word with `overflow-wrap: anywhere` and is never clamped, truncated or made a scroll area; the label stands `--space-adjacent` above it
 - **AND** the group and the box carry the content language as `lang`, the label (UI text) carries the UI language, and no `lang` attribute is set on the content when the language is `''`
 
 #### Scenario: web-item-free-text/R6-S3 An answer that is not a string draws nothing
@@ -350,3 +350,9 @@ The `AnswerResult` of `free-text` SHALL show the sent text read-only under the f
 - **WHEN** the result is shown
 - **THEN** the box is one column as wide as the item column, the text wraps anywhere and is never clamped, the label and the waiting line wrap between words, the text of the line starts under its icon's word as web-student-content R5-S9 says, and the page has no horizontal scroll
 - **AND** "Send" is full width below 64rem, and with the 10,000 characters the page scrolls as a page and not inside the box
+
+#### Scenario: web-item-free-text/R6-S8 A long sent text keeps a readable line length in a box as wide as the column
+- **GIVEN** the item of R5-S4 with the limits 5 and 5000 and a stored answer of about 900 characters in several lines, the student's lesson page and the teacher's results page of that lesson over the real backend, at 1280x800, UI language `en` and in a second run `ru` (a browser test)
+- **WHEN** each page shows the box of R6-S2
+- **THEN** on both pages the column is wider than the cap and the text width, the box's width less its computed inline paddings, is 50ch of the box's own font within 0.5 CSS px, the box is as wide as the item column (the text area on the lesson page, the item's section on the results page), and its start, top and bottom paddings are `--space-group`
+- **AND** when the window on each page is then made 360 CSS px wide, so that the column is narrower than the cap, the box's end padding is `--space-group` too (the same browser test reads the computed padding after the resize)
