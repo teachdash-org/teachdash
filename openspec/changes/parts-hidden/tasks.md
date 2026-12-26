@@ -1,0 +1,60 @@
+# Tasks
+
+Backend only, one PR. A slice runs only the tests it writes or changes. Every new or changed test is proven
+able to fail: in pass 1 the red run, later a break of the code, restored after; the report names the break.
+Tests set up a hidden part by SQL, never through the new endpoints. Race tests hold a row with
+`answers/support/HeldLock` on real PostgreSQL, never a sleep. Paths of tests are under
+`backend/src/test/java/com/teachdash/`. See design.md "Reads" and "Locks".
+
+## 1. Failing tests
+
+- [ ] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
+- [ ] 1.2 `parts`: R1-S15, R2-S8, R6-S1 to S12, R7-S1 to S7; add `hidden` to the expectations of R1-S1 (`parts/api/CreatePartTest.java`), R2-S2 (`ListPartsTest.java`) and R3-S1 (`RenamePartTest.java`).
+- [ ] 1.3 `parts` reads: R8-S1 to S16.
+- [ ] 1.4 `parts` races: R8-S17 to S19. `answers/api/TeacherOnlyAnswersRaceTest.java` is the pattern.
+- [ ] 1.5 `items` R10-S13 to S16, `live-lesson` R7-S17 to S19.
+- [ ] 1.6 `student-content` R3-S10, `content-copy` R1-S10, `content-sharing` R7-S13.
+- [ ] 1.7 `content-import`: change the tests of R15-S1, S3 and S14 (`imports/api/ImportDraftSaveTest.java`): the part is hidden, the items not teacher-only, the student sees it only after the show (set by SQL).
+- [ ] 1.8 Run the new and changed tests: each fails at its THEN step.
+
+## 2. Engineer approves tests in the PR
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Flag and endpoints (backend)
+
+- [ ] 3.1 `hidden` in `Part`, `PartRepository` (every select, the insert) and `PartResponse`; `PartService` hide, show, show-all with the lock order and checks of design.md "Locks", `updatedAt`, logs with ids only; the two interfaces to homework (open homework holds an item of the part) and live (clear follow and focus of the part); replace the stubs. Proof: parts R1-S15, R2-S8, R6, R7 and the changed R1-S1, R2-S2, R3-S1; `parts/api/MovePartTest.java` still passes.
+
+## 4. Student and share reads (backend)
+
+- [ ] 4.1 `StudentContentRepository` (lesson, share preview, one item for translation), filters on left joins in the ON clause. Proof: student-content R3-S10, parts R8-S11.
+- [ ] 4.2 `LiveSessionRepository.isTeacherOnlyItem` joins `parts`. Proof: parts R8-S16.
+
+## 5. Answers, homework, media, vocabulary, groups (backend)
+
+- [ ] 5.1 `AnswerReadRepository` (student tree, counts, `teacherOnly` of entries with the join in `findForItems`) and `AnswerRepository` (three visible selects, answered ids of a lesson). Proof: parts R8-S1 to S5.
+- [ ] 5.2 `AnswerService.submit` takes the student's teacher row `FOR SHARE` for every type, before the assignment. Proof: parts R8-S17 and S18; `TeacherOnlyAnswersRaceTest` and `VoiceRecordingAnswerLockTest` still pass.
+- [ ] 5.3 `HomeworkRepository` (course item, student list and items), `GroupResultsRepository`, `MediaFileRepository` (`findReadable`, `findShared`), `VocabularyRepository` (item visible, item link). Proof: parts R8-S6 to S10, S12 to S14, S19.
+
+## 6. Live and move (backend)
+
+- [ ] 6.1 `lockPartInLesson` returns `hidden`, `lockItemPartInLesson` the combined flag, `PART_HIDDEN`, clear follow and focus, `findItemIdsOfLesson` leaves hidden parts out. Proof: live-lesson R7-S17 to S19, parts R8-S15.
+- [ ] 6.2 `ItemService.moveToPart`: the 409 for a hidden target after `ITEM_LIMIT_REACHED` and before the answer cleanup. Proof: items R10-S13 to S16; break: move the check after the cleanup and see S14 fail.
+
+## 7. Copy and page draft (backend)
+
+- [ ] 7.1 `PartRepository.copyForLesson` keeps `hidden`. Proof: content-copy R1-S10, content-sharing R7-S13.
+- [ ] 7.2 `PageSaver` creates its part hidden. Proof: content-import R15-S1, S3, S14.
+
+## 8. Verification
+
+- [ ] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` and look at open PRs for `content-import` R15.
+- [ ] 8.2 Search `frontend/e2e` for a test that drafts a page and then reads it as a student (research found none); the texts of the import dialog stay for #1230.
+- [ ] 8.3 Run `scripts/full-build` once, green, the scenario coverage check included.
+
+## Workflow follow-up
+
+- Code review, then the code gate.
+- PR block "Decisions to check": until #1230 the UI cannot show a drafted page and the import dialog still says students see it; the test of R15-S14 changes its THEN; every submit takes a shared lock on the teacher row; new code `PART_HIDDEN`.
+- Archive in the same PR: the title of `content-import/R15-S14` could not change in the delta (`openspec` matches scenarios by title), so after the archive set it in the main spec to "No student sees the page after the save, also during a live session, until it is shown" (the test carries that title already). Add hiding to the Purpose of `parts`, and hidden drafted parts to the Purpose of `content-import`.
+- Mark the PR ready for the final code owner review.
