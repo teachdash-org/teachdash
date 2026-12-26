@@ -13,7 +13,7 @@
 ## Decisions
 
 - **The rule.** In `prepareImageWith`, after the first encode: if the input type is `image/webp`, the blob's type is `image/png` and `blob.size` is over the constant, encode again from the same bitmap, at the same target size, as `image/jpeg` at `JPEG_QUALITY`. The second blob replaces the first before the type check, so it passes the same check and `withoutExif` (WebKit's JPEG has an Exif segment). The bitmap is closed once, after the second encode. A failed second encode is the existing `UnsupportedImageError`.
-- **White background.** `browserImageEngine.encode` paints white under the drawing only when the requested type is `image/jpeg`; a transparent canvas pixel otherwise comes out black. A JPEG source is opaque and covers the whole canvas, so no pixel of it changes, on the upload path and on the import path (`api/imports.ts`). PNG and WebP requests are not filled. `#fff` is picture data, not a UI token.
+- **White background.** `browserImageEngine.encode` paints white under the drawing only when the requested type is `image/jpeg`; a transparent canvas pixel otherwise comes out black. The fill lies under the drawing, so opaque pixels are kept. A JPEG source is opaque and covers the whole canvas, so no pixel of it changes, on the upload path and on the import path (`api/imports.ts`). PNG and WebP requests are not filled. `#fff` is picture data, not a UI token.
 - **The constant.** 10485760 in `prepareImage.ts`, strictly "over". It mirrors the server's image limits, `teachdash.media.image-max-bytes` and `teachdash.media.answer-max-bytes` in `backend/src/main/resources/application.properties`; a change of either limit has to look at this constant. The caller's limit is not passed in: students have none and the teacher's may not be loaded yet.
 - **Alternatives.** A, always JPEG when WebP cannot be encoded: smaller code, but every Safari WebP loses its transparency, also files that upload today. C, PNG if the picture has transparent pixels, else JPEG: needs the size fallback on top plus a pixel scan, and turns opaque graphics into JPEG. Sending the original bytes is out (Clarification 1).
 
@@ -23,6 +23,7 @@
 - A large transparent WebP turns white in Safari with no notice, while Chrome keeps the transparency: the same file differs by browser.
 - An unconditional white fill would turn every transparent PNG white: the Vitest test "fills only for JPEG" guards it.
 - Returning the second blob past the type check or `withoutExif` would upload an Exif segment: the Vitest Exif case guards it.
+- The two web-import canvas stubs (`api/imports.test.ts`, `pages/ImportsPage.test.tsx`) know only `drawImage`: with the fill, `fillRect` would throw and become `UnsupportedImageError`. Both stubs get the method, assertions unchanged; the production call is not guarded to suit them (Clarification A9).
 - A large image is encoded twice in Safari; "Preparing..." lasts longer, and iOS memory is not measured.
 - CI's Linux WebKit can encode WebP, so CI never takes the fallback by itself: the e2e test forces it, and a green run says nothing about real Safari.
 - Measured (Playwright WebKit 27.2 on macOS, generated pictures): the PNG fallback, PNG sizes up to 16.8 MB, JPEG 0.85 up to 5.8 MB. Inferred: that a JPEG of at most 2048 px never passes 10 MiB. Not checked: real Safari and iOS Safari, a real photographic WebP.

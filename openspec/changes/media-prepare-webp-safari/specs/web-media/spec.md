@@ -62,7 +62,7 @@
 #### Scenario: web-media/R4-S11 A WebP whose PNG is too large comes out as JPEG
 - **GIVEN** a browser that cannot encode WebP (asked for WebP, it produces PNG)
 - **WHEN** `prepareImage` is called with a WebP whose PNG is over 10485760 bytes
-- **THEN** the Blob is `image/jpeg` encoded at quality 0.85, of the same pixel size as that PNG, with no `Exif` marker, and white where the picture was transparent
+- **THEN** the Blob is `image/jpeg` encoded at quality 0.85, of the same pixel size as that PNG, with no `Exif` marker, white where the picture was transparent, and the rest of the picture kept
 - **AND** a PNG of exactly 10485760 bytes is kept, with its transparency, and a PNG input whose result is over that size stays PNG
 - **AND** the bytes of the WebP file are never returned
-- **AND** a Vitest test with stubbed encoding and canvas proves the threshold, the quality, the same size, the removed `Exif`, the PNG input, that the file is not returned, and that white is painted only for JPEG; a browser test that forces the PNG fallback proves a real JPEG with no `Exif`, of the same pixel size and with a white transparent corner
+- **AND** a Vitest test with stubbed encoding and canvas proves the threshold, the quality, the same size, the removed `Exif`, the PNG input, that the file is not returned, and that white is painted only for JPEG; a browser test that forces the PNG fallback proves a real JPEG with no `Exif`, of the same pixel size, with a white transparent corner and an opaque non-white area kept

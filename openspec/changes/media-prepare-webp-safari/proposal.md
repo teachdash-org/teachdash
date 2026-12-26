@@ -15,8 +15,10 @@ Questions of the change, with the answers. "Engineer must look" (EML) marks what
 - A4. Decided by the main agent on the engineer's delegation: the threshold is a fixed constant 10485760 in `prepareImage.ts`. Reason: it mirrors the server's image limit (design.md names where that is defined). Undo: pass the limit in from the caller.
 - A5. Decided by the main agent on the engineer's delegation: file no follow-up for a PNG picked by the user that is over the limit. Reason: outside this issue, and refused with an error as before; it is an observation in "Decisions to check". Undo: file the issue later.
 - A6. **EML.** Decided by the main agent on the engineer's delegation: an observation only, no code change here. WebKit's own PNG output carries an `eXIf` chunk that the Exif strip does not touch; its contents were not decoded. Reason: existing behaviour on `main` (canvas output, not the original file's bytes), outside this issue. The engineer decides whether it needs an issue. Undo: file it.
-- A7. Decided by the main agent on the engineer's delegation: R4-S3 and R4-S9 are modified, R4 is copied from `main` as it is, and R4-S11 is new; no existing test assertion changes. Reason: only these state the PNG fallback. Undo: drop the delta with the code.
+- A7. Decided by the main agent on the engineer's delegation: R4-S3 and R4-S9 are modified, R4 is copied from `main` as it is, and R4-S11 is new; no existing test assertion changes, and two test stubs get one method (A9). Reason: only these state the PNG fallback. Undo: drop the delta with the code.
 - A8. Decided by the main agent on the engineer's delegation: "UI design: none" with a `no shot:` line; the real Safari live-check items go into the PR "Live check" block as not done by agents. Reason: no pixel changes. Undo: add a full UI design section.
+- A9. **EML.** Decided by the main agent on the engineer's delegation: `fillRect` is added to the two canvas stubs in `frontend/src/api/imports.test.ts` and `frontend/src/pages/ImportsPage.test.tsx`, assertions unchanged; the production call is not guarded to suit the stubs. Reason: the white fill also runs for a JPEG on the import path, and the stubs know only `drawImage`; it is an edit of test helpers, not a weaker check. These are import tests (Anton's area): one stub method each. Undo: with A2.
+- A10. Decided by the main agent on the engineer's delegation: the critic's findings F2-F4 are fixed in the spec as each says (an opaque area stays, two more checks of the rule, a comment at the constant). Reason: each closes a gap in the proof or in the pointer to the server limit. Undo: drop those lines.
 
 ## Research
 
@@ -43,7 +45,7 @@ None.
 
 ## Impact
 
-`frontend/src/media/prepareImage.ts` and its Vitest and e2e tests. It applies to every host of `prepareImage` (teacher and student upload, student photos). No API, backend or dependency change.
+`frontend/src/media/prepareImage.ts` and its Vitest and e2e tests. It applies to every host of `prepareImage` (teacher and student upload, student photos). The white fill also runs for a JPEG on the import path, so the canvas stubs in `frontend/src/api/imports.test.ts` and `frontend/src/pages/ImportsPage.test.tsx` get `fillRect` (A9). No API, backend or dependency change.
 
 ## Out of scope
 
