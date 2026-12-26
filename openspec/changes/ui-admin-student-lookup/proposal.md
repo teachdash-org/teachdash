@@ -83,7 +83,7 @@ delegation. There is no stop-list item.
 - **D20. The teacher error in the Teacher row** (decided by the main agent on the engineer's
   delegation). An opt-in compact variant of `ErrorWithRetry`, used only there, puts
   `--space-group` between the banner and "Try again"; the banner text stands on the baseline of the
-  "Teacher" label.
+  "Teacher" label through one line in the shared `StatusMessage`, which moves no other banner.
 - **Critique round 1** (`frontend-spec-critic` 1, F1-F13, no questions): all fixed in the spec
   with the critic's fixes. Among them, a 409 on the button also removes the student's own box or
   notice, and `e2e/skeleton.spec.ts` asks for the level 1 heading.
