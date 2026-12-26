@@ -689,6 +689,7 @@ test('[web-live-lesson/R2-S12] A pending and a failed session read, and a failed
   expect(button.getAttribute('aria-disabled')).toBe('true')
   expect(calls(SESSION)).toHaveLength(2)
   await retry.release()
+  await waitFor(() => expect(button.getAttribute('aria-disabled')).toBeNull())
 
   expect(screen.getByRole('alert').textContent).toBe(
     'The live lesson could not be loaded.',

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -101,6 +102,9 @@ type World = {
   routes?: Record<string, Handler>
 }
 
+// The paths whose answer bodies the page has read, for the current `backend`.
+let answered: string[] = []
+
 function backend({
   role = 'STUDENT',
   native = 'ru',
@@ -184,12 +188,24 @@ function backend({
     [ADD]: () => Response.json({}, { status: 201 }),
     ...routes,
   }
+  const mine: string[] = []
+  answered = mine
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const path = String(url).replace('/api/', '').split('?')[0]
     const handler = all[`${init?.method ?? 'GET'} ${path}`]
     return Promise.resolve(
       handler ? handler() : problem(401, 'UNAUTHENTICATED'),
-    )
+    ).then((response) => {
+      for (const kind of ['json', 'text'] as const) {
+        const read = response[kind].bind(response)
+        response[kind] = async () => {
+          const body = await read()
+          mine.push(path)
+          return body
+        }
+      }
+      return response
+    })
   })
 }
 
@@ -236,6 +252,17 @@ async function open(page: PageName, world: World = {}, text?: RegExp) {
     </MemoryRouter>,
   )
   await screen.findByText(text ?? FIRST_TEXT[page])
+  // The course, which decides whether translation is offered, can answer after the text.
+  if (
+    world.target !== null &&
+    world.native !== null &&
+    world.native !== 'en' &&
+    !world.routes?.['GET student/courses'] &&
+    !world.routes?.['GET teacher/courses/c1']
+  )
+    await waitFor(() =>
+      expect(document.querySelector('[data-translate]')).not.toBeNull(),
+    )
   return view
 }
 
@@ -252,6 +279,8 @@ async function choose(from: string, to = from) {
   selection.addRange(range)
   await act(async () => {
     fireEvent(document, new Event('selectionchange'))
+    // jsdom sends its own `selectionchange` from a `setImmediate`; it goes first.
+    await new Promise((resolve) => setImmediate(resolve))
     await new Promise((resolve) => setTimeout(resolve, SETTLE_DELAY + 30))
   })
 }
@@ -260,8 +289,10 @@ const translateButton = () =>
   screen.queryByRole('button', { name: 'Translate' })
 const addButton = () =>
   screen.queryByRole('button', { name: 'Add to dictionary' })
-const press = async (name: string) =>
-  act(async () => fireEvent.click(screen.getByRole('button', { name })))
+const press = async (name: string) => {
+  const button = await screen.findByRole('button', { name })
+  await act(async () => fireEvent.click(button))
+}
 
 async function translate(from: string, to?: string) {
   await choose(from, to)
@@ -311,7 +342,7 @@ test('[web-translate/R1-S4] The teacher preview sends to the teacher endpoint wi
   await open('preview')
   const panel = await translate('apples')
 
-  expect(within(panel).getByText('зелёные яблоки')).not.toBeNull()
+  expect(await within(panel).findByText('зелёные яблоки')).not.toBeNull()
   expect(posts()).toEqual([
     {
       what: PREVIEW_TRANSLATE,
@@ -356,6 +387,12 @@ test.each(HIDDEN_RUNS)(
   '[web-translate/R1-S17] No button on the %s page where %s',
   async (page, _name, world) => {
     await open(page, world)
+    // Nothing shows that nothing is offered, so wait for the course answer itself.
+    await waitFor(() =>
+      expect(answered).toContain(
+        page === 'preview' ? 'teacher/courses/c1' : 'student/courses',
+      ),
+    )
     await choose(page === 'homework' ? 'pears' : 'apples')
 
     expect(translateButton()).toBeNull()
@@ -402,13 +439,13 @@ test.each(['lesson', 'homework'] as const)(
     const before = reads()
 
     const panel = await translate('have')
-    expect(within(panel).getByRole('alert').textContent).toBe(
+    expect((await within(panel).findByRole('alert')).textContent).toBe(
       en.selectionTranslate.network,
     )
     offline = false
     await press('Try again')
     await press('Add to dictionary')
-    expect(within(panel).getByText('In your dictionary')).not.toBeNull()
+    expect(await within(panel).findByText('In your dictionary')).not.toBeNull()
     await press('Close translation')
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -441,7 +478,7 @@ test('[web-translate/R2-S12] Nothing of the text is kept or logged', async () =>
   await translate('qqword')
   await press('Try again')
   await press('Add to dictionary')
-  expect(screen.getByText('In your dictionary')).not.toBeNull()
+  expect(await screen.findByText('In your dictionary')).not.toBeNull()
 
   expect(addresses.length).toBeGreaterThan(0)
   const kept = JSON.stringify([
@@ -615,7 +652,7 @@ test('[web-translate/R3-S1] The teacher gets a translation and no add button', a
   await open('preview')
   const panel = await translate('apples')
 
-  expect(within(panel).getByText('зелёные яблоки')).not.toBeNull()
+  expect(await within(panel).findByText('зелёные яблоки')).not.toBeNull()
   expect(addButton()).toBeNull()
 })
 

@@ -129,6 +129,17 @@ const user = (role: string) =>
     nativeLanguage: 'en',
   })
 
+// The URLs whose answer bodies the page has read, for the current `backend`.
+let answered: string[] = []
+
+// Waits until the page has read `times` bodies of `path`; `calls()` counts requests sent.
+const bodiesRead = (path: string, times: number) =>
+  waitFor(() =>
+    expect(answered.filter((url) => url === `/api/${path}`)).toHaveLength(
+      times,
+    ),
+  )
+
 function backend(routes: Record<string, Handler> = {}, role = 'STUDENT') {
   const all: Record<string, Handler> = {
     me: () => user(role),
@@ -155,9 +166,23 @@ function backend(routes: Record<string, Handler> = {}, role = 'STUDENT') {
     [`${LESSON2}/answers`]: () => Response.json([]),
     ...routes,
   }
+  const mine: string[] = []
+  answered = mine
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
-    return Promise.resolve(handler ? handler(init) : problem(404))
+    return Promise.resolve(handler ? handler(init) : problem(404)).then(
+      (response) => {
+        for (const kind of ['json', 'text'] as const) {
+          const read = response[kind].bind(response)
+          response[kind] = async () => {
+            const body = await read()
+            mine.push(String(url))
+            return body
+          }
+        }
+        return response
+      },
+    )
   })
 }
 
@@ -258,11 +283,16 @@ test('[web-live-lesson/R5-S2] loading, and before the first state', async () => 
   backend({ [SESSION]: sessionRead.route, [ANSWERS]: answersRead.route })
   const { container } = open()
 
-  expect(await screen.findByText(en.ui.loading)).not.toBeNull()
+  // The app's own start-up shows "Loading…" too, so the page's heading comes first.
+  expect(
+    await screen.findByRole('heading', { level: 1, name: en.live.title }),
+  ).not.toBeNull()
+  expect(screen.getByText(en.ui.loading)).not.toBeNull()
   expect(h1().textContent).toBe(en.live.title)
 
   await sessionRead.release()
   await waitFor(() => expect(calls(LESSON)).toHaveLength(1))
+  await bodiesRead(LESSON, 1)
   expect(h1().textContent).toBe('Прошедшее время')
   expect(screen.getByText(/^Started: /)).not.toBeNull()
   expect(screen.getByText(en.ui.loading)).not.toBeNull()
@@ -355,6 +385,8 @@ test.each([
     fireEvent.click(retry)
     expect(calls(SESSION)).toHaveLength(2)
     await failedRetry.release()
+    // A click on the button is ignored until the failed read has been read.
+    await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBeNull())
     expect(screen.getByText(en.live.loadFailed)).not.toBeNull()
     expect(document.activeElement).toBe(retry)
 
@@ -814,6 +846,7 @@ test('[web-live-lesson/R5-S16] no session while the lesson is still read', async
   ).not.toBeNull()
   expect(stream().readyState).toBe(FakeEventSource.CLOSED)
   await lessonRead.release()
+  await bodiesRead(LESSON, 1)
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.queryByText(en.live.ended)).toBeNull()
 })
@@ -1005,6 +1038,7 @@ test('[web-live-lesson/R6-S4] a second session read still pending at the end cha
   await end()
 
   await again.release()
+  await bodiesRead(SESSION, 2)
 
   expect(calls(LESSON2)).toHaveLength(0)
   expect(value('Мой вечер')).toBe('Вечером я')
@@ -1395,7 +1429,7 @@ const reads = () => calls(ANSWERS).length
 // The running page after the re-read of its first `state`, with the clock stopped.
 async function settled(routes: Record<string, Handler> = {}) {
   await running(routes)
-  await waitFor(() => expect(reads()).toBe(2))
+  await bodiesRead(ANSWERS, 2)
   vi.useFakeTimers()
   await tick()
 }
@@ -1845,7 +1879,7 @@ test('[web-live-lesson/R6-S17] the connection, the end and the review in Russian
   open()
   await screen.findByRole('heading', { name: 'Мой вечер' })
   await sendState(true)
-  await waitFor(() => expect(reads()).toBe(2))
+  await bodiesRead(ANSWERS, 2)
   vi.useFakeTimers()
   await tick()
 
