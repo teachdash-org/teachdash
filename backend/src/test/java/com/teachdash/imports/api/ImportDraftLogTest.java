@@ -2,7 +2,10 @@ package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -15,17 +18,22 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 
 import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.ImportDraftSaveTestBase;
+import com.teachdash.jobs.domain.JobContext;
+import com.teachdash.jobs.domain.JobHandler;
 import com.teachdash.jobs.support.JobRows;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
+import tools.jackson.databind.json.JsonMapper;
 
 /** content-import R15: logs, exceptions and job rows hold no content. */
 class ImportDraftLogTest extends ImportDraftSaveTestBase {
@@ -39,6 +47,11 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 	private static final String BLOCK_TWO = "MARK-BLOCK-TWO-q7x";
 
 	private static final String EXCEPTION = "MARK-EXCEPTION-q7x";
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	@Autowired
+	private List<JobHandler> handlers;
 
 	/** An event as level and everything it would write. */
 	private static String textOf(ILoggingEvent event) {
@@ -136,6 +149,30 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 				assertFalse(text.contains(content), content + " found in: " + text);
 			}
 		}
+	}
+
+	@Test
+	@DisplayName("Draft job: an unexpected exception leaves the handler without its message")
+	void anUnexpectedExceptionLeavesTheHandlerWithoutItsMessage() {
+		// given a two-page draft whose job runs, and queuing the next job fails with a marked message
+		Desk a = desk("a@example.com", 2);
+		Draft draft = draft(a).status("running").jobAttempt(null).pages(PageSpec.pending(1), PageSpec.pending(2))
+				.insert();
+		willDraftTheoryPage(BLOCK_ONE);
+		AtomicBoolean thrown = failNextDraftEnqueue(EXCEPTION);
+		JobContext ctx = mock(JobContext.class);
+		when(ctx.jobId()).thenReturn(draft.jobId());
+		when(ctx.attempt()).thenReturn(1);
+		when(ctx.payload()).thenReturn(JSON.readTree("{\"draftId\":\"" + draft.id() + "\"}"));
+		JobHandler handler = handlers.stream().filter(one -> DRAFT_JOB.equals(one.type())).findFirst().orElseThrow();
+
+		// when
+		RuntimeException failure = assertThrows(RuntimeException.class, () -> handler.handle(ctx));
+
+		// then
+		assertTrue(thrown.get(), "the exception was raised");
+		String trace = ThrowableProxyUtil.asString(new ThrowableProxy(failure));
+		assertFalse(trace.contains(EXCEPTION), trace);
 	}
 
 	/** The line holds each value after its name. */
