@@ -3,16 +3,25 @@ import { useTranslation } from 'react-i18next'
 import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { useLeaveGuard, useLeaveGuardRegistration } from '../ui/LeaveGuard'
 
-// The question before a draft is lost: asked by "Discard" and, while a draft is open or its
-// Save runs, by every way out of the page and by the tab's close. The page renders `dialog`
+// The question before a draft or a typed caption is lost: asked by "Discard" and, while there
+// is something to lose or a save runs, by every way out of the page and by the tab's close. The page renders `dialog`
 // and puts `guard` on its own ways out.
 export function useRegionLeave({
   open,
   saving,
+  imageCaption,
+  imageSaving,
+  imageSaved,
   onDiscard,
 }: {
   open: boolean
   saving: boolean
+  // A caption is typed in the form of "Save as image".
+  imageCaption: boolean
+  // That form's save runs.
+  imageSaving: boolean
+  // The image of the region is saved.
+  imageSaved: boolean
   onDiscard: () => void
 }) {
   const { t } = useTranslation()
@@ -27,14 +36,20 @@ export function useRegionLeave({
   const confirmed = useRef<() => void>(undefined)
 
   function ask(opener: HTMLElement | null, proceed?: () => void) {
-    const body = saving
-      ? t('imports.region.leaveSavingBody')
-      : t('imports.region.discardBody')
+    const body =
+      saving || imageSaving
+        ? t('imports.region.leaveSavingBody')
+        : open
+          ? t('imports.region.discardBody')
+          : imageSaved
+            ? t('imports.region.image.discardCaptionBody')
+            : t('imports.region.image.discardImageBody')
     setAsking({ opener, proceed, body })
   }
 
-  useLeaveGuardRegistration(open || saving, (proceed, opener) =>
-    ask(opener, proceed),
+  useLeaveGuardRegistration(
+    open || saving || imageCaption || imageSaving,
+    (proceed, opener) => ask(opener, proceed),
   )
   useEffect(() => {
     const proceed = confirmed.current

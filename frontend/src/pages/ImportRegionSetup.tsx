@@ -10,7 +10,8 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import type { useRegionLists } from './useRegionLists'
 
-// What the mode asks for before a draft: the exercise type, the course and "Get draft".
+// What the mode asks for before a draft: the exercise type, the course and "Get draft",
+// beside "Save as image".
 export function ImportRegionSetup({
   reads,
   onRetry,
@@ -30,6 +31,10 @@ export function ImportRegionSetup({
   getRef,
   onCancel,
   cancelRef,
+  onAsImage,
+  asImageRef,
+  asImageDisabled,
+  imageForm,
 }: {
   reads: ReturnType<typeof useRegionLists>
   onRetry: () => void
@@ -51,6 +56,11 @@ export function ImportRegionSetup({
   getRef: Ref<HTMLButtonElement>
   onCancel: () => void
   cancelRef: Ref<HTMLButtonElement>
+  onAsImage: () => void
+  asImageRef: Ref<HTMLButtonElement>
+  asImageDisabled: boolean
+  // The open form of "Save as image", in place of all of the above.
+  imageForm: ReactNode
 }) {
   const { t } = useTranslation()
 
@@ -66,6 +76,8 @@ export function ImportRegionSetup({
       <Text noMargin>{t('ui.loading')}</Text>
     )
   }
+
+  if (imageForm) return imageForm
 
   const hasTypes = types.length > 0
   const hasCourses = courses.length > 0
@@ -121,16 +133,26 @@ export function ImportRegionSetup({
           </Text>
         </div>
       )}
-      {hasTypes && hasCourses ? (
+      {hasCourses ? (
         <>
           <ButtonRow flush>
+            {hasTypes ? (
+              <Button
+                ref={getRef}
+                busy={requesting}
+                busyLabel={t('imports.region.getting')}
+                onClick={onGet}
+              >
+                {t('imports.region.get')}
+              </Button>
+            ) : null}
             <Button
-              ref={getRef}
-              busy={requesting}
-              busyLabel={t('imports.region.getting')}
-              onClick={onGet}
+              ref={asImageRef}
+              variant={hasTypes ? 'secondary' : 'primary'}
+              disabled={asImageDisabled}
+              onClick={onAsImage}
             >
-              {t('imports.region.get')}
+              {t('imports.region.image.asImage')}
             </Button>
           </ButtonRow>
           {requesting ? (

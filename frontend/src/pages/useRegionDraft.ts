@@ -29,7 +29,7 @@ export type RegionDraft = {
 
 export type Missing = { lesson?: boolean; part?: boolean }
 
-const lessonPath = (courseId: string, lessonId: string) =>
+export const lessonPath = (courseId: string, lessonId: string) =>
   `/teacher/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`
 
 // The unsaved draft of a region, its lesson and part, and the Save that creates the item.

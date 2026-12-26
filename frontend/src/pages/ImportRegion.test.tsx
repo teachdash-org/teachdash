@@ -258,6 +258,7 @@ describe('the mode', () => {
       en.imports.region.type,
       en.imports.region.course,
       en.imports.region.get,
+      en.imports.region.image.asImage,
     ])
 
     mark(100, 200, 400, 400)

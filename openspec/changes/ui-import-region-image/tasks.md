@@ -1,13 +1,13 @@
 # Tasks
 
-Frontend only, one pass. Each new Vitest test is proven able to fail; the report names the break and the failure. A slice runs only its own Vitest files and `scripts/frontend-files` on its changed files. Existing tests stay unchanged. No agent runs e2e.
+Frontend only, one pass. Each new Vitest test is proven able to fail; the report names the break and the failure. A slice runs only its own Vitest files and `scripts/frontend-files` on its changed files. Existing tests stay unchanged, except that [web-import/R4-S1] lists "Save as image" among the tab stops. No agent runs e2e.
 
 ## 1. The image form (frontend/)
 
-- [ ] 1.1 `cropRegion` in `api/imports.ts` and the `imports.region.image` keys of `design.md` in `en` and `ru`, next to `imports.region`; verified by the i18n parity and copy tests
-- [ ] 1.2 `pages/useRegionImage.ts`: the held picture (saved place for each course) and the chain (one in flight, `mounted` before every call, the held file looked for before places are counted, fractions passed in), dropped by a changed region or page; verified by the tests of 1.3
-- [ ] 1.3 `pages/ImportRegionImageForm.tsx`, the entry button, client checks, locks, success, the selects with no course or a gone one (`headingRef` of the pickers widened). Vitest (`pages/ImportRegionImage.test.tsx`): [web-import/R11-S1], [web-import/R11-S2], [web-import/R11-S3], [web-import/R11-S4], [web-import/R11-S5], [web-import/R11-S6], [web-import/R11-S7], [web-import/R11-S9], [web-import/R11-S10]
-- [ ] 1.4 The leave guard of the form in `useRegionLeave`. Vitest: [web-import/R11-S8]
+- [x] 1.1 `cropRegion` in `api/imports.ts` and the `imports.region.image` keys of `design.md` in `en` and `ru`, next to `imports.region`; verified by the i18n parity and copy tests
+- [x] 1.2 `pages/useRegionImage.ts`: the held picture (saved place for each course) and the chain (one in flight, `mounted` before every call, the held file looked for before places are counted, fractions passed in), dropped by a changed region or page; verified by the tests of 1.3
+- [x] 1.3 `pages/ImportRegionImageForm.tsx`, the entry button, client checks, locks, success, the selects with no course or a gone one (`headingRef` of the pickers widened). Vitest (`pages/ImportRegionImage.test.tsx`): [web-import/R11-S1], [web-import/R11-S2], [web-import/R11-S3], [web-import/R11-S4], [web-import/R11-S5], [web-import/R11-S6], [web-import/R11-S7], [web-import/R11-S9], [web-import/R11-S10]
+- [x] 1.4 The leave guard of the form in `useRegionLeave`. Vitest: [web-import/R11-S8]
 
 ## 2. The image with the exercise (frontend/)
 

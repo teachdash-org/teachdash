@@ -43,11 +43,14 @@ import { TextLink } from '../ui/TextLink'
 import { explainFailure } from './extractionFailure'
 import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
+import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
+import { useRegionImage } from './useRegionImage'
+import { useRegionImageForm } from './useRegionImageForm'
 import { useRegionLeave } from './useRegionLeave'
 import { useRegionLists } from './useRegionLists'
 
@@ -93,7 +96,9 @@ function Viewer({ id }: { id: string }) {
     to: 'heading' | 'area' | 'surface'
   }>()
   // What the request gives focus to once it is there.
-  const [focusOn, setFocusOn] = useState<{ to: 'get' | 'cancel' | 'alert' }>()
+  const [focusOn, setFocusOn] = useState<{
+    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course'
+  }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
   const [selecting, setSelecting] = useState(false)
@@ -120,9 +125,22 @@ function Viewer({ id }: { id: string }) {
     },
   })
   const { draft, saving } = regionDraft
+  const image = useRegionImage(id)
+  const imageForm = useRegionImageForm({
+    image,
+    place: regionDraft.place,
+    onSaved: () => {
+      setRegion(null)
+      setFocusAfter({ to: 'surface' })
+    },
+  })
+  const imageSaving = image.running && !draft
   const { guard, dialog, askDiscard } = useRegionLeave({
     open: draft !== undefined,
     saving,
+    imageCaption: imageForm.open && imageForm.caption.trim() !== '',
+    imageSaving,
+    imageSaved: Object.keys(image.saved).length > 0,
     onDiscard: () => {
       regionDraft.discard()
       setAnnouncement('')
@@ -136,6 +154,7 @@ function Viewer({ id }: { id: string }) {
   const typeSelect = useRef<HTMLSelectElement>(null)
   const courseSelect = useRef<HTMLSelectElement>(null)
   const getButton = useRef<HTMLButtonElement>(null)
+  const asImageButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const alert = useRef<HTMLDivElement>(null)
 
@@ -221,11 +240,18 @@ function Viewer({ id }: { id: string }) {
     }
   }, [focusAfter])
 
+  const { courseSelect: imageCourseSelect } = imageForm
   useEffect(() => {
     if (!focusOn) return
-    const target = { get: getButton, cancel: cancelButton, alert }[focusOn.to]
+    const target = {
+      get: getButton,
+      cancel: cancelButton,
+      alert,
+      asImage: asImageButton,
+      course: imageCourseSelect,
+    }[focusOn.to]
     target.current?.focus()
-  }, [focusOn])
+  }, [focusOn, imageCourseSelect])
 
   const pages = !gone && detail?.status === 'ready' ? detail.pages : []
   const count = pages.length
@@ -242,7 +268,8 @@ function Viewer({ id }: { id: string }) {
     setRegionPage(current)
     setRegion(null)
     setMissing(NOTHING_MISSING)
-    regionDraft.clearSaved()
+    clearSaved()
+    imageForm.clearMessages()
   }
 
   const writePage = useCallback(
@@ -265,7 +292,8 @@ function Viewer({ id }: { id: string }) {
   }, [wrong, writePage])
 
   function select(page: number, pressed?: PagerButton) {
-    if (requesting || page < 1 || page > count || page === current) return
+    if (requesting || imageSaving) return
+    if (page < 1 || page > count || page === current) return
     const active = document.activeElement
     handOff.current =
       pressed ??
@@ -291,6 +319,12 @@ function Viewer({ id }: { id: string }) {
     if (active === pressed || active === document.body) other?.focus()
   }, [current, count])
 
+  // What the last save said.
+  function clearSaved() {
+    regionDraft.clearSaved()
+    imageForm.clearSaved()
+  }
+
   function forgetCourse() {
     setPickedCourse('')
     setCourseLost(true)
@@ -302,7 +336,8 @@ function Viewer({ id }: { id: string }) {
     setRegion(null)
     setMissing(NOTHING_MISSING)
     extraction.reset()
-    if (!keepSaved) regionDraft.clearSaved()
+    imageForm.close()
+    if (!keepSaved) clearSaved()
   }
 
   // A file that is gone or not ready ends the mode: the viewer says why.
@@ -345,10 +380,15 @@ function Viewer({ id }: { id: string }) {
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
-  const savedMessage = regionDraft.saved ? (
+  const savedItem =
+    imageForm.saved ??
+    (regionDraft.saved
+      ? { key: 'imports.region.saved', values: {}, to: regionDraft.saved }
+      : undefined)
+  const savedMessage = savedItem ? (
     <>
-      {t('imports.region.saved')}{' '}
-      <TextLink to={regionDraft.saved}>{t('imports.region.open')}</TextLink>
+      {t(savedItem.key, savedItem.values)}{' '}
+      <TextLink to={savedItem.to}>{t('imports.region.open')}</TextLink>
     </>
   ) : undefined
   const toList = (event: MouseEvent<HTMLAnchorElement>) =>
@@ -387,8 +427,17 @@ function Viewer({ id }: { id: string }) {
     if (refused) extraction.reset()
     setRegion(rect)
     if (rect) setMissing((before) => ({ ...before, region: false }))
-    regionDraft.clearSaved()
+    clearSaved()
+    imageForm.clearNote()
   }
+
+  // The held picture goes with its region. A file found gone keeps it: its page number
+  // falls back to 1, which is not a change of the page.
+  const { keepOnly } = image
+  useEffect(() => {
+    if (gone || !shown) return
+    keepOnly(region && { page: current, rect: toFractions(region, shown) })
+  }, [gone, current, shown, region, keepOnly])
 
   function getDraft() {
     setMissing({ region: !region, type: !type, course: !courseId })
@@ -400,7 +449,7 @@ function Viewer({ id }: { id: string }) {
       courseSelect.current?.focus()
     } else {
       setAnnouncement('')
-      regionDraft.clearSaved()
+      clearSaved()
       const course = courses.find((entry) => entry.id === courseId)!
       void extraction.start(
         id,
@@ -449,6 +498,41 @@ function Viewer({ id }: { id: string }) {
       )
       setFocusOn({ to: 'cancel' })
     }
+  }
+
+  // Whether the region can be sent; else the image says why and takes the focus.
+  function usableRegion() {
+    setMissing({ ...NOTHING_MISSING, region: !region })
+    if (region && !tooSmall(region)) return true
+    ;(surface.current ?? area.current)?.focus()
+    return false
+  }
+
+  function openImageForm() {
+    if (!usableRegion()) return
+    extraction.reset()
+    imageForm.show(courses.find((course) => course.id === courseId))
+    setFocusOn({ to: 'course' })
+  }
+
+  function saveImage() {
+    if (image.busy() || !usableRegion() || !shown || !region) return
+    regionDraft.clearSaved()
+    void imageForm.save(
+      { page: current, rect: toFractions(region, shown) },
+      courseId,
+    )
+  }
+
+  function closeImageForm() {
+    imageForm.close()
+    setFocusOn({ to: 'asImage' })
+  }
+
+  function chooseCourse(next: string) {
+    setPickedCourse(next)
+    setCourseLost(false)
+    setMissing((before) => ({ ...before, course: false }))
   }
 
   function cancelDraft() {
@@ -578,7 +662,9 @@ function Viewer({ id }: { id: string }) {
                 <Button
                   ref={modeButton}
                   variant="secondary"
-                  disabled={selecting ? requesting : pageTooSmall}
+                  disabled={
+                    selecting ? requesting || imageSaving : pageTooSmall
+                  }
                   ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
                   reserveLabel={t(
                     selecting ? 'imports.region.start' : 'imports.region.done',
@@ -626,11 +712,7 @@ function Viewer({ id }: { id: string }) {
                       typeRef={typeSelect}
                       courses={courses}
                       courseId={courseId}
-                      onCourse={(next) => {
-                        setPickedCourse(next)
-                        setCourseLost(false)
-                        setMissing((before) => ({ ...before, course: false }))
-                      }}
+                      onCourse={chooseCourse}
                       courseMissing={missing.course}
                       courseRef={courseSelect}
                       requesting={requesting}
@@ -649,6 +731,28 @@ function Viewer({ id }: { id: string }) {
                       getRef={getButton}
                       onCancel={cancelDraft}
                       cancelRef={cancelButton}
+                      onAsImage={openImageForm}
+                      asImageRef={asImageButton}
+                      asImageDisabled={requesting || imageSaving}
+                      imageForm={
+                        imageForm.open ? (
+                          <ImportRegionImageForm
+                            form={imageForm}
+                            place={regionDraft.place}
+                            courses={courses}
+                            courseId={courseId}
+                            onCourse={(next) => {
+                              chooseCourse(next)
+                              imageForm.chooseCourse(
+                                courses.find((course) => course.id === next),
+                              )
+                            }}
+                            saving={imageSaving}
+                            onSave={saveImage}
+                            onCancel={closeImageForm}
+                          />
+                        ) : null
+                      }
                     />
                   </Fragment>,
                   <Fragment key="help">
@@ -686,11 +790,13 @@ function Viewer({ id }: { id: string }) {
                   size={shown}
                   ref={surface}
                   region={region}
-                  readOnly={requesting || draft !== undefined}
+                  readOnly={requesting || imageSaving || draft !== undefined}
                   onChange={changeRegion}
-                  onStart={regionDraft.clearSaved}
+                  onStart={clearSaved}
                   onAnnounce={setAnnouncement}
-                  onEnter={() => getButton.current?.focus()}
+                  onEnter={() => {
+                    if (!imageForm.open) getButton.current?.focus()
+                  }}
                   onLeave={() => {
                     stopSelecting()
                     modeButton.current?.focus()
