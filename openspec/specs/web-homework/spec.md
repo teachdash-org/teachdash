@@ -191,9 +191,9 @@ A refused or failed request SHALL keep the dialog open with its message and focu
 - **AND** each holds the link "Go to Anna Smith's lessons" to `/teacher/courses/{courseId}/students/{studentId}`, and following it opens that page in the same tab
 
 #### Scenario: web-homework/R3-S3 Limits, a locked homework, other refusals and a gone target
-- **GIVEN** two items ticked and these runs: for a new homework the `POST` answering 409 `HOMEWORK_LIMIT_REACHED`, 409 `ITEM_TEACHER_ONLY` for `itemIds[0]`, and 404; for "Week 1" the first `PUT` answering 409 `HOMEWORK_ITEM_LIMIT_REACHED`, 409 `HOMEWORK_LOCKED`, and 404
+- **GIVEN** two items ticked and these runs: for a new homework the `POST` answering 409 `HOMEWORK_LIMIT_REACHED`, 409 `ITEM_TEACHER_ONLY` for `itemIds[0]`, 409 `UNKNOWN_CODE` for `itemIds[0]`, and 404; for "Week 1" the first `PUT` answering 409 `HOMEWORK_ITEM_LIMIT_REACHED`, 409 `HOMEWORK_LOCKED`, and 404
 - **WHEN** the teacher presses "Add to homework"
-- **THEN** the `POST` alerts read in turn "This student already has 100 homework assignments that are not completed."; "“{type}, {text}” cannot be added, so no homework was created. This item cannot be added (ITEM_TEACHER_ONLY)."; and "The student, the homework or an item is no longer available. Check your choice."
+- **THEN** the `POST` alerts read in turn "This student already has 100 homework assignments that are not completed."; "“{type}, {text}” cannot be added, so no homework was created. The item is hidden from students. Show it, or the part it is in, to students first."; "“{type}, {text}” cannot be added, so no homework was created. This item cannot be added (UNKNOWN_CODE)."; and "The student, the homework or an item is no longer available. Check your choice."
 - **AND** each `PUT` alert starts "Added 0 of 2. “{type}, {text}” was not added." and goes on in turn "A homework can hold no more than 50 items.", "This homework can no longer be changed. Choose another one." and "The student, the homework or an item is no longer available. Check your choice."
 - **AND** in each the dialog stays open, focus is on "Add to homework", and the chosen options are unchanged where the lists still hold them
 
@@ -232,9 +232,10 @@ A refused or failed request SHALL keep the dialog open with its message and focu
 - **AND** in the second and third runs the dialog is closed and the mode has ended, with that item shown
 
 #### Scenario: web-homework/R3-S10 The flow reads in Russian
-- **GIVEN** the UI language `ru`, a lesson with a theory item and a gap-fill item "Заполните пропуски", and the student "Анна Иванова"
-- **WHEN** the teacher enters select mode, ticks the item, opens the dialog, submits without a student, and then adds it to a new homework
+- **GIVEN** the UI language `ru`, a lesson with a theory item and a gap-fill item "Заполните пропуски", and the student "Анна Иванова", with the first `POST` answering 409 `ITEM_TEACHER_ONLY` for `itemIds[0]` and the next one 201
+- **WHEN** the teacher enters select mode, ticks the item, opens the dialog, submits without a student, and then adds it to a new homework, pressing again after the refusal
 - **THEN** the texts read «Выбрать», «Выбрано: 1», «Добавить в домашнее задание», «Отменить выбор», «Нельзя добавить: здесь не нужно отвечать.», «Ученик», «Домашнее задание», «Новое задание», «Название (необязательно)», «Инструкция (необязательно)», «Срок сдачи (необязательно)», «Отмена», «Выберите ученика.» and «Добавлено в домашнее задание. Ученик: Анна Иванова. Элементов: 1.», and no UI text is English
+- **AND** the alert of the refused `POST` reads «Элемент «{type}, {text}» нельзя добавить, поэтому задание не создано. Элемент скрыт от учеников. Сначала откройте ученикам сам элемент или часть, в которой он находится.»
 
 #### Scenario: web-homework/R3-S11 The flow fits a 360 px screen
 - **GIVEN** a viewport of 360 CSS px, a long lesson with long Russian item texts and a disabled item, in `en` and in `ru`
