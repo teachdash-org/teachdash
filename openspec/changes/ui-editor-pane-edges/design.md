@@ -19,7 +19,7 @@ See the proposal. Frontend only: no API, no Flyway migration, no new dependency.
 
 ## Risks / Trade-offs
 
-- The effect of point 4 was seen only in a static page. It is reproduced in the app before any code (tasks 1.1).
+- Point 4 was reproduced in the app before any code (1280x800, `en`): the empty second "Words, one per line" of a Sorting draft stayed 65 px under the footer after Tab, a 19-row theory text 40 px. The default 12-row theory text and "Hint for students" never get under the footer at this size, so they prove nothing: the checks use the Sorting draft or a taller text.
 - From 64rem a Playwright `fill()` or `focus()` now scrolls the pane, so a desktop spec that measures positions right after it can shift, and e2e runs only on `main`. The desktop editor specs are read for this.
 - A field resized taller than the pane aligns its top on keyboard focus, which can move a toolbar button out of view. Phones already do this; `R8-S41` covers fields that fit in the area.
 - With a banner in the footer (failed Save, 409) or a note that wraps to a second row, the footer is taller than the reserve and can cover the lower part of a focused field. Not changed here.
@@ -73,7 +73,7 @@ All on `/teacher/courses/:id/lessons/:id?item=:id` as a teacher:
 - `ru`, 360: the head "Вверх/Вниз/Переместить" starts near the field edge, the focus ring of «Вверх» is not clipped (the phone is not shot).
 - `ru`, 1024 and 1280: the wrapped head label is on the edge (other locale and width).
 - `en`, 1920, tree hidden (two columns): the footer and settings dividers equal the form column (other width).
-- `en`, 1280, Safari and Firefox: Tab into the empty "Hint for students" and a last textarea; with no banner the whole field is visible, not covered by the footer (no Firefox project; desktop specs are Chromium only).
+- `en`, 1280, Safari and Firefox: in a new Sorting item with a second column, scroll until its empty "Words, one per line" is partly under the footer, then Tab into it; with no banner the whole field is visible, not covered by the footer (no Firefox project; desktop specs are Chromium only).
 - `en`, 360: the footer divider is still full width (phone).
 
 ### Design rules in play
@@ -100,5 +100,5 @@ Light only, 1280x800, `en`, a teacher, the route of "Live-check items", a theory
 2. Full screen, tree hidden (head on one line): proves nothing moved. After only.
 3. Crop, head wrapped: before and after.
 4. Crop, footer plus settings divider: before and after.
-5. Full screen, empty textarea focused by Tab near the pane's bottom: before (the #1040 reproduction) and after.
+5. Full screen, a Sorting draft instead of the theory item, its empty second "Words, one per line" focused by Tab while partly under the footer: before (the #1040 reproduction) and after.
 6. Crop, footer with the banner of a failed Save: the text is not empty, the shot script aborts the save request (`page.route`), then presses "Save". After only.
