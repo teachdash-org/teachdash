@@ -2515,5 +2515,9 @@
       "locked": "This homework can no longer be changed.",
       "gone": "This homework no longer exists."
     }
+  },
+  "liveStream": {
+    "lost": "Connection lost. Reconnecting…",
+    "restored": "Connection restored."
   }
 }
