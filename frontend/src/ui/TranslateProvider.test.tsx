@@ -684,6 +684,49 @@ test.each(['nothing selected', 'hidden by Escape'])(
 
 const LINK = '[More](https://example.com)'
 
+// An inline formula is focusable by a click (`tabindex="-1"`) and is no tab stop.
+const formula = () =>
+  document.querySelector<HTMLElement>('[data-formula="inline"]')!
+
+test('[web-translate/R4-S3] Tab from a focused formula of the marked text focuses the button', () => {
+  const { container } = showInMain(theory(`${THEORY} About $x^2$ each.`))
+
+  // Focus first: jsdom moves the selection into a focused element.
+  formula().focus()
+  select(container, 'green apples')
+  expect(document.activeElement).toBe(formula())
+  expect(formula().getAttribute('tabindex')).toBe('-1')
+
+  expectTabToFocusButton()
+})
+
+test.each([
+  {
+    name: 'a heading',
+    other: () => screen.getByRole('heading', { name: 'Other' }),
+  },
+  { name: "a formula of another item's text", other: formula },
+])(
+  '[web-translate/R4-S12] Tab from a tabindex="-1" element outside the marked text stays native: $name',
+  ({ other }) => {
+    showInMain(
+      <>
+        <h2 tabIndex={-1}>Other</h2>
+        {theory('About $x^2$ each.', 'i2')}
+        <section aria-label="Words">{theory(THEORY)}</section>
+      </>,
+    )
+
+    other().focus()
+    select(screen.getByRole('region', { name: 'Words' }), 'green apples')
+    expect(document.activeElement).toBe(other())
+    expect(other().getAttribute('tabindex')).toBe('-1')
+    expect(button()).not.toBeNull()
+
+    expectNativeTab()
+  },
+)
+
 test.each([
   {
     name: 'the scroll region of a table',

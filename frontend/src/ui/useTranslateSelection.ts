@@ -62,7 +62,7 @@ export function useTranslateSelection({
   const current = useRef<TranslateCapture | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const pointerDown = useRef(false)
-  // The selection whose button Escape hid: it stays hidden until another is made.
+  // The selection whose button Escape or close removed: it stays away until another is made.
   const dismissed = useRef<TranslateCapture | null>(null)
 
   const show = useCallback((capture: TranslateCapture | null) => {
@@ -102,6 +102,20 @@ export function useTranslateSelection({
     drop()
     timer.current = window.setTimeout(apply, SETTLE_DELAY)
   }, [apply, drop])
+
+  // Escape and close of the panel remove the button too (web-translate R4-S4). Its words are
+  // kept as dismissed only while they still read as selected: after a collapsed selection a
+  // double click on the same word offers the button again (R4-S13).
+  const dismiss = useCallback(
+    (capture: TranslateCapture) => {
+      const selection = document.getSelection()
+      const now = selection && readCapture(selection)
+      dismissed.current = now && sameCapture(now, capture) ? capture : null
+      show(null)
+      settle()
+    },
+    [show, settle],
+  )
 
   useEffect(() => {
     // The last pointer press: on which label, and by what.
@@ -152,8 +166,9 @@ export function useTranslateSelection({
 
     // A mouse selection leaves focus on the page or on a container of the words (a table's
     // scroll region in the marked text too), from where the next Tab may not reach the button:
-    // it goes there instead (R4-S3). From a control that does not contain all the words, and
-    // with the panel open, Tab stays native (R4-S12).
+    // it goes there instead, as from a formula of the marked text that is no tab stop (R4-S3).
+    // From any other element that does not contain all the words, and with the panel open,
+    // Tab stays native (R4-S12).
     function onTab(event: KeyboardEvent) {
       const capture = current.current
       const target = button.current
@@ -168,7 +183,12 @@ export function useTranslateSelection({
         !target ||
         // The range of words that left the page moves to an ancestor that stayed.
         !capture.mark.isConnected ||
-        (focused && !focused.contains(capture.range.commonAncestorContainer))
+        (focused &&
+          !focused.contains(capture.range.commonAncestorContainer) &&
+          !(
+            focused.getAttribute('tabindex') === '-1' &&
+            capture.mark.contains(focused)
+          ))
       ) {
         return
       }
@@ -217,5 +237,5 @@ export function useTranslateSelection({
     }
   }, [settle, drop, show, button, panel])
 
-  return { shown, settle }
+  return { shown, settle, dismiss }
 }
