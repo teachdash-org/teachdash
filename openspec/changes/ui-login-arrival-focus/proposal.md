@@ -49,7 +49,7 @@ None.
 
 ## Impact
 
-Frontend only, one PR: `frontend/src/App.tsx`, `frontend/src/pages/LoginPage.tsx`, the new `frontend/src/pages/LoginFocus.test.tsx`, the existing `frontend/src/frame.test.tsx` one e2e test and `.agents/design/design-code.md`. No API, backend, migration, i18n key or dependency.
+Frontend only, one PR: `frontend/src/App.tsx`, `frontend/src/pages/LoginPage.tsx`, the new `frontend/src/pages/LoginFocus.test.tsx`, the existing `frontend/src/frame.test.tsx`, one e2e test and `.agents/design/design-code.md`. No API, backend, migration, i18n key or dependency.
 
 ## Out of scope
 
