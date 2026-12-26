@@ -35,7 +35,7 @@ No new class layer (D19): the lookup, insert and pruning are methods of `Vocabul
 
 ## Migrations
 
-`V57__vocabulary_practice_results.sql`, one `create table`, no backfill, no existing row touched (D7, D17):
+`V58__vocabulary_practice_results.sql`, one `create table`, no backfill, no existing row touched (D7, D17, D20):
 
 ```sql
 create table vocabulary_practice_results (

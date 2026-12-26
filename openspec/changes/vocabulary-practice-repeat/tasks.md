@@ -4,8 +4,8 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V57__vocabulary_practice_results.sql` (design.md "Migrations"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: the existing practice tests pass.
-- [ ] 1.2 Write one test each for vocabulary/R14-S1 to S13. S11 and S12 hold the entry row with `answers/support/HeldRace.behind` (`select id from vocabulary_entries where id = ? for update`) and assert that both requests were queued. S10 and S13 read the kept results directly. Verify: all 13 compile and each fails at its THEN step.
+- [ ] 1.1 Add `V58__vocabulary_practice_results.sql` (design.md "Migrations"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: `PracticeRepeatTest` starts with the migration applied (the existing practice tests run in 3.1).
+- [ ] 1.2 Write one test each for vocabulary/R14-S1 to S13. S11 and S12 hold the entry row with `answers/support/HeldRace.behind` (`select id from vocabulary_entries where id = ? for update`) and assert that both requests were queued. S10 and S13 read the kept results directly. The keys of S10 are fixed, and neither their order nor its reverse is the order in which they are sent. Verify: all 13 compile and each fails at its THEN step.
 
 ## 2. Test review
 
@@ -17,12 +17,13 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
 - [ ] 3.2 Prove the tests can fail: apply one break per class, one at a time, see the named test fail for the right reason, restore, and report each break with its failure. Verify: the report lists all of them.
   - Order: the lookup before the entry lock (S11); the lookup after the CHOOSE check (S7).
   - Ownership: the lookup before the owner check (S9).
-  - Repeat not counted: a found key still updates the state (S1, S2).
-  - Reused key: no fingerprint comparison (S3); the mode left out of the fingerprint (S3).
+  - Repeat not counted: a found key still updates the state (S1, S2); the repeat answered with the current streak and learned (S2).
+  - Kept result: a wrong answer not kept (S1); a refused reuse overwrites the kept fingerprint or result (S3).
+  - Reused key: no fingerprint comparison (S3); the mode left out of the fingerprint (S3); the normalised or trimmed answer in it (S3).
   - New answer: the key looked up without the entry (S4); a null key treated as one shared key (S4).
-  - Format: the `@Pattern` removed or loosened to what `UUID.fromString` takes (S5).
+  - Format: the `@Pattern` removed or loosened to what `UUID.fromString` takes (S5); lower-case hex only (S1).
   - Rejected call: the key kept before the CHOOSE check and not rolled back on the 409 (S6).
-  - Retention: no pruning, and pruning across all entries (S10).
+  - Retention: no pruning, pruning across all entries, 9 or 11 kept in place of 10, and the newest chosen by `request_id` in place of `seq` (S10).
   - Lifetime: the kept `expected` replaced by the entry's current one (S8).
   - Privacy: the raw answer stored as the fingerprint (S13).
   - S12: the second of two keyed calls answered with the first one's result (lookup by entry only).

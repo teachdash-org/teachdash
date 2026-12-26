@@ -20,9 +20,11 @@ Unattended run. "Issue" marks what #1085 asks; "main agent" marks a point decide
 - **D14** (main agent). After an edit of the entry a repeat still returns the first result with the old `expected`. After a delete it is 404.
 - **D15** (main agent). Real concurrency tests through HTTP on the real database: the same key and answer twice on a never practised entry and on one with streak 1, deterministic with `answers/support/HeldRace`, so that a lookup before the lock fails them. Two different keys at the same moment both count.
 - **D16** (main agent). Hidden parts (#1229): practice is not touched. `VocabularyPracticeRepository` reads `vocabulary_entries` without items or parts, so an entry stays practisable when its part is hidden.
-- **D17** (main agent). The migration is V57: `origin/main` is at V56, and the open PR #1305 also names V56, so it must take another. Compared again right before the merge. It is one `create table`, with no backfill; no test that only proves that it ran.
+- **D17** (main agent). The migration takes the next free number: `origin/main` is at V56 (the number is in D20). Compared again right before the merge. It is one `create table`, with no backfill; no test that only proves that it ran.
 - **D18** (main agent). The follow-up of D8 is named below and filed later in this change, not at the spec stage.
 - **D19** (main agent). A small change: no new class layer, no general idempotency mechanism, no header, no config property for the 10.
+- **D20** (main agent, tests phase). The migration is V58: the open PR #1305 now holds V57. Compared again right before the merge.
+- **D21** (main agent, tests phase). Each condition of the design has a case that turns red without it; the breaks that tasks.md did not name yet are added to 3.2. Two points have no case of their own: the redacted `toString` of the kept result (S13 fails only if it is logged) and the existing `@Transactional`; the code review reads them.
 
 ## Research
 
@@ -37,7 +39,7 @@ One angle, run with no engineer to agree it (unattended run). `researcher-1`, ho
 - The practice answer takes an optional `requestId`. A repeat with the same key, mode and answer returns the first result and writes nothing.
 - The same key with another mode or answer is 409 `REQUEST_ID_REUSED`.
 - A call without `requestId` works as today.
-- The newest 10 results per entry are kept in a new table (migration V57).
+- The newest 10 results per entry are kept in a new table (migration V58).
 
 ## Out of Scope
 
