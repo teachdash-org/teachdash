@@ -509,3 +509,175 @@ test('[web-translate/R1-S25] A touch selection that ends in pointercancel offers
 
   expect(button()).not.toBeNull()
 })
+
+// The item on a page as the app has it: in `main`, a link before it and an input after it.
+function showInMain(
+  item: React.ReactNode = theory(THEORY),
+  onKeyDown?: (event: React.KeyboardEvent) => void,
+) {
+  return show(
+    <main tabIndex={-1} onKeyDown={onKeyDown}>
+      <a href="#before">Before</a>
+      {item}
+      <input aria-label="After" />
+    </main>,
+  )
+}
+
+const main = () => screen.getByRole('main')
+
+// False when the key's default was prevented.
+const pressTab = (modifiers: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(document.activeElement!, { key: 'Tab', ...modifiers })
+
+function expectTabToFocusButton(modifiers: KeyboardEventInit = {}) {
+  const focus = vi.spyOn(button()!, 'focus')
+
+  expect(pressTab(modifiers)).toBe(false)
+
+  expect(document.activeElement).toBe(button())
+  expect(focus).toHaveBeenCalledWith({
+    preventScroll: true,
+    focusVisible: true,
+  })
+}
+
+function expectNativeTab(modifiers: KeyboardEventInit = {}) {
+  const before = document.activeElement
+
+  expect(pressTab(modifiers)).toBe(true)
+
+  expect(document.activeElement).toBe(before)
+}
+
+test.each(['main', 'body'])(
+  '[web-translate/R4-S3] Tab from the page focuses the button: from %s',
+  (from) => {
+    const { container } = showInMain()
+
+    select(container, 'green apples')
+    if (from === 'main') main().focus()
+    expect(document.activeElement).toBe(
+      from === 'main' ? main() : document.body,
+    )
+
+    expectTabToFocusButton()
+  },
+)
+
+test('[web-translate/R4-S3] Tab after a mouse drag in an option focuses the button after its label', () => {
+  showInMain(<TestItem />)
+
+  fireEvent.pointerDown(optionText(), mouse)
+  select(optionText(), 'red')
+  fireEvent.pointerUp(optionText(), mouse)
+  fireEvent.click(optionText(), { detail: 1 })
+  settle()
+  main().focus()
+
+  expectTabToFocusButton()
+  expect(buttonFollows()).toBe(optionText().closest('label'))
+})
+
+test('[web-translate/R4-S3] Option+Tab focuses the button', () => {
+  const { container } = showInMain()
+
+  select(container, 'green apples')
+  main().focus()
+
+  expectTabToFocusButton({ altKey: true })
+})
+
+test.each(['shiftKey', 'ctrlKey', 'metaKey'])(
+  '[web-translate/R4-S12] Tab with a modifier stays native: %s',
+  (modifier) => {
+    const { container } = showInMain()
+
+    select(container, 'green apples')
+    main().focus()
+    expect(button()).not.toBeNull()
+
+    expectNativeTab({ [modifier]: true })
+  },
+)
+
+test.each([
+  { name: 'a link', control: () => screen.getByRole('link') },
+  {
+    name: 'an input',
+    control: () => screen.getByRole('textbox', { name: 'After' }),
+  },
+  { name: "the option's radio", control: radio },
+])(
+  '[web-translate/R4-S12] Tab from a control stays native: $name',
+  ({ control }) => {
+    showInMain(<TestItem />)
+
+    // Focus first: jsdom moves the selection into a focused input.
+    control().focus()
+    select(optionText(), 'red')
+    expect(document.activeElement).toBe(control())
+    expect(button()).not.toBeNull()
+
+    expectNativeTab()
+  },
+)
+
+test('[web-translate/R4-S12] A button that cannot take focus does not swallow the Tab', () => {
+  const { container } = showInMain()
+
+  select(container, 'green apples')
+  main().focus()
+  const focus = vi.spyOn(button()!, 'focus').mockImplementation(() => {})
+
+  expectNativeTab()
+  expect(focus).toHaveBeenCalled()
+})
+
+test('[web-translate/R4-S12] With the panel open a Tab from the page stays native', () => {
+  const { container } = showInMain()
+
+  select(container, 'green apples')
+  fireEvent.click(button()!)
+  main().focus()
+  expect(screen.getByRole('dialog')).not.toBeNull()
+  expect(button()).not.toBeNull()
+
+  expectNativeTab()
+})
+
+test('[web-translate/R4-S12] A Tab that another handler has taken does not move focus', () => {
+  const { container } = showInMain(theory(THEORY), (event) =>
+    event.preventDefault(),
+  )
+
+  select(container, 'green apples')
+  main().focus()
+  expect(button()).not.toBeNull()
+
+  expect(pressTab()).toBe(false)
+
+  expect(document.activeElement).toBe(main())
+})
+
+test.each(['nothing selected', 'hidden by Escape'])(
+  '[web-translate/R4-S12] With no button a Tab stays native: %s',
+  (name) => {
+    const { container } = showInMain()
+    // An error thrown in a document listener does not reach `fireEvent`.
+    const errors = vi.fn()
+    window.addEventListener('error', errors)
+
+    if (name === 'hidden by Escape') {
+      select(container, 'green apples')
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+    }
+    main().focus()
+    expect(button()).toBeNull()
+
+    expectNativeTab()
+
+    window.removeEventListener('error', errors)
+    expect(errors).not.toHaveBeenCalled()
+  },
+)

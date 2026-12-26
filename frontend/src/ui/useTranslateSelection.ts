@@ -150,8 +150,36 @@ export function useTranslateSelection({
       }
     }
 
+    // A mouse selection leaves focus on the page or on a container of the words, from where the
+    // next Tab would not reach the button: it goes there instead (R4-S3). From a control, and
+    // with the panel open, Tab stays native (R4-S12).
+    function onTab(event: KeyboardEvent) {
+      const capture = current.current
+      const target = button.current
+      const focused = document.activeElement
+      if (
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.defaultPrevented ||
+        panel.current ||
+        !capture ||
+        !target ||
+        (focused && !focused.contains(capture.mark))
+      ) {
+        return
+      }
+      target.focus({ preventScroll: true, focusVisible: true })
+      // A button behind a modal dialog takes no focus: the key is not swallowed then.
+      if (document.activeElement === target) event.preventDefault()
+    }
+
     // Escape with only the button shown hides it (R4-S7). The panel takes its own.
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Tab') {
+        onTab(event)
+        return
+      }
       const capture = current.current
       if (
         event.key !== 'Escape' ||
