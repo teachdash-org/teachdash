@@ -1008,3 +1008,418 @@ test('[web-live-lesson/R8-S14] An answer sent during the first read', async () =
     FakeEventSource.instances = []
   }
 })
+
+// An answer with the item it answers, as the panel shows it.
+const full = (
+  itemId: string,
+  result: string,
+  changes: Record<string, unknown> = {},
+) => {
+  const found = WARM_UP.find((each) => each.id === itemId)!
+  return answer(itemId, result, {
+    item: { type: found.type, title: found.title, payload: found.payload },
+    ...changes,
+  })
+}
+const FULL = [
+  full('i2', 'correct'),
+  full('i3', 'unchecked', { answer: 'Я читал' }),
+]
+const WAITING = 'Waiting for the teacher'
+const GONE = 'This answer no longer exists. The list has been updated.'
+
+const openAnswers = (name: string) =>
+  act(async () => fireEvent.click(answersButton(name)!))
+const detail = (name: string) => screen.getByRole('region', { name })
+const headings = (name: string) =>
+  within(detail(name))
+    .getAllByRole('heading')
+    .map((each) => `${each.tagName} ${each.textContent}`)
+const backButton = () =>
+  screen.getByRole('button', { name: 'Back to students' })
+const studentsHeading = () =>
+  within(panel()).getByRole('heading', { level: 2, name: 'Students' })
+const entry = (name: string, title: RegExp) =>
+  within(detail(name))
+    .getByRole('heading', { level: 4, name: title })
+    .closest('section')!
+// Presses "Add comment" on an entry and types; returns the field.
+async function typeComment(title: string, text: string) {
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: `Add comment: ${title}` }),
+    ),
+  )
+  const field = screen.getByRole('textbox', {
+    name: `Comment: ${title}`,
+  }) as HTMLTextAreaElement
+  fireEvent.change(field, { target: { value: text } })
+  return field
+}
+const writeCalls = () =>
+  fetchMock.mock.calls.filter(
+    (call) => ((call[1] as RequestInit).method ?? 'GET') !== 'GET',
+  )
+
+test('[web-live-lesson/R9-S1] Opening a participant’s answers', async () => {
+  backend({
+    [answersOf('a')]: json([
+      ...FULL,
+      full('ih', 'correct', { teacherOnly: true }),
+    ]),
+  })
+  await running()
+
+  await openAnswers('Анна Петрова')
+
+  const shown = detail('Анна Петрова')
+  expect(screen.queryByRole('region', { name: 'Students' })).toBeNull()
+  expect(backButton()).toBeTruthy()
+  expect(headings('Анна Петрова')).toEqual([
+    'H2 Анна Петрова',
+    'H3 Разминка',
+    'H4 2. Пропуски',
+    'H4 3. Мой день',
+    'H4 Скрытое',
+  ])
+  expect(within(shown).getByText('Answered: 2 of 3')).toBeTruthy()
+  for (const count of ['Correct 1', 'Not correct 0', 'To check 1']) {
+    expect(
+      within(shown)
+        .getAllByRole('listitem')
+        .map((each) => each.textContent),
+    ).toContain(count)
+  }
+  // As on the results page: the result, the answer and the review controls.
+  expect(
+    within(entry('Анна Петрова', /Мой день/)).getByText(WAITING),
+  ).toBeTruthy()
+  expect(within(shown).getByText('Я читал')).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: 'Mark correct: Мой день' }),
+  ).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: 'Add comment: Пропуски' }),
+  ).toBeTruthy()
+  expect(
+    within(entry('Анна Петрова', /Скрытое/)).getByText('Hidden from students'),
+  ).toBeTruthy()
+  expect(document.activeElement).toBe(
+    within(shown).getByRole('heading', { level: 2 }),
+  )
+  expect(answerCalls()).toEqual(['a', 'b'])
+  expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2'])
+})
+
+test('[web-live-lesson/R9-S2] Back to the list, by keyboard', async () => {
+  backend({ [answersOf('a')]: json(FULL) })
+  await running()
+  await openAnswers('Анна Петрова')
+
+  const focused = document.activeElement!
+  await act(async () => fireEvent.keyDown(focused, { key: 'Escape' }))
+  expect(detail('Анна Петрова')).toBeTruthy()
+  expect(document.activeElement).toBe(focused)
+
+  const back = backButton()
+  expect(back.tagName).toBe('BUTTON')
+  expect(back.getAttribute('tabindex')).toBeNull()
+  await act(async () => fireEvent.click(back))
+  expect(screen.queryByRole('region', { name: 'Анна Петрова' })).toBeNull()
+  await waitForFocus(() => answersButton('Анна Петрова'))
+})
+
+test('[web-live-lesson/R9-S3] An answer waiting for check', async () => {
+  const VERDICT = `teacher/courses/c1/students/a/lessons/l1/items/i3/answer/verdict`
+  const marked = [
+    full('i2', 'correct'),
+    full('i3', 'correct', { checkedAt: '2026-03-02T09:20:00Z' }),
+  ]
+  backend({
+    [answersOf('a')]: inTurn(json(FULL), json(marked)),
+    [VERDICT]: () => new Response(null, { status: 204 }),
+  })
+  await running()
+  expect(countsOf('Анна Петрова')).toEqual([
+    'Correct 1',
+    'Not correct 0',
+    'To check 1',
+  ])
+  await openAnswers('Анна Петрова')
+  expect(
+    within(entry('Анна Петрова', /Мой день/)).getByText(WAITING),
+  ).toBeTruthy()
+  const texts = writes()
+
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark correct: Мой день' }),
+    ),
+  )
+
+  expect(writeCalls()).toHaveLength(1)
+  const [url, init] = writeCalls()[0] as [string, RequestInit]
+  expect(url).toBe(`/api/${VERDICT}`)
+  expect(init.method).toBe('PUT')
+  expect(JSON.parse(init.body as string)).toEqual({
+    result: 'correct',
+    submittedAt: FULL[1].submittedAt,
+  })
+  expect(calls(answersOf('a'))).toHaveLength(2)
+  expect(calls(answersOf('b'))).toHaveLength(1)
+  await saved('a', 'i3')
+  expect(texts).toEqual([])
+  expect(region().textContent).toBe('')
+  await act(async () => fireEvent.click(backButton()))
+  expect(countsOf('Анна Петрова')).toEqual([
+    'Correct 2',
+    'Not correct 0',
+    'To check 0',
+  ])
+})
+
+test('[web-live-lesson/R9-S4] A re-read keeps the typed comment and the focus', async () => {
+  const newer = [
+    full('i2', 'correct'),
+    full('i3', 'unchecked', at(30)),
+    full('i4', 'correct', at(30)),
+  ]
+  backend({ [answersOf('a')]: inTurn(json(FULL), json(newer)) })
+  await running()
+  await openAnswers('Анна Петрова')
+  const field = await typeComment('Мой день', 'Хорошая работа')
+  field.focus()
+  field.setSelectionRange(3, 3)
+
+  await saved('a', 'i3')
+
+  expect(
+    within(entry('Анна Петрова', /Мой день/)).getByText(
+      'The student sent a new answer',
+    ),
+  ).toBeTruthy()
+  expect(entry('Анна Петрова', /4\. Правда или нет/)).toBeTruthy()
+  expect(screen.getByRole('textbox', { name: 'Comment: Мой день' })).toBe(field)
+  expect(field.value).toBe('Хорошая работа')
+  expect(document.activeElement).toBe(field)
+  expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
+
+  const before = detail('Анна Петрова').innerHTML
+  await saved('b', 'i2')
+  expect(calls(answersOf('b'))).toHaveLength(2)
+  expect(detail('Анна Петрова').innerHTML).toBe(before)
+})
+
+test('[web-live-lesson/R9-S5] An answer is removed while the teacher is in it', async () => {
+  for (const inside of [true, false]) {
+    backend({
+      [answersOf('a')]: inTurn(json(FULL), json([FULL[0]])),
+    })
+    const view = await running()
+    await openAnswers('Анна Петрова')
+    const field = await typeComment(
+      inside ? 'Мой день' : 'Пропуски',
+      inside ? '' : 'Черновик',
+    )
+    field.focus()
+
+    await saved('a', 'i3')
+
+    expect(
+      within(detail('Анна Петрова')).queryByRole('heading', {
+        name: /Мой день/,
+      }),
+    ).toBeNull()
+    if (inside) {
+      expect(
+        within(detail('Анна Петрова')).getByRole('alert').textContent,
+      ).toBe(GONE)
+      expect(document.activeElement).toBe(
+        within(detail('Анна Петрова')).getByRole('heading', { level: 2 }),
+      )
+    } else {
+      expect(screen.queryByText(GONE)).toBeNull()
+      expect(document.activeElement).toBe(field)
+      expect(field.value).toBe('Черновик')
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S6] A student who is loading or has no answers', async () => {
+  for (const read of [json([]), failing]) {
+    const held = gate(read)
+    backend({ [answersOf('b')]: held.route })
+    const view = await running()
+    await openAnswers('Борис Ёлкин')
+
+    const shown = () => within(detail('Борис Ёлкин'))
+    expect(backButton()).toBeTruthy()
+    expect(headings('Борис Ёлкин')).toEqual(['H2 Борис Ёлкин'])
+    expect(shown().getByText('Loading…')).toBeTruthy()
+
+    await held.release()
+    expect(shown().queryByText('Loading…')).toBeNull()
+    if (read === failing) {
+      expect(shown().getByRole('alert').textContent).toBe(LOAD_FAILED)
+      expect(tryAgainFor('Борис Ёлкин').textContent).toBe('Try again')
+      expect(shown().queryByText('No answers yet.')).toBeNull()
+      expect(shown().queryByText(/^Answered: /)).toBeNull()
+      expect(shown().queryByRole('listitem')).toBeNull()
+    } else {
+      expect(shown().getByText('No answers yet.')).toBeTruthy()
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S8] A re-read fails while the panel is open', async () => {
+  for (const moved of [false, true]) {
+    const again = gate(json(FULL))
+    backend({
+      [answersOf('a')]: inTurn(json(FULL), failing, again.route),
+    })
+    const view = await running()
+    await openAnswers('Анна Петрова')
+    const field = await typeComment('Мой день', 'Черновик')
+
+    await saved('a', 'i2')
+
+    const shown = within(detail('Анна Петрова'))
+    const alert = shown.getByRole('alert')
+    expect(alert.textContent).toBe(LOAD_FAILED)
+    expect(shown.queryByText(/^Answered: /)).toBeNull()
+    expect(
+      alert.compareDocumentPosition(entry('Анна Петрова', /Пропуски/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(entry('Анна Петрова', /Мой день/)).toBeTruthy()
+    expect(field.value).toBe('Черновик')
+    expect(counter('Пропуски')).toContain('Not loaded: 1')
+
+    const button = tryAgainFor('Анна Петрова')
+    button.focus()
+    await act(async () => fireEvent.click(button))
+    if (moved) field.focus()
+    await again.release()
+
+    expect(shown.queryByRole('alert')).toBeNull()
+    expect(shown.getByText('Answered: 2 of 3')).toBeTruthy()
+    expect(field.value).toBe('Черновик')
+    expect(document.activeElement).toBe(
+      moved ? field : shown.getByRole('heading', { level: 2 }),
+    )
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S14] A lost connection with the panel open', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  backend({ [answersOf('a')]: json(FULL) })
+  await running()
+  await openAnswers('Анна Петрова')
+  const field = await typeComment('Мой день', 'Черновик')
+
+  act(() => stream().drop())
+  await pass(8_000)
+
+  expect(screen.getByText(LOST)).toBeTruthy()
+  expect(entry('Анна Петрова', /Пропуски/)).toBeTruthy()
+  expect(field.value).toBe('Черновик')
+  expect(field.disabled).toBe(false)
+  for (const button of within(detail('Анна Петрова')).getAllByRole('button')) {
+    expect((button as HTMLButtonElement).disabled).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBeNull()
+  }
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Save: Мой день' })),
+  )
+  expect(writeCalls()).toHaveLength(1)
+  expect((writeCalls()[0][1] as RequestInit).method).toBe('PUT')
+})
+
+test('[web-live-lesson/R9-S17] A focused row control is replaced or removed', async () => {
+  for (const moved of [false, true]) {
+    let sessions = 0
+    backend({
+      [SESSION]: () =>
+        Response.json(++sessions === 1 ? session() : session([BORIS])),
+      [answersOf('a')]: inTurn(json(ANNAS), failing, json(ANNAS), missing),
+    })
+    const view = await running()
+    const elsewhere = answersButton('Борис Ёлкин')!
+    const focusOn = (own: HTMLElement) => (moved ? elsewhere : own).focus()
+
+    focusOn(answersButton('Анна Петрова')!)
+    await saved('a', 'i2')
+    expect(document.activeElement).toBe(
+      moved ? elsewhere : tryAgainFor('Анна Петрова'),
+    )
+
+    focusOn(tryAgainFor('Анна Петрова'))
+    await saved('a', 'i2')
+    expect(document.activeElement).toBe(
+      moved ? elsewhere : answersButton('Анна Петрова'),
+    )
+
+    focusOn(answersButton('Анна Петрова')!)
+    await saved('a', 'i2')
+    await waitFor(() =>
+      expect(within(panel()).queryByText('Анна Петрова')).toBeNull(),
+    )
+    expect(document.activeElement).toBe(moved ? elsewhere : studentsHeading())
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S19] Entries under their parts', async () => {
+  const essay = item('i5', 'free-text', 'Рассказ', { prompt: 'Расскажите.' })
+  let attempts = 0
+  backend({
+    [P]: json([part('p1', 'Разминка', 1), part('p2', 'Практика', 2)]),
+    [items('p1')]: () =>
+      ++attempts === 1 ? failing() : Response.json(WARM_UP),
+    [items('p2')]: json([essay]),
+    [answersOf('a')]: json([
+      full('i2', 'correct'),
+      answer('i5', 'unchecked', {
+        item: { type: 'free-text', title: 'Рассказ', payload: essay.payload },
+      }),
+    ]),
+  })
+  await open()
+  await screen.findByRole('heading', { level: 3, name: 'Рассказ' })
+  await emitState()
+  await openAnswers('Анна Петрова')
+  const field = await typeComment('Пропуски', 'Черновик')
+
+  expect(headings('Анна Петрова')).toEqual([
+    'H2 Анна Петрова',
+    'H3 Пропуски',
+    'H3 Практика',
+    'H4 1. Рассказ',
+  ])
+
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' })),
+  )
+  await waitFor(() =>
+    expect(headings('Анна Петрова')).toEqual([
+      'H2 Анна Петрова',
+      'H3 Разминка',
+      'H4 2. Пропуски',
+      'H3 Практика',
+      'H4 1. Рассказ',
+    ]),
+  )
+  expect(screen.getByRole('textbox', { name: 'Comment: Пропуски' })).toBe(field)
+  expect(field.value).toBe('Черновик')
+})

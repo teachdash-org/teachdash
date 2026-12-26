@@ -1,0 +1,17 @@
+.panel {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+}

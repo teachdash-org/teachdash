@@ -31,6 +31,8 @@ import { TitleBar } from '../ui/TitleBar'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { countAnswers, numberItems } from './liveAnswerCounts'
+import { LiveStudentAnswers } from './LiveStudentAnswers'
+import { useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
 import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
@@ -66,6 +68,15 @@ function Live({ sessionId }: { sessionId: string }) {
   const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
+  // The participant whose answers are open; the name outlives their place in the list.
+  const [selected, setSelected] = useState<{
+    studentId: string
+    name: string
+  } | null>(null)
+  // Whose row the list is to focus as it comes back.
+  const [returnTo, setReturnTo] = useState<string>()
+  // The answers with typed text that leaving would lose.
+  const { drafts, onUnsaved } = useUnsavedDrafts()
   const ownEnd = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
   const head = useRef<HTMLDivElement>(null)
@@ -234,6 +245,45 @@ function Live({ sessionId }: { sessionId: string }) {
   if (status === 'ended' && !ended) setEnded(true)
   const lost = status === 'lost'
 
+  function sidePanel() {
+    if (selected && lesson) {
+      const { studentId, name } = selected
+      return (
+        <LiveStudentAnswers
+          key={studentId}
+          studentId={studentId}
+          name={name}
+          entry={answers.entries.get(studentId)}
+          numbered={numbered}
+          parts={preview.parts}
+          courseId={lesson.courseId}
+          lessonId={lesson.lessonId}
+          lang={preview.contentLanguage ?? ''}
+          drafts={drafts}
+          onUnsaved={onUnsaved}
+          watch={answers.watch}
+          reread={answers.reread}
+          onRetry={(id) => void answers.retry(id)}
+          onBack={() => {
+            setReturnTo(studentId)
+            setSelected(null)
+          }}
+        />
+      )
+    }
+    return (
+      <LiveParticipants
+        participants={participants.map((each) => ({
+          ...each,
+          answers: counts?.students.get(each.studentId),
+        }))}
+        returnTo={returnTo}
+        onOpen={(studentId, name) => setSelected({ studentId, name })}
+        onRetry={(studentId) => void answers.retry(studentId)}
+      />
+    )
+  }
+
   // The end of a running page. Focus goes to the h1 after an own end, and when the end has
   // removed the focused element (it is then on <body>); else it stays. `lesson` is unset for
   // a session that had already ended when it was read.
@@ -379,17 +429,7 @@ function Live({ sessionId }: { sessionId: string }) {
           />
         </>
       }
-      panel={
-        running ? (
-          <LiveParticipants
-            participants={participants.map((each) => ({
-              ...each,
-              answers: counts?.students.get(each.studentId),
-            }))}
-            onRetry={(studentId) => void answers.retry(studentId)}
-          />
-        ) : undefined
-      }
+      panel={running ? sidePanel() : undefined}
     >
       {read.status === 'loading' ? (
         <Text>{t('ui.loading')}</Text>

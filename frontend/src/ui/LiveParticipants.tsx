@@ -1,52 +1,19 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RowAnswers } from '../pages/liveAnswerCounts'
+import { AnswersLoadError } from './AnswersLoadError'
+import { AnswerSummary } from './AnswerSummary'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
-import { ErrorWithRetry } from './ErrorWithRetry'
+import { FocusWatch } from './FocusWatch'
 import styles from './LiveParticipants.module.css'
-import { ProgressCounts } from './ProgressCounts'
 import { StateList } from './StateList'
 import { StatusBadge } from './StatusBadge'
 import { Text } from './Text'
 
-// The failed read in place of a row's counts. It says when it leaves with the focus inside:
-// its cleanup runs while the button is still in the page.
-function RowError({
-  name,
-  retrying,
-  onRetry,
-  onLeaveFocused,
-}: {
-  name: string
-  retrying: boolean
-  onRetry: () => void
-  onLeaveFocused: () => void
-}) {
-  const { t } = useTranslation()
-  const box = useRef<HTMLDivElement>(null)
-  const leave = useRef(onLeaveFocused)
-  useLayoutEffect(() => {
-    leave.current = onLeaveFocused
-  })
-  useLayoutEffect(() => {
-    const element = box.current
-    return () => {
-      if (element?.contains(document.activeElement)) leave.current()
-    }
-  }, [])
-  return (
-    <div ref={box}>
-      <ErrorWithRetry
-        compact
-        message={t('live.answers.loadFailed')}
-        retryVariant="secondary"
-        retryName={t('lessonResults.review.tryAgainFor', { title: name })}
-        busy={retrying}
-        onRetry={onRetry}
-      />
-    </div>
-  )
+type RowButtons = {
+  open: HTMLButtonElement | null
+  retry: HTMLButtonElement | null
 }
 
 // A row's third block: the counts of the student's answers and the way to them, or what stands
@@ -54,73 +21,55 @@ function RowError({
 function RowAnswersBlock({
   name,
   answers,
+  buttons,
+  onOpen,
   onRetry,
+  onLeaveFocused,
 }: {
   name: string
   answers: RowAnswers
+  // Where the row's buttons stand, for the list's focus moves.
+  buttons: () => RowButtons
+  onOpen: () => void
   onRetry: () => void
+  onLeaveFocused: () => void
 }) {
   const { t } = useTranslation()
-  const open = useRef<HTMLButtonElement>(null)
-  // The focused "Try again" has gone: its place is taken by "Answers".
-  const refocus = useRef(false)
-  useLayoutEffect(() => {
-    if (!refocus.current) return
-    refocus.current = false
-    open.current?.focus()
-  })
-
   if (answers.status === 'failed') {
     return (
-      <RowError
-        name={name}
-        retrying={answers.retrying}
-        onRetry={onRetry}
-        onLeaveFocused={() => {
-          refocus.current = true
-        }}
-      />
+      <FocusWatch key="failed" onLeaveFocused={onLeaveFocused}>
+        <AnswersLoadError
+          compact
+          name={name}
+          retrying={answers.retrying}
+          retryRef={(element) => {
+            buttons().retry = element
+          }}
+          onRetry={onRetry}
+        />
+      </FocusWatch>
     )
   }
   return (
-    <div className={styles.answers}>
-      <div className={styles.counts}>
-        {answers.status === 'loading' ? (
-          <span>{t('ui.loading')}</span>
-        ) : (
-          <>
-            <span>
-              {t('live.answers.answered', {
-                answered: answers.answered,
-                count: answers.answerable,
-              })}
-            </span>
-            <ProgressCounts
-              counts={{
-                ...answers,
-                // Not listed; the type of the counts asks for it.
-                unanswered: answers.answerable - answers.answered,
-              }}
-              show={['correct', 'wrong', 'unchecked']}
-              words={{
-                correct: t('live.answers.correct'),
-                wrong: t('live.answers.wrong'),
-                unchecked: t('live.answers.toCheck'),
-              }}
-            />
-          </>
-        )}
-      </div>
+    <FocusWatch
+      key="answers"
+      className={styles.answers}
+      onLeaveFocused={onLeaveFocused}
+    >
+      <AnswerSummary answers={answers} />
       <ButtonRow flush startEdge>
         <Button
-          ref={open}
+          ref={(element) => {
+            buttons().open = element
+          }}
           variant="muted"
           ariaLabel={t('live.answers.openFor', { name })}
+          onClick={onOpen}
         >
           {t('live.answers.open')}
         </Button>
       </ButtonRow>
-    </div>
+    </FocusWatch>
   )
 }
 
@@ -128,6 +77,8 @@ function RowAnswersBlock({
 // what scrolls, so the arrow keys scroll it.
 export function LiveParticipants({
   participants,
+  returnTo,
+  onOpen,
   onRetry,
 }: {
   participants: {
@@ -138,15 +89,43 @@ export function LiveParticipants({
     // Absent where there is nothing to count.
     answers?: RowAnswers
   }[]
+  // The student whose row takes focus as the list comes back from their answers.
+  returnTo?: string
+  onOpen: (studentId: string, name: string) => void
   onRetry: (studentId: string) => void
 }) {
   const { t } = useTranslation()
   const heading = useId()
   const title = t('courseStudents.title')
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const rows = useRef(new Map<string, RowButtons>())
+  const buttonsOf = (studentId: string) => {
+    let buttons = rows.current.get(studentId)
+    if (!buttons) {
+      buttons = { open: null, retry: null }
+      rows.current.set(studentId, buttons)
+    }
+    return buttons
+  }
+  // The row whose control is to take focus: the focused one has gone, by any change. With no
+  // control left there, the list's heading takes it.
+  const wanted = useRef(returnTo)
+  useLayoutEffect(() => {
+    const studentId = wanted.current
+    if (studentId === undefined) return
+    wanted.current = undefined
+    const buttons = rows.current.get(studentId)
+    ;(buttons?.retry ?? buttons?.open ?? headingRef.current)?.focus()
+  })
 
   return (
     <section className={styles.panel} tabIndex={0} aria-labelledby={heading}>
-      <h2 id={heading} className={styles.heading}>
+      <h2
+        ref={headingRef}
+        id={heading}
+        tabIndex={-1}
+        className={styles.heading}
+      >
         {title}
       </h2>
       {participants.length === 0 ? (
@@ -163,7 +142,12 @@ export function LiveParticipants({
                 <RowAnswersBlock
                   name={name}
                   answers={answers}
+                  buttons={() => buttonsOf(studentId)}
+                  onOpen={() => onOpen(studentId, name)}
                   onRetry={() => onRetry(studentId)}
+                  onLeaveFocused={() => {
+                    wanted.current = studentId
+                  }}
                 />
               ),
               state: (
