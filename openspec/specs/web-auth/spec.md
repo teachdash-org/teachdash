@@ -9,11 +9,10 @@ from a link, the current user, and routing each role to its own cabinet.
 ### Requirement: R1 Login page
 
 The web client SHALL show a login page at `/login` with email and password fields. On
-success it SHALL open the user's cabinet. On failure it SHALL show the translated
-message for the problem code, or the generic message, and keep the entered email. The
-page SHALL always show a short text telling users without a working password to use
-"Forgot password?" (R10) and, if no email arrives, to ask their teacher or
-administrator for a link.
+success it SHALL open the user's cabinet, except as R6 and R15 say. On failure it
+SHALL show the translated message for the problem code, or the generic message, and keep the entered email. The
+page SHALL always tell users with no working password to use "Forgot password?" (R10),
+and, if no email arrives, to ask for a link (S5).
 A submit with an empty field SHALL mark it and send nothing.
 
 #### Scenario: web-auth/R1-S1 Valid credentials open the cabinet
@@ -296,9 +295,9 @@ link account's cabinet, replacing any session.
 When any API request made by a logged-in page gets 401, the web client SHALL show the
 login page with a translated "your session has ended" message. A late 401, profile or
 role-check answer of a replaced session SHALL NOT change who is logged in; nor a Log out
-answer after a newer sign-in (no banner). After a new login without a
-reload it SHALL return to the sending page if the user's role has it or it is the profile
-page (web-profile R4); else, and after a reload, to their own cabinet.
+answer after a newer sign-in (no banner). After a new login without a reload, R15 aside,
+it SHALL return to the sending page if the role has it or it is the profile page
+(web-profile R4); else, and after a reload, to their own cabinet.
 
 #### Scenario: web-auth/R6-S1 Session end sends the user to login
 - **GIVEN** a teacher on `/teacher`
@@ -322,7 +321,7 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 
 #### Scenario: web-auth/R6-S5 A late 401 of an old session is ignored
 - **GIVEN** a request of a signed-in teacher is held, the teacher logs out, and another person signs in
-- **WHEN** the held request answers 401, with the new session started by a login, by a set-password link or by a visitor join, one run each, and also when it answers after the logout and before the next login
+- **WHEN** the held request answers 401, with the new session started by a login, by a set-password link or by an email verification (R12), one run each, and also when it answers after the logout and before the next login
 - **THEN** the new person stays on their page, or the login page stays as the logout left it, with no "your session has ended" message
 
 #### Scenario: web-auth/R6-S6 The remembered page is the one that sent the request
@@ -343,7 +342,7 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 
 #### Scenario: web-auth/R6-S9 A late 401 is ignored after signing in again without a Log out
 - **GIVEN** two requests of a signed-in teacher are held
-- **WHEN** the first answers 401, a person signs in (by a login, a set-password link or a visitor join, one run each), and only then the second answers 401
+- **WHEN** the first answers 401, a person signs in (by a login, a set-password link or an email verification (R12), one run each), and only then the second answers 401
 - **THEN** the new person stays on their page, with no "your session has ended" message
 - **AND** the same holds when, with one request held, a password is set with another account's link while the teacher is still signed in
 
@@ -354,7 +353,7 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 - **AND** a 403 `FORBIDDEN` that answers a request of the old session after the new sign-in sends no current-user request
 
 #### Scenario: web-auth/R6-S11 A late Log out answer does not end a newer sign-in
-- **GIVEN** a teacher's Log out request is held, another request gets 401, and a person signs in in the same tab (by a login, a set-password link or a visitor join, one run each)
+- **GIVEN** a teacher's Log out request is held, another request gets 401, and a person signs in in the same tab (by a login, a set-password link or an email verification (R12), one run each)
 - **WHEN** the held Log out request answers 204, and in separate runs 401, 500 or with a network error
 - **THEN** the new person stays signed in on their page: no login page, no "Could not log out" banner and no "your session has ended" message
 
@@ -368,9 +367,9 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 `/join`, open to all in the public frame (web-client R43), SHALL keep the URL token in the address bar, await the session check and ask for the link's teacher (student-enrolment R9). A changed token SHALL start the page anew; a sent join holds that until it fails, is answered 202 or its load finds no session. A join answered 202 SHALL start no session and show the R11 notice; another successful join SHALL open `/student` with a one-time "You joined {teacher}." status.
 
 #### Scenario: web-auth/R7-S1 A visitor joins and lands in the student cabinet
-- **GIVEN** `/join#token=abc` is opened by a visitor, the preview answers 200 with the teacher name "Мария", and the join answers 201
+- **GIVEN** `/join#token=abc` is opened by a visitor, the preview answers 200 with the teacher name "Мария", and the join answers 200, because a student signed in meanwhile in another tab
 - **WHEN** the visitor enters a name, an email, a time zone, the language "English" and the password "student-pass-1" twice, and submits
-- **THEN** the join request carries the token "abc", the entered values (the email as typed) and the chosen language, and `/student` is shown for the new student
+- **THEN** the join request carries the token "abc", the entered values (the email as typed) and the chosen language, and `/student` is shown for that student
 - **AND** a neutral status "You joined Мария." (Russian «Вы присоединились к учителю: Мария.») is shown under the cabinet title, and it is gone after the page is reloaded
 - **AND** exactly one preview request and one join request were sent, and the signed-in student view of R8-S1 (the "You are signed in as" line and the "Join" button) was never shown between the answer and `/student`
 
@@ -412,9 +411,9 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 - **THEN** each message is shown under its field, focus goes to the topmost field with a message (web-client R17-S3), the entered values are kept and no summary is added
 
 #### Scenario: web-auth/R7-S9 An email that has an account
-- **GIVEN** the join answers 409 `EMAIL_TAKEN`
+- **GIVEN** the join for the teacher "Мария" answers 409 `EMAIL_TAKEN`, with the UI in `en` and in a second run in `ru`
 - **WHEN** the visitor submits
-- **THEN** a danger banner (`role="alert"`) above the submit says that an account with this email exists, to sign in with it and then open this link again, or to use another email, and holds a "Sign in" link to `/login`
+- **THEN** a danger banner (`role="alert"`) above the submit reads "An account with this email already exists. Sign in to join Мария, or use another email." (Russian «Учётная запись с этой электронной почтой уже существует. Войдите, чтобы присоединиться к учителю: Мария, или укажите другую почту.», with a non-breaking space after «с» and «к») and holds a "Sign in" link to `/login` (R15)
 - **AND** the entered values are kept and focus goes to the email field
 - **AND** typing in the email field removes the banner, and removes `aria-invalid` and the banner's description from the field; focus stays in the field and the other values are kept
 - **AND** in a second run, editing another field keeps the banner and the mark of the email field
@@ -461,11 +460,11 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 - **AND** when "Try again" shows the form, focus is on the page title
 
 #### Scenario: web-auth/R7-S16 A join that worked but the session load fails
-- **GIVEN** the form is filled, the join answers 201 and the following `/api/me` fails
+- **GIVEN** the form is filled, the join answers 200, because a student signed in meanwhile in another tab, and the following `/api/me` fails
 - **WHEN** the visitor submits
 - **THEN** the title and the startup error with "Try again" are shown, the join form is never shown again and no second join request is sent
 - **AND** when the startup error replaces the form, focus is on the page title
-- **AND** after the backend recovers, pressing "Try again" loads the new student and opens `/student` with the status "You joined Мария."
+- **AND** after the backend recovers, pressing "Try again" loads that student and opens `/student` with the status "You joined Мария."
 
 #### Scenario: web-auth/R7-S17 The language list fails or is slow
 - **GIVEN** the form is shown and `/api/languages` is held, and in a second run it fails
@@ -520,7 +519,7 @@ page (web-profile R4); else, and after a reload, to their own cabinet.
 - **GIVEN** the form of `/join#token=abc` for the teacher "Мария" is filled, submitted and the join request is held
 - **WHEN** the fragment changes to `#token=def`
 - **THEN** no preview of "def" is sent and the page stays as it is, with the busy button of R7-S13
-- **AND** when the join then answers 201, `/student` is shown with the status "You joined Мария." and "def" is never checked
+- **AND** when the join then answers 200, because a student signed in meanwhile in another tab, `/student` is shown with the status "You joined Мария." and "def" is never checked
 - **AND** in a second run, where the following `/api/me` fails, the startup error is shown, a further change of the fragment there sends no preview, and "Try again" opens `/student` with the same status, again with no preview of the new token
 - **AND** in a third run, with the failed `/api/me` and no further change, where "Try again" finds no session (401), one preview request is sent with "def", the new teacher's form is empty and focus is on the page title
 
@@ -760,12 +759,11 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **WHEN** "Send again" is answered 409 `ALREADY_ENROLLED`, and in a second run 409 `STUDENT_EXISTS`
 - **THEN** the message of R8 for that code (`join.alreadyEnrolled` neutral, `join.studentExists` danger) replaces the notice, with a "Sign in" link to `/login`, and focus is on the page title
 
-#### Scenario: web-auth/R11-S12 A resend answered 201
+#### Scenario: web-auth/R11-S12 A resend answered 200
 - **GIVEN** the notice is shown for the teacher "Мария"
-- **WHEN** "Send again" is answered 201
+- **WHEN** "Send again" is answered 200, because a student signed in meanwhile in another tab
 - **THEN** the current user is loaded and `/student` is shown with the status "You joined Мария."
 - **AND** in a run where that load fails, the startup error of R7-S16 is shown and its "Try again" opens `/student` with the same status, with no further join request
-- **AND** in a run answered 200 (the person signed in as a student in another tab), `/student` is shown with the same status
 
 #### Scenario: web-auth/R11-S13 A changed fragment on the notice
 - **GIVEN** the notice of `/join#token=abc` is shown
@@ -778,7 +776,7 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **GIVEN** "Send again" was pressed on the notice of "abc", its request is held and the fragment changes to `#token=def`
 - **WHEN** the held request answers 202, in other runs 409 `EMAIL_TAKEN`, 410, 429 or 500
 - **THEN** no preview of "def" is sent before the answer, then one is, the form of "def" is empty, focus is on the page title and neither the old notice nor the old failure is shown
-- **AND** in a run where the answer is 201, `/student` is shown and "def" is never checked
+- **AND** in a run where the answer is 200, because a student signed in meanwhile in another tab, `/student` is shown and "def" is never checked
 
 #### Scenario: web-auth/R11-S15 A reload keeps nothing
 - **GIVEN** the notice is shown
@@ -1026,3 +1024,102 @@ The login page SHALL show a "Forgot password?" link to `/forgot-password` after 
 - **GIVEN** a 360 CSS pixel window, in `en` and in `ru`
 - **WHEN** `/login` is shown
 - **THEN** the link and the text are inside the window and the document has no horizontal scrolling
+
+### Requirement: R15 Return to the join page after a login
+
+A click or keyboard activation, with no modifier key, of the "Sign in" link in the `EMAIL_TAKEN` banner (R7-S9) or in "Already have an account?" (R7-S14) SHALL make a successful login on the login page it opens go to `/join` with that link's token, for every role, instead of any R6 page. No other link SHALL. That arrival SHALL focus the page title. The token SHALL NOT be in the `/login` URL or any request URL.
+
+#### Scenario: web-auth/R15-S1 A student returns from the email-taken banner
+- **GIVEN** a visitor on `/join#token=abc` for the teacher "Мария" sees the banner of R7-S9
+- **WHEN** they follow its "Sign in" link and log in as the student "Anna"
+- **THEN** the login page's address is `/login` with no query and no fragment, and after the login the address is `/join#token=abc` with the view of R8-S1 ("You are signed in as Anna." and "Join Мария")
+- **AND** no join request follows the login until "Join Мария" is pressed; the press sends one with only the token and opens `/student` with the status "You joined Мария."
+- **AND** no request URL holds "abc", and `sessionStorage` has no `returnTo` after the return
+
+#### Scenario: web-auth/R15-S2 The "Already have an account?" link by keyboard
+- **GIVEN** a visitor on `/join#token=abc` with the form shown
+- **WHEN** they activate the "Sign in" link of "Already have an account?" from the keyboard and log in as a student
+- **THEN** `/join#token=abc` is shown with the view of R8-S1
+- **AND** the `/login` entry is replaced: one Back stays on `/join#token=abc`
+
+#### Scenario: web-auth/R15-S3 A failed login keeps the return
+- **GIVEN** `/login` opened from a link of R15
+- **WHEN** a login is answered `INVALID_CREDENTIALS` and the next one succeeds
+- **THEN** `/join#token=abc` is shown
+
+#### Scenario: web-auth/R15-S4 A reload or Back to the login page keeps the return
+- **GIVEN** `/login` opened from a link of R15
+- **WHEN** the page is reloaded and the person logs in, and in a second run they go Back to `/join`, Forward to `/login` and log in
+- **THEN** `/join#token=abc` is shown in both runs
+
+#### Scenario: web-auth/R15-S5 The return wins over the page that sent a 401
+- **GIVEN** a student's session ended on `/profile`, so `/login` shows the "your session has ended" message, and the person then reaches `/join#token=abc` without a reload
+- **WHEN** they follow a link of R15 and log in
+- **THEN** `/join#token=abc` is shown, not `/profile`
+
+#### Scenario: web-auth/R15-S6 A teacher or admin returns too
+- **GIVEN** `/login` opened from a link of R15
+- **WHEN** a teacher logs in, and in a second run an admin
+- **THEN** `/join#token=abc` shows the teacher or admin message with the "Go to your cabinet" link (R8-S6), with focus on the page title, and no join request and no further preview request are sent
+
+#### Scenario: web-auth/R15-S7 Arriving focuses the page title once
+- **GIVEN** `/login` opened from a link of R15, with the preview request held from the login on
+- **WHEN** a student logs in
+- **THEN** focus is on the h1 of `/join` while "Loading…" is shown
+- **AND** when the person moves focus to another control and the preview then answers 200, focus stays on that control
+
+#### Scenario: web-auth/R15-S8 A later reload of the join page does not move focus
+- **GIVEN** a student has returned to `/join#token=abc`
+- **WHEN** the page is reloaded
+- **THEN** the preview is asked again and the app does not move focus to the page title
+
+#### Scenario: web-auth/R15-S9 A modified click stores nothing
+- **GIVEN** a visitor on `/join#token=abc` with the form shown
+- **WHEN** the "Sign in" link of "Already have an account?" is clicked with Ctrl, Cmd, Shift or Alt held, or with the middle button, one run each
+- **THEN** `sessionStorage` has no `returnTo`, and the link's default action is not replaced by the app
+
+#### Scenario: web-auth/R15-S10 Other sign-in links do not return
+- **GIVEN** the "Sign in" link of the incomplete-link message (R7-S3), of the invalid-link banner (R7-S10) and of the refusal of R11-S11, one run each
+- **WHEN** it is followed and a student logs in
+- **THEN** `/student` is shown, and nothing was stored under `returnTo`
+
+### Requirement: R16 Allowed return target and clean-up
+
+The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/join", token}`. It SHALL be followed only for the allowed path `/join` and a non-empty string token. It SHALL be removed when a login reads it, on a Log out that ends the session, on a set-password or email-verification sign-in, and on a `/login` history entry that no R15 link made. A bad value or a storage failure SHALL leave the login as without it. The token SHALL NOT be logged.
+
+#### Scenario: web-auth/R16-S1 What a link stores
+- **GIVEN** a visitor on `/join#token=abc`
+- **WHEN** they follow a link of R15
+- **THEN** `sessionStorage` holds under `returnTo` exactly `{"path":"/join","token":"abc"}`, and `localStorage` holds no token
+
+#### Scenario: web-auth/R16-S2 A value that is not allowed is dropped
+- **GIVEN** `/login` opened from a link of R15, and the stored value then replaced, one run each, by the path `/profile`, `//evil.example` or `https://evil.example` with the token "abc", by text that is not JSON, by `null`, and by the path `/join` with no token, an empty token or a number as the token
+- **WHEN** a student logs in
+- **THEN** `/student` is shown as without a stored value, with no error, and `returnTo` is removed
+
+#### Scenario: web-auth/R16-S3 A login page opened another way drops the value
+- **GIVEN** `returnTo` holds an allowed value
+- **WHEN** `/login` is reached by a typed URL, by "Forgot password?" and its "Sign in" link, by a session end and by a guard redirect, one run each, and a student logs in
+- **THEN** `returnTo` is removed as soon as the login page shows, and the login opens `/student`, or the sending page of R6
+
+#### Scenario: web-auth/R16-S4 Log out removes the value
+- **GIVEN** a signed-in student, no page rendered that could open `/login`, and `returnTo` holding an allowed value
+- **WHEN** "Log out" is chosen and answered 204, and in a second run 401
+- **THEN** `returnTo` is removed
+- **AND** in runs answered 500 or failing with a network error it is kept
+
+#### Scenario: web-auth/R16-S5 Other sign-ins remove the value and keep their destination
+- **GIVEN** `returnTo` holds an allowed value
+- **WHEN** a set-password link signs a teacher in, and in a second run an email verification signs a student in
+- **THEN** `/teacher` and `/student` are shown, respectively, and `returnTo` is removed
+
+#### Scenario: web-auth/R16-S6 Storage that throws changes nothing else
+- **GIVEN** `sessionStorage` that throws on read, in a second run on write and in a third on remove from the moment the link has stored the value
+- **WHEN** a visitor follows a link of R15 and logs in as a student
+- **THEN** the link opens `/login`, the login opens `/student` and no error is shown
+- **AND** Log out in such a run opens the login page as usual
+
+#### Scenario: web-auth/R16-S7 The token is not written to the console
+- **GIVEN** a full return flow, and a run where storage throws
+- **WHEN** the console output of each is read
+- **THEN** no message holds "abc"

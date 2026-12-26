@@ -196,6 +196,11 @@ test('[web-auth/R7-S1] A visitor joins and lands in the student cabinet', async 
       holding = false
       return me.gate
     },
+    // a student signed in meanwhile in another tab: the join answers 200
+    'join-links/join': () => {
+      world.session = 'STUDENT'
+      return json({ teacherId: '2' })
+    },
   })
   const view = open()
   await fill()
@@ -464,7 +469,7 @@ test('[web-auth/R7-S9] An email that has an account', async () => {
   // then
   const banner = await screen.findByRole('alert')
   expect(banner.textContent).toContain(
-    en.join.emailTaken.replace('{{teacher}}', 'Мария'),
+    'An account with this email already exists. Sign in to join Мария, or use another email.',
   )
   expect(
     within(banner)
@@ -492,6 +497,31 @@ test('[web-auth/R7-S9] An email that has an account', async () => {
   // when a later submit, then a new request
   fireEvent.click(form.submit())
   await waitFor(() => expect(calls('join-links/join')).toHaveLength(2))
+
+  // given the same in Russian
+  cleanup()
+  await setUiLanguage('ru')
+  open()
+  type(await screen.findByLabelText(ru.join.name), 'Anna Student')
+  type(screen.getByLabelText(ru.join.email), 'anna@example.com')
+  const language = screen.getByLabelText(
+    ru.join.nativeLanguage,
+  ) as HTMLSelectElement
+  await waitFor(() => expect(language.options.length).toBeGreaterThan(1))
+  type(language, 'en')
+  type(screen.getByLabelText(ru.join.password), 'student-pass-1')
+  type(screen.getByLabelText(ru.join.confirm), 'student-pass-1')
+
+  // when
+  fireEvent.click(screen.getByRole('button', { name: ru.join.submit }))
+
+  // then the Russian text, shipped with a non-breaking space after «с» and «к»
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Учётная запись с этой электронной почтой уже существует. Войдите, чтобы присоединиться к учителю: Мария, или укажите другую почту.',
+  )
+  expect((JSON.parse(ruRaw) as typeof ru).join.emailTaken).toBe(
+    'Учётная запись с\u00a0этой электронной почтой уже существует. Войдите, чтобы присоединиться к\u00a0учителю: {{teacher}}, или укажите другую почту.',
+  )
 })
 
 test('[web-auth/R7-S9] Editing another field keeps the banner, and focus goes only to the email', async () => {
@@ -846,7 +876,8 @@ test('[web-auth/R7-S15] The session check fails', async () => {
 })
 
 test('[web-auth/R7-S16] A join that worked but the session load fails', async () => {
-  // given: the join answers 201 and the session load that follows fails
+  // given: the join answers 200, because a student signed in meanwhile in another tab,
+  // and the session load that follows fails
   let meFails = false
   backend({
     me: () =>
@@ -858,7 +889,7 @@ test('[web-auth/R7-S16] A join that worked but the session load fails', async ()
     'join-links/join': () => {
       world.session = 'STUDENT'
       meFails = true
-      return json({ id: '1' }, 201)
+      return json({ teacherId: '2' })
     },
   })
   open()
@@ -1803,7 +1834,7 @@ async function heldSubmit(custom: Record<string, Handler> = {}) {
 
 function joinWorked(join: ReturnType<typeof held>) {
   world.session = 'STUDENT'
-  join.release(json({ id: '1' }, 201))
+  join.release(json({ teacherId: '2' }))
 }
 
 const joinedText = en.join.joined.replace('{{teacher}}', 'Мария')
@@ -1828,7 +1859,7 @@ test('[web-auth/R7-S24] A new link waits for a join that works', async () => {
       .hasAttribute('disabled'),
   ).toBe(true)
 
-  // when the join answers 201
+  // when the join answers 200, because a student signed in meanwhile in another tab
   joinWorked(join)
 
   // then the cabinet, and "def" is never checked
@@ -2542,12 +2573,8 @@ test('[web-auth/R11-S11] A resend by someone who has a student account', async (
   }
 })
 
-test('[web-auth/R11-S12] A resend answered 201', async () => {
-  for (const [status, meFails] of [
-    [201, false],
-    [201, true],
-    [200, false],
-  ] as const) {
+test('[web-auth/R11-S12] A resend answered 200', async () => {
+  for (const meFails of [false, true]) {
     // given a notice; the resend signs the person in
     let failing = false
     let asked = 0
@@ -2562,7 +2589,7 @@ test('[web-auth/R11-S12] A resend answered 201', async () => {
         if (asked++ === 0) return mailedTo()
         world.session = 'STUDENT'
         failing = meFails
-        return json({ id: '1' }, status)
+        return json({ teacherId: '2' })
       },
     })
     const view = open()
@@ -2640,7 +2667,7 @@ test('[web-auth/R11-S14] A new link while a resend runs', async () => {
     () => problem(500, 'INTERNAL_ERROR'),
     () => {
       world.session = 'STUDENT'
-      return json({ id: '1' }, 201)
+      return json({ teacherId: '2' })
     },
   ]
   for (const [index, answer] of answers.entries()) {
