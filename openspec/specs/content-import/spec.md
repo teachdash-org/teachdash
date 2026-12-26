@@ -1,7 +1,7 @@
 # content-import Specification
 
 ## Purpose
-Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived import store, apart from the media library, with its own limits, quota and retention. A PDF is rendered by a background job, in a separate process with bounded time and memory, into one image per page, and its own bytes are then deleted; a PDF that cannot be rendered whole ends as failed with a code and keeps no page. A stored page is read back only by its owner, except that the region a teacher marks for an extraction, or in an analysis the whole page and its blocks, is sent to the external LLM provider; the import is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors. Accepted answers of a gap and extra words of a word box beyond their limits are left out of the draft, and only their number is logged; an exercise that is too large, or that needs a recording whose answers are not all printed, is not drafted. The backend can also analyse a whole page: it finds the blocks of the page, in reading order, and returns a draft or a failure code for each. An analysis stores nothing itself, is metered and has a bound on its calls. A teacher can draft whole pages of an import into a lesson: background jobs analyse the pages one by one and save each as a new hidden part, which no student sees until the teacher shows it, with its blocks as items, where a block that could not be read becomes an image of its rectangle. The teacher can read the progress, page by page, and cancel the draft; what is already saved stays.
+Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived import store, apart from the media library, with its own limits, quota and retention. A PDF is rendered by a background job, in a separate process with bounded time and memory, into one image per page, and its own bytes are then deleted; a PDF that cannot be rendered whole ends as failed with a code and keeps no page. An import keeps the name of its file, cleaned and at most 200 characters long, and returns it to its owner. A stored page is read back only by its owner, except that the region a teacher marks for an extraction, or in an analysis the whole page and its blocks, is sent to the external LLM provider; the import is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors. Accepted answers of a gap and extra words of a word box beyond their limits are left out of the draft, and only their number is logged; an exercise that is too large, or that needs a recording whose answers are not all printed, is not drafted. The backend can also analyse a whole page: it finds the blocks of the page, in reading order, and returns a draft or a failure code for each. An analysis stores nothing itself, is metered and has a bound on its calls. A teacher can draft whole pages of an import into a lesson: background jobs analyse the pages one by one and save each as a new hidden part, which no student sees until the teacher shows it, with its blocks as items, where a block that could not be read becomes an image of its rectangle. The teacher can read the progress, page by page, and cancel the draft; what is already saved stays.
 
 ## Requirements
 
@@ -10,8 +10,8 @@ Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived i
 
 #### Scenario: content-import/R1-S1 A teacher uploads a JPEG and gets its id
 - **GIVEN** a logged-in teacher A and a valid JPEG of 800 bytes that is 20 pixels wide and 10 high
-- **WHEN** teacher A uploads it as the part `file`
-- **THEN** the response is 201 with exactly the properties `id`, `contentType` "image/jpeg", `sizeBytes` 800, `status` "ready", `pageCount` 1, `createdAt` and `expiresAt`, and there is one `import_files` row with that id, `teacher_id` of teacher A, the same content type and size, the sha256 of the bytes, status "ready" and a `storage_key` for which the import storage holds exactly the uploaded bytes, and one `import_pages` row with `n` 1, width 20, height 10, the same `storage_key` and size 800
+- **WHEN** teacher A uploads it as the part `file` with the file name "page.jpg"
+- **THEN** the response is 201 with exactly the properties `id`, `contentType` "image/jpeg", `sizeBytes` 800, `status` "ready", `pageCount` 1, `createdAt`, `expiresAt` and `fileName` "page.jpg", and there is one `import_files` row with that id, `teacher_id` of teacher A, the same content type and size, the sha256 of the bytes, status "ready" and a `storage_key` for which the import storage holds exactly the uploaded bytes, and one `import_pages` row with `n` 1, width 20, height 10, the same `storage_key` and size 800
 
 #### Scenario: content-import/R1-S2 A PNG is accepted and the stored bytes are not changed
 - **GIVEN** a logged-in teacher A and a valid PNG of 600 bytes whose bytes carry an EXIF-style orientation marker in a chunk
@@ -33,10 +33,10 @@ Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived i
 - **WHEN** teacher A sends a multipart upload with no part `file`, and one with the part `file` of zero bytes
 - **THEN** both responses are 400 with code `VALIDATION_FAILED` and `errors` exactly `[{field: "file", code: "REQUIRED"}]`, and nothing is stored
 
-#### Scenario: content-import/R1-S6 The key and the rows hold no upload name or teacher id, and the name is not returned
+#### Scenario: content-import/R1-S6 The key holds no upload name or teacher id, and the name is only in fileName and file_name
 - **GIVEN** a logged-in teacher A and a valid PNG
 - **WHEN** teacher A uploads it with the file name "Страница учебника, стр. 42.png"
-- **THEN** the response is 201 and does not contain "Страница", the `storage_key` matches `^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f-]{36}$` with its first two directories equal to the first four characters of the uuid after them, it contains neither the id of teacher A nor the returned `id`, and no text column of the `import_files` or `import_pages` row holds the upload name
+- **THEN** the response is 201 with `fileName` "Страница учебника, стр. 42.png", the column `file_name` of the `import_files` row holds that name, the `storage_key` matches `^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f-]{36}$` with its first two directories equal to the first four characters of the uuid after them, it contains neither the id of teacher A nor the returned `id`, and no other text column of the `import_files` or `import_pages` row, nor the `storage_key`, holds "Страница" or "42.png"
 
 #### Scenario: content-import/R1-S7 Only a teacher with the CSRF header can upload
 - **GIVEN** a valid PNG, a logged-in admin, a logged-in student, a logged-in teacher A, and a client with no session
@@ -134,7 +134,7 @@ Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived i
 #### Scenario: content-import/R2-S1 The list shows the teacher's own imports, newest first, in pages
 - **GIVEN** a logged-in teacher A with 25 imports uploaded at different times (two of them at the same time), and teacher B with 3 imports
 - **WHEN** teacher A lists the imports with `size` 10 and `page` 0, 1 and 2, and with no `page` and no `size`
-- **THEN** the paged responses are 200 with 10, 10 and 5 items and `total` 25, the 25 items are all different, ordered by `createdAt` descending and then by `id`, none belongs to teacher B, the default response has 20 items and `total` 25, and each item has exactly the properties `id`, `contentType`, `sizeBytes`, `status`, `pageCount`, `createdAt` and `expiresAt`
+- **THEN** the paged responses are 200 with 10, 10 and 5 items and `total` 25, the 25 items are all different, ordered by `createdAt` descending and then by `id`, none belongs to teacher B, the default response has 20 items and `total` 25, and each item has exactly the properties `id`, `contentType`, `sizeBytes`, `status`, `pageCount`, `createdAt`, `expiresAt` and `fileName`
 
 #### Scenario: content-import/R2-S2 Paging parameters follow list-paging, and a search text is ignored
 - **GIVEN** a logged-in teacher A with 2 imports
@@ -142,9 +142,9 @@ Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived i
 - **THEN** the first five responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "page", code: "INVALID_FORMAT"}]`, `[{field: "size", code: "INVALID_FORMAT"}]`, `[{field: "size", code: "INVALID_FORMAT"}]`, `[{field: "size", code: "INVALID_TYPE"}]` and `[{field: "page", code: "INVALID_TYPE"}]`; `size` 100 is 200 with both imports; `page` 5 is 200 with empty `items` and `total` 2; `q` "x" is 200 with both imports
 
 #### Scenario: content-import/R2-S3 An import is read with its status and its pages
-- **GIVEN** a logged-in teacher A with an import of a 20 by 10 pixel JPEG
+- **GIVEN** a logged-in teacher A with an import of a 20 by 10 pixel JPEG whose stored file name is "lesson 3.jpg"
 - **WHEN** teacher A requests `GET /api/teacher/imports/{id}`
-- **THEN** the response is 200 with exactly `{id, status: "ready", pageCount: 1, pages: [{n: 1, width: 20, height: 10}], createdAt, expiresAt}` and no storage key, file name, sha256 or teacher id
+- **THEN** the response is 200 with exactly `{id, status: "ready", pageCount: 1, pages: [{n: 1, width: 20, height: 10}], createdAt, expiresAt, fileName: "lesson 3.jpg"}` and no storage key, sha256 or teacher id
 
 #### Scenario: content-import/R2-S4 The expiry is the creation time plus the retention in force at the read
 - **GIVEN** an import created at a known time, the retention of 14 days, and then a run of the application with the retention of 2 days
@@ -162,9 +162,9 @@ Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived i
 - **THEN** each response is 404 with code `NOT_FOUND` and no `errors` property
 
 #### Scenario: content-import/R2-S7 Another teacher's import is 404 on the list, the detail and the page image
-- **GIVEN** an import I of teacher A, and a logged-in teacher B with an import of their own
+- **GIVEN** an import I of teacher A with the file name "secret.png", and a logged-in teacher B with an import of their own
 - **WHEN** teacher B requests `GET /api/teacher/imports/{I}` and its page image `pages/1/image`, and lists the imports
-- **THEN** the first two responses are 404 with code `NOT_FOUND`, no `errors` property, no bytes and no content type of I, with bodies equal to those for an unknown id (apart from `instance`), and the list holds only the import of teacher B with `total` 1
+- **THEN** the first two responses are 404 with code `NOT_FOUND`, no `errors` property, no bytes, no content type and no file name of I, with bodies equal to those for an unknown id (apart from `instance`), and the list holds only the import of teacher B with `total` 1
 
 #### Scenario: content-import/R2-S8 Only a teacher reads imports, and a student or an admin never does
 - **GIVEN** an import I of teacher A, a client with no session, a logged-in admin and a logged-in student of teacher A
@@ -608,8 +608,8 @@ The upload of a PDF SHALL create a `processing` import and its job `import.rende
 
 #### Scenario: content-import/R4-S1 A PDF upload answers processing and queues one job
 - **GIVEN** a logged-in teacher A and a one-page PDF of N bytes, N at most 1500
-- **WHEN** teacher A uploads it and no job has run
-- **THEN** the response is 201 with exactly `id`, `contentType` "application/pdf", `sizeBytes` N, `status` "processing", `pageCount` null, `createdAt` and `expiresAt`; one `import_files` row is `processing` with the sha256 and a stored key holding exactly the PDF; there is no page row; one `queued` job `import.render` holds only the import id and its id is on the row; the list shows the same seven properties and `usedBytes` is N
+- **WHEN** teacher A uploads it with the file name "page.pdf" and no job has run
+- **THEN** the response is 201 with exactly `id`, `contentType` "application/pdf", `sizeBytes` N, `status` "processing", `pageCount` null, `createdAt`, `expiresAt` and `fileName` "page.pdf"; one `import_files` row is `processing` with the sha256 and a stored key holding exactly the PDF; there is no page row; one `queued` job `import.render` holds only the import id and its id is on the row; the list shows the same eight properties and `usedBytes` is N
 
 #### Scenario: content-import/R4-S2 An upload that fails leaves no row, job or bytes
 - **GIVEN** a logged-in teacher A and a repository whose insert of the import row throws
@@ -644,7 +644,7 @@ The upload of a PDF SHALL create a `processing` import and its job `import.rende
 #### Scenario: content-import/R4-S8 A processing import shows its progress and no page
 - **GIVEN** a logged-in teacher A, a course of A, a three-page PDF import whose render is held after the first page is stored, that page's file being larger than the PDF, and a provider that records its requests
 - **WHEN** teacher A reads the list and the import, requests `pages/1/image`, and posts a crop and an extraction of page 1
-- **THEN** the import has exactly `id`, `status` "processing", `pageCount` null, `pages` [], `pagesRendered` 1, `createdAt` and `expiresAt`; the list item has `pageCount` null and no `pagesRendered`, and its `sizeBytes` and the limits' `usedBytes` are the size of the stored page; the image is 404 `NOT_FOUND`; the crop and the extraction are 409 `IMPORT_NOT_READY` with no `errors`; the provider got no request and no media file is stored; after the render is released the import is `ready` with `pageCount` 3 and has no `pagesRendered` or `failureCode`
+- **THEN** the import has exactly `id`, `status` "processing", `pageCount` null, `pages` [], `pagesRendered` 1, `createdAt`, `expiresAt` and `fileName` null (the import was stored with no file name); the list item has `pageCount` null and no `pagesRendered`, and its `sizeBytes` and the limits' `usedBytes` are the size of the stored page; the image is 404 `NOT_FOUND`; the crop and the extraction are 409 `IMPORT_NOT_READY` with no `errors`; the provider got no request and no media file is stored; after the render is released the import is `ready` with `pageCount` 3 and has no `pagesRendered` or `failureCode`
 
 #### Scenario: content-import/R4-S9 A blank page and harmless stray operators are accepted
 - **GIVEN** a PDF of two pages, the first with no content and the second with text and a restore operator with nothing to restore
@@ -1179,3 +1179,96 @@ In `gap-fill` accepted answers U+2019, U+2018 and U+02BC SHALL become `'`, then 
 - **GIVEN** teacher A with an import and a course, the log output being captured, and marked strings in all answers and words
 - **WHEN** teacher A extracts, one after another: `gap-fill` with two gaps of 7 and 6 different answers; `gap-fill-word-box` with 13 different extra words; `gap-fill` with a gap of 5 different answers and one repeat; `gap-fill` with 6 different answers in one gap and 26 gaps; `gap-fill-word-box` with 10 different extra words, one repeat of them and one word equal to the gap answer
 - **THEN** the first is 200 with exactly one INFO line that names `gap-fill` and the number 3; the second is 200 with exactly one such line naming `gap-fill-word-box` and 3; the third is 200 with no line about cut values, whatever the number; the fourth is 422 `EXTRACTION_INVALID` with no such line; the fifth is 200 with no line about cut values, whatever the number; no log line holds a marked string
+
+### Requirement: R33 An import keeps the name of its file
+Upload, list and import responses SHALL give `fileName` (string or null): the part's `filename`, `filename*` or encoded word; `%22`, `%0D`, `%0A` decoded; the text after the last `/` or `\`; no controls, U+2028, U+2029, lone surrogates; NFC; trimmed; at most 200 code points, extension kept. Only white space and format characters: null, as on old imports. In a part header of at most 8 KB a name refuses no upload unless undecodable (400 `MALFORMED_REQUEST`). No log, error or storage key holds it.
+
+#### Scenario: content-import/R33-S1 The upload, the list and the single import give the file name
+- **GIVEN** a logged-in teacher A and a valid PNG
+- **WHEN** teacher A uploads it with the file name "lesson 3.png", lists the imports and reads the import
+- **THEN** the upload answers 201, and its response, the list item and the single import each have `fileName` "lesson 3.png"
+
+#### Scenario: content-import/R33-S2 Cyrillic, emoji and right-to-left names are kept exactly
+- **GIVEN** a logged-in teacher A and the names "Урок 3, стр. 42.png", "👩‍🏫 lesson.png" (U+1F469 U+200D U+1F3EB), "שיעור" U+200F " 3.png" and "درس 3.png"
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** each response is 201 with `fileName` equal to the sent name, code point for code point, the U+200D and the U+200F included
+
+#### Scenario: content-import/R33-S3 A decomposed letter is composed
+- **GIVEN** a logged-in teacher A and the name "Мои" U+0306 ".png" (U+0438 followed by U+0306, as a browser on a Mac sends "й")
+- **WHEN** teacher A uploads a valid PNG under it
+- **THEN** `fileName` is "Мой.png" with the single code point U+0439
+
+#### Scenario: content-import/R33-S4 Only the text after the last slash or backslash is the name
+- **GIVEN** a logged-in teacher A and the names `../../x.pdf`, `..\..\x.pdf`, `C:\dir\x.pdf`, `a/b\c.png`, `<b>x</b>.png` and `units/`
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** each response is 201, with `fileName` `x.pdf`, `x.pdf`, `x.pdf`, `c.png`, `b>.png` and null
+
+#### Scenario: content-import/R33-S5 HTML in a name is stored and returned as text
+- **GIVEN** a logged-in teacher A and the name `<img src=x onerror=alert(1)>&amp;.png`
+- **WHEN** teacher A uploads a valid PNG under it and reads the import
+- **THEN** both responses have `fileName` exactly equal to the sent name, nothing escaped or removed
+
+#### Scenario: content-import/R33-S6 Control characters and line separators are removed and white space at the ends is trimmed
+- **GIVEN** a logged-in teacher A and two names: "a" TAB "b" U+0001 "c" U+007F "d" U+0085 "e" U+2028 "f" U+2029 "g.png", and U+00A0 U+3000 " my lesson.png" U+00A0 " "
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** `fileName` is "abcdefg.png" and "my lesson.png", the inner space kept
+
+#### Scenario: content-import/R33-S7 Only the browser escapes of the quote, CR and LF are decoded, once
+- **GIVEN** a logged-in teacher A and the names `a %221%22.png`, `a%0D%0Ab.png`, `a%%0D22.png` and `100%20 %2522 %0a.png`
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** `fileName` is `a "1".png`, `ab.png`, `a%22.png` and, unchanged, `100%20 %2522 %0a.png`
+
+#### Scenario: content-import/R33-S8 A name of only white space and format characters is null
+- **GIVEN** a logged-in teacher A and the names "" (empty), three spaces, U+00A0, U+200B U+200F (format characters only), TAB U+0001, U+200F, a space, U+200F (white space between format characters) and U+3164 (neither white space nor a format character, though it shows nothing)
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** each response is 201 with the property `fileName` present and null, except the last, whose `fileName` is U+3164 as sent, and the import is stored
+
+#### Scenario: content-import/R33-S9 A long name is cut to 200 code points with the extension kept
+- **GIVEN** a logged-in teacher A and these names, where `а` is Cyrillic and the extension is the last `.` with 1 to 10 letters or digits after it: `а`×196 ".pdf" (200 code points); `а`×197 ".pdf" (201); "a"×195 U+1F600 "bbb.png"; "a"×195 " bbbb.png"; "a"×195 U+0438 U+0306 ".png" (201 code points as sent, 200 once composed)
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** `fileName` is, in order: `а`×196 ".pdf" unchanged; `а`×196 ".pdf"; "a"×195 U+1F600 ".png" (200 code points, the emoji whole); "a"×195 ".png" (the space at the end of the cut base dropped); "a"×195 U+0439 ".png", not cut
+
+#### Scenario: content-import/R33-S10 A long name with a long or no extension is cut plainly
+- **GIVEN** a logged-in teacher A and the names "a"×200 ".abcdefghij" (10 after the dot), "a"×200 ".abcdefghijk" (11), "a"×200 ".ab-c", "b"×201, "b"×199 " c" and U+200B×200 "a"
+- **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
+- **THEN** `fileName` is, in order: "a"×189 ".abcdefghij"; "a"×200; "a"×200; "b"×200; "b"×199 (trimmed again after the cut); null (the cut leaves only format characters); no `…` is added
+
+#### Scenario: content-import/R33-S11 A long name in a part header of at most 8 KB does not refuse the upload
+- **GIVEN** a logged-in teacher A and the names `я`×300 ".png" and `я`×3800 ".png" (7600 bytes of UTF-8)
+- **WHEN** teacher A uploads a valid PNG under each to the running server over a real port
+- **THEN** each response is 201, not 413, with `fileName` `я`×196 ".png"
+
+#### Scenario: content-import/R33-S12 A part header above 8 KB is refused as too large and stores nothing
+- **GIVEN** a logged-in teacher A and the name `я`×4200 ".png" (8400 bytes of UTF-8)
+- **WHEN** teacher A uploads a valid PNG under it over a real port, in a request within every other size limit
+- **THEN** the response is 413 `FILE_TOO_LARGE` with the `limitBytes` of the largest import limit and no `errors`, and there is no `import_files` or `import_pages` row, no stored file and no temp file
+
+#### Scenario: content-import/R33-S13 A malformed file name header is refused and stores nothing
+- **GIVEN** a logged-in teacher A and a valid PNG
+- **WHEN** teacher A sends it with a NUL byte in `filename`, then with `filename*=windows-1251''x.png`, then with the plain `filename` `=?x-unknown?Q?a?=` (an encoded word with an unknown charset), then as the part `file` with no `filename` at all
+- **THEN** the first three responses are 400 `MALFORMED_REQUEST`, the fourth is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "file", code: "REQUIRED"}]`, and there is no `import_files` row, no stored file and no temp file
+
+#### Scenario: content-import/R33-S14 Two files with one name are two imports with that name
+- **GIVEN** a logged-in teacher A and two different valid PNG files
+- **WHEN** teacher A uploads both with the file name "lesson.png" and lists the imports
+- **THEN** both responses are 201 with different ids, and the list has both items with `fileName` "lesson.png"
+
+#### Scenario: content-import/R33-S15 An import from before the change has no name
+- **GIVEN** a logged-in teacher A with an import whose `import_files` row was stored with no `file_name`
+- **WHEN** teacher A lists the imports and reads the import
+- **THEN** the list item and the single import each have the property `fileName` present and null
+
+#### Scenario: content-import/R33-S16 The name is in no log line, error body or storage key
+- **GIVEN** a logged-in teacher A, the log output being captured, and names that all hold the word `zqxname`
+- **WHEN** teacher A uploads a valid PNG (accepted), an HTML page, a PNG of 1001 bytes and a PNG with a NUL byte in the name, then lists the imports and reads the accepted one
+- **THEN** the first response is 201 with `fileName` holding `zqxname`, the others are 415, 413 and 400; no captured log line and no error body holds `zqxname`, the `storage_key` does not hold it, and the text form of the server's import record that carries the name does not hold it
+
+#### Scenario: content-import/R33-S17 A lone surrogate is removed
+- **GIVEN** the file name "a" U+D800 "b.png", which no upload over HTTP can carry
+- **WHEN** it is cleaned as at an upload
+- **THEN** the name is "ab.png"
+
+#### Scenario: content-import/R33-S18 A `filename*` or an encoded word is decoded and cleaned like a plain name
+- **GIVEN** a logged-in teacher A, a part with `filename="plain.png"; filename*=UTF-8''..%2F%D0%A3%D1%80%D0%BE%D0%BA%2522%01.png`, and a part whose `filename` is the encoded word `=?UTF-8?B?YS/Qo9GA0L7QuiAzLnBuZw==?=` ("a/Урок 3.png")
+- **WHEN** teacher A uploads a valid PNG in each
+- **THEN** each response is 201, with `fileName` `Урок".png` (from `filename*`, not "plain.png") and "Урок 3.png"

@@ -1,15 +1,20 @@
 package com.teachdash.support;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 import org.apache.http.cookie.Cookie;
+import org.apache.http.entity.mime.HttpMultipartMode;
 import org.apache.http.impl.client.BasicCookieStore;
 import org.apache.http.impl.cookie.BasicClientCookie;
 
 import io.restassured.RestAssured;
 import io.restassured.builder.MultiPartSpecBuilder;
+import io.restassured.config.HttpClientConfig;
+import io.restassured.config.MultiPartConfig;
 import io.restassured.filter.cookie.CookieFilter;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
@@ -211,6 +216,48 @@ public class TestClient {
 						.fileName(fileName)
 						.mimeType(partContentType)
 						.build())
+				.post(path);
+	}
+
+	/** As {@link #postMultipart}, but the file name is sent as raw UTF-8 bytes, not as question marks. */
+	public Response postMultipartUtf8(
+			String path,
+			String partName,
+			String fileName,
+			String partContentType,
+			byte[] content) {
+		return spec()
+				.config(RestAssured.config()
+						.httpClient(HttpClientConfig.httpClientConfig()
+								.httpMultipartMode(HttpMultipartMode.BROWSER_COMPATIBLE))
+						.multiPartConfig(MultiPartConfig.multiPartConfig().defaultCharset("UTF-8")))
+				.contentType("multipart/form-data")
+				.multiPart(new MultiPartSpecBuilder(content)
+						.controlName(partName)
+						.fileName(fileName)
+						.mimeType(partContentType)
+						.build())
+				.post(path);
+	}
+
+	/**
+	 * Multipart upload of one part whose body is built by hand: the value of its {@code Content-Disposition} header is
+	 * sent as these UTF-8 bytes, with no escaping.
+	 */
+	public Response postMultipartWithDisposition(
+			String path,
+			String disposition,
+			String partContentType,
+			byte[] content) {
+		String boundary = "teachdash-" + UUID.randomUUID();
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		body.writeBytes(("--" + boundary + "\r\nContent-Disposition: " + disposition + "\r\nContent-Type: "
+				+ partContentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+		body.writeBytes(content);
+		body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+		return spec()
+				.contentType("multipart/form-data; boundary=" + boundary)
+				.body(body.toByteArray())
 				.post(path);
 	}
 

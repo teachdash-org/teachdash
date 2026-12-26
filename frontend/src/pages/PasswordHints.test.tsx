@@ -456,6 +456,56 @@ it('[web-client/R14-S11] A hint replaces an old backend error', async () => {
   expect(setPassword.sent()).toHaveLength(1)
 })
 
+it.each(allForms)(
+  '[web-client/R14-S18] The minimum length is counted in code points ($name)',
+  async (form) => {
+    // given
+    await form.open()
+    form.fillOthers()
+    expectNoHint()
+    const enter = (value: string) => {
+      type(form.password, value)
+      type(form.repeat, value)
+    }
+
+    // 4 code points in 8 UTF-16 units, then 7 in 11
+    for (const value of ['😀'.repeat(4), 'abc' + '😀'.repeat(4)]) {
+      // when
+      enter(value)
+
+      // then
+      expect(hintOf(form.password), value).toBe(en.password.tooShort)
+      await act(async () => press(form))
+      expect(form.sent(), value).toHaveLength(0)
+      expect(hintOf(form.password), value).toBe(en.password.tooShort)
+    }
+
+    // when
+    enter('')
+
+    // then
+    expectNoHint()
+
+    // when 8 code points in 9 UTF-16 units
+    enter('abcdefg😀')
+
+    // then
+    expectNoHint()
+
+    // when 8 code points in 32 bytes
+    enter('😀'.repeat(8))
+
+    // then
+    expectNoHint()
+    await act(async () => press(form))
+    expect(form.sent()).toHaveLength(1)
+    // let the answer arrive before the next test
+    await waitFor(() =>
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
+    )
+  },
+)
+
 // The visually hidden status region of the form that holds the new password field.
 function hintRegion(form: Form) {
   const region = field(form.password)

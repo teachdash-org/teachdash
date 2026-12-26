@@ -145,7 +145,7 @@ class LiveSessionTeacherReadApiTest extends LiveSessionApiTest {
 	@Test
 	@DisplayName("[live-lesson/R2-S4] A session expires after the maximum duration without a job")
 	void aSessionExpiresAfterTheMaximumDurationWithoutAJob() {
-		// given teacher A with an active session started at T with a student who takes part, max-duration 12 hours and a clock that advances
+		// given teacher A with an active session started at T with a student who takes part, max-duration 4 hours and a clock that advances
 		UUID teacherA = teacher("Teacher A", "a@example.com");
 		Teaching english = teaching(teacherA, "English B1", "Past simple");
 		UUID anna = openStudent(english, "Anna", "anna@example.com");
@@ -154,10 +154,10 @@ class LiveSessionTeacherReadApiTest extends LiveSessionApiTest {
 		TestClient client = loggedInAs("a@example.com");
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the clock is at T plus 11 hours 59 minutes and teacher A reads the current session
-		testClock().advance(Duration.ofHours(11).plusMinutes(59));
+		// when the clock is at T plus 3 hours 59 minutes and teacher A reads the current session
+		testClock().advance(Duration.ofHours(3).plusMinutes(59));
 		Response before = client.get(CURRENT);
-		// and at T plus 12 hours teacher A reads the current session and the session by id, the student reads, and teacher A starts a new session
+		// and at T plus 4 hours teacher A reads the current session and the session by id, the student reads, and teacher A starts a new session
 		testClock().advance(Duration.ofMinutes(1));
 		Response current = client.get(CURRENT);
 		Response byId = client.get(sessionPath(session));
@@ -167,14 +167,14 @@ class LiveSessionTeacherReadApiTest extends LiveSessionApiTest {
 		// then the first read is 200 with endedAt null
 		before.then().statusCode(200);
 		assertSession(before, english.course(), english.lesson(), t, null, "Anna");
-		// and the later reads are 204 and 200 with endedAt T plus 12 hours, the student's read is 204
+		// and the later reads are 204 and 200 with endedAt T plus 4 hours, the student's read is 204
 		assertEmpty(current, 204);
 		byId.then().statusCode(200);
-		assertSession(byId, english.course(), english.lesson(), t, t.plus(Duration.ofHours(12)), "Anna");
+		assertSession(byId, english.course(), english.lesson(), t, t.plus(Duration.ofHours(4)), "Anna");
 		assertEmpty(studentRead, 204);
-		// and the new start is 201 with the earlier session stored as ended at T plus 12 hours
+		// and the new start is 201 with the earlier session stored as ended at T plus 4 hours
 		restart.then().statusCode(201);
-		assertEquals(t.plus(Duration.ofHours(12)), readSession(session).endedAt());
+		assertEquals(t.plus(Duration.ofHours(4)), readSession(session).endedAt());
 	}
 
 	@Test
@@ -221,23 +221,23 @@ class LiveSessionTeacherReadApiTest extends LiveSessionApiTest {
 	@Test
 	@DisplayName("[live-lesson/R2-S6] Ending an expired session keeps the computed end")
 	void endingAnExpiredSessionKeepsTheComputedEnd() {
-		// given teacher A with an active session started at T, max-duration 12 hours and a clock at T plus 13 hours
+		// given teacher A with an active session started at T, max-duration 4 hours and a clock at T plus 5 hours
 		UUID teacherA = teacher("Teacher A", "a@example.com");
 		Teaching english = teaching(teacherA, "English B1", "Past simple");
 		UUID anna = openStudent(english, "Anna", "anna@example.com");
 		Instant t = Instant.now(clock);
 		UUID session = activeSession(english, anna);
 		TestClient client = loggedInAs("a@example.com");
-		testClock().advance(Duration.ofHours(13));
+		testClock().advance(Duration.ofHours(5));
 
 		// when teacher A ends the session and then reads it by id
 		Response end = client.post(endPath(session));
 		Response read = client.get(sessionPath(session));
 
-		// then the end is 204 with an empty body and the read is 200 with endedAt T plus 12 hours
+		// then the end is 204 with an empty body and the read is 200 with endedAt T plus 4 hours
 		assertEmpty(end, 204);
 		read.then().statusCode(200);
 		assertAll(
-				() -> assertSession(read, english.course(), english.lesson(), t, t.plus(Duration.ofHours(12)), "Anna"));
+				() -> assertSession(read, english.course(), english.lesson(), t, t.plus(Duration.ofHours(4)), "Anna"));
 	}
 }

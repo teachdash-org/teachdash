@@ -11,5 +11,6 @@ public record ImportSummaryResponse(
 		String status,
 		Integer pageCount,
 		Instant createdAt,
-		Instant expiresAt) {
+		Instant expiresAt,
+		String fileName) {
 }

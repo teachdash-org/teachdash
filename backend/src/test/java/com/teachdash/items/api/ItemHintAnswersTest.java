@@ -25,7 +25,7 @@ import com.teachdash.live.support.SseStream;
 import com.teachdash.support.FakeLlmClient;
 import com.teachdash.support.TestClient;
 
-/** items R13: a hint is not part of an answer, sends no live event and is not translatable. */
+/** items R13: a hint is not part of an answer, sends content-changed and is not translatable. */
 @Import(FakeLlmClient.class)
 class ItemHintAnswersTest extends LiveAnswerChangeApiTest {
 
@@ -57,9 +57,13 @@ class ItemHintAnswersTest extends LiveAnswerChangeApiTest {
 		return json(response);
 	}
 
+	private static List<String> described(List<SseStream.Item> items) {
+		return eventsOf(items).stream().map(event -> event.name() + " " + event.data()).toList();
+	}
+
 	@Test
-	@DisplayName("[items/R13-S14] A hint is not part of an answer, sends no live event and adds no translatable words")
-	void aHintIsNotPartOfAnAnswerSendsNoLiveEventAndAddsNoTranslatableWords() {
+	@DisplayName("[items/R13-S14] A hint is not part of an answer, sends content-changed and adds no translatable words")
+	void aHintIsNotPartOfAnAnswerSendsContentChangedAndAddsNoTranslatableWords() {
 		// given an open English lesson with a gap-fill item, a Russian speaking student with a stored answer, a new homework and both event streams
 		llm.reset();
 		UUID teacherId = teacher("Teacher A", "a@example.com");
@@ -101,8 +105,8 @@ class ItemHintAnswersTest extends LiveAnswerChangeApiTest {
 		JsonNode lessonRead = read(student, lesson);
 		Response translation = student.post(lesson + "/items/" + item + "/translate",
 				Map.of("selection", "chimney", "context", "chimney"));
-		List<SseStream.Item> heard = new ArrayList<>(readQuiet(studentStream));
-		heard.addAll(readQuiet(teacherStream));
+		List<String> studentHeard = described(readQuiet(studentStream));
+		List<String> teacherHeard = described(readQuiet(teacherStream));
 
 		// then the PUT is 200
 		assertEquals(200, put.statusCode(), put.asString());
@@ -118,8 +122,9 @@ class ItemHintAnswersTest extends LiveAnswerChangeApiTest {
 				() -> assertEquals(teacherBefore, teacherAfter),
 				() -> assertFalse(studentAfter.toString().contains("chimney"), studentAfter.toString()),
 				() -> assertFalse(teacherAfter.toString().contains("chimney"), teacherAfter.toString()),
-				// and no event reaches either stream
-				() -> assertTrue(eventsOf(heard).isEmpty(), heard.toString()),
+				// and each stream receives exactly one content-changed and no other event
+				() -> assertEquals(List.of("content-changed {}"), studentHeard),
+				() -> assertEquals(List.of("content-changed {}"), teacherHeard),
 				// and the lesson read shows the hint
 				() -> assertEquals(List.of(text), hints),
 				// and the translation is refused

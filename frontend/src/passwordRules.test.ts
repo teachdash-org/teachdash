@@ -35,3 +35,18 @@ test.each([
     repeat: onRepeat,
   })
 })
+
+test.each([
+  ['7 emoji', '😀'.repeat(7), 'password.tooShort'],
+  ['8 emoji', '😀'.repeat(8), undefined],
+  ['7 Latin letters and 1 emoji', 'abcdefg😀', undefined],
+])(
+  '[web-client/R14-S18] the minimum counts code points: %s',
+  (_, password, problem) => {
+    expect(passwordProblem(password, password)).toBe(problem)
+    expect(passwordHints(password, password)).toEqual({
+      password: problem,
+      repeat: undefined,
+    })
+  },
+)
