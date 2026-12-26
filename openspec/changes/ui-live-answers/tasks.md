@@ -18,7 +18,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 4. Events and the announcement (R8)
 
-- [ ] 4.1 Add the `answer-saved` handler and the answer region (`ui/LiveHead.tsx` optional prop), and update the `statuses()` expectations of `pages/LiveTeacherPage.test.tsx`; verify in `pages/LiveTeacherAnswers.test.tsx`: R8-S3 to R8-S8, R8-S10, R8-S11, R8-S13, R8-S14; and that `StudentLivePage.test.tsx` passes unedited.
+- [x] 4.1 Add the `answer-saved` handler and the answer region (`ui/LiveHead.tsx` optional prop), and update the `statuses()` expectations of `pages/LiveTeacherPage.test.tsx`; verify in `pages/LiveTeacherAnswers.test.tsx`: R8-S3 to R8-S8, R8-S10, R8-S11, R8-S13, R8-S14; and that `StudentLivePage.test.tsx` passes unedited.
 
 ## 5. The participant's answers (R9)
 
