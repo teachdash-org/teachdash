@@ -6,6 +6,7 @@ export function Section({
   title,
   headingRef,
   id,
+  first,
   children,
 }: {
   // A title whose teacher-written part carries `lang` is a node.
@@ -14,10 +15,13 @@ export function Section({
   id?: string
   // For a page that moves focus to the heading (`tabIndex={-1}`: a focus target, not a tab stop).
   headingRef?: Ref<HTMLHeadingElement>
+  // The first block under the page header, above a list: no top margin, a section's space
+  // below (the page content's own block gap is part of it).
+  first?: boolean
   children?: ReactNode
 }) {
   return (
-    <section className={styles.section}>
+    <section className={first ? styles.first : styles.section}>
       <h2
         ref={headingRef}
         id={id}

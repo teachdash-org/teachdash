@@ -59,6 +59,7 @@ import { LiveStatus } from '../ui/LiveStatus'
 import { useDebouncedCallback } from '../ui/useDebouncedCallback'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields, USER_FIELDS } from '../userRules'
+import { StudentLookup } from './StudentLookup'
 import { useRefocusAfterError } from './useSubmit'
 import type { IconName } from '../ui/icons'
 
@@ -1487,6 +1488,7 @@ export function AdminTeachersPage() {
       />
       <PageContent>
         <FrameBanner />
+        <StudentLookup />
         {!linkRowShown ? linkBox : null}
         {actionError ? (
           <StatusMessage tone="danger">{actionError.text}</StatusMessage>

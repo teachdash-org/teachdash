@@ -651,6 +651,15 @@
       "page": "Page {{page}} of {{pages}}"
     }
   },
+  "studentLookup": {
+    "title": "Find a student",
+    "email": "Student's email",
+    "submit": "Find",
+    "searching": "Finding…",
+    "none": "No student with this email.",
+    "found": "Student found: {{name}}",
+    "status": "Status"
+  },
   "profile": {
     "title": "Your profile",
     "email": "Your email: {{email}}",

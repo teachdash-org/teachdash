@@ -10,12 +10,12 @@ restyled (#931).
 
 ## 1. Lookup and the student's details (frontend)
 
-- [ ] 1.1 Take the "before" shot of `/admin` (`.agents/zshots.md`) before any UI edit
-- [ ] 1.2 `lookupStudent(email)` with its answer check in `api/adminTeachers.ts`; `ui/DetailList`, the `first` variant of `Section`; verify by the tests of 1.3
-- [ ] 1.3 `pages/StudentLookup.tsx` on `AdminTeachersPage` with the form, result and states of R9, and the `studentLookup` keys of R9 in `en.json` and `ru.json` (design.md "Copy"); add `studentLookup.searching` to `BUSY_KEYS` in `i18n/busyLabels.test.ts`; verify with tests for R9-S1 to R9-S13 in `pages/AdminStudentLookup.test.tsx` (completed later: the Teacher row parts of R9-S2, R9-S4 and R9-S10 and the teacher link of R9-S12 in 2.1; the box part of R9-S10 in 3.2)
-- [ ] 1.4 Edit the existing test at `pages/AdminTeachersPage.test.tsx` line 1452 as design.md "Files and existing tests to edit" says (the only change to it); verify that the whole file passes and that the count still fails with a second link field
-- [ ] 1.5 `e2e/adminStudentLookup.spec.ts`: R9-S14; verify with `scripts/frontend-files check` on the file
-- [ ] 1.6 In `e2e/skeleton.spec.ts` `expectFitsPhoneScreen`, query `getByRole('heading', { level: 1 })` (design.md "Files and existing tests to edit"); verify with `scripts/frontend-files check` on the file
+- [x] 1.1 Take the "before" shot of `/admin` (`.agents/zshots.md`) before any UI edit
+- [x] 1.2 `lookupStudent(email)` with its answer check in `api/adminTeachers.ts`; `ui/DetailList`, the `first` variant of `Section`; verify by the tests of 1.3
+- [x] 1.3 `pages/StudentLookup.tsx` on `AdminTeachersPage` with the form, result and states of R9, and the `studentLookup` keys of R9 in `en.json` and `ru.json` (design.md "Copy"); add `studentLookup.searching` to `BUSY_KEYS` in `i18n/busyLabels.test.ts`; verify with tests for R9-S1 to R9-S13 in `pages/AdminStudentLookup.test.tsx` (completed later: the Teacher row parts of R9-S2, R9-S4 and R9-S10 and the teacher link of R9-S12 in 2.1; the box part of R9-S10 in 3.2)
+- [x] 1.4 Edit the existing test at `pages/AdminTeachersPage.test.tsx` line 1452 as design.md "Files and existing tests to edit" says (the only change to it); verify that the whole file passes and that the count still fails with a second link field
+- [x] 1.5 `e2e/adminStudentLookup.spec.ts`: R9-S14; verify with `scripts/frontend-files check` on the file
+- [x] 1.6 In `e2e/skeleton.spec.ts` `expectFitsPhoneScreen`, query `getByRole('heading', { level: 1 })` (design.md "Files and existing tests to edit"); verify with `scripts/frontend-files check` on the file
 
 ## 2. The student's teacher (frontend)
 

@@ -1449,7 +1449,11 @@ test("[web-admin-teachers/R3-S6] A new link moves to its teacher's row", async (
   expect(bobFollow.getByLabelText(bobLabel)).toBeTruthy()
   expect(annaRow.nextElementSibling).toBe(bobRow)
   expect(screen.queryByDisplayValue('https://x.test/set#token=anna')).toBeNull()
-  expect(screen.getAllByRole('textbox')).toHaveLength(1)
+  // every text field of the page but the student lookup's, which holds no link
+  const lookup = screen.getByLabelText(en.studentLookup.email)
+  expect(
+    screen.getAllByRole('textbox').filter((box) => box !== lookup),
+  ).toHaveLength(1)
   fireEvent.click(bobFollow.getByRole('button', { name: en.issuedLink.close }))
   expect(bobRow.nextElementSibling).toBeNull()
   expect(screen.queryByLabelText(bobLabel)).toBeNull()

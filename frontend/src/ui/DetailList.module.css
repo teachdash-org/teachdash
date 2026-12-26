@@ -1,0 +1,49 @@
+/* Below 64rem a label stands above its value; from 64rem they are two columns. */
+.box {
+  margin-block-end: var(--space-block);
+}
+
+.title {
+  margin: 0 0 var(--space-inline);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+  margin: 0;
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-adjacent);
+}
+
+.label {
+  color: var(--color-text-muted);
+}
+
+.value {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-block);
+  }
+
+  .pair {
+    display: contents;
+  }
+}
