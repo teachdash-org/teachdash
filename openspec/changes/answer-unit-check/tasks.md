@@ -23,7 +23,7 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 - [ ] 3.2 Storage and submit: `AnswerRepository` (conflict lock, select, update, the upsert of items not checked automatically) and `AnswerService` as in design.md "Submit". Verify: the tests of 1.1 to 1.5 pass except for reads added in 3.3
 - [ ] 3.3 Reads: `units` and `complete` on the submit response and the entries, the redo set query, hiding per unit (design.md "Reads"). Verify: the read tests of 1.4 and 1.6 pass
 - [ ] 3.4 Counts: `complete` in `countByLesson`, both `GroupResultsRepository` queries and `findStudentList`. Verify: answers/R32-S1, S2 pass
-- [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. Verify: the report lists them
+- [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. The "To prove in pass 2" lists of the pass-1 reports are part of it. By a real break, not by reasoning: answers/R31-S31 fails in both runs when the row is read before the wait instead of under the lock; S32 fails without the increment of a unit's count; S34 fails when the new update keeps `comment_text`. Verify: the report lists them
 
 ## 4. E2E specs (frontend/)
 
