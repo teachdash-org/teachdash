@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R33 An import keeps the name of its file
-The upload, list and single-import responses SHALL give `fileName` (string or null): the file part's name, `%22`, `%0D` and `%0A` decoded, only what follows the last `/` or `\`, without control characters, U+2028, U+2029 or lone surrogates, in NFC, trimmed, at most 200 code points with the extension kept. Null if nothing visible is left, and for older imports. A name in a part header of at most 8 KB refuses no upload. The name is in no log, error body or storage key.
+Upload, list and import responses SHALL give `fileName` (string or null): the part's `filename`, `filename*` or encoded word; `%22`, `%0D`, `%0A` decoded; the text after the last `/` or `\`; no controls, U+2028, U+2029, lone surrogates; NFC; trimmed; at most 200 code points, extension kept. Only white space and format characters: null, as on old imports. In a part header of at most 8 KB a name refuses no upload unless undecodable (400 `MALFORMED_REQUEST`). No log, error or storage key holds it.
 
 #### Scenario: content-import/R33-S1 The upload, the list and the single import give the file name
 - **GIVEN** a logged-in teacher A and a valid PNG
@@ -38,10 +38,10 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 - **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
 - **THEN** `fileName` is `a "1".png`, `ab.png`, `a%22.png` and, unchanged, `100%20 %2522 %0a.png`
 
-#### Scenario: content-import/R33-S8 A name with nothing visible is null
-- **GIVEN** a logged-in teacher A and the names "" (empty), three spaces, U+00A0, U+200B U+200F (format characters only) and TAB U+0001
+#### Scenario: content-import/R33-S8 A name of only white space and format characters is null
+- **GIVEN** a logged-in teacher A and the names "" (empty), three spaces, U+00A0, U+200B U+200F (format characters only), TAB U+0001 and U+3164 (neither white space nor a format character, though it shows nothing)
 - **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
-- **THEN** each response is 201 with the property `fileName` present and null, and the import is stored
+- **THEN** each response is 201 with the property `fileName` present and null, except the last, whose `fileName` is U+3164 as sent, and the import is stored
 
 #### Scenario: content-import/R33-S9 A long name is cut to 200 code points with the extension kept
 - **GIVEN** a logged-in teacher A and these names, where `а` is Cyrillic and the extension is the last `.` with 1 to 10 letters or digits after it: `а`×196 ".pdf" (200 code points); `а`×197 ".pdf" (201); "a"×195 U+1F600 "bbb.png"; "a"×195 " bbbb.png"; "a"×195 U+0438 U+0306 ".png" (201 code points as sent, 200 once composed)
@@ -51,7 +51,7 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 #### Scenario: content-import/R33-S10 A long name with a long or no extension is cut plainly
 - **GIVEN** a logged-in teacher A and the names "a"×200 ".abcdefghij" (10 after the dot), "a"×200 ".abcdefghijk" (11), "a"×200 ".ab-c", "b"×201, "b"×199 " c" and U+200B×200 "a"
 - **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
-- **THEN** `fileName` is, in order: "a"×189 ".abcdefghij"; "a"×200; "a"×200; "b"×200; "b"×199 (trimmed again after the cut); null (the cut leaves nothing visible); no `…` is added
+- **THEN** `fileName` is, in order: "a"×189 ".abcdefghij"; "a"×200; "a"×200; "b"×200; "b"×199 (trimmed again after the cut); null (the cut leaves only format characters); no `…` is added
 
 #### Scenario: content-import/R33-S11 A long name in a part header of at most 8 KB does not refuse the upload
 - **GIVEN** a logged-in teacher A and the names `я`×300 ".png" and `я`×3800 ".png" (7600 bytes of UTF-8)
@@ -65,8 +65,8 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 
 #### Scenario: content-import/R33-S13 A malformed file name header is refused and stores nothing
 - **GIVEN** a logged-in teacher A and a valid PNG
-- **WHEN** teacher A sends it with a NUL byte in `filename`, then with `filename*=windows-1251''x.png`, then as the part `file` with no `filename` at all
-- **THEN** the first two responses are 400 `MALFORMED_REQUEST`, the third is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "file", code: "REQUIRED"}]`, and there is no `import_files` row, no stored file and no temp file
+- **WHEN** teacher A sends it with a NUL byte in `filename`, then with `filename*=windows-1251''x.png`, then with the plain `filename` `=?x-unknown?Q?a?=` (an encoded word with an unknown charset), then as the part `file` with no `filename` at all
+- **THEN** the first three responses are 400 `MALFORMED_REQUEST`, the fourth is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "file", code: "REQUIRED"}]`, and there is no `import_files` row, no stored file and no temp file
 
 #### Scenario: content-import/R33-S14 Two files with one name are two imports with that name
 - **GIVEN** a logged-in teacher A and two different valid PNG files
@@ -87,6 +87,11 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 - **GIVEN** the file name "a" U+D800 "b.png", which no upload over HTTP can carry
 - **WHEN** it is cleaned as at an upload
 - **THEN** the name is "ab.png"
+
+#### Scenario: content-import/R33-S18 A `filename*` or an encoded word is decoded and cleaned like a plain name
+- **GIVEN** a logged-in teacher A, a part with `filename="plain.png"; filename*=UTF-8''..%2F%D0%A3%D1%80%D0%BE%D0%BA%2522%01.png`, and a part whose `filename` is the encoded word `=?UTF-8?B?YS/Qo9GA0L7QuiAzLnBuZw==?=` ("a/Урок 3.png")
+- **WHEN** teacher A uploads a valid PNG in each
+- **THEN** each response is 201, with `fileName` `Урок".png` (from `filename*`, not "plain.png") and "Урок 3.png"
 
 ## MODIFIED Requirements
 
@@ -121,7 +126,7 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 #### Scenario: content-import/R1-S6 The key and the rows hold no upload name or teacher id, and the name is not returned
 - **GIVEN** a logged-in teacher A and a valid PNG
 - **WHEN** teacher A uploads it with the file name "Страница учебника, стр. 42.png"
-- **THEN** the response is 201 with `fileName` "Страница учебника, стр. 42.png", the column `file_name` of the `import_files` row holds that name, the `storage_key` matches `^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f-]{36}$` with its first two directories equal to the first four characters of the uuid after them, it contains neither the id of teacher A nor the returned `id`, and no other text column of the `import_files` or `import_pages` row, nor the `storage_key`, holds the upload name or a part of it
+- **THEN** the response is 201 with `fileName` "Страница учебника, стр. 42.png", the column `file_name` of the `import_files` row holds that name, the `storage_key` matches `^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f-]{36}$` with its first two directories equal to the first four characters of the uuid after them, it contains neither the id of teacher A nor the returned `id`, and no other text column of the `import_files` or `import_pages` row, nor the `storage_key`, holds "Страница" or "42.png"
 
 #### Scenario: content-import/R1-S7 Only a teacher with the CSRF header can upload
 - **GIVEN** a valid PNG, a logged-in admin, a logged-in student, a logged-in teacher A, and a client with no session
@@ -247,9 +252,9 @@ The upload, list and single-import responses SHALL give `fileName` (string or nu
 - **THEN** each response is 404 with code `NOT_FOUND` and no `errors` property
 
 #### Scenario: content-import/R2-S7 Another teacher's import is 404 on the list, the detail and the page image
-- **GIVEN** an import I of teacher A, and a logged-in teacher B with an import of their own
+- **GIVEN** an import I of teacher A with the file name "secret.png", and a logged-in teacher B with an import of their own
 - **WHEN** teacher B requests `GET /api/teacher/imports/{I}` and its page image `pages/1/image`, and lists the imports
-- **THEN** the first two responses are 404 with code `NOT_FOUND`, no `errors` property, no bytes and no content type of I, with bodies equal to those for an unknown id (apart from `instance`), and the list holds only the import of teacher B with `total` 1
+- **THEN** the first two responses are 404 with code `NOT_FOUND`, no `errors` property, no bytes, no content type and no file name of I, with bodies equal to those for an unknown id (apart from `instance`), and the list holds only the import of teacher B with `total` 1
 
 #### Scenario: content-import/R2-S8 Only a teacher reads imports, and a student or an admin never does
 - **GIVEN** an import I of teacher A, a client with no session, a logged-in admin and a logged-in student of teacher A

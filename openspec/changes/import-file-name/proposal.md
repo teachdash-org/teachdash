@@ -44,8 +44,8 @@ the engineer's delegation. The "Decisions" of #1283, written by the engineer, st
   of media and answer uploads pass too; nothing else changes for them. Above 8 KB the answer stays the 413 of today,
   with no row and no file; no file system gives such a name.
 - D10 (M). A NUL in the header or an invalid `filename*` stays 400 `MALFORMED_REQUEST`: that is malformed HTTP, not
-  a refused name. A part `file` without a file name is not a file for Spring: 400 `REQUIRED` as today, so the
-  issue's "missing: null" is reached only by an empty name.
+  a refused name (widened by D16). A part `file` without a file name is not a file for Spring: 400 `REQUIRED` as
+  today, so the issue's "missing: null" is reached only by an empty name.
 - D11 (M). MODIFIED: `content-import` R1, R2 and R4, not R3 as the issue says.
 - D12 (M). The test of `content-import/R1-S6` is fixed to send real Cyrillic. Its THEN changes as #1283 demands:
   the name is in `fileName` and in the column `file_name`, and in no other column nor in the storage key. The key
@@ -57,6 +57,14 @@ the engineer's delegation. The "Decisions" of #1283, written by the engineer, st
   tests.
 - D15 (O). One pure static cleaning function, called where the upload builds the row. Nothing is built for #1226 or
   #1234.
+- D16 (M). A malformed part header is 400 `MALFORMED_REQUEST` with no row and no file. This includes a name that
+  Spring cannot decode: a NUL, a bad `filename*`, a plain name that looks like an RFC 2047 encoded word with an
+  unknown charset. A valid encoded word is stored decoded. A small deviation from the issue's "an upload is never
+  refused for its name".
+- D17 (M). Null for a name of only white space and format characters (category Cf). A name of other characters that
+  show nothing (U+3164, U+2800, a lone combining mark) is stored as it is.
+- D18 (M). The name may arrive as `filename`, `filename*` (wins when both are there) or an encoded word; the
+  cleaning is the same for all.
 
 ### Superseded earlier decisions (for "Engineer must look")
 
@@ -70,6 +78,7 @@ the engineer's delegation. The "Decisions" of #1283, written by the engineer, st
 
 - Changed test: `content-import/R1-S6` (D12); its title becomes "The key holds no upload name or teacher id, and the
   name is only in fileName and file_name".
+- Deviation from the issue (D16): a name that cannot be decoded refuses the upload with 400 `MALFORMED_REQUEST`.
 - R33-S12 and R33-S13 keep behaviour of today, so their tests are green in pass 1; each is proven by a break.
 
 ## Why

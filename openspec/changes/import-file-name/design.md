@@ -7,7 +7,8 @@ drafts and crops copy nothing from the row, so the name goes nowhere else.
 
 ## Goals / Non-Goals
 
-**Goals:** keep a cleaned file name per import and return it; no upload refused for a name a file system can give.
+**Goals:** keep a cleaned file name per import and return it; no upload refused for a name a file system can give,
+except one that Spring cannot decode (400 `MALFORMED_REQUEST`, D16).
 
 **Non-Goals:** see "What is not done" below.
 
@@ -16,7 +17,12 @@ drafts and crops copy nothing from the row, so the name goes nowhere else.
 ### One pure function
 
 `ImportFileName.clean(String)` in `imports.domain`, static, returns the name or null. `ImportService.upload` calls
-it once with `MultipartFile.getOriginalFilename()` and hands the result to both paths (D15). The steps, in order:
+it once with `MultipartFile.getOriginalFilename()` and hands the result to both paths (D15).
+
+The name has three input forms (D18): `filename`, `filename*` (wins when both are there) and an RFC 2047 encoded
+word in `filename`. Spring decodes each before `getOriginalFilename()` returns, so the steps are the same for all. A
+header it cannot decode (NUL, a bad `filename*`, an encoded word with an unknown charset) stays 400
+`MALFORMED_REQUEST` (D16). The steps, in order:
 
 1. null in, null out.
 2. Replace `%22`, `%0D` and `%0A` by `"`, CR and LF in one pass over the input, so that a replacement is never read
@@ -31,7 +37,8 @@ it once with `MultipartFile.getOriginalFilename()` and hands the result to both 
    letters or digits (`Character.isLetterOrDigit`, by code point) up to the end. With one, cut the base to 200 minus
    the extension's length, drop white space at its end and append the extension. Without one, cut to 200 and trim
    again. Cuts use `offsetByCodePoints`.
-8. If every code point left is white space or of category Cf (or none is left), return null.
+8. If every code point left is white space or of category Cf (or none is left), return null. Other characters that
+   show nothing (U+3164, U+2800, a lone combining mark) are kept (D17).
 
 `Normalize.name` is not reused: it strips format characters at the ends, which right-to-left names and emoji need
 (D4). Nothing escapes HTML (D5).
@@ -60,8 +67,8 @@ Alternatives: 2 KB does not hold a name of 2000 letters; unlimited (-1) removes 
 
 - The header limit works only in a real server, so the tests use the real port of `ApiTest`.
 - RestAssured sends non-ASCII names as question marks. An own `TestClient` helper sends the part in UTF-8 (D14).
-- Names that RestAssured would escape or cannot send (backslash, quote, control characters, NUL, `filename*`, a part
-  with no `filename`, an empty one) go in a hand-built `byte[]` body with an own boundary.
+- Names that RestAssured would escape or cannot send (backslash, quote, control characters, NUL, `filename*`, an
+  encoded word, a part with no `filename`, an empty one) go in a hand-built `byte[]` body with an own boundary.
 - The test profile limits a multipart request to 2500 bytes, which a long header alone passes. The long-name tests
   (R33-S11, S12) sit in their own class that raises `spring.servlet.multipart.max-file-size` and
   `max-request-size`, so that only the header limit is measured.
@@ -74,6 +81,9 @@ Alternatives: 2 KB does not hold a name of 2000 letters; unlimited (-1) removes 
 - [A name that really holds `%22`, `%0D` or `%0A` changes] -> accepted (D8).
 - [A cut may split a ZWJ emoji] -> accepted (D1).
 - [A name above 8 KB gets a 413 that speaks of size] -> accepted (D9).
+- [A disk file named like an encoded word with an unknown charset gets 400, a valid one is stored decoded] ->
+  accepted (D16).
+- [A name of other invisible characters is not null; #1287 may show it as empty] -> accepted (D17).
 
 ## What is not done, and why
 
