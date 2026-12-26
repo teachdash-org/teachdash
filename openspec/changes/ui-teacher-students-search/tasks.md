@@ -20,8 +20,8 @@ less than its scenario is a `QUESTION`, not a change.
 
 ## 2. Pinned students, removal, messages and Tab order (frontend)
 
-- [ ] 2.1 The pin with its lookups; tests for R11-S21 to R11-S25, R11-S29 and R11-S32 (held lookup, then removal or corrected address)
-- [ ] 2.2 Removal (count lowered only for a row in `items`, never below 0; last page; failed reload), messages on a view change, late row answers in `onLink`/`rowMessages` and the corrected address; tests for R11-S26 to R11-S28, R11-S30 and R11-S33
+- [ ] 2.1 The pin with its lookups; tests for R11-S21 to R11-S25, R11-S29 and R11-S32
+- [ ] 2.2 Removal (count lowered only for a row in `items`, never below 0; last page; failed reload), messages on a view change, late row answers in `onLink`/`rowMessages` with their focus rule (also browser Back with focus on a row control) and the corrected address; tests for R11-S26 to R11-S28, R11-S30 and R11-S33
 - [ ] 2.3 Tab order: test for R11-S15; add the search field to the Tab stops in the tests of R3-S12 and R7-S3, and in the walks of R2-S1 and R6-S2 where they break; keep R1-S4 and R1-S5 (focus on the h1)
 - [ ] 2.4 Search `frontend/e2e` and `frontend/src` for older tests and texts of the full list, the Tab order and `students.empty`, and update them; add the phone check R11-S14 to `frontend/e2e/students.spec.ts` (written, not run); verify with `scripts/frontend-files check` on the changed files
 

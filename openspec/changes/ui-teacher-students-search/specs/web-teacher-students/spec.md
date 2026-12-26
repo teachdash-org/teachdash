@@ -200,9 +200,10 @@
 - **THEN** the late answer changes nothing: a removed or no longer pinned row does not come back, and the old address or older data does not return
 
 #### Scenario: web-teacher-students/R11-S33 A row action that fails after the view changed is silent
-- **GIVEN** a row's link press is held, and the teacher searches so that the new results do not list the student, in a second run so that they do, and in further runs presses Next
+- **GIVEN** a row's link press is held, and the teacher searches so that the new results do not list the student, in a second run so that they do, in further runs presses Next, and in further runs goes browser Back from page 2, with focus on `<body>` or on another row's control
 - **WHEN** the request fails with a server error, and in further runs 404
-- **THEN** no alert is shown, in a row or above the list, focus does not move, and the list loads again as after the same failure without a view change
+- **THEN** no alert is shown, in a row or above the list, and the list loads again as after the same failure without a view change
+- **AND** a focused control keeps focus, and focus on `<body>`, also once the new rows remove the focused row control, goes to the search field
 - **AND** a later view that lists the student shows no alert and takes no focus, also after a success that answered late, which still shows its link box or notice, above the list while the row is not shown
 - **AND** a failed "Send again" stays in its notice (R6), a failure in an open add or "Change email" dialog stays in that dialog, and a 401 goes to the session-ended flow (web-auth R6)
 

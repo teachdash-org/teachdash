@@ -39,9 +39,11 @@ rules (used by the vocabulary screens and the import list).
   it runs on a change of `q` or `page` and not on the past-the-end replace.
 - **Late row answers (F3, K10).** `onViewChange` also clears `refocusId`. `onLink` notes the view
   it was pressed in; an answer that arrives after a change sets no row or page message
-  (`rowMessages`), no `refocusId` and no `failedRow`, and moves no focus. It still places its link
-  box or notice on success, still reloads the list where it does today, and a 401 ends the session.
-  "Send again" and dialog failures stay in their notice or dialog.
+  (`rowMessages`), no `refocusId` and no `failedRow`. A focused control keeps focus; focus on
+  `<body>` goes to the search field, also when the new view's rows remove a focused row control
+  (browser Back; the page does this, held-row focus stays off). It still places its link box or
+  notice on success, still reloads the list where it does today, and a 401 ends the session. "Send
+  again" and dialog failures stay in their notice or dialog.
 - **Count and empty states.** The count is `total`. With a load error there is no "Loading…" and no
   empty text, only the alert with "Try again" (as `VocabularyScreen.tsx` checks `loadError`).
   Otherwise no rows on a page with `total` above 0 reads as loading; "No students yet" needs

@@ -108,12 +108,18 @@ agent. No tests gate (frontend change).
   `items`), and never below 0. A pinned row outside them leaves the count until the reload. This
   replaces the first form of K6, for a 204 and a 404 alike.
 - **F3** Drop it: a row action that fails after a search or page change shows no alert over the new
-  results and moves no focus (the reason of D6). Engineer must look: the failure is then silent;
+  results (the reason of D6); a focused control keeps focus, and focus on `<body>` goes to the
+  search field (F13). Engineer must look: the failure is then silent;
   the alternative is a named alert above the list.
 - **F11** One task updates the "Search and paging ship on ..." sentence of
   `.agents/design/design-code.md` (Data table) and the matching row of `.agents/design/index.md`,
   those lines only: the source would otherwise name the wrong set of pages, and
   `.agents/design/index.md` ("Precedence") and the critic role ask for it. Engineer must look.
+- **F12** `tasks.md` 2.1 names R11-S32 without listing a part of its cases (decided by the main
+  agent on the engineer's delegation).
+- **F13** After a late failed row action a focused control keeps focus and focus on `<body>` goes
+  to the search field, browser Back included (R11-S33; decided by the main agent on the engineer's
+  delegation).
 
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
@@ -152,7 +158,8 @@ agent. No tests gate (frontend change).
   that dialog; a 401 still goes to the session-ended flow (`web-auth` R6), and a failure that
   reloads the list today still reloads it; a success that answers after the change still shows its
   link box or notice, above the list while the row is not shown; `refocusId` or its equivalent is
-  cleared, so a later view that lists the student again takes no focus.
+  cleared, so a later view that lists the student again takes no focus. A focused control keeps
+  focus and focus on `<body>` goes to the search field (F13).
 
 ## Research
 
