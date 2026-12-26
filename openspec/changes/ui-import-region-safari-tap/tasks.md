@@ -1,0 +1,27 @@
+# Tasks
+
+Frontend-only: no backend, no "Failing tests" section and no tests gate (`openspec/workflow.md`).
+
+## 1. Frontend: a tap is left to the browser
+
+- [ ] 1.1 Add Vitest cases to `frontend/src/ui/RegionSelect.test.tsx`, titles starting `[web-import/R4-S9]`, for `touch`, `pen` and `mouse`: the return value of `fireEvent.pointerDown`, and the full browser sequence `pointerDown`, `pointerUp`, `mouseDown`, `mouseUp`, `click` for two points. Leave the existing tests and helpers unchanged. Verify with `scripts/frontend-files test`, and prove each case able to fail with its named break, then restore:
+
+  | Case | Expect | Break that fails it |
+  |---|---|---|
+  | `touch`, `pen`: `pointerDown` | returns `true` (not canceled) | the old code (shown failing before 1.2) |
+  | `mouse`: `pointerDown` | returns `false` (canceled) | drop the `preventDefault` for the mouse |
+  | each type: full sequence at two points | the changes are exactly `[null, region]`, with one corner mark after the first point | also set the corner on `mousedown` |
+  | each type: after the sequence | focus is on the surface | drop the `focus()` call |
+
+- [ ] 1.2 In `onPointerDown` of `frontend/src/ui/RegionSelect.tsx` call `preventDefault()` only when `event.pointerType === 'mouse'`, with a short comment on why (a canceled tap sends no `click` in some WebKit). Verify: the 1.1 cases and the rest of the file pass, and `scripts/frontend-files check` and `format` pass on both files.
+
+## 2. Verification
+
+- [ ] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included.
+
+## Workflow follow-up
+
+- Code review gate.
+- Archive in the same PR.
+- Mark the PR ready for the final code owner review.
+- No e2e run task: the e2e proof is the next `main` run.
