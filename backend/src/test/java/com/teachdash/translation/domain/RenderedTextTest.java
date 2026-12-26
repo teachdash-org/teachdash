@@ -2,6 +2,7 @@ package com.teachdash.translation.domain;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.stream.Stream;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.function.Executable;
 
 import com.teachdash.translation.support.HostilePatterns;
 
-/** translation R1: the cost of the rendered form. */
+/** translation R1: the cost of the rendered form, and words it must not make. */
 class RenderedTextTest {
 
 	private static final int SHORT = 10_000;
@@ -105,5 +106,41 @@ class RenderedTextTest {
 		});
 
 		assertAll(checks);
+	}
+
+	/** A text and a word of no page block and of no stored word, which one rule of the reducer keeps out. */
+	private record MadeUp(
+			String rule,
+			String source,
+			String word) {
+	}
+
+	@Test
+	@DisplayName("[translation/R1-S22] A word is not joined where the page does not join it: found by comparing with "
+			+ "the page")
+	void aWordThatThePageDoesNotShowIsNotMade() {
+		// given
+		Stream<MadeUp> cases = Stream.of(
+				new MadeUp("unknown entity name", "&caron;b*b*", "bb"),
+				new MadeUp("unknown invisible entity name", "b*c&ZeroWidthSpace;a*", "bc"),
+				new MadeUp("web link with an empty label", "a*b*[](http://x.example)c", "ab"),
+				new MadeUp("web address without a host", "b[a](http://)b", "ba"),
+				new MadeUp("autolink next to a word", "*b*b<bp:>", "bb"),
+				new MadeUp("autolink before an image", "<ab:b>![a](b)c", "ac"),
+				new MadeUp("autolink after U+FEFF", "**c**a\ufeff<bb:>", "ca"),
+				new MadeUp("NUL next to emphasis", "b*a\u0000*d", "ba"),
+				new MadeUp("quote marks with two indents", "- b\r\r  >*a\n>b*c", "bc"),
+				new MadeUp("reference defined elsewhere", "[b]:b\n\n[b]*c*b", "cb"),
+				new MadeUp("code span with spaces at both ends", "`a`b` b `", "ab"),
+				new MadeUp("heading line that heads a table", "# a*b||*\n-|-|-", "ab"),
+				new MadeUp("cell that starts with U+FEFF", " |\ufeff*\u00b0a*b*a|b\n -|-", "aba"),
+				new MadeUp("list item of signs only", "  1. ___\n    `d`c", "dc"));
+
+		// when, then
+		assertAll(cases.map(made -> () -> {
+			String rendered = RenderedText.of(made.source());
+			assertFalse(TranslationWords.of(TranslationWords.clean(rendered)).contains(made.word()),
+					made.rule() + ": " + made.word());
+		}));
 	}
 }

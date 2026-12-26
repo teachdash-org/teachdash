@@ -28,7 +28,13 @@ it is out of scope and unchanged.
   of the string; the lines after a closing fence up to the next blank line;
 - blocks with a reference link, brackets in a link address, `<tag>`-like text, or a backtick,
   `$`, backslash or `<` in a link label or alt text, or a `](`, `][` or `<` before a letter or
-  digit that is shown as written (escaped, or in code, a formula or an autolink).
+  digit that is shown as written (escaped, or in code, a formula or an autolink);
+- blocks with an entity name outside HTML 4 and `apos`, a code span with a space or line break
+  at both ends, an autolink that touches other text, a `]` when the string holds `]:`, or a
+  web link with a label without a letter or digit or an address whose host is not plain ASCII
+  (also a userinfo part, punycode, an IP number or a five-digit port);
+- blocks that start or end with U+2028, U+2029 or U+FEFF; a quote whose marks have different
+  indents; a list with an item text of signs only; a heading line with `|` above a sign line.
 
 ## Decisions
 
@@ -91,7 +97,8 @@ not pair. A decoded entity or an escaped character is output and is never read a
 `$$` formula never spans a blank line in the client's rule.
 
 **3. Headings.** While the first line of the run is a heading line, that line is a block of its
-own and the remaining lines are judged as a run of their own.
+own and the remaining lines are judged as a run of their own. A heading line that holds `|` and
+stands above a sign line is not split off: the page may read it as a table header.
 
 **4. Shapes.** What is left is copied when it holds a sign line (in a quote line the text after
 `>` counts) other than line 2 of a table, or fits no shape:
@@ -101,8 +108,10 @@ own and the remaining lines are judged as a run of their own.
 - *List*: plain lines, if any (line 1 indented at most 3 spaces), then marker lines (at most 3
   spaces, marker, item text), each followed by plain lines. All markers are bullets, or all are
   numbers with one delimiter and one indent, the first being 1 when plain lines stand before it.
-  Each marker line starts a block.
-- *Quote*: every line is a quote line. A line with nothing but spaces after `>` separates parts;
+  Each marker line starts a block. An item text of the characters of a sign line only is none: it
+  is a thematic break, after which the next line need not continue the item.
+- *Quote*: every line is a quote line, and all `>` have the same indent (after a list item, a
+  line with another indent may start another quote). A line with nothing but spaces after `>` separates parts;
   each part is a paragraph. One block each.
 - *Table*: line 1 is the header, line 2 the delimiter row (delimiter cells); every line is plain,
   indented at most 3 spaces, holds `|`, holds no `\|` and has as many cells as the delimiter row.
@@ -113,12 +122,18 @@ own and the remaining lines are judged as a run of their own.
 
 - `\` before ASCII punctuation gives the punctuation;
 - a code span (one or two backticks; longer rows never get here) loses its backticks, its
-  content is literal;
+  content is literal. When its content starts and ends with a space or a line break, the block
+  is copied: the page strips both, which can join the content to a word;
 - a `$…$` formula (the client's opening and closing rules) and an address autolink
-  `<scheme:...>` are copied as they stand;
+  `<scheme:...>` are copied as they stand. The page hides the autolink's brackets, so the block
+  is copied unless a space, a line break, a round bracket or `.,;:?` (or the block's end)
+  stands on each side;
 - `&name;` (at most 32 characters) goes to `HtmlUtils.htmlUnescape`, one entity at a time, with
   `apos` added; a numeric entity follows CommonMark (up to 7 decimal or 6 hexadecimal digits,
-  zero or an invalid code point gives U+FFFD, supplementary code points kept);
+  zero or an invalid code point gives U+FFFD, supplementary code points kept). A name that
+  `htmlUnescape` does not know copies the block: the page knows all HTML5 names, and some give a
+  letter or an invisible character, which joins words;
+- NUL is read as U+FFFD, as the page reads it;
 - `*` and `_` runs are recorded as delimiters with CommonMark's flanking rules;
 - links and images, a closed list: `[label](address)`, `[label](address "title")` and the same
   with `!` before it. The label (or alt text) holds no bracket, backtick, `$`, backslash or `<`.
@@ -127,15 +142,21 @@ own and the remaining lines are judged as a run of their own.
   either (an entity could spell the scheme). The title is in double quotes, on the same line,
   without `"` or backslash. A link gives its label, plus one space when the address starts with
   `http://` or `https://`; an image gives its alt text with no space. Label and alt text are
-  reduced on their own. Address and title are dropped.
+  reduced on their own. Address and title are dropped. The page shows no hint, so no space,
+after a web link whose label shows nothing or whose address the client's `new URL` refuses. So
+the block is copied unless the reduced label holds a visible letter or digit and the host is
+ASCII labels of letters, digits and `-`, the last one starting with a letter and none holding
+`xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`.
 
 A block is copied WHOLE when it holds a `](`, a `][`, or a `<` before a letter or a digit,
 unless the pass has read that `](` as part of a listed link form, or that `<` as the start of an
 address autolink, because the page may hide part of it. This is a plain search over the block:
 these count also after a backslash and inside a code span, a formula or an autolink. Where the
-page shows such text, the refusal is a price. Where the page adds no space
-after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still
-adds it: this can only refuse.
+page shows such text, the refusal is a price. When the whole string holds `]:`, any other `]`
+copies its block too: a definition elsewhere turns `[x]` into a link, which changes what the
+asterisks around it pair with and hides its brackets. A block that starts or ends (spaces aside)
+with U+2028, U+2029 or U+FEFF is copied: the page trims them, and they are no space for the
+flanking rules.
 
 **6. Pairing** inside each block by CommonMark's delimiter-stack algorithm (rule of 3, lowest
 opener per kind). Only paired delimiter characters are dropped. The output is built once at the
@@ -170,7 +191,9 @@ cover both.
 The hand-made cases do not end the search for a word the reducer makes up. In pass 2 the
 reducer is compared with the page's own text over many generated strings (tasks 3.3). Uniform
 random strings did not find tables after a list item, non-ASCII spaces or control characters, so
-the check puts them among its fragments.
+the check puts them among its fragments. It found the rules above for entity names, web links,
+autolinks, NUL, quote indents, references, code span spaces, table headers, trimmed ends and
+item text of signs.
 
 ### Access order
 
@@ -193,6 +216,7 @@ returned, so hidden solutions, gap answers and a hidden script are in neither.
 | code blocks and display formulas around a heading, a table or a tab | R1-S29 |
 | fence signs and what lies near a fence | R1-S30, S31 |
 | a block with an unlisted link form | R1-S32 |
+| words the differential check found the reducer making up | R1-S22 (`RenderedTextTest`) |
 | what the page does not show: a definition, a link title | R1-S33, S34 |
 
 The model, the cache key and the prompt get the request's selection and context only, never a

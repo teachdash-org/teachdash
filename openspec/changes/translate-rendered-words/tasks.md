@@ -35,7 +35,7 @@
   item type and top-level key, only after no stored string matched; update the comments that
   describe the match. Verify: `TranslationRenderedWordsTest` and `TranslationSelectionTest`
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
-- [ ] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
+- [x] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
   nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every
   shape, exclusion, link form, emphasis, entity, escape and line break, with tables after a list
   item, non-ASCII spaces and control characters among them, and compares the Java
@@ -87,7 +87,8 @@
     Red: S22 "anks", S28 "anks"; S24 may also fail.
   - Line breaks: split lines at `\n` only. Red: S28 "anks".
   - List item: join a marker line with the lines before it. Red: S22 "sted".
-  - Reference link: render `[x][y]` as `x` instead of copying the block. Red: S22 "reference".
+  - Reference link: render `[x][y]` as `x` instead of copying the block, and drop the rule for a
+    `]` in a string that holds `]:`. Red: S22 "reference".
   - Entity names: add `zcaron` to the names (red: S22 "koža"); accept an entity without `;`
     (red: S22 "rosé").
   - Two forms: put the words of the rendered form, followed by the stored ones, into one list.
@@ -117,7 +118,8 @@
     item).
   - Table white space: do not ask about white space at the ends of a table line. Red: S28 "bcd"
     (the one with U+00A0).
-  - Definition: drop the `]:` search. Red: S33, all four words.
+  - Definition: drop the `]:` search and the rule for a `]` in a string that holds `]:`. Red:
+    S33, all four words.
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
   - Optional field: render `script` and `text` without the null check. Red: S35 (500).
 - [ ] 3.5 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
