@@ -48,9 +48,9 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 8. Verification
 
-- [ ] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` before the code gate and again right before the merge (open PR #1297 also plans V53: rename the file if taken, never edit one on `main`), and look at open PRs for `content-import` R15.
+- [x] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` before the code gate and again right before the merge (open PR #1297 also plans V53: rename the file if taken, never edit one on `main`), and look at open PRs for `content-import` R15.
 - [x] 8.2 Search `frontend/e2e` for a test that drafts a page and then reads it as a student (research found none); the texts of the import dialog stay for #1230.
-- [ ] 8.3 Run `scripts/full-build` once, green, the scenario coverage check included.
+- [x] 8.3 Run `scripts/full-build` once, green, the scenario coverage check included.
 
 ## Workflow follow-up
 
