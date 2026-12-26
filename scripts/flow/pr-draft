@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pushes the change branch and opens a draft PR from the template.
-# Usage: scripts/flow/pr-draft <name> <issue> [--base <branch>]
+# Usage: scripts/flow/pr-draft <name> <issue> [--base <branch>] [--part]
+# --part: the issue needs more PRs; the body says `Part of #<issue>`, so the merge does not close it.
 # A stacked change opens its PR against the parent change's branch: the state file key `base`
 # (written by the main agent) or --base; the key wins, and a different --base is refused.
 # After opening it warns on a conflict with the base (GitHub starts no CI then); exit code unchanged.
@@ -8,14 +9,27 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
-flag_base=""
-if [ $# -eq 4 ] && [ "$3" = --base ]; then
-  flag_base=$4
-elif [ $# -ne 2 ]; then
-  die "usage: pr-draft <name> <issue> [--base <branch>]"
-fi
+usage="usage: pr-draft <name> <issue> [--base <branch>] [--part]"
+[ $# -ge 2 ] || die "$usage"
 name=$1
 issue=$2
+shift 2
+flag_base=""
+keyword="Closes"
+while [ $# -gt 0 ]; do
+  case $1 in
+    --base)
+      [ $# -ge 2 ] || die "$usage"
+      flag_base=$2
+      shift 2
+      ;;
+    --part)
+      keyword="Part of"
+      shift
+      ;;
+    *) die "$usage" ;;
+  esac
+done
 require_name "$name"
 require_number "$issue" issue
 
@@ -28,7 +42,7 @@ template=$root/.github/pull_request_template.md
 
 title=$(gh issue view "$issue" --json title --jq .title) || die "cannot read issue #$issue, nothing pushed"
 
-body=$(sed -e "s#openspec/changes/<name>/#openspec/changes/$name/#" -e "s/^Closes #\$/Closes #$issue/" "$template")
+body=$(sed -e "s#openspec/changes/<name>/#openspec/changes/$name/#" -e "s/^Closes #\$/$keyword #$issue/" "$template")
 
 # An unattended run opens the PR with the engineer's delegation already in it: the
 # state file block of the issue has the text (key `delegation`). The line is written
@@ -43,10 +57,10 @@ if state_get "$state_file" "$issue" issue >/dev/null; then
   fi
 fi
 if deleg=$(state_get "$state_file" "$issue" delegation) && [ -n "$deleg" ]; then
-  body=$(printf '%s\n' "$body" | DELEG=$deleg awk -v closes="Closes #$issue" '
+  body=$(printf '%s\n' "$body" | DELEG=$deleg awk -v closes="$keyword #$issue" '
     { print }
     $0 == closes && !done { print "Delegation: " ENVIRON["DELEG"]; done = 1 }
-    END { if (!done) exit 3 }') || die "no 'Closes #$issue' line in the template, no PR opened"
+    END { if (!done) exit 3 }') || die "no '$keyword #$issue' line in the template, no PR opened"
 fi
 # The base of a stacked change: the state key wins; --base is used when the key is absent.
 key_base=$(state_get "$state_file" "$issue" base || true)

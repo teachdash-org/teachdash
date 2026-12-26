@@ -103,10 +103,8 @@ if [ "$rc" -ne 0 ]; then
   die "gate-check failed, nothing approved"
 fi
 
-issue=""
-rx_issue='Closes #([0-9]+)'
-[[ $body =~ $rx_issue ]] && issue=${BASH_REMATCH[1]}
-[ -n "$issue" ] || die "the PR description has no 'Closes #<issue>'"
+issue=$(pr_issue "$body") || die "could not read the PR description"
+[ -n "$issue" ] || die "the PR description has no 'Closes #<issue>' or 'Part of #<issue>'"
 quote=$(state_get "$state_file" "$issue" delegation) || die "the state file has no delegation for issue #$issue"
 rx_range='request range ([0-9a-f]+\.\.[0-9a-f]+) '
 range=""

@@ -57,9 +57,7 @@ top=$(git rev-parse --show-toplevel)
 state_file=${FLOW_STATE_FILE:-$top/.agents/reports/orchestrator-state.md}
 pr=$(retry gh pr view --json number --jq .number) || retry_exit "the pull request"
 body=$(retry gh pr view "$pr" --json body --jq .body) || retry_exit "the PR description"
-issue=""
-rx_issue='Closes #([0-9]+)'
-[[ $body =~ $rx_issue ]] && issue=${BASH_REMATCH[1]}
+issue=$(pr_issue "$body") || die "could not read the PR description"
 
 errf=$(mktemp) || die "could not create a temporary file"
 trap 'rm -f "$errf"' EXIT
@@ -72,6 +70,15 @@ fail() {
   fails=$((fails + 1))
 }
 warn() { printf 'WARN %s\n' "$*"; }
+
+# merged_entry <approved entry>: its range end is in origin/main, so it is an approval of an
+# earlier, merged PR of the issue (`Part of #`).
+merged_entry() {
+  local rx='^[a-z]+: approved [0-9a-f]+\.\.([0-9a-f]+)' end
+  [[ $1 =~ $rx ]] || return 1
+  end=$(commit_of "${BASH_REMATCH[1]}")
+  [ -n "$end" ] && git merge-base --is-ancestor "$end" refs/remotes/origin/main 2>/dev/null
+}
 
 # (1) The latest request and its range.
 pr_author=$(retry gh pr view "$pr" --json author --jq .author.login) || retry_exit "the PR author"
@@ -195,7 +202,9 @@ if [ "$gate" = tests ]; then
   # never logs a comment approval).
   last_logged=""
   if [ -n "$issue" ] && tests_log=$(state_get "$state_file" "$issue" approved 2>/dev/null); then
-    last_logged=$(printf '%s\n' "$tests_log" | sed 's/; /\n/g' | grep '^tests: approved' | tail -n 1 || true)
+    while IFS= read -r approved_entry; do
+      merged_entry "$approved_entry" || last_logged=$approved_entry
+    done < <(printf '%s\n' "$tests_log" | sed 's/; /\n/g' | grep '^tests: approved' || true)
   fi
   if [ -n "$last_logged" ]; then
     earlier_approval=1
@@ -358,6 +367,7 @@ closures=""
 if [ -n "$issue" ] && approved_log=$(state_get "$state_file" "$issue" approved 2>/dev/null); then
   while IFS= read -r approved_entry; do
     case $approved_entry in "$gate: approved"*) ;; *) continue ;; esac
+    ! merged_entry "$approved_entry" || continue
     read -ra words <<<"$approved_entry"
     for ((wi = 0; wi < ${#words[@]}; wi++)); do
       [ "${words[wi]}" = diff-checked ] || continue
@@ -903,7 +913,7 @@ esac
 # (4) State file against the PR Delegation line, the branch and the gate.
 pr_deleg=$(printf '%s\n' "$body" | sed -n 's/\r$//; s/^Delegation: //p' | head -n 1)
 if [ -z "$issue" ]; then
-  fail "the PR description has no 'Closes #<issue>'"
+  fail "the PR description has no 'Closes #<issue>' or 'Part of #<issue>'"
 elif ! file_deleg=$(state_get "$state_file" "$issue" delegation); then
   fail "the state file has no delegation for issue #$issue"
 elif [ -z "$pr_deleg" ] || [ "$(norm_quote "$pr_deleg")" != "$(norm_quote "$file_deleg")" ]; then

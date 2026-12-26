@@ -17,7 +17,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
       hand-edited merge; no test link at all; re-approval); grep `Each link needs|reviewed the head`: both name the exception.
 - [x] 1.4 C4. Proof: `ci notice:` (line before the first sleep; seen through `gate-approve`).
 - [x] 1.5 C5 in `pr-draft` and `pr-ready`. Proof: `conflict warning:`.
-- [ ] 1.6 C2: `pr_issue`, `pr-draft --part`, the four readers, earlier `approved` entries ignored;
+- [x] 1.6 C2: `pr_issue`, `pr-draft --part`, the four readers, earlier `approved` entries ignored;
       say in `workflow.md` when to use it. Proof: `part of:` (a `Closes #` below the first `## ` not
       read; body without a heading; a second PR passes `gate-check tests` with part 1's entry).
 - [x] 1.7 C6: `scripts/flow/spec-dropped`; `spec-writer` and both spec critic roles. No

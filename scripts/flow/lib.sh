@@ -220,6 +220,16 @@ BODY_JQ_DEFS='
     | gsub("(?<m><!--[\\s\\S]*?(-->|\\z))"; "\(.m | blank)");
 '
 
+# pr_issue <body>: the issue number of a PR description: `Closes #<n>`, else `Part of #<n>`, at a
+# line start in the visible text before the first `## ` heading (all of it without one). Prints
+# nothing when there is none. Needs jq.
+pr_issue() {
+  printf '%s' "$1" | jq -Rrs "$BODY_JQ_DEFS"'
+    visible | gsub("\r"; "") | split("\n") | (map(test("^## ")) | index(true)) as $h
+    | (if $h == null then . else .[:$h] end) | join("\n")
+    | [capture("(^|\n)Closes #(?<n>[0-9]+)").n, capture("(^|\n)Part of #(?<n>[0-9]+)").n] | first // empty'
+}
+
 # set_box <Label> [suffix]: reads a PR description on stdin and prints it with the
 # last visible "- [ ] <Label><suffix>" box ticked (the one gate-status reads; see
 # BODY_JQ_DEFS; the suffix defaults to " approved"). If that box is already ticked
