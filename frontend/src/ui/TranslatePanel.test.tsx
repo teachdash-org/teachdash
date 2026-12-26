@@ -367,25 +367,95 @@ test('[web-translate/R2-S10] Leaving the page aborts the request', async () => {
   expect(document.activeElement).toBe(document.body)
 })
 
+const itemFrame = (root: Element) =>
+  root.querySelector('[data-translate-item="i1"]')
+
+// The words selected in the page, to set the same range again.
+function selectedRange(root: Node) {
+  select(root, 'green apples')
+  return document.getSelection()!.getRangeAt(0).cloneRange()
+}
+
+// The same range set again, with the settle delay still to run.
+function reselect(range: Range) {
+  const selection = document.getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+  fireEvent(document, new Event('selectionchange'))
+}
+
+const dismiss = (way: string) => {
+  if (way === 'close') fireEvent.click(close())
+  else press('Escape')
+}
+
 test.each(['Escape', 'close'])(
-  '[web-translate/R4-S4] Focus on open, then %s',
+  '[web-translate/R4-S4] Focus on open, then %s removes the dialog and the button',
   async (way) => {
     const { container, fail } = show()
+    const range = selectedRange(container)
 
     open(container)
     expect(document.activeElement).toBe(dialog())
     await fail(offline())
     expect(within(dialog()!).getAllByRole('button')).toEqual([close(), retry()])
+    // jsdom moved the selection into the focused panel; a browser leaves it on the words.
+    reselect(range)
 
-    if (way === 'close') fireEvent.click(close())
-    else press('Escape')
+    dismiss(way)
 
     expect(dialog()).toBeNull()
-    expect(document.activeElement).toBe(button())
+    expect(button()).toBeNull()
+    expect(document.activeElement).toBe(itemFrame(container))
+
+    // The same range again, with no other selection settled between.
+    reselect(range)
+    settle()
+    expect(button()).toBeNull()
+    // And a later press that leaves it selected.
+    fireEvent.pointerUp(document.body, { pointerType: 'mouse' })
+    settle()
+    expect(button()).toBeNull()
   },
 )
 
-test('[web-translate/R4-S4] The button stays while its panel is open and while it has focus', () => {
+test.each(['Escape', 'close'])(
+  '[web-translate/R4-S4] With the selection collapsed at the press, %s removes the button too',
+  (way) => {
+    const { container } = show()
+
+    open(container)
+    collapse()
+    expect(button()).not.toBeNull()
+
+    dismiss(way)
+
+    expect(dialog()).toBeNull()
+    expect(button()).toBeNull()
+    expect(document.activeElement).toBe(itemFrame(container))
+  },
+)
+
+test.each(['Escape', 'close'])(
+  '[web-translate/R4-S13] The word selected again after %s offers the button',
+  (way) => {
+    const { container } = show()
+    const range = selectedRange(container)
+
+    open(container)
+    collapse()
+    dismiss(way)
+    expect(button()).toBeNull()
+
+    // Before the selection left after it has rested.
+    reselect(range)
+    settle()
+
+    expect(button()).not.toBeNull()
+  },
+)
+
+test('[web-translate/R4-S5] Tab out with a collapsed selection: the button stays while its panel is open and while it has focus', () => {
   const { container } = show()
 
   select(container, 'green apples')
@@ -399,8 +469,9 @@ test('[web-translate/R4-S4] The button stays while its panel is open and while i
   expect(dialog()).not.toBeNull()
   expect(button()).toBe(trigger)
 
-  press('Escape')
+  press('Tab', true)
   collapse()
+  expect(dialog()).toBeNull()
   expect(document.activeElement).toBe(trigger)
   expect(button()).toBe(trigger)
 
@@ -496,6 +567,21 @@ test('[web-translate/R4-S7] With the button gone Escape puts focus on the item',
   expect(document.activeElement).toBe(frame())
   act(() => (frame() as HTMLElement).blur())
   expect(frame()!.hasAttribute('tabindex')).toBe(false)
+})
+
+test('[web-translate/R4-S5] Tab out with the button gone puts focus on the item', () => {
+  const { container, reread, frame } = rereadPage()
+
+  open(container)
+  const trigger = button()!
+  reread()
+  settle()
+  expect(trigger.isConnected).toBe(false)
+
+  expect(press('Tab', true)).toBe(false)
+
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(frame())
 })
 
 test.each([true, false])(
@@ -653,6 +739,21 @@ test('[web-translate/R4-S8] One panel at a time', () => {
   fireEvent.click(button()!)
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
   expect(within(dialog()!).getByText('like')).not.toBeNull()
+})
+
+test('[web-translate/R4-S8] With the button gone new words put focus on the item', () => {
+  const { container, reread, frame } = rereadPage()
+
+  open(container)
+  const trigger = button()!
+  reread()
+  settle()
+  expect(trigger.isConnected).toBe(false)
+
+  select(container, 'like')
+
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(frame())
 })
 
 test('[web-translate/R4-S9] The result is announced in its language', async () => {

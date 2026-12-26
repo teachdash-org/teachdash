@@ -14,9 +14,9 @@ Frontend only: no "Failing tests" section and no test review (D30). Each group l
 
 ## 3. Escape, close and Tab
 
-- [ ] 3.1 `ui/TranslateControl.tsx`, `ui/TranslatePanel.tsx`, `ui/useTranslateSelection.ts`: Escape and close remove panel and button, set `dismissed` only for a selection that still reads as the capture, focus the item; Tab out keeps its own path (design decisions 6 and 7). Vitest: R4-S4 (three runs; the test sets the same range again within the settle delay, settles, and sees no button: it fails with no `dismissed`), R4-S5 (with the collapsed-selection run and Tab out with the button gone), R4-S13 (the word is selected again within the settle delay; break to name: `dismissed` set unconditionally, the test must fail), R4-S8 (with the case of the button gone); R4-S7 still passes.
-- [ ] 3.2 Check that the tests of R2-S10 and R3-S7 do not reuse the button on the same words after close, and fix them if they do; proven by the two tests passing and the finding named in the report (D30).
-- [ ] 3.3 `onTab` also proceeds from a `tabindex="-1"` element of the marked text (design decision 8). Vitest: R4-S3 (formula), R4-S12 (a focused `tabindex="-1"` element outside the marked text keeps Tab native: it fails when `onTab` proceeds from any `tabindex="-1"`; a link and a field stay native).
+- [x] 3.1 `ui/TranslateControl.tsx`, `ui/TranslatePanel.tsx`, `ui/useTranslateSelection.ts`: Escape and close remove panel and button, set `dismissed` only for a selection that still reads as the capture, focus the item; Tab out keeps its own path (design decisions 6 and 7). Vitest: R4-S4 (three runs; the test sets the same range again within the settle delay, settles, and sees no button: it fails with no `dismissed`), R4-S5 (with the collapsed-selection run and Tab out with the button gone), R4-S13 (the word is selected again within the settle delay; break to name: `dismissed` set unconditionally, the test must fail), R4-S8 (with the case of the button gone); R4-S7 still passes.
+- [x] 3.2 Check that the tests of R2-S10 and R3-S7 do not reuse the button on the same words after close, and fix them if they do; proven by the two tests passing and the finding named in the report (D30).
+- [x] 3.3 `onTab` also proceeds from a `tabindex="-1"` element of the marked text (design decision 8). Vitest: R4-S3 (formula), R4-S12 (a focused `tabindex="-1"` element outside the marked text keeps Tab native: it fails when `onTab` proceeds from any `tabindex="-1"`; a link and a field stay native).
 
 ## 4. E2E specs, shots and report
 
