@@ -541,6 +541,20 @@ it SHALL return to the sending page if the role has it or it is the profile page
 - **WHEN** the fragment changes to `#token=def`, and the join then answers 202 `{mailedTo}`
 - **THEN** one preview request is sent with "def", the new teacher's form is empty, focus is on the page title and the notice of the old join is not shown
 
+#### Scenario: web-auth/R7-S28 A language switch keeps the form
+- **GIVEN** `/join#token=abc` for a visitor in `en`, the first preview answering 200 with the teacher name "Мария" and any further preview answering 429, and the form filled but not submitted
+- **WHEN** the UI language is switched to `ru`
+- **THEN** no further preview request is sent, the form reads in Russian («Создайте учётную запись, чтобы присоединиться к учителю: Мария.», with a non-breaking space after «к») and every field keeps its value
+- **AND** in a run where the only preview is held during the switch, it is neither cancelled nor repeated, and its 200 answer shows the Russian form
+- **AND** in a run for a signed-in student, the button «Присоединиться к учителю: Мария» (a non-breaking space after «к») is shown and no further preview request is sent
+
+#### Scenario: web-auth/R7-S29 The failed check follows the language
+- **GIVEN** `/join#token=abc` for a visitor in `en`, the preview answering 429 `RATE_LIMITED`, so that "Too many requests. Try again in a few minutes." and "Try again" are shown
+- **WHEN** the UI language is switched to `ru`
+- **THEN** no further preview request is sent, the alert reads «Слишком много запросов. Попробуйте через несколько минут.» and its button «Повторить попытку»
+- **AND** in a run where the preview failed with a network error, "Something went wrong. Please try again." becomes «Что-то пошло не так. Попробуйте ещё раз.», with no further request
+- **AND** in a run where the preview answered 410 `LINK_INVALID`, the banner reads «Эта ссылка недействительна или устарела. Запросите новую.», with no further preview request
+
 ### Requirement: R8 Join page for a signed-in person
 
 A signed-in student SHALL see a "Join {teacher}" button on `/join` and join only by pressing it. A student who already has a teacher SHALL get a message and a cabinet link after the press, and a teacher or admin SHALL get a message and a cabinet link and no form. No signed-in person gets the visitor form.

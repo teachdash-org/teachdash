@@ -2198,6 +2198,128 @@ test('[web-auth/R7-S27] A new link is checked when the pending join is answered 
   expect(document.activeElement).toBe(title())
 })
 
+const switchToRussian = () => act(() => setUiLanguage('ru'))
+
+const ruText = (text: string) => text.replace('{{teacher}}', 'Мария')
+
+test('[web-auth/R7-S28] A language switch keeps the form', async () => {
+  // given a filled form, and a second preview that would fail
+  zoneList = fewTimeZones()
+  zoneList.mockReturnValue(['Asia/Tokyo', 'Europe/Berlin'])
+  const zone =
+    defaultTimeZone() === 'Asia/Tokyo' ? 'Europe/Berlin' : 'Asia/Tokyo'
+  let asked = 0
+  const onlyOnce = () =>
+    ++asked === 1
+      ? json({ teacherName: 'Мария' })
+      : problem(429, 'RATE_LIMITED')
+  backend({ 'join-links/preview': onlyOnce })
+  let view = open()
+  await fill()
+  type(form.zone(), zone)
+
+  // when
+  await switchToRussian()
+
+  // then
+  await screen.findByRole('heading', { name: ru.join.title })
+  expect(calls('join-links/preview')).toHaveLength(1)
+  expect(document.querySelector('form')?.previousSibling?.textContent).toBe(
+    ruText(ru.join.intro),
+  )
+  const value = (label: string) =>
+    screen.getByLabelText<HTMLInputElement>(label).value
+  expect(value(ru.join.name)).toBe('Anna Student')
+  expect(value(ru.join.email)).toBe('Anna@Example.com')
+  expect(value(ru.join.timeZone)).toBe(zone)
+  expect(value(ru.join.nativeLanguage)).toBe('en')
+  expect(value(ru.join.password)).toBe('student-pass-1')
+  expect(value(ru.join.confirm)).toBe('student-pass-1')
+  view.unmount()
+  fetchMock.mockReset()
+  await setUiLanguage('en')
+
+  // given the only preview held during the switch
+  const preview = held()
+  backend({ 'join-links/preview': () => preview.gate })
+  view = open()
+  await waitFor(() => expect(calls('join-links/preview')).toHaveLength(1))
+
+  // when
+  await switchToRussian()
+
+  // then it is neither cancelled nor repeated
+  await screen.findByText(ru.ui.loading)
+  const { signal } = calls('join-links/preview')[0][1] as RequestInit
+  expect(signal?.aborted).toBe(false)
+  expect(calls('join-links/preview')).toHaveLength(1)
+  await act(async () => preview.release(json({ teacherName: 'Мария' })))
+  await screen.findByRole('button', { name: ru.join.submit })
+  expect(document.querySelector('form')?.previousSibling?.textContent).toBe(
+    ruText(ru.join.intro),
+  )
+  expect(calls('join-links/preview')).toHaveLength(1)
+  view.unmount()
+  fetchMock.mockReset()
+  await setUiLanguage('en')
+
+  // given a signed-in student
+  asked = 0
+  backend({ 'join-links/preview': onlyOnce }, 'STUDENT')
+  open()
+  await screen.findByRole('button', { name: joinButton() })
+
+  // when
+  await switchToRussian()
+
+  // then
+  await screen.findByRole('heading', { name: ru.join.title })
+  expect(calls('join-links/preview')).toHaveLength(1)
+  expect(
+    screen.getByRole('button', { name: ruText(ru.join.joinButton) }),
+  ).toBeTruthy()
+})
+
+test('[web-auth/R7-S29] The failed check follows the language', async () => {
+  const runs: Array<{ preview: Handler; english: string; russian: string }> = [
+    {
+      preview: () => problem(429, 'RATE_LIMITED'),
+      english: en.errors.RATE_LIMITED,
+      russian: ru.errors.RATE_LIMITED,
+    },
+    {
+      preview: () => Promise.reject(new TypeError('Failed to fetch')),
+      english: en.errors.generic,
+      russian: ru.errors.generic,
+    },
+    {
+      preview: () => problem(410, 'LINK_INVALID'),
+      english: en.errors.LINK_INVALID,
+      russian: ru.errors.LINK_INVALID,
+    },
+  ]
+  for (const { preview, english, russian } of runs) {
+    // given a failed check
+    backend({ 'join-links/preview': preview })
+    const view = open()
+    expect((await screen.findByRole('alert')).textContent).toBe(english)
+
+    // when
+    await switchToRussian()
+
+    // then
+    await screen.findByRole('heading', { name: ru.join.title })
+    expect(calls('join-links/preview')).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toBe(russian)
+    if (english !== en.errors.LINK_INVALID) {
+      expect(screen.getByRole('button', { name: ru.ui.tryAgain })).toBeTruthy()
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    await setUiLanguage('en')
+  }
+})
+
 // Whether the banner that holds the text has this tone.
 const toneOf = (text: Element, tone: 'neutral' | 'success' | 'danger') =>
   text
