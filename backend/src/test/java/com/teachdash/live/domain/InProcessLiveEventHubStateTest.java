@@ -142,7 +142,7 @@ class InProcessLiveEventHubStateTest {
 				.andReturn();
 	}
 
-	/** The events written so far; comments and a block still being written are skipped. */
+	/** The events written so far; heartbeats (ping with data {}), comments and a block still being written are skipped. */
 	private static List<Sent> events(MvcResult result) throws Exception {
 		List<Sent> events = new ArrayList<>();
 		String content = result.getResponse().getContentAsString();
@@ -159,7 +159,7 @@ class InProcessLiveEventHubStateTest {
 					data = line.substring("data:".length());
 				}
 			}
-			if (name != null && data != null) {
+			if (name != null && data != null && !("ping".equals(name) && "{}".equals(data))) {
 				events.add(new Sent(name, JSON.readTree(data)));
 			}
 		}

@@ -57,7 +57,7 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		return stream;
 	}
 
-	/** The next state-changed, after any draft-changed of the given student and item that the hub sent first. */
+	/** The next state-changed; a draft-changed of the given student and item that comes before it is skipped. */
 	private static Event awaitStateChanged(SseStream stream, UUID student, UUID droppedItem) {
 		Event event = stream.awaitEvent();
 		while ("draft-changed".equals(event.name())) {
@@ -163,7 +163,7 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		assertEquals(List.of("content-changed {}"), annaFirst);
 		assertEquals(new Stored(reading, exercise2, storedAt), afterFirst);
 		// and after the second the streams of teacher A and "Anna" each receive state-changed with the partId of "Reading" and itemId null
-		// (the owner's stream may get the dropped draft's draft-changed first: the hub sends the two events from two tasks)
+		// (the hub sends it before the dropped draft's draft-changed, both from one task)
 		assertChanged(awaitStateChanged(owner, anna, exercise2), reading);
 		assertChanged(annaStream, reading);
 		// and teacher B's stream holds no state-changed
