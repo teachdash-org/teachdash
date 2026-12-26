@@ -20,9 +20,9 @@
 ## 4. Results of the check
 
 - [x] 4.1 `LlmCheckTest`: remove the nine marks of #1174, each case 3 of 3 in the one run (D26), and add the two checks of D27 to `TranslationCallTest`; accepted answer additions, a re-judge, marks on failing cases and a follow-up issue are not needed: every translation case passed 3 of 3; no mark names #1174 (proof: the diff against the table, the two breaks)
-- [ ] 4.2 Engineer approves these test changes in the PR. HARD STOP
-- [ ] 4.3 PR "Proofs": the table as it came out, the before table of PR #1274 named as `haiku` and this one as `sonnet`, the marks removed, every case that still fails with the follow-up issue, the additions (proof: the block)
-- [ ] 4.4 `scripts/full-build` green, the scenario coverage check included (proof: exit code 0)
+- [x] 4.2 Engineer approves these test changes in the PR. HARD STOP
+- [x] 4.3 PR "Proofs": the table as it came out, the before table of PR #1274 named as `haiku` and this one as `sonnet`, the marks removed, every case that still fails with the follow-up issue, the additions (proof: the block)
+- [x] 4.4 `scripts/full-build` green, the scenario coverage check included (proof: exit code 0)
 
 ## Workflow follow-up
 
