@@ -18,11 +18,11 @@ import com.teachdash.common.ApiException;
 
 /**
  * Limits password reset requests per normalised address in fixed windows that start at the first request.
- * Every request counts, whether or not an account has the address. In memory only: a restart resets it.
+ * Requests count whether or not an account has the address. In memory only: a restart resets it.
  * When the store is full, a new key drops expired entries, else evicts the oldest entry below the limit. An
- * entry at the limit is never evicted: when none can go, the new address is refused. After a live entry is
- * evicted, addresses without an entry start at the highest evicted count (the floor) until the last evicted
- * window ends, so eviction cannot raise the cap.
+ * entry at the limit is never evicted: when none can go, the new address is refused, uncounted. After a live
+ * entry is evicted, addresses without an entry start at the highest evicted count (the floor) until the last
+ * evicted window ends, so eviction cannot raise the cap.
  */
 @Component
 public class PasswordResetEmailLimiter {
