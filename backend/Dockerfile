@@ -6,6 +6,7 @@ RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY src src
 RUN ./gradlew --no-daemon bootJar -x test
 
+# The runtime part must stay the same in Dockerfile.ci, except for where the jar comes from.
 FROM eclipse-temurin:25-jre
 RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
  && apt-get update \
