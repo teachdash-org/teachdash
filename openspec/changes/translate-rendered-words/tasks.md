@@ -143,8 +143,26 @@
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
   - Optional field: render `script` and `text` without the null check. Red: S35 (500), also S8's hidden script
     and S9.
-- [ ] 3.5 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
-  exit 0.
+  - Pairing (code gate F1), each red on its found word in `RenderedTextTest` (S22): drop the rule
+    of three ("ab"); one bottom for all run lengths ("ba"); keep the runs between a pair ("cc").
+  - Table guards (F2), same test: no cell count ("efg"); allow `\|` ("bcd").
+  - List guards (F2), same test: allow a number other than 1 after a paragraph, two marker
+    indents, bullets with numbers, more than four spaces after a marker (all "bcd"); allow
+    indented text above a list ("abc"); allow item text that is no plain text ("bc"). The
+    delimiter guard has no case: with one indent the page starts a new list at the other
+    delimiter, so reading one list makes no new word, and the indent guard refuses the rest
+    (300,000 generated strings without the delimiter guard: no made-up word).
+  - Quote and fence guards (F2), same test: drop the plain-line check of a quote part ("bc");
+    allow a backtick in the opening line, a closing row shorter than the opening one, text after
+    the closing row (all "bcd").
+  - Inline guards (F3), same test: allow `(` in an address ("ba"); read a supplementary
+    character next to `_` as punctuation ("a𝐀"); give an invalid code point no text instead of
+    U+FFFD ("bd"). A line break in a link title: allow it; red: the new `translation/R1-S16`
+    case (`IndexOutOfBoundsException` instead of the stored string).
+- [x] 3.5 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
+  exit 0. Result: `scripts/full-build` at c94d34a86, exit 0 in 11:50 (backend, vitest, checks,
+  coverage, bridge ok); later commits hold tests and task lines only, and `ci-ok` on the head is
+  their proof.
 
 ## Workflow follow-up
 

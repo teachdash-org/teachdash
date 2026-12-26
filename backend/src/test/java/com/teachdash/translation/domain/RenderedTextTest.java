@@ -1,6 +1,7 @@
 package com.teachdash.translation.domain;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -141,7 +142,25 @@ class RenderedTextTest {
 				new MadeUp("user info in a web address", "b[a](http://a.io@)b", "ba"),
 				new MadeUp("entity in an address that shows no web scheme", "b[a](&#104;ttp://b.io)b", "bab"),
 				new MadeUp("web link labelled with a Hangul filler", "a*b*[\u3164](http://x.example)c", "ab\u3164"),
-				new MadeUp("link address that holds brackets", "[h](/u(x)b*c*d)", "bcd"));
+				new MadeUp("link address that holds brackets", "[h](/u(x)b*c*d)", "bcd"),
+				new MadeUp("rule of three for runs that open and close", "un**a*b", "ab"),
+				new MadeUp("run lengths that have their own bottom", "*b**a*a**", "ba"),
+				new MadeUp("runs between a pair", "_c*c_*", "cc"),
+				new MadeUp("table row with a cell too many", "a|b\n-|-\nx|y|e*f*g", "efg"),
+				new MadeUp("escaped pipe in a table", "a|b\n-|-\n*x\\|b*c*d", "bcd"),
+				new MadeUp("number other than 1 after a paragraph", "*a\n2. b*c*d", "bcd"),
+				new MadeUp("list numbers of two indents", "1. *a\n   2. b*c*d", "bcd"),
+				new MadeUp("bullet and number in one list", "- *a\n  2. b*c*d", "bcd"),
+				new MadeUp("more than four spaces after a marker", "-      b*c*d", "bcd"),
+				new MadeUp("indented text above a list", "    a*b*c\n- d", "abc"),
+				new MadeUp("list item whose text is a heading", "- # *a\n  b*c*d", "bc"),
+				new MadeUp("quote that holds a list", "> *a\n> - b*c*d", "bc"),
+				new MadeUp("backtick in the opening line of a fence", "``` `\n```\n\nb*c*d", "bcd"),
+				new MadeUp("closing fence shorter than the opening", "````\n```\n\nb*c*d", "bcd"),
+				new MadeUp("text after a closing fence", "```\n```x\n\nb*c*d", "bcd"),
+				new MadeUp("bracket in a link address", "b[a](()", "ba"),
+				new MadeUp("supplementary letter next to an underscore", "_a_\ud835\udc00", "a\ud835\udc00"),
+				new MadeUp("reference to an invalid code point", "b&#0;d", "bd"));
 
 		// when, then
 		assertAll(cases.map(made -> () -> {
@@ -159,5 +178,15 @@ class RenderedTextTest {
 
 		// when, then
 		assertAll(sources.map(source -> () -> assertEquals(source, RenderedText.of(source))));
+	}
+
+	@Test
+	@DisplayName("[translation/R1-S16] A link with a line break in its title stays as stored")
+	void aLinkWithALineBreakInItsTitleStaysAsStored() {
+		// given
+		String source = "[a](/b \"x\ny\")c";
+
+		// when, then
+		assertEquals(source, assertDoesNotThrow(() -> RenderedText.of(source)));
 	}
 }
