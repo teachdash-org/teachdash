@@ -2,9 +2,9 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 `TranslationApiTest.expectedKey` hashes the prompt version `2` as its first field; add the old five-field key for R2-S10 (proof: every test that expects a hit on a seeded key fails at its THEN step: translation/R2-S6 both tests, R3-S5, R3-S6, R3-S9 and llm/R7-S4; the seeded entries of R1-S8 and R1-S9 expect no hit and stay green, as `TranslationCleanupTest` does)
-- [ ] 1.2 Tests for translation/R2-S10, R2-S11 (system and user text held literally, design.md), R2-S12 and R2-S13 (proof: each fails at its THEN step)
-- [ ] 1.3 `LlmCheckTest`: the five cases of design.md with their accepted answers; a comparison that keeps letter case (`en-ru small letter`, `en-de noun`, `en-ru name` "Маргарет", `ru-en name` "Anna") and keeps quotes and the final full stop (`en-ru whole text`, `en-ru small letter`); default translation model `sonnet`; every wrong answer in full, with its case, in `build/llm-check/wrong-answers.txt`; other accepted answers and all marks unchanged (proof: it compiles and `test` does not run it)
+- [x] 1.1 `TranslationApiTest.expectedKey` hashes the prompt version `2` as its first field; add the old five-field key for R2-S10 (proof: every test that expects a hit on a seeded key fails at its THEN step: translation/R2-S6 both tests, R3-S5, R3-S6, R3-S9 and llm/R7-S4; the seeded entries of R1-S8 and R1-S9 expect no hit and stay green, as `TranslationCleanupTest` does)
+- [x] 1.2 Tests for translation/R2-S10, R2-S11 (system and user text held literally, design.md), R2-S12 and R2-S13 (proof: each fails at its THEN step)
+- [x] 1.3 `LlmCheckTest`: the five cases of design.md with their accepted answers; a comparison that keeps letter case (`en-ru small letter`, `en-de noun`, `en-ru name` "Маргарет", `ru-en name` "Anna") and keeps quotes and the final full stop (`en-ru whole text`, `en-ru small letter`); default translation model `sonnet`; every wrong answer in full, with its case, in `build/llm-check/wrong-answers.txt`; other accepted answers and all marks unchanged (proof: it compiles and `test` does not run it)
 
 ## 2. Test review
 
