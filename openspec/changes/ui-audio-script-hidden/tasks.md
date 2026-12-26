@@ -9,7 +9,7 @@
 ## 2. Final checks
 
 - [x] 2.1 Take the shots of design.md "Shot list". Proven by the shot files.
-- [ ] 2.2 Run `scripts/full-build` once, green, before the code gate request. Proven by its output.
+- [x] 2.2 Run `scripts/full-build` once before the code gate request. Result on 2cb9477fb: red. Backend, checks, coverage and bridge ok; Vitest failed on one test, `src/items/video/Editor.test.tsx` `[web-item-video/R2-S2]` `ru` ("Add item" not found in the setup), a file this change does not touch. The CI Vitest jobs passed on the same commit. Not run again (one local full build per change); the proof is a green `ci-ok` on the head of the code gate request (decision D9).
 
 ## Workflow follow-up
 

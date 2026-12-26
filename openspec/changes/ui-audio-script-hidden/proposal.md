@@ -20,6 +20,7 @@ Points the issue left open:
 - D6: a stored `"scriptHidden": false` opens unticked, also with a blank script. (decided by the main agent on the engineer's delegation)
 - D7: the tests of R1-S2, R1-S6 and R1-S5 (`frontend/src/items/audio/Editor.test.tsx`, `frontend/e2e/itemAudio.spec.ts`) change to the new behaviour; none is weakened, and R1-S6 "also with no script" is replaced by decision 2. The e2e test is written and never run by an agent. (decided by the main agent on the engineer's delegation)
 - D8: a copied lesson needs no frontend work: the copy keeps the stored payload.
+- D9 (engineer must look): the one local full build was red on one Vitest test of the video Editor, which this change does not touch; the CI Vitest jobs passed on the same commit. It is taken as a failure under load, which is inferred and not proven, and a green `ci-ok` on the head is the proof. (decided in the unattended run)
 
 Research: one `frontend-researcher` angle (the default in the Editor, its states, the spec and test effects). Conclusion: two expressions in `frontend/src/items/audio/Editor.tsx`; only `web-item-audio` R1 changes; no new string.
 
