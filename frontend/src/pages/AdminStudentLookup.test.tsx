@@ -712,7 +712,14 @@ test('[web-admin-teachers/R9-S13] The lookup leaves the list alone', async () =>
     expect(pagers).toHaveLength(2)
     expect(pagers[0].textContent).toContain('2')
     expect(rowError.isConnected).toBe(true)
-    const order = [section(), link, rowError, search, pagers[0]]
+    // the alert stands after its teacher's row
+    const teacherRow = within(screen.getByRole('table'))
+      .getByText(anna.name)
+      .closest('tr')!
+    const followRow = teacherRow.nextElementSibling
+    expect(followRow).toBeInstanceOf(HTMLTableRowElement)
+    expect(followRow!.contains(rowError)).toBe(true)
+    const order = [section(), link, search, pagers[0], teacherRow, rowError]
     order.slice(1).forEach((element, index) => {
       expect(
         order[index].compareDocumentPosition(element) &
@@ -1038,6 +1045,11 @@ test('[web-admin-teachers/R11-S2] A link answer shows the issued-link box', asyn
       await waitFor(() =>
         expect(screen.getByRole('table').closest('[aria-busy]')).toBeNull(),
       )
+      const followRow = within(screen.getByRole('table'))
+        .getByText(anna.name)
+        .closest('tr')!.nextElementSibling
+      expect(followRow).toBeInstanceOf(HTMLTableRowElement)
+      expect(followRow!.contains(above[0])).toBe(true)
     }
     if (run === 'no link') {
       fireEvent.click(
@@ -1879,3 +1891,66 @@ test("[web-admin-teachers/R11-S17] A teacher's notice while a student's link req
   await answer(held, mailedAnswer())
   expect(wrongAddress().disabled).toBe(false)
 })
+
+test("[web-admin-teachers/R8-S20] Try again of a found student's notice waits for Send password link", async () => {
+  // given the student's notice with a resend error and Try again
+  const held = deferred()
+  const own = deferred()
+  const failed = () => problem(500, 'INTERNAL_ERROR')
+  await student([mailedAnswer, failed, () => held.promise, () => own.promise])
+  await send()
+  fireEvent.click(sendAgain())
+  const retry = await waitFor(() =>
+    inNotice().getByRole<HTMLButtonElement>('button', {
+      name: en.ui.tryAgain,
+    }),
+  )
+  await waitFor(() => expect(retry.disabled).toBe(false))
+
+  // when "Send password link" is held
+  fireEvent.click(sendButton())
+
+  // then Try again is natively disabled, has no busy state and sends nothing
+  expect(retry.disabled).toBe(true)
+  expect(retry.getAttribute('aria-busy')).toBeNull()
+  expect(retry.getAttribute('aria-disabled')).toBeNull()
+  const sent = sends().length
+  fireEvent.click(retry)
+  expect(sends()).toHaveLength(sent)
+
+  // and is enabled again when that request fails
+  await answer(held, failed())
+  expect(retry.isConnected).toBe(true)
+  expect(retry.disabled).toBe(false)
+
+  // and during its own retry it stays aria-disabled, not disabled, with focus
+  retry.focus()
+  fireEvent.click(retry)
+  await act(async () => {})
+  expect(retry.getAttribute('aria-disabled')).toBe('true')
+  expect(retry.disabled).toBe(false)
+  expect(document.activeElement).toBe(retry)
+  await answer(own, failed())
+})
+
+test.each(['lost', 'moved'])(
+  "[web-admin-teachers/R8-S21] A link answering a found student's Send again takes the focus left on the page area (%s)",
+  async (run) => {
+    // given a held Send again with focus on <main>
+    const held = deferred()
+    await student([mailedAnswer, () => held.promise])
+    await send()
+    fireEvent.click(sendAgain())
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+    screen.getByRole('main').focus()
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    if (run === 'moved') search.focus()
+
+    // when
+    await answer(held, linkAnswer())
+
+    // then
+    const field = screen.getByDisplayValue(LINK)
+    await waitForFocus(run === 'moved' ? search : field)
+  },
+)

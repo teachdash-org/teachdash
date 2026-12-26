@@ -145,3 +145,89 @@ export function iconRing(item: Locator) {
     }
   })
 }
+
+// Scrolls the control to the middle of the window, so a click does not scroll it first (and no
+// fixed bar covers it), and returns where it is on screen.
+export async function boxInMiddle(control: Locator) {
+  await control.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  await settle(control.page())
+  return stableBox(control)
+}
+
+export async function expectNotMoved(
+  locator: Locator,
+  before: { x: number; y: number },
+  site: string,
+) {
+  await settle(locator.page())
+  const after = await stableBox(locator)
+  expect(Math.abs(after.x - before.x), `${site}: x`).toBeLessThanOrEqual(1)
+  expect(Math.abs(after.y - before.y), `${site}: y`).toBeLessThanOrEqual(1)
+}
+
+// Every banner of a failed row action on a 360 px screen: inside the screen, its text on more
+// than one line and not cut, touching no control, link and box of the page's content; and no
+// horizontal scroll.
+export async function expectRowMessagesFit(page: Page, count: number) {
+  const alerts = page.getByRole('main').getByRole('alert')
+  await expect(alerts).toHaveCount(count)
+  await settle(page)
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  )
+  expect(overflow, 'horizontal scroll').toBeLessThanOrEqual(0)
+  for (const alert of await alerts.all()) {
+    await stableBox(alert)
+    const measured = await alert.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      const text = node.querySelector(':scope > span')!
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const rects = [...range.getClientRects()]
+      const touching = [
+        ...document.querySelectorAll(
+          'main a, main button, main input, main section',
+        ),
+      ]
+        .filter((other) => {
+          const rect = other.getBoundingClientRect()
+          return (
+            !other.contains(node) &&
+            rect.width > 1 &&
+            rect.height > 1 &&
+            Math.max(
+              rect.left - box.right,
+              box.left - rect.right,
+              rect.top - box.bottom,
+              box.top - rect.bottom,
+            ) < 1
+          )
+        })
+        .map((other) => `${other.tagName} ${other.textContent}`)
+      return {
+        left: box.left,
+        right: box.right,
+        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+        inside: rects.every(
+          (rect) =>
+            rect.left >= box.left - 0.5 &&
+            rect.right <= box.right + 0.5 &&
+            rect.bottom <= box.bottom + 0.5,
+        ),
+        cut: Math.max(
+          node.scrollWidth - node.clientWidth,
+          node.scrollHeight - node.clientHeight,
+        ),
+        touching,
+      }
+    })
+    expect(measured.left).toBeGreaterThanOrEqual(0)
+    expect(measured.right).toBeLessThanOrEqual(360)
+    expect(measured.lines).toBeGreaterThan(1)
+    expect(measured.inside, 'the text is inside its banner').toBe(true)
+    expect(measured.cut, 'the banner cuts nothing').toBeLessThanOrEqual(0)
+    expect(measured.touching).toEqual([])
+  }
+}

@@ -2888,6 +2888,32 @@ test.each([
   },
 )
 
+test('[web-admin-teachers/R6-S1] The search field of the list is named for teachers', async () => {
+  // given the admin opens /admin
+  listBackend(searchable(people(3)))
+  openAt(['/admin'])
+
+  // when the page is loaded
+  const field = await screen.findByRole<HTMLInputElement>('searchbox', {
+    name: 'Search teachers by name or email',
+  })
+
+  // then it is the labelled field of the search landmark
+  expect(screen.getByRole('search').contains(field)).toBe(true)
+  expect(field.hasAttribute('placeholder')).toBe(false)
+  expect(field.maxLength).toBe(200)
+  try {
+    await act(() => i18n.changeLanguage('ru'))
+    expect(
+      screen.getByRole('searchbox', {
+        name: 'Поиск учителей по имени или электронной почте',
+      }),
+    ).toBe(field)
+  } finally {
+    await act(() => i18n.changeLanguage('en'))
+  }
+})
+
 test('[web-admin-teachers/R6-S2] Typing searches after a pause', async () => {
   // given
   listBackend(searchable(people(30)))
@@ -5172,7 +5198,7 @@ test('[web-admin-teachers/R2-S13] A language retry with focus left on the dialog
 
 // ---- A stale row action error is cleared (R4-S10) ----
 
-type AlertKind = 'failure' | 'noLink' | 'linkNotShown'
+type AlertKind = 'failure' | 'rowFailure' | 'noLink' | 'linkNotShown'
 
 function notShown(name: string, action: string) {
   return `${name}: a link was created, but it could not be shown. Earlier links no longer work. To create a new one, use “${action}”.`
@@ -5184,11 +5210,31 @@ function noLinkText(email: string) {
 
 const ALERTS: Record<AlertKind, string> = {
   failure: en.errors.NOT_FOUND,
+  rowFailure: en.errors.INTERNAL_ERROR,
   noLink: noLinkText('nolink@example.com'),
   linkNotShown: notShown('Person 01', en.adminTeachers.actions.resetLink),
 }
 
-const KINDS = ['failure', 'noLink', 'linkNotShown'] as const
+const KINDS = ['failure', 'rowFailure', 'noLink', 'linkNotShown'] as const
+
+// A next-step text, which outlives the view.
+const isInstruction = (kind: AlertKind) =>
+  kind === 'noLink' || kind === 'linkNotShown'
+
+// The kinds whose alert stands in the row of the teacher; the others stand above the list.
+const inRow = (kind: AlertKind) =>
+  kind === 'rowFailure' || kind === 'linkNotShown'
+
+function expectAlertPlace(kind: AlertKind, text: string) {
+  const alert = screen.getByText(text).closest('[role="alert"]')!
+  if (inRow(kind)) {
+    expect(alert.closest('tr')).toBe(
+      teacherRowFor('Person 01').nextElementSibling,
+    )
+  } else {
+    expect(alert.closest('table')).toBeNull()
+  }
+}
 
 // 45 teachers where an action of `kind` on the current page leaves its alert. `state.next`
 // answers the next load of the view; `state.third` holds Person 03's link request.
@@ -5198,6 +5244,8 @@ function staleBackend(kind: AlertKind, failing = '100') {
   const state = {
     next: undefined as (() => Response | Promise<Response>) | undefined,
     third,
+    // Holds the second link request of the failing teacher.
+    again: undefined as Promise<Response> | undefined,
     created: [] as unknown[],
   }
   state.created =
@@ -5214,8 +5262,17 @@ function staleBackend(kind: AlertKind, failing = '100') {
       return answer(params)
     },
     {
-      [`POST admin/users/${failing}/reset-link`]: () =>
-        kind === 'linkNotShown' ? json({}, 201) : problem(404, 'NOT_FOUND'),
+      [`POST admin/users/${failing}/reset-link`]: () => {
+        const again = state.again
+        if (again) {
+          return again
+        }
+        return kind === 'linkNotShown'
+          ? json({}, 201)
+          : kind === 'rowFailure'
+            ? problem(500, 'INTERNAL_ERROR')
+            : problem(404, 'NOT_FOUND')
+      },
       'POST admin/users/101/reset-link': () =>
         json({ link: 'https://x.test/set#token=p2' }, 201),
       'POST admin/users/102/reset-link': () => third.answer,
@@ -5256,7 +5313,10 @@ type Trigger = {
   keepsInstruction: boolean
   link?: boolean
   reloadFails?: boolean
-  run: (state: ReturnType<typeof staleBackend>) => Promise<void>
+  run: (
+    state: ReturnType<typeof staleBackend>,
+    kind: AlertKind,
+  ) => Promise<void>
 }
 
 async function loadAfter(action: () => unknown) {
@@ -5297,16 +5357,24 @@ const TRIGGERS: Record<string, Trigger> = {
   Forward: { keepsInstruction: true, run: () => loadAfter(() => go(1)) },
   'another row action': {
     keepsInstruction: false,
-    run: async (state) => {
-      // gone as soon as the action starts, its request still held
+    run: async (state, kind) => {
+      // of the same row for an alert in a row, of any row for one above the list
+      const held = heldAnswer()
+      if (inRow(kind)) {
+        state.again = held.answer
+      }
       fireEvent.click(
-        (await rowOf('Person 03')).getByRole('button', {
-          name: en.adminTeachers.actions.resetLink,
-        }),
+        (await rowOf(inRow(kind) ? 'Person 01' : 'Person 03')).getByRole(
+          'button',
+          { name: en.adminTeachers.actions.resetLink },
+        ),
       )
+      // gone as soon as the action starts, its request still held
       await act(async () => {})
       expect(screen.queryByRole('alert')).toBeNull()
-      await state.third.release(json({ link: 'https://x.test/set#p3' }, 201))
+      await (inRow(kind) ? held : state.third).release(
+        json({ link: 'https://x.test/set#p3' }, 201),
+      )
     },
   },
   'a create': {
@@ -5349,15 +5417,20 @@ test.each(
       await act(async () => {})
     }
     if (trigger.reloadFails) {
-      state.next = () => problem(500, 'INTERNAL_ERROR')
+      // another text than the row's alert, so the two are told apart
+      state.next = () =>
+        kind === 'rowFailure'
+          ? problem(429, 'RATE_LIMITED')
+          : problem(500, 'INTERNAL_ERROR')
     }
     const text = await raise(kind)
+    expectAlertPlace(kind, text)
 
     // when
-    await trigger.run(state)
+    await trigger.run(state, kind)
 
     // then a failure is gone, an instruction stays unless a row action or a create came
-    if (kind !== 'failure' && trigger.keepsInstruction) {
+    if (isInstruction(kind) && trigger.keepsInstruction) {
       expect(screen.getByText(text)).toBeTruthy()
     } else {
       expect(screen.queryByText(text)).toBeNull()
@@ -5365,6 +5438,32 @@ test.each(
         name === 'a create without a link' ? 1 : 0,
       )
     }
+  },
+)
+
+test.each(['rowFailure', 'linkNotShown'] as const)(
+  "[web-admin-teachers/R4-S10] An alert in a row stays through another row's action (%s)",
+  async (kind) => {
+    // given the alert in Person 01's row
+    const state = staleBackend(kind)
+    openAt(['/admin'])
+    await screen.findByText('Person 01')
+    const text = await raise(kind)
+
+    // when another row's action starts and ends
+    fireEvent.click(
+      (await rowOf('Person 03')).getByRole('button', {
+        name: en.adminTeachers.actions.resetLink,
+      }),
+    )
+    await act(async () => {})
+    expectAlertPlace(kind, text)
+    await loadAfter(() =>
+      state.third.release(json({ link: 'https://x.test/set#p3' }, 201)),
+    )
+
+    // then
+    expectAlertPlace(kind, text)
   },
 )
 
@@ -5387,7 +5486,7 @@ test.each(KINDS)(
 
     // and a later view change treats it as usual
     await loadAfter(() => press(pagerButton(0, 'previous')))
-    expect(screen.queryByText(text) === null).toBe(kind === 'failure')
+    expect(screen.queryByText(text) === null).toBe(!isInstruction(kind))
   },
 )
 
@@ -6865,7 +6964,7 @@ test('[web-admin-teachers/R8-S14] A resend alert of a row-pressed invite link na
   fireEvent.click(sendAgainButton())
 
   // then the alert tells her to use the invite link
-  const alert = await screen.findByRole('alert')
+  const alert = await within(noticeBox()).findByRole('alert')
   expect(alert.textContent).toBe(
     notShown('Anna Smith', en.adminTeachers.actions.inviteLink),
   )
@@ -8733,4 +8832,1328 @@ describe('[web-admin-teachers/R12-S13] Cancel and Escape close the dialog', () =
     // then focus is on Add teacher
     await waitForFocus(await addButton())
   })
+})
+
+// ---- A row action error stands in its teacher's row (R4-S19 to S23, S30) ----
+
+const BOB_DEACTIVATE = 'POST admin/teachers/11/deactivate'
+const BOB_REACTIVATE = 'POST admin/teachers/11/reactivate'
+const BOB_RESET = 'POST admin/users/11/reset-link'
+
+// The cell text of each alert in the row after `name`'s, and no other alert anywhere.
+function expectOnlyInRowOf(name: string, text: string) {
+  const alerts = screen.getAllByRole('alert')
+  expect(alerts.map((alert) => alert.textContent)).toEqual([text])
+  expect(alerts[0].closest('tr')).toBe(
+    teacherRowFor(name).nextElementSibling as HTMLTableRowElement,
+  )
+  expect(followAfter(teacherRowFor(name)).getByRole('alert')).toBe(alerts[0])
+}
+
+function alertInRowOf(name: string) {
+  return followAfter(teacherRowFor(name)).getByRole('alert')
+}
+
+function expectAboveList(text: string) {
+  const alert = screen.getByText(text).closest('[role="alert"]')
+  expect(alert).not.toBeNull()
+  expect(alert!.closest('table')).toBeNull()
+}
+
+const offline = () => Promise.reject(new TypeError('Failed to fetch'))
+
+test.each([
+  [
+    'Reactivate answered 500',
+    'reactivate',
+    () => problem(500, 'INTERNAL_ERROR'),
+    en.errors.INTERNAL_ERROR,
+  ],
+  [
+    'link 403',
+    'resetLink',
+    () => problem(403, 'FORBIDDEN'),
+    en.errors.FORBIDDEN,
+  ],
+  [
+    'link 409',
+    'resetLink',
+    () => problem(409, 'LINK_CONFLICT'),
+    en.errors.LINK_CONFLICT,
+  ],
+  [
+    'link 422',
+    'resetLink',
+    () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+    en.errors.EMAIL_NOT_DELIVERABLE,
+  ],
+  [
+    'link 429',
+    'resetLink',
+    () => problem(429, 'RATE_LIMITED'),
+    en.errors.RATE_LIMITED,
+  ],
+  [
+    'link 500',
+    'resetLink',
+    () => problem(500, 'INTERNAL_ERROR'),
+    en.errors.INTERNAL_ERROR,
+  ],
+  ['link network failure', 'resetLink', offline, en.errors.generic],
+  [
+    'Reactivate answered 422',
+    'reactivate',
+    () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+    en.errors.EMAIL_NOT_DELIVERABLE,
+  ],
+  [
+    'Deactivate answered 500',
+    'deactivate',
+    () => problem(500, 'INTERNAL_ERROR'),
+    en.errors.INTERNAL_ERROR,
+  ],
+  [
+    'link that cannot be shown',
+    'resetLink',
+    () => json({}, 201),
+    notShown('Anna Smith', en.adminTeachers.actions.resetLink),
+  ],
+] as const)(
+  "[web-admin-teachers/R4-S19] A row action error stands in its teacher's row (%s)",
+  async (_run, key, answer, text) => {
+    // given
+    const gate = heldAnswer()
+    world(
+      [
+        teacher({ active: key !== 'reactivate' }),
+        teacher({ id: '11', name: 'Bob Brown', email: 'bob@example.com' }),
+      ],
+      {
+        [RESET]: () => gate.answer.then(answer),
+        [REACTIVATE]: () => gate.answer.then(answer),
+        [DEACTIVATE]: () => gate.answer.then(answer),
+      },
+    )
+    open()
+    const anna = await rowOf('Anna Smith')
+    if (key === 'deactivate') {
+      await confirmDeactivation(anna)
+    } else {
+      fireEvent.click(rowButton(anna, key))
+    }
+
+    // when the answer arrives for Anna
+    await gate.release(new Response(null))
+    await screen.findByRole('alert')
+    await act(async () => {})
+
+    // then
+    expectOnlyInRowOf('Anna Smith', text)
+    expect(teacherRowFor('Bob Brown').nextElementSibling).toBeNull()
+  },
+)
+
+// Anna and Bob, where the answers of their actions are set per run. Anna's first link request
+// fails as `first` says.
+function twoRows(first: () => Response, bobActive: boolean) {
+  const state = {
+    anna: [first] as (() => Response | Promise<Response>)[],
+    bob: (() => problem(500, 'INTERNAL_ERROR')) as () =>
+      Response | Promise<Response>,
+  }
+  world(
+    [
+      teacher(),
+      teacher({
+        id: '11',
+        name: 'Bob Brown',
+        email: 'bob@example.com',
+        active: bobActive,
+      }),
+    ],
+    {
+      [RESET]: () => state.anna.shift()!(),
+      [BOB_RESET]: () => state.bob(),
+      [BOB_REACTIVATE]: () => state.bob(),
+      [BOB_DEACTIVATE]: () => state.bob(),
+    },
+  )
+  return state
+}
+
+const ANNA_ALERTS = [
+  [
+    'failure',
+    () => problem(429, 'RATE_LIMITED'),
+    en.errors.RATE_LIMITED as string,
+  ],
+  [
+    'cannot be shown',
+    () => json({}, 201),
+    notShown('Anna Smith', en.adminTeachers.actions.resetLink),
+  ],
+] as const
+
+test.each(
+  ANNA_ALERTS.flatMap(([kind, first, text]) =>
+    (['resetLink', 'reactivate', 'deactivate'] as const).flatMap((key) =>
+      (['success', 'failure'] as const).map(
+        (outcome) => [kind, key, outcome, first, text] as const,
+      ),
+    ),
+  ),
+)(
+  "[web-admin-teachers/R4-S21] Another row's message stays (%s, %s, %s)",
+  async (_kind, key, outcome, first, text) => {
+    // given Anna's row shows a message
+    const state = twoRows(first, key !== 'reactivate')
+    open()
+    fireEvent.click(rowButton(await rowOf('Anna Smith'), 'resetLink'))
+    await screen.findByRole('alert')
+    await act(async () => {})
+
+    // when Bob's action runs
+    const gate = heldAnswer()
+    state.bob = () => gate.answer
+    const bob = await rowOf('Bob Brown')
+    if (key === 'deactivate') {
+      await confirmDeactivation(bob)
+    } else {
+      fireEvent.click(rowButton(bob, key))
+    }
+    await act(async () => {})
+
+    // then Anna's message stays while it runs and after it ends
+    expect(alertInRowOf('Anna Smith').textContent).toBe(text)
+    await gate.release(
+      outcome === 'failure'
+        ? problem(500, 'INTERNAL_ERROR')
+        : key === 'resetLink'
+          ? json({ link: ANNA_LINK }, 201)
+          : new Response(null, { status: 204 }),
+    )
+    await act(async () => {})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(alertInRowOf('Anna Smith').textContent).toBe(text)
+    if (outcome === 'success') {
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      return
+    }
+    expect(alertInRowOf('Bob Brown').textContent).toBe(en.errors.INTERNAL_ERROR)
+    expect(screen.getAllByRole('alert')).toHaveLength(2)
+
+    // and Anna's own button removes her message and leaves Bob's
+    const again = heldAnswer()
+    state.anna = [() => again.answer]
+    const button = rowButton(await rowOf('Anna Smith'), 'resetLink')
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    await act(async () => {})
+    expect(screen.queryByText(text)).toBeNull()
+    expectOnlyInRowOf('Bob Brown', en.errors.INTERNAL_ERROR)
+    await again.release(json({ link: ANNA_LINK }, 201))
+  },
+)
+
+// Person 01 to 03 (ids 100 to 102), whose action requests are answered by `answers`.
+function threePeople(
+  answers: Record<string, () => Response | Promise<Response>>,
+  list?: (params: URLSearchParams) => Response | undefined,
+) {
+  const all = searchable(people(3))
+  listBackend((params) => list?.(params) ?? all(params), answers)
+}
+
+async function searchFor(text: string) {
+  const loads = listRequests().length
+  type(text)
+  enter()
+  await waitFor(() => expect(listRequests().length).toBeGreaterThan(loads))
+  await act(async () => {})
+}
+
+async function pressReset(name: string) {
+  fireEvent.click(rowButton(await rowOf(name), 'resetLink'))
+  await act(async () => {})
+}
+
+test('[web-admin-teachers/R4-S22] A failure answered after its row left the view stands above the list', async () => {
+  // given a held link request
+  const gate = heldAnswer()
+  threePeople({ 'POST admin/users/100/reset-link': () => gate.answer })
+  openAt(['/admin'])
+  await pressReset('Person 01')
+  await searchFor('person 02')
+  expect(screen.queryByText('Person 01')).toBeNull()
+
+  // when it fails
+  await gate.release(problem(500, 'INTERNAL_ERROR'))
+
+  // then
+  await screen.findByRole('alert')
+  expectAboveList(en.errors.INTERNAL_ERROR)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(teacherRowFor('Person 02').nextElementSibling).toBeNull()
+})
+
+test.each(
+  (['resetLink', 'reactivate', 'deactivate'] as const).flatMap((key) =>
+    (['loads', 'fails'] as const).map((reload) => [key, reload] as const),
+  ),
+)(
+  '[web-admin-teachers/R4-S22] A 404 stands above the list (%s, the reload %s)',
+  async (key, reload) => {
+    // given Anna's row, which the list still holds
+    let answered = false
+    const listed = [teacher({ active: key !== 'reactivate' })]
+    const gone = () => {
+      answered = true
+      return problem(404, 'NOT_FOUND')
+    }
+    world([], {
+      'GET admin/teachers': () =>
+        answered && reload === 'fails'
+          ? problem(500, 'INTERNAL_ERROR')
+          : jsonPage(listed),
+      [RESET]: gone,
+      [REACTIVATE]: gone,
+      [DEACTIVATE]: gone,
+    })
+    open()
+    const anna = await rowOf('Anna Smith')
+
+    // when
+    if (key === 'deactivate') {
+      await confirmDeactivation(anna)
+    } else {
+      fireEvent.click(rowButton(anna, key))
+    }
+    await screen.findByText(en.errors.NOT_FOUND)
+    await waitFor(() => expect(listCalls()).toBe(2))
+    await act(async () => {})
+
+    // then
+    expectAboveList(en.errors.NOT_FOUND)
+    expect(teacherRowFor('Anna Smith').nextElementSibling).toBeNull()
+  },
+)
+
+test('[web-admin-teachers/R4-S22] A next-step text follows its row out of the view and back, and any row action removes it from above the list', async () => {
+  // given Person 01's "could not be shown" text in her row
+  threePeople({
+    'POST admin/users/100/reset-link': () => json({}, 201),
+    'POST admin/users/101/reset-link': () => heldAnswer().answer,
+  })
+  openAt(['/admin'])
+  await pressReset('Person 01')
+  const text = notShown('Person 01', en.adminTeachers.actions.resetLink)
+  await screen.findByText(text)
+  expectOnlyInRowOf('Person 01', text)
+
+  // when a search drops her row
+  await searchFor('person 02')
+
+  // then it moves above the list
+  expectAboveList(text)
+
+  // and back into her row when a search shows her again
+  await searchFor('person 0')
+  expectOnlyInRowOf('Person 01', text)
+
+  // and the next row action of any row removes it from above the list
+  await searchFor('person 02')
+  expectAboveList(text)
+  await pressReset('Person 02')
+  expect(screen.queryByText(text)).toBeNull()
+  await searchFor('person 0')
+  expect(screen.queryByText(text)).toBeNull()
+})
+
+test.each(['shown again first', 'the latest removed first'] as const)(
+  '[web-admin-teachers/R4-S22] Only the latest of two hidden rows is above the list (%s)',
+  async (run) => {
+    // given next-step texts in the rows of Person 01, then Person 02
+    threePeople({
+      'POST admin/users/100/reset-link': () => json({}, 201),
+      'POST admin/users/101/reset-link': () => json({}, 201),
+      'POST admin/users/102/reset-link': () => heldAnswer().answer,
+    })
+    openAt(['/admin'])
+    const first = notShown('Person 01', en.adminTeachers.actions.resetLink)
+    const second = notShown('Person 02', en.adminTeachers.actions.resetLink)
+    await pressReset('Person 01')
+    await screen.findByText(first)
+    await pressReset('Person 02')
+    await screen.findByText(second)
+
+    // when both rows leave the view
+    await searchFor('person 03')
+
+    // then only the latest is above the list
+    expectAboveList(second)
+    expect(screen.queryByText(first)).toBeNull()
+    if (run === 'the latest removed first') {
+      // and a press that removes it does not bring the older one up
+      await pressReset('Person 03')
+      expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    }
+    await searchFor('person 01')
+    expect(alertInRowOf('Person 01').textContent).toBe(first)
+  },
+)
+
+test.each(['link', 'notice'] as const)(
+  "[web-admin-teachers/R4-S23] The message stands above the row's %s",
+  async (box) => {
+    // given Anna's box after her row
+    const state = mailWorld()
+    if (box === 'link') {
+      state.reset = () => json({ link: ANNA_LINK }, 201)
+    }
+    open()
+    await pressLink('resetLink', 2, () =>
+      box === 'link'
+        ? screen.findByDisplayValue(ANNA_LINK)
+        : screen.findByText(NOTICE_ANNA),
+    )
+    const content = () =>
+      box === 'link' ? screen.getByDisplayValue(ANNA_LINK) : noticeBox()
+    const before = content()
+    state.reset = () => problem(500, 'INTERNAL_ERROR')
+
+    // when
+    await pressReset('Anna Smith')
+    const alert = await screen.findByText(en.errors.INTERNAL_ERROR)
+    await settledAfter(3)
+
+    // then
+    const follow = teacherRowFor('Anna Smith').nextElementSibling!
+    expect(follow.contains(alert)).toBe(true)
+    expect(follow.contains(before)).toBe(true)
+    expect(content()).toBe(before)
+    expect(
+      alert.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(follow.nextElementSibling).toBe(teacherRowFor('Bob Brown'))
+  },
+)
+
+// Anna's row with the alert of a failed link press above her notice.
+async function noticeWithRowAlert() {
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => problem(500, 'INTERNAL_ERROR')
+  await pressReset('Anna Smith')
+  await screen.findByRole('alert')
+  await settledAfter(3)
+  return state
+}
+
+// The row's alert, apart from the one inside the notice.
+function rowAlert() {
+  return screen
+    .queryAllByRole('alert')
+    .find((alert) => !alert.closest('section'))
+}
+
+test.each(
+  (['Send again', 'Try again'] as const).flatMap((press) =>
+    (
+      [
+        ['202', () => json({ mailedTo: 'anna@example.com' }, 202)],
+        ['429', () => problem(429, 'RATE_LIMITED')],
+        ['500', () => problem(500, 'INTERNAL_ERROR')],
+      ] as const
+    ).map(([name, answer]) => [press, name, answer] as const),
+  ),
+)(
+  "[web-admin-teachers/R4-S30] Send again keeps the row's message (%s, %s)",
+  async (press, _name, answer) => {
+    // given
+    const state = await noticeWithRowAlert()
+    if (press === 'Try again') {
+      fireEvent.click(sendAgainButton())
+      await within(noticeBox()).findByRole('button', { name: en.ui.tryAgain })
+    }
+    const alert = rowAlert()!
+    const gate = held()
+    state.reset = () => gate.promise.then(answer)
+
+    // when
+    fireEvent.click(
+      press === 'Send again'
+        ? sendAgainButton()
+        : within(noticeBox()).getByRole('button', { name: en.ui.tryAgain }),
+    )
+    await act(async () => {})
+
+    // then the alert stays while the request runs and after it ends
+    expect(rowAlert()).toBe(alert)
+    await act(async () => gate.release())
+    await act(async () => {})
+    expect(rowAlert()).toBe(alert)
+    expect(
+      teacherRowFor('Anna Smith').nextElementSibling!.contains(alert),
+    ).toBe(true)
+  },
+)
+
+test("[web-admin-teachers/R4-S30] A resend answered with a link removes the row's message", async () => {
+  // given
+  const state = await noticeWithRowAlert()
+  state.reset = () => json({ link: ANNA_LINK }, 201)
+
+  // when
+  fireEvent.click(sendAgainButton())
+
+  // then
+  await screen.findByDisplayValue(ANNA_LINK)
+  await act(async () => {})
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  expect(screen.queryByText(NOTICE_ANNA)).toBeNull()
+})
+
+test("[web-admin-teachers/R4-S30] A resend removes another row's message above the list", async () => {
+  // given Bob's 404 above the list, after Anna's alert
+  const state = await noticeWithRowAlert()
+  state.bob = () => problem(404, 'NOT_FOUND')
+  await pressReset('Bob Brown')
+  await screen.findByText(en.errors.NOT_FOUND)
+  await settledAfter(4)
+  expectAboveList(en.errors.NOT_FOUND)
+  const alert = screen.getByText(en.errors.INTERNAL_ERROR)
+
+  // when
+  state.reset = () => json({ mailedTo: 'anna@example.com' }, 202)
+  fireEvent.click(sendAgainButton())
+  await act(async () => {})
+
+  // then
+  expect(screen.queryByText(en.errors.NOT_FOUND)).toBeNull()
+  expect(screen.getByText(en.errors.INTERNAL_ERROR)).toBe(alert)
+})
+
+test("[web-admin-teachers/R4-S30] Saving a new address removes the row's message", async () => {
+  // given Anna's alert above the notice for the wrong address
+  const state = correctWorld()
+  await showWrongNotice()
+  state.reset = () => problem(500, 'INTERNAL_ERROR')
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'inviteLink'))
+  await screen.findByText(en.errors.INTERNAL_ERROR)
+  await settledAfter(3)
+  wrongButton().focus()
+  fireEvent.click(wrongButton())
+  await screen.findByRole('dialog', { name: en.emailCorrect.title })
+
+  // when
+  pressSave()
+
+  // then
+  await screen.findByText(noticeText(RIGHT))
+  await act(async () => {})
+  expect(screen.queryByText(en.errors.INTERNAL_ERROR)).toBeNull()
+})
+
+// ---- Focus after a failed row action (R4-S24 to S28, S31), R8-S20 and R8-S21 ----
+
+const BOB = () =>
+  teacher({ id: '11', name: 'Bob Brown', email: 'bob@example.com' })
+
+// Anna (`anna`'s fields) and Bob; her row requests are held until `release`. `state.list`
+// replaces the list answer.
+function heldRowAction(anna: Record<string, unknown> = {}) {
+  const gate = heldAnswer()
+  const state = {
+    list: undefined as (() => Response | Promise<Response>) | undefined,
+    teachers: [teacher(anna), BOB()],
+    release: async (response: Response | Error) => {
+      await gate.release(response as Response)
+      await act(async () => {})
+    },
+  }
+  const answer = () =>
+    gate.answer.then((response) =>
+      response instanceof Error ? Promise.reject(response) : response,
+    )
+  world([], {
+    'GET admin/teachers': () => state.list?.() ?? jsonPage(state.teachers),
+    [RESET]: answer,
+    [REACTIVATE]: answer,
+    [DEACTIVATE]: answer,
+  })
+  return state
+}
+
+// Presses a row button with focus on it and waits until it is busy.
+async function pressFocused(name: string, key: ActionKey) {
+  const button = rowButton(await rowOf(name), key)
+  button.focus()
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(true))
+  return button
+}
+
+const NETWORK = () => new TypeError('Failed to fetch')
+
+const FAILURES = [
+  ['403', () => problem(403, 'FORBIDDEN')],
+  ['409', () => problem(409, 'LINK_CONFLICT')],
+  ['422', () => problem(422, 'EMAIL_NOT_DELIVERABLE')],
+  ['429', () => problem(429, 'RATE_LIMITED')],
+  ['500', () => problem(500, 'INTERNAL_ERROR')],
+  ['a network failure', NETWORK],
+] as const
+
+describe('[web-admin-teachers/R4-S24] Focus after a failed Reactivate or link press', () => {
+  test.each(
+    (['reactivate', 'resetLink'] as const).flatMap((key) =>
+      FAILURES
+        // A refused link request is R5-S7.
+        .filter(([name]) => key === 'reactivate' || name !== '403')
+        .flatMap(([name, failure]) =>
+          (['body', 'main'] as const).map(
+            (lost) => [key, name, lost, failure] as const,
+          ),
+        ),
+    ),
+  )(
+    '[web-admin-teachers/R4-S24] %s answered %s, focus lost to %s',
+    async (key, _name, lost, failure) => {
+      // given a held request and focus lost while the button is disabled
+      const held = heldRowAction({ active: key !== 'reactivate' })
+      open()
+      const button = await pressFocused('Anna Smith', key)
+      loseTo(lost)
+
+      // when
+      await held.release(failure())
+      await screen.findByRole('alert')
+
+      // then
+      await waitForFocus(button)
+    },
+  )
+
+  test.each(
+    (['reactivate', 'resetLink'] as const).flatMap((key) =>
+      (['403', '500'] as const).map((status) => [key, status] as const),
+    ),
+  )(
+    '[web-admin-teachers/R4-S24] Focus the admin moved during %s answered %s is kept',
+    async (key, status) => {
+      // given
+      const held = heldRowAction({ active: key !== 'reactivate' })
+      open()
+      await pressFocused('Anna Smith', key)
+      searchBox().focus()
+
+      // when the request fails and the list reloads (not after a refused link)
+      await held.release(
+        status === '403'
+          ? problem(403, 'FORBIDDEN')
+          : problem(500, 'INTERNAL_ERROR'),
+      )
+      await screen.findByRole('alert')
+      await settledAfter(status === '403' && key === 'resetLink' ? 1 : 2)
+
+      // then
+      expect(document.activeElement).toBe(searchBox())
+    },
+  )
+
+  test.each(
+    (['reactivate', 'resetLink'] as const).flatMap((key) =>
+      (['body', 'button'] as const).map((lost) => [key, lost] as const),
+    ),
+  )(
+    '[web-admin-teachers/R4-S24] %s: the reload no longer holds her row, focus on %s',
+    async (key, lost) => {
+      // given
+      const held = heldRowAction({ active: key !== 'reactivate' })
+      open()
+      await pressFocused('Anna Smith', key)
+      loseTo(lost)
+
+      // when
+      held.teachers = [BOB()]
+      await held.release(problem(500, 'INTERNAL_ERROR'))
+      await settledAfter(2)
+
+      // then
+      await waitForFocus(await addButton())
+    },
+  )
+
+  test.each(['while the second runs', 'after the second took focus'])(
+    '[web-admin-teachers/R4-S24] With two rows in flight the later press wins: the first fails %s',
+    async (when) => {
+      // given Anna's press, then Bob's while hers is held
+      const anna = heldAnswer()
+      const bob = heldAnswer()
+      world([teacher(), BOB()], {
+        [RESET]: () => anna.answer,
+        [BOB_RESET]: () => bob.answer,
+      })
+      open()
+      await pressFocused('Anna Smith', 'resetLink')
+      const second = await pressFocused('Bob Brown', 'resetLink')
+      if (when === 'after the second took focus') {
+        loseFocus()
+        await bob.release(problem(500, 'INTERNAL_ERROR'))
+        await waitForFocus(second)
+      }
+      loseFocus()
+
+      // when the first fails
+      await anna.release(problem(429, 'RATE_LIMITED'))
+      await screen.findByText(en.errors.RATE_LIMITED)
+      await act(async () => {})
+
+      // then it moves no focus
+      expect(document.activeElement).toBe(document.body)
+
+      // and a later failure of the second puts focus on its button
+      if (when === 'while the second runs') {
+        await bob.release(problem(500, 'INTERNAL_ERROR'))
+        await waitForFocus(second)
+      }
+    },
+  )
+
+  // Each press, the fields her row has before it and after the reload, and the button the
+  // reloaded row shows instead.
+  const SWAPS = [
+    ['reactivate', { active: false }, {}, 'resetLink'],
+    ['reactivate', { active: false }, { hasPassword: false }, 'inviteLink'],
+    ['inviteLink', { hasPassword: false }, {}, 'resetLink'],
+    ['resetLink', {}, { active: false }, 'reactivate'],
+  ] as const
+
+  test.each(
+    SWAPS.flatMap(([key, before, after, shown]) =>
+      lostRuns.map((lost) => [key, shown, lost, before, after] as const),
+    ),
+  )(
+    '[web-admin-teachers/R4-S24] %s unanswered, the reload shows %s: focus lost on %s goes to it',
+    async (key, shown, lost, before, after) => {
+      // given a failed request whose reload is held, the pressed button restored
+      const held = heldRowAction(before)
+      open()
+      const button = await pressFocused('Anna Smith', key)
+      loseTo('body')
+      const list = heldAnswer()
+      held.list = () => list.answer
+      await held.release(NETWORK())
+      await waitForFocus(button)
+      loseTo(lost)
+
+      // when the reload replaces the pressed button
+      await list.release(jsonPage([teacher(after), BOB()]))
+      await act(async () => {})
+
+      // then
+      expect(button.isConnected).toBe(false)
+      const row = await rowOf('Anna Smith')
+      await waitForFocus(rowButton(row, shown))
+    },
+  )
+
+  test.each(SWAPS)(
+    '[web-admin-teachers/R4-S24] %s unanswered, the reload shows another button: focus the admin moved is kept',
+    async (key, before, after) => {
+      // given
+      const held = heldRowAction(before)
+      open()
+      await pressFocused('Anna Smith', key)
+      const list = heldAnswer()
+      held.list = () => list.answer
+      await held.release(NETWORK())
+      searchBox().focus()
+
+      // when
+      await list.release(jsonPage([teacher(after), BOB()]))
+      await act(async () => {})
+
+      // then
+      expect(document.activeElement).toBe(searchBox())
+    },
+  )
+
+  test.each(
+    (['500', 'a network failure'] as const).flatMap((failed) =>
+      (['lost', 'moved'] as const).map((run) => [failed, run] as const),
+    ),
+  )(
+    '[web-admin-teachers/R4-S24] A committed Deactivate answered %s, focus %s: the reload shows Reactivate',
+    async (failed, run) => {
+      // given a confirmed deactivation whose reload is held
+      const held = heldRowAction()
+      open()
+      const row = await rowOf('Anna Smith')
+      deactivateButton(row).focus()
+      await confirmDeactivation(row)
+      const list = heldAnswer()
+      held.list = () => list.answer
+      await held.release(
+        failed === '500' ? problem(500, 'INTERNAL_ERROR') : NETWORK(),
+      )
+      await waitForFocus(deactivateButton(row))
+      if (run === 'moved') searchBox().focus()
+
+      // when her row is shown deactivated
+      await list.release(jsonPage([teacher({ active: false }), BOB()]))
+      await act(async () => {})
+
+      // then
+      const reloaded = await rowOf('Anna Smith')
+      await waitForFocus(
+        run === 'moved' ? searchBox() : rowButton(reloaded, 'reactivate'),
+      )
+    },
+  )
+
+  test('[web-admin-teachers/R4-S24] A committed Deactivate on the pinned row: focus goes to Reactivate once the lookup lands', async () => {
+    // given Zoe pinned, the repeated lookup after her failed deactivation held
+    let zoe = ZOE()
+    const lookup = heldAnswer()
+    let lookups = 0
+    pinBackend(() => people(3), {
+      lookup: () =>
+        lookups++ === 0 ? json({ items: [zoe], total: 1 }) : lookup.answer,
+    })
+    alsoAnswer(
+      (url) => url.endsWith(`/admin/teachers/${ZOE_ID}/deactivate`),
+      () => {
+        zoe = { ...zoe, active: false }
+        return problem(500, 'INTERNAL_ERROR')
+      },
+    )
+    openAt(['/admin'])
+    await screen.findByText('Person 01')
+    await createZoe()
+    await zoeFirst()
+    const opener = deactivateButton(within(teacherRows()[0]))
+    opener.focus()
+    fireEvent.click(opener)
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: en.adminTeachers.deactivate.confirm,
+      }),
+    )
+    await screen.findByText(en.errors.INTERNAL_ERROR)
+    await act(async () => {})
+    expect(document.activeElement).toBe(opener)
+
+    // when the lookup lands after the list
+    await lookup.release(json({ items: [zoe], total: 1 }))
+    await act(async () => {})
+
+    // then
+    await waitForFocus(
+      within(teacherRows()[0]).getByRole('button', {
+        name: en.adminTeachers.actions.reactivate,
+      }),
+    )
+  })
+
+  test.each(['reactivate', 'resetLink'] as const)(
+    '[web-admin-teachers/R4-S24] An earlier successful Reactivate moves no focus while a later %s runs',
+    async (second) => {
+      // given Anna's "Reactivate", then Bob's press while hers is held
+      const anna = heldAnswer()
+      const bob = heldAnswer()
+      const bobRow = teacher({
+        id: '11',
+        name: 'Bob Brown',
+        email: 'bob@example.com',
+        active: second !== 'reactivate',
+      })
+      const state = world([teacher({ active: false }), bobRow], {
+        [REACTIVATE]: () => anna.answer,
+        [BOB_RESET]: () => bob.answer,
+        'POST admin/teachers/11/reactivate': () => bob.answer,
+      })
+      open()
+      await pressFocused('Anna Smith', 'reactivate')
+      await pressFocused('Bob Brown', second)
+      loseFocus()
+
+      // when hers succeeds and the list reloads
+      state.teachers = [teacher(), bobRow]
+      await anna.release(new Response(null, { status: 204 }))
+      await settledAfter(2)
+
+      // then
+      const row = await rowOf('Anna Smith')
+      expect(rowButton(row, 'resetLink')).toBeTruthy()
+      expect(document.activeElement).toBe(document.body)
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S25] Focus after a link press on a deactivated account', () => {
+  const deactivated = () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+
+  test.each(lostRuns)(
+    '[web-admin-teachers/R4-S25] Focus lost on %s goes to her Reactivate',
+    async (lost) => {
+      // given
+      const held = heldRowAction()
+      open()
+      await pressFocused('Anna Smith', 'resetLink')
+      loseTo(lost)
+
+      // when the reload shows her deactivated
+      held.teachers = [teacher({ active: false }), BOB()]
+      await held.release(deactivated())
+      await settledAfter(2)
+
+      // then
+      expect(alertInRowOf('Anna Smith').textContent).toBe(
+        en.errors.TARGET_ACCOUNT_DEACTIVATED,
+      )
+      const row = await rowOf('Anna Smith')
+      await waitForFocus(rowButton(row, 'reactivate'))
+    },
+  )
+
+  test('[web-admin-teachers/R4-S25] Focus the admin moved is kept', async () => {
+    // given
+    const held = heldRowAction()
+    open()
+    await pressFocused('Anna Smith', 'resetLink')
+    searchBox().focus()
+
+    // when
+    held.teachers = [teacher({ active: false }), BOB()]
+    await held.release(deactivated())
+    await settledAfter(2)
+
+    // then
+    expect(document.activeElement).toBe(searchBox())
+  })
+
+  test('[web-admin-teachers/R4-S25] A failed reload leaves focus on the link button', async () => {
+    // given
+    const held = heldRowAction()
+    open()
+    const button = await pressFocused('Anna Smith', 'resetLink')
+    loseTo('body')
+
+    // when
+    held.list = () => problem(500, 'INTERNAL_ERROR')
+    await held.release(deactivated())
+    await screen.findByRole('button', { name: en.ui.tryAgain })
+
+    // then
+    await waitForFocus(button)
+  })
+
+  test.each(['body', 'button'] as const)(
+    '[web-admin-teachers/R4-S25] The reload no longer holds her row, focus on %s goes to Add teacher',
+    async (lost) => {
+      // given
+      const held = heldRowAction()
+      open()
+      await pressFocused('Anna Smith', 'resetLink')
+      loseTo(lost)
+
+      // when
+      held.teachers = [BOB()]
+      await held.release(deactivated())
+      await settledAfter(2)
+
+      // then
+      await waitForFocus(await addButton())
+    },
+  )
+
+  test('[web-admin-teachers/R4-S25] A reload that shows her active ends the move to Reactivate', async () => {
+    // given the answer, and a reload that still shows her active
+    const held = heldRowAction()
+    open()
+    const button = await pressFocused('Anna Smith', 'resetLink')
+    loseTo('body')
+    await held.release(deactivated())
+    await settledAfter(2)
+    await waitForFocus(button)
+
+    // when a later load shows her deactivated, with focus lost
+    held.teachers = [teacher({ active: false }), BOB()]
+    type('Anna')
+    enter()
+    loseFocus()
+    await waitFor(() => expect(screen.queryByText('Bob Brown')).not.toBeNull())
+    await settledAfter(3)
+
+    // then
+    const row = await rowOf('Anna Smith')
+    expect(rowButton(row, 'reactivate')).toBeTruthy()
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('[web-admin-teachers/R4-S26] Focus after an action on a teacher who is gone', () => {
+  const ACTIONS = ['resetLink', 'reactivate', 'deactivate'] as const
+
+  // Presses Anna's action, by focus on the button, and waits for its held request.
+  async function start(key: (typeof ACTIONS)[number]) {
+    const held = heldRowAction({ active: key !== 'reactivate' })
+    open()
+    if (key === 'deactivate') {
+      const row = await rowOf('Anna Smith')
+      deactivateButton(row).focus()
+      await confirmDeactivation(row)
+    } else {
+      await pressFocused('Anna Smith', key)
+      loseTo('body')
+    }
+    return held
+  }
+
+  const notFound = () => problem(404, 'NOT_FOUND')
+
+  test.each(ACTIONS)(
+    '[web-admin-teachers/R4-S26] %s: focus goes to Add teacher',
+    async (key) => {
+      // given
+      const held = await start(key)
+
+      // when
+      held.teachers = [BOB()]
+      await held.release(notFound())
+      await settledAfter(2)
+
+      // then
+      expectAboveList(en.errors.NOT_FOUND)
+      await waitForFocus(await addButton())
+    },
+  )
+
+  test.each(ACTIONS)(
+    '[web-admin-teachers/R4-S26] %s: focus the admin moved is kept',
+    async (key) => {
+      // given a reload held after the answer
+      const held = await start(key)
+      const list = heldAnswer()
+      held.list = () => list.answer
+      await held.release(notFound())
+      searchBox().focus()
+
+      // when
+      await list.release(jsonPage([BOB()]))
+      await act(async () => {})
+
+      // then
+      expect(screen.queryByText('Anna Smith')).toBeNull()
+      expect(document.activeElement).toBe(searchBox())
+    },
+  )
+
+  test.each(ACTIONS)(
+    '[web-admin-teachers/R4-S26] %s: a failed reload keeps her row and focus on the button',
+    async (key) => {
+      // given
+      const held = await start(key)
+
+      // when
+      held.list = () => problem(500, 'INTERNAL_ERROR')
+      await held.release(notFound())
+      await screen.findByRole('button', { name: en.ui.tryAgain })
+      await act(async () => {})
+
+      // then
+      const row = await rowOf('Anna Smith')
+      await waitForFocus(
+        key === 'deactivate' ? deactivateButton(row) : rowButton(row, key),
+      )
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S27] Focus after a reactivation whose reload fails', () => {
+  test.each(['body', 'main', 'moved'] as const)(
+    '[web-admin-teachers/R4-S27] Focus lost or moved: %s',
+    async (run) => {
+      // given
+      const held = heldRowAction({ active: false })
+      open()
+      const button = await pressFocused('Anna Smith', 'reactivate')
+      if (run === 'moved') searchBox().focus()
+      else loseTo(run)
+
+      // when the answer is 204 and the reload fails
+      held.list = () => problem(500, 'INTERNAL_ERROR')
+      await held.release(new Response(null, { status: 204 }))
+      await screen.findByRole('button', { name: en.ui.tryAgain })
+      await act(async () => {})
+
+      // then her row still offers Reactivate and shows no message
+      expect(teacherRowFor('Anna Smith').nextElementSibling).not.toBe(
+        screen.getByRole('alert').closest('tr'),
+      )
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      await waitForFocus(run === 'moved' ? searchBox() : button)
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S28] Back and Forward from a held deactivation that fails', () => {
+  test.each(['lost', 'moved'])(
+    '[web-admin-teachers/R4-S28] Focus %s',
+    async (run) => {
+      // given a held deactivation, Back to a view without her and Forward
+      const gate = heldAnswer()
+      listBackend(searchable(people(45)), {
+        'POST admin/teachers/120/deactivate': () => gate.answer,
+      })
+      openAt(['/admin', '/admin?page=2'])
+      await confirmDeactivation(await rowOf('Person 21'))
+      await go(-1)
+      await screen.findByText('Person 01')
+      await go(1)
+      await screen.findByText('Person 21')
+      await act(async () => {})
+      loseFocus()
+      if (run === 'moved') searchBox().focus()
+
+      // when it fails and the dialog closes
+      await gate.release(problem(500, 'INTERNAL_ERROR'))
+      await act(async () => {})
+
+      // then
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(alertInRowOf('Person 21').textContent).toBe(
+        en.errors.INTERNAL_ERROR,
+      )
+      const row = await rowOf('Person 21')
+      await waitForFocus(run === 'moved' ? searchBox() : deactivateButton(row))
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S31] Focus after a failure whose row left the view', () => {
+  // Person 21 (page 2) with a held "Reactivate" or link request; the list of page 1 can be held.
+  async function pressPerson(key: 'reactivate' | 'resetLink') {
+    const gate = heldAnswer()
+    const all = people(45)
+    all[20] = { ...all[20], active: key !== 'reactivate' }
+    const backend = slowListBackend(all, '0', {
+      'POST admin/teachers/120/reactivate': () => gate.answer,
+      'POST admin/users/120/reset-link': () => gate.answer,
+    })
+    openAt(['/admin', '/admin?page=2'])
+    await screen.findByText('Person 21')
+    const button = await pressFocused('Person 21', key)
+    return { gate, backend, button }
+  }
+
+  const RUNS = (['reactivate', 'resetLink'] as const).flatMap((key) =>
+    (['500', '403'] as const).map((status) => [key, status] as const),
+  )
+  const failure = (status: '500' | '403') =>
+    status === '403'
+      ? problem(403, 'FORBIDDEN')
+      : problem(500, 'INTERNAL_ERROR')
+
+  test.each(RUNS)(
+    '[web-admin-teachers/R4-S31] %s answered %s after Back: focus goes to Add teacher',
+    async (key, status) => {
+      // given Back to a view without her
+      const { gate } = await pressPerson(key)
+      await leaveView('back')
+      loseFocus()
+
+      // when
+      await gate.release(failure(status))
+      await act(async () => {})
+
+      // then
+      await waitForFocus(await addButton())
+    },
+  )
+
+  test.each(RUNS)(
+    '[web-admin-teachers/R4-S31] %s answered %s before the list of Back: focus goes to Add teacher',
+    async (key, status) => {
+      // given Back whose list is still on its way, focus on the pressed button
+      const { gate, backend, button } = await pressPerson(key)
+      backend.hold()
+      await go(-1)
+      await waitFor(() => expect(backend.waiting()).toBe(1))
+
+      // when the answer comes first, then the list without her
+      await gate.release(failure(status))
+      await waitForFocus(button)
+      await backend.releaseLists()
+      await screen.findByText('Person 01')
+      await act(async () => {})
+      await backend.releaseLists()
+
+      // then
+      await waitForFocus(await addButton())
+    },
+  )
+
+  // Back from page 2 to a page 1 whose list is held until `fail`, which answers 500.
+  async function pressThenHoldFailingList(key: 'reactivate' | 'resetLink') {
+    const gate = heldAnswer()
+    const all = people(45)
+    all[20] = { ...all[20], active: key !== 'reactivate' }
+    const list = searchable(all)
+    const waiting: Array<() => void> = []
+    const failing = { page: undefined as string | undefined }
+    listBackend(
+      (params) =>
+        params.get('page') === failing.page
+          ? new Promise<Response>((resolve) => {
+              waiting.push(() => resolve(problem(500, 'INTERNAL_ERROR')))
+            })
+          : list(params),
+      {
+        'POST admin/teachers/120/reactivate': () => gate.answer,
+        'POST admin/users/120/reset-link': () => gate.answer,
+        'POST admin/users/121/reset-link': () => problem(500, 'INTERNAL_ERROR'),
+      },
+    )
+    openAt(['/admin', '/admin?page=2'])
+    await screen.findByText('Person 21')
+    return {
+      gate,
+      failing,
+      waiting: () => waiting.length,
+      fail: () =>
+        act(async () => {
+          waiting.splice(0).forEach((release) => release())
+        }),
+    }
+  }
+
+  test.each(RUNS)(
+    '[web-admin-teachers/R4-S31] %s answered %s before the list of Back, list answered 500: focus goes to Add teacher',
+    async (key, status) => {
+      // given Back whose list is still on its way, focus on the pressed button
+      const run = await pressThenHoldFailingList(key)
+      const button = await pressFocused('Person 21', key)
+      run.failing.page = '0'
+      await go(-1)
+      await waitFor(() => expect(run.waiting()).toBe(1))
+      await run.gate.release(failure(status))
+      await waitForFocus(button)
+
+      // when the list fails too
+      await run.fail()
+      await act(async () => {})
+
+      // then
+      expect(screen.queryByText('Person 21')).toBeNull()
+      await waitForFocus(await addButton())
+    },
+  )
+
+  test('[web-admin-teachers/R4-S31] The pressed Try again keeps focus when both fail', async () => {
+    // given page 2 with its rows kept after a failed reload, and so a "Try again"
+    const run = await pressThenHoldFailingList('resetLink')
+    run.failing.page = '1'
+    fireEvent.click(rowButton(await rowOf('Person 22'), 'resetLink'))
+    await waitFor(() => expect(run.waiting()).toBe(1))
+    await run.fail()
+    await pressFocused('Person 21', 'resetLink')
+    const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+    retry.focus()
+    fireEvent.click(retry)
+    await waitFor(() => expect(run.waiting()).toBe(1))
+    run.failing.page = '0'
+    await go(-1)
+    await waitFor(() => expect(run.waiting()).toBe(2))
+    loseFocus()
+
+    // when the request fails, and then every list
+    await run.gate.release(failure('500'))
+    await waitFor(() => expect(run.waiting()).toBe(3))
+    await run.fail()
+    await act(async () => {})
+
+    // then
+    expect(screen.queryByText('Person 21')).toBeNull()
+    await waitForFocus(screen.getByRole('button', { name: en.ui.tryAgain }))
+  })
+
+  test.each(RUNS)(
+    '[web-admin-teachers/R4-S31] %s answered %s: focus in the search field stays',
+    async (key, status) => {
+      // given
+      const { gate } = await pressPerson(key)
+      await leaveView('back')
+      searchBox().focus()
+
+      // when
+      await gate.release(failure(status))
+      await act(async () => {})
+
+      // then
+      expect(screen.getByRole('alert')).toBeTruthy()
+      expect(document.activeElement).toBe(searchBox())
+    },
+  )
+})
+
+test.each(['lost', 'moved'])(
+  '[web-admin-teachers/R8-S21] A link answering Send again takes the focus left on the page area (%s)',
+  async (run) => {
+    // given a held Send again with focus on <main>
+    const { gate } = await holdResend(() => json({ link: ANNA_LINK }, 201))
+    loseTo('main')
+    if (run === 'moved') searchBox().focus()
+
+    // when
+    await act(async () => gate.release())
+
+    // then
+    const field = await screen.findByDisplayValue(ANNA_LINK)
+    await act(async () => {})
+    await waitForFocus(run === 'moved' ? searchBox() : field)
+  },
+)
+
+test("[web-admin-teachers/R8-S20] Try again of a teacher's notice waits for her row's request", async () => {
+  // given a resend error with Try again
+  const state = mailWorld()
+  await openWithNotice()
+  state.reset = () => problem(500, 'INTERNAL_ERROR')
+  fireEvent.click(sendAgainButton())
+  const retry = await within(noticeBox()).findByRole<HTMLButtonElement>(
+    'button',
+    { name: en.ui.tryAgain },
+  )
+  await waitFor(() => expect(retry.disabled).toBe(false))
+
+  // when a request of her link button is held
+  const gate = heldAnswer()
+  state.reset = () => gate.answer
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'resetLink'))
+
+  // then Try again is natively disabled, has no busy state and sends nothing
+  expect(retry.disabled).toBe(true)
+  expect(retry.getAttribute('aria-busy')).toBeNull()
+  expect(retry.getAttribute('aria-disabled')).toBeNull()
+  const sent = actionCalls(RESET).length
+  fireEvent.click(retry)
+  expect(actionCalls(RESET)).toHaveLength(sent)
+
+  // and is enabled again when that request fails
+  await gate.release(problem(500, 'INTERNAL_ERROR'))
+  await waitFor(() => expect(retry.disabled).toBe(false))
+
+  // and during its own retry it stays aria-disabled, not disabled, with focus
+  const own = heldAnswer()
+  state.reset = () => own.answer
+  retry.focus()
+  fireEvent.click(retry)
+  await act(async () => {})
+  expect(retry.getAttribute('aria-disabled')).toBe('true')
+  expect(retry.disabled).toBe(false)
+  expect(document.activeElement).toBe(retry)
+  await own.release(problem(500, 'INTERNAL_ERROR'))
 })

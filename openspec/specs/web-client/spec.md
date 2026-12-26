@@ -35,13 +35,14 @@ languages. Zones SHALL show and match name, offset and IANA id.
 #### Scenario: web-client/R2-S4 Deactivated target account has its own message
 - **GIVEN** the backend answers with a problem response with code `TARGET_ACCOUNT_DEACTIVATED`
 - **WHEN** the API client handles the response
-- **THEN** the caller gets the message "This account has been deactivated, so a reset link cannot be created. Reload the list to see the current status."
+- **THEN** the caller gets the message "This account is deactivated, so a new link cannot be created."
 - **AND** it is not the generic error message
 
 #### Scenario: web-client/R2-S5 Deactivated target account has its Russian message
 - **GIVEN** the UI language is `ru` and the backend answers with a problem response with code `TARGET_ACCOUNT_DEACTIVATED`
 - **WHEN** the API client handles the response
 - **THEN** the caller gets the message from `ru.json` key `errors.TARGET_ACCOUNT_DEACTIVATED`, which is not the `en` text and not the generic message
+- **AND** that message reads «Эта учётная запись деактивирована, поэтому новую ссылку создать нельзя.»
 
 #### Scenario: web-client/R2-S6 The time zone select shows name, offset and id
 - **GIVEN** the browser's zone and the user's stored zone are "Europe/Moscow", in separate runs with the UI language `en` and `ru`
@@ -1111,7 +1112,7 @@ Each page or form banner SHALL show localized text and a decorative tone icon. E
 #### Scenario: web-client/R31-S2 A page error is announced in its page
 - **GIVEN** separate runs with login reachability failure, an incomplete set-password link, an admin row action failure, and logout failure on Profile or a role cabinet
 - **WHEN** the page detects the failure
-- **THEN** the existing localized message is an alert below the page heading or, for an admin row action, in the list's feedback area
+- **THEN** the existing localized message is an alert below the page heading or, for an admin row action, in the row of its teacher (above the list when web-admin-teachers R4-S22 puts it there)
 - **AND** a login notice that the session ended is a neutral status when shown
 
 #### Scenario: web-client/R31-S3 Form-level errors belong to the affected form
@@ -1171,10 +1172,11 @@ Each page or form banner SHALL show localized text and a decorative tone icon. E
 - **AND** a message that arrives with its page, dialog body or block, or that replaces an alert, needs no status region there before it
 
 #### Scenario: web-client/R31-S12 A retry banner fills its column
-- **GIVEN** at 1280 and at 360 CSS px, in separate runs: `/teacher`, `/teacher/courses/c1` and `/student/courses/c1` with a failed load; the join-link panel whose link fails to load; and two stacked banners: a success banner over a failed list reload on `/teacher`, and a failed row action over a failed list reload on `/teacher/students`
+- **GIVEN** at 1280 and at 360 CSS px, in separate runs: `/teacher`, `/teacher/courses/c1` and `/student/courses/c1` with a failed load; the join-link panel whose link fails to load; two stacked banners: a success banner over a failed list reload on `/teacher`; and a failed row action together with a failed list reload on `/teacher/students`
 - **WHEN** the failures are shown
 - **THEN** each error banner with a "Try again" is as wide as its column, and two stacked banners have the same width and left edge
 - **AND** in the join-link panel the banner is as wide as the panel's content
+- **AND** on `/teacher/students` the row action's alert is in the full-span row after its student, below the reload banner, which stays above the list
 - **AND** "Try again" is below its banner, at the banner's left edge and at its own width, not stretched
 - **AND** the page has no horizontal scroll
 
@@ -1216,7 +1218,7 @@ Admin dialogs SHALL be native modals named by their titles and set initial focus
 #### Scenario: web-client/R32-S6 A deactivation error returns focus to the opener
 - **GIVEN** the admin opened the deactivate dialog and the request will fail while the original Deactivate action remains available
 - **WHEN** the admin confirms and the error arrives
-- **THEN** the dialog closes, the localized error appears as an alert in the list feedback area, and focus returns to the original Deactivate action
+- **THEN** the dialog closes, the localized error appears as an alert in the teacher's row, and focus returns to the original Deactivate action
 
 #### Scenario: web-client/R32-S7 Escape dismisses the tooltip before dismissing the modal
 - **GIVEN** an idle Add teacher or deactivate dialog in the running app, in a browser with hover support, with the localized tooltip revealed by keyboard focus on Close or pointer hover while another control in the dialog keeps focus, in separate runs per dialog and reveal method

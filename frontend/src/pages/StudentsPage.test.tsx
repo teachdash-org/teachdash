@@ -147,6 +147,10 @@ function followAfter(row: HTMLTableRowElement) {
   return within(follow as HTMLElement)
 }
 
+// The alert of the follow row after the student's row.
+const rowAlert = (name: string) =>
+  followAfter(studentRow(name)).getByRole('alert')
+
 const linkLabel = (name: string) =>
   en.issuedLink.label.replace('{{name}}', name)
 
@@ -850,7 +854,13 @@ test.each(['NOT_FOUND', 'TARGET_ACCOUNT_DEACTIVATED'] as const)(
     fireEvent.click(button)
 
     // then
-    expect((await screen.findByRole('alert')).textContent).toBe(en.errors[code])
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(en.errors[code])
+    if (code === 'NOT_FOUND') {
+      expect(alert.closest('table')).toBeNull()
+    } else {
+      expect(rowAlert('Anna Smith')).toBe(alert)
+    }
     expect(screen.queryByLabelText(/^Link for/)).toBeNull()
     await waitFor(() => expect(button.disabled).toBe(false))
     await waitFor(() => expect(calls(LIST)).toHaveLength(2))
@@ -3142,9 +3152,9 @@ test.each([
       await screen.findByText(noticeSentence('anna@example.com'))
       expect(screen.queryByRole('textbox')).toBeNull()
     } else {
-      expect((await screen.findByRole('alert')).textContent).toBe(
-        en.errors.generic,
-      )
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toBe(en.errors.generic)
+      expect(rowAlert('Anna Smith')).toBe(alert)
       noNotice()
       expect(screen.queryByRole('textbox')).toBeNull()
     }
@@ -3272,10 +3282,10 @@ test.each([
       }),
     )
 
-    // then the page alert, the list stays, no notice
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      copy.errors.RATE_LIMITED,
-    )
+    // then the alert in her row, the list stays, no notice
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(copy.errors.RATE_LIMITED)
+    expect(rowAlert('Anna Smith')).toBe(alert)
     expect(screen.getByRole('table')).toBeTruthy()
     expect(screen.queryByText(copy.mailedLink.close)).toBeNull()
     await i18next.changeLanguage('en')
@@ -3351,9 +3361,9 @@ test.each([
     )
 
     // then
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      copy.errors.EMAIL_NOT_DELIVERABLE,
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(copy.errors.EMAIL_NOT_DELIVERABLE)
+    expect(rowAlert('Anna Smith')).toBe(alert)
     expect(screen.queryByText(copy.mailedLink.close)).toBeNull()
     await i18next.changeLanguage('en')
   },
@@ -6394,3 +6404,653 @@ test.each([
     expect(document.activeElement).toBe(opener)
   },
 )
+
+// ---- Where a failed link request is reported (R3-S15 to S22, R6-S28) ----
+const RESET_CAROL = 'POST teacher/students/12/reset-link'
+const serverError = () => problem(500, 'INTERNAL_ERROR')
+const notFound = () => problem(404, 'NOT_FOUND')
+
+// A held request answered with what `answer` gives: a response or a network failure.
+function heldRequest() {
+  let resolve!: (response: Response | Promise<Response>) => void
+  const handler = () =>
+    new Promise<Response>((done) => {
+      resolve = done
+    })
+  return { handler, answer: (answer: Handler) => resolve(answer()) }
+}
+
+// Focus on <body>, as a browser leaves it after disabling the button (jsdom keeps it there, and
+// its blur() does nothing on a disabled button).
+function dropFocus() {
+  const elsewhere = document.createElement('button')
+  document.body.append(elsewhere)
+  elsewhere.focus()
+  elsewhere.blur()
+  elsewhere.remove()
+  expect(document.activeElement).toBe(document.body)
+}
+
+// Three students; each one's reset-link answer and the list's answer can be changed.
+function failWorld(extra: Record<string, Handler> = {}) {
+  const world = {
+    list: [anna(), boris(), carol()] as ReturnType<typeof student>[],
+    answer: (): Response | Promise<Response> => jsonPage(world.list),
+    anna: serverError as Handler,
+    boris: serverError as Handler,
+    carol: (() => json({ link: ANNA_LINK }, 201)) as Handler,
+  }
+  backend({
+    [LIST]: () => world.answer(),
+    [RESET]: () => world.anna(),
+    [RESET_BORIS]: () => world.boris(),
+    [RESET_CAROL]: () => world.carol(),
+    ...extra,
+  })
+  return world
+}
+
+const linkButton = (name = 'Anna Smith') =>
+  resetButton(within(studentRow(name)), name)
+const idle = () =>
+  waitFor(() =>
+    expect(document.querySelectorAll('tbody button:disabled')).toHaveLength(0),
+  )
+const alertsAbove = () =>
+  screen
+    .queryAllByRole('alert')
+    .filter((alert) => !alert.closest('table'))
+    .map((alert) => alert.textContent)
+// The alert after the student's row; none when the next row is another student's.
+const alertIn = (name: string) => {
+  const next = studentRow(name).nextElementSibling as HTMLTableRowElement | null
+  return next?.cells.length === 1 ? within(next).queryByRole('alert') : null
+}
+
+// Presses the student's link button and waits for the answer.
+async function press(name = 'Anna Smith') {
+  fireEvent.click(linkButton(name))
+  await idle()
+}
+
+async function openWorld(extra: Record<string, Handler> = {}) {
+  const world = failWorld(extra)
+  open()
+  await rowOf('Anna Smith')
+  return world
+}
+
+const FAILURES = [
+  ['403', () => problem(403, 'FORBIDDEN'), 'FORBIDDEN'],
+  [
+    '409 deactivated',
+    () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED'),
+    'TARGET_ACCOUNT_DEACTIVATED',
+  ],
+  ['409 conflict', () => problem(409, 'LINK_CONFLICT'), 'LINK_CONFLICT'],
+  ['422', () => problem(422, 'EMAIL_NOT_DELIVERABLE'), 'EMAIL_NOT_DELIVERABLE'],
+  ['429', () => problem(429, 'RATE_LIMITED'), 'RATE_LIMITED'],
+  ['500', serverError, 'INTERNAL_ERROR'],
+  ['a network failure', networkFailure, 'generic'],
+] as const
+
+test.each(
+  FAILURES.flatMap(([name, answer, key]) =>
+    BOTH_COPIES.map(([code, copy]) => [name, code, answer, key, copy] as const),
+  ),
+)(
+  "[web-teacher-students/R3-S15] A refused link request's alert stands in the student's row (%s, %s)",
+  async (_name, code, answer, key, copy) => {
+    // given
+    await i18next.changeLanguage(code)
+    const world = failWorld()
+    world.anna = answer as Handler
+    open()
+    await screen.findByText('Anna Smith')
+    const button = () =>
+      within(studentRow('Anna Smith')).getByRole<HTMLButtonElement>('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      })
+
+    // when
+    fireEvent.click(button())
+    await idle()
+
+    // then
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].textContent).toBe(copy.errors[key])
+    expect(rowAlert('Anna Smith')).toBe(alerts[0])
+    expect(alertsAbove()).toEqual([])
+  },
+)
+
+test.each([
+  ['a link', () => json({ link: ANNA_LINK }, 201)],
+  ['a notice', () => mailed('boris@example.com')],
+  ['a failure', serverError],
+] as const)(
+  "[web-teacher-students/R3-S17] Another row's alert stays (%s)",
+  async (kind, answer) => {
+    // given Anna's alert
+    const world = await openWorld()
+    await press()
+    const alert = rowAlert('Anna Smith')
+
+    // when Boris's request is held
+    const request = held()
+    world.boris = request.handler
+    fireEvent.click(linkButton('Boris Ivanov'))
+    await waitFor(() => expect(linkButton().disabled).toBe(true))
+
+    // then her alert stays while it runs and after it ends
+    expect(rowAlert('Anna Smith')).toBe(alert)
+    request.release(answer())
+    await idle()
+    expect(rowAlert('Anna Smith')).toBe(alert)
+    if (kind !== 'a failure') return
+    expect(rowAlert('Boris Ivanov').textContent).toBe(en.errors.INTERNAL_ERROR)
+
+    // and her own press removes hers and leaves his
+    const again = held()
+    world.anna = again.handler
+    const own = linkButton()
+    fireEvent.click(own)
+    await waitFor(() => expect(own.disabled).toBe(true))
+    expect(alert.isConnected).toBe(false)
+    expect(rowAlert('Boris Ivanov').textContent).toBe(en.errors.INTERNAL_ERROR)
+    again.release(serverError())
+    await idle()
+  },
+)
+
+test.each([
+  'Remove',
+  'Change email',
+  'Wrong address',
+  'add one',
+  'add several',
+] as const)(
+  "[web-teacher-students/R3-S17] %s removes every row's alert",
+  async (action) => {
+    // given the alerts of Anna and Boris, and Carol's notice
+    const world = failWorld({
+      [LANGUAGES]: () => languages(),
+      [ADD]: () => json({ id: '30', setPasswordLink: ZOE_LINK }, 201),
+      'POST teacher/students/bulk': () =>
+        json({ results: [{ index: 0, status: 'created', id: '31' }] }),
+      'POST teacher/students/12/email': serverError,
+    })
+    world.list = [
+      student({ id: '10', hasPassword: false }),
+      boris(),
+      student({ id: '12', name: 'Carol White', hasPassword: false }),
+    ]
+    world.carol = () => mailed('carol@example.com')
+    open()
+    await rowOf('Anna Smith')
+    await press('Boris Ivanov')
+    fireEvent.click(rowButton(en.students.resendInvite.aria, 'Carol White'))
+    await idle()
+    fireEvent.click(rowButton(en.students.resendInvite.aria, 'Anna Smith'))
+    await idle()
+    expect(alertIn('Anna Smith')).not.toBeNull()
+    expect(alertIn('Boris Ivanov')).not.toBeNull()
+
+    // when
+    if (action === 'Remove') {
+      fireEvent.click(removeButton('Carol White'))
+    } else if (action === 'Change email') {
+      fireEvent.click(change('Carol White'))
+    } else if (action === 'Wrong address') {
+      fireEvent.click(wrongButton())
+      // Opening the dialog from the notice clears nothing; saving does.
+      await screen.findByRole('dialog')
+      expect(
+        screen.queryAllByRole('alert', { hidden: true }).length,
+      ).toBeGreaterThanOrEqual(2)
+      pressSave('carol2@example.com')
+      await within(correctDialog()).findByRole('alert')
+    } else if (action === 'add one') {
+      await fillForm()
+      fireEvent.click(submitButton())
+      await dialogGone()
+    } else {
+      fireEvent.click(
+        screen.getByRole('button', { name: en.students.bulk.open }),
+      )
+      const dialog = within(screen.getByRole('dialog'))
+      fireEvent.change(
+        dialog.getByRole('textbox', { name: en.students.bulk.lines }),
+        { target: { value: 'Yan Li, yan@example.com' } },
+      )
+      await dialog.findByRole('option', { name: 'German' })
+      fireEvent.change(
+        dialog.getByRole('combobox', {
+          name: en.students.create.nativeLanguage,
+        }),
+        { target: { value: 'de' } },
+      )
+      fireEvent.click(
+        dialog.getByRole('button', { name: en.students.bulk.submit }),
+      )
+    }
+
+    // then
+    await waitFor(() => {
+      expect(alertIn('Anna Smith')).toBeNull()
+      expect(alertIn('Boris Ivanov')).toBeNull()
+    })
+  },
+)
+
+test("[web-teacher-students/R3-S17] Close of a box and the list's Try again keep every alert", async () => {
+  // given Anna's alert above her link box
+  const world = await openWorld()
+  world.anna = () => json({ link: ANNA_LINK }, 201)
+  await press()
+  world.anna = serverError
+  await press()
+  const alert = rowAlert('Anna Smith')
+
+  // when the box is closed
+  fireEvent.click(screen.getByRole('button', { name: en.issuedLink.close }))
+
+  // then
+  expect(screen.queryByDisplayValue(ANNA_LINK)).toBeNull()
+  expect(rowAlert('Anna Smith')).toBe(alert)
+
+  // when a later reload fails and Try again loads the list
+  world.answer = () => problem(500, 'INTERNAL_ERROR')
+  await press('Carol White')
+  const retry = await screen.findByRole('button', { name: en.ui.tryAgain })
+  world.answer = () => jsonPage(world.list)
+  fireEvent.click(retry)
+  await waitFor(() =>
+    expect(screen.queryByText(en.students.loadFailed)).toBeNull(),
+  )
+
+  // then
+  expect(rowAlert('Anna Smith')).toBe(alert)
+})
+
+test.each([
+  ['the reload succeeds', true],
+  ['the reload fails', false],
+] as const)(
+  '[web-teacher-students/R3-S18] A 404 alert is above the list at once, %s',
+  async (_name, loads) => {
+    // given her 404, with the reload held
+    const world = await openWorld()
+    world.anna = notFound
+    const list = held()
+    world.answer = list.handler
+
+    // when
+    await press()
+
+    // then above the list while her row is still shown
+    expect(alertsAbove()).toEqual([en.errors.NOT_FOUND])
+    expect(alertIn('Anna Smith')).toBeNull()
+    list.release(
+      loads ? jsonPage([boris(), carol()]) : problem(500, 'INTERNAL_ERROR'),
+    )
+    await waitFor(() =>
+      loads
+        ? expect(screen.queryByText('Anna Smith')).toBeNull()
+        : expect(screen.getByText(en.students.loadFailed)).toBeTruthy(),
+    )
+    expect(alertsAbove()[0]).toBe(en.errors.NOT_FOUND)
+
+    // and another row's press removes it
+    world.answer = () => jsonPage([boris(), carol()])
+    await press('Carol White')
+    expect(screen.queryByText(en.errors.NOT_FOUND)).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R3-S18] A row alert whose row the reload drops stands above the list', async () => {
+  // given
+  const world = await openWorld()
+  world.anna = () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+  world.answer = () => jsonPage([boris(), carol()])
+
+  // when
+  await press()
+  await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+
+  // then
+  expect(alertsAbove()).toEqual([en.errors.TARGET_ACCOUNT_DEACTIVATED])
+
+  // and another row's press removes it
+  await press('Carol White')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-teacher-students/R3-S18] Of two rows dropped together only the latest alert is above the list', async () => {
+  // given the alerts of Anna, then Boris
+  const world = await openWorld()
+  world.boris = () => problem(429, 'RATE_LIMITED')
+  await press()
+  await press('Boris Ivanov')
+  const request = held()
+  world.carol = request.handler
+  fireEvent.click(linkButton('Carol White'))
+
+  // when a reload drops both
+  world.answer = () => jsonPage([carol()])
+  request.release(json({ link: ANNA_LINK }, 201))
+  await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+  await idle()
+
+  // then
+  expect(alertsAbove()).toEqual([en.errors.RATE_LIMITED])
+
+  // a press removes the latest and does not bring the older one up
+  world.carol = () => json({ link: ANNA_LINK }, 201)
+  await press('Carol White')
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // the older one stands in its row once it is listed again
+  world.answer = () => jsonPage([anna(), carol()])
+  await press('Carol White')
+  await screen.findByText('Anna Smith')
+  expect(rowAlert('Anna Smith').textContent).toBe(en.errors.INTERNAL_ERROR)
+  expect(alertsAbove()).toEqual([])
+})
+
+test.each([
+  ['her link box', () => json({ link: ANNA_LINK }, 201)],
+  ['her notice', () => mailed('anna@example.com')],
+] as const)(
+  "[web-teacher-students/R3-S19] The alert stands above the row's %s",
+  async (kind, answer) => {
+    // given
+    const world = await openWorld()
+    world.anna = answer
+    await press()
+    const content = () =>
+      kind === 'her link box'
+        ? screen.getByDisplayValue(ANNA_LINK)
+        : noticeText('anna@example.com')
+    const before = content()
+
+    // when
+    world.anna = serverError
+    await press()
+
+    // then
+    const alert = rowAlert('Anna Smith')
+    expect(content()).toBe(before)
+    const follow = studentRow('Anna Smith').nextElementSibling!
+    expect(follow.contains(before)).toBe(true)
+    expect(
+      alert.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(follow.nextElementSibling).toBe(studentRow('Boris Ivanov'))
+  },
+)
+
+test.each([
+  ...FAILURES.map(([name, answer]) => [name, answer] as const),
+  ['404', notFound] as const,
+])(
+  '[web-teacher-students/R3-S20] Focus returns to the pressed button after %s',
+  async (_name, answer) => {
+    // given
+    const world = await openWorld()
+    const request = heldRequest()
+    world.anna = request.handler
+    const button = linkButton()
+    button.focus()
+
+    // when focus is lost while the button is disabled
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    dropFocus()
+    request.answer(answer as Handler)
+    await idle()
+
+    // then
+    await waitForFocus(button)
+  },
+)
+
+test('[web-teacher-students/R3-S20] A 404 with a failed reload keeps focus on the pressed button', async () => {
+  // given
+  const world = await openWorld()
+  const request = heldRequest()
+  world.anna = request.handler
+  world.answer = () => problem(500, 'INTERNAL_ERROR')
+  const button = linkButton()
+  button.focus()
+
+  // when
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(true))
+  dropFocus()
+  request.answer(notFound)
+  await screen.findByText(en.students.loadFailed)
+
+  // then
+  await waitForFocus(button)
+})
+
+const DROPPING = [
+  ['404', notFound],
+  ['409', () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')],
+  ['500', serverError],
+] as const
+
+test.each(
+  DROPPING.flatMap(([name, answer]) =>
+    (['lost', 'kept on the button', 'moved'] as const).map(
+      (focus) => [name, focus, answer] as const,
+    ),
+  ),
+)(
+  '[web-teacher-students/R3-S20] A reload that drops the row after %s, focus %s',
+  async (_name, focus, answer) => {
+    // given the reload held
+    const world = await openWorld()
+    const list = held()
+    world.answer = list.handler
+    const request = heldRequest()
+    world.anna = request.handler
+    const button = linkButton()
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    if (focus !== 'kept on the button') dropFocus()
+    if (focus === 'moved') addSeveral().focus()
+    request.answer(answer)
+    await idle()
+
+    // when the list answers without her
+    list.release(jsonPage([boris(), carol()]))
+    await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+
+    // then
+    await waitForFocus(focus === 'moved' ? addSeveral() : addStudentButton())
+  },
+)
+
+test.each(['lost', 'moved'] as const)(
+  '[web-teacher-students/R3-S20] A 403 while an earlier reload runs waits for it, focus %s',
+  async (focus) => {
+    // given the reload of an earlier press still running
+    const world = await openWorld()
+    const list = held()
+    world.answer = list.handler
+    await press('Carol White')
+    const request = heldRequest()
+    world.anna = request.handler
+    const button = linkButton()
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    dropFocus()
+    if (focus === 'moved') addSeveral().focus()
+    request.answer(() => problem(403, 'FORBIDDEN'))
+    await idle()
+
+    // when that list answers without her
+    list.release(jsonPage([boris(), carol()]))
+    await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+
+    // then
+    await waitForFocus(focus === 'moved' ? addSeveral() : addStudentButton())
+  },
+)
+
+test.each(['lost', 'kept on the button', 'moved'] as const)(
+  '[web-teacher-students/R3-S20] A row already gone when the 403 arrives, focus %s',
+  async (focus) => {
+    // given the reload of an earlier press still running
+    const world = await openWorld()
+    const list = held()
+    world.answer = list.handler
+    await press('Carol White')
+    const request = held()
+    world.anna = request.handler
+    const button = linkButton()
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    if (focus !== 'kept on the button') dropFocus()
+    if (focus === 'moved') addSeveral().focus()
+
+    // when the list drops her before the answer
+    list.release(jsonPage([boris(), carol()]))
+    await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+    request.release(problem(403, 'FORBIDDEN'))
+    await idle()
+
+    // then
+    await waitForFocus(focus === 'moved' ? addSeveral() : addStudentButton())
+  },
+)
+
+const addSeveral = () =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: en.students.bulk.open,
+  })
+
+const addStudentButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', { name: en.students.add })
+
+// Anna's notice with her failed link request's alert above it.
+async function alertAboveNotice() {
+  const { world } = await noticeWorld({ [RESET_BORIS]: notFound })
+  world.next = serverError
+  await press()
+  return { world, alert: rowAlert('Anna Smith') }
+}
+
+test.each([
+  ['Send again', '202', () => mailed('anna@example.com')],
+  ['Send again', '429', () => problem(429, 'RATE_LIMITED')],
+  ['Send again', '500', serverError],
+  ['Try again', '202', () => mailed('anna@example.com')],
+  ['Try again', '429', () => problem(429, 'RATE_LIMITED')],
+  ['Try again', '500', serverError],
+] as const)(
+  "[web-teacher-students/R3-S22] %s answered %s keeps the row's alert",
+  async (control, _status, answer) => {
+    // given
+    const { world, alert } = await alertAboveNotice()
+    if (control === 'Try again') {
+      fireEvent.click(sendAgainButton())
+      await screen.findByRole('button', { name: en.ui.tryAgain })
+      await idle()
+    }
+    const request = held()
+    world.next = request.handler
+
+    // when
+    const own = linkButton()
+    fireEvent.click(
+      control === 'Try again'
+        ? screen.getByRole('button', { name: en.ui.tryAgain })
+        : sendAgainButton(),
+    )
+    await waitFor(() => expect(own.disabled).toBe(true))
+
+    // then her alert stays while it runs and after it ends
+    expect(alert.isConnected).toBe(true)
+    request.release(answer())
+    await idle()
+    expect(alert.isConnected).toBe(true)
+    expect(followAfter(studentRow('Anna Smith')).getAllByRole('alert')[0]).toBe(
+      alert,
+    )
+  },
+)
+
+test('[web-teacher-students/R3-S22] A resend answered with a link removes the alert', async () => {
+  // given
+  const { world, alert } = await alertAboveNotice()
+  world.next = () => json({ link: ANNA_LINK }, 201)
+
+  // when
+  fireEvent.click(sendAgainButton())
+
+  // then
+  await screen.findByDisplayValue(ANNA_LINK)
+  noNotice()
+  expect(alert.isConnected).toBe(false)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-teacher-students/R3-S22] A resend removes a 404 alert above the list', async () => {
+  // given
+  const { world, alert } = await alertAboveNotice()
+  await press('Boris Ivanov')
+  expect(alertsAbove()).toEqual([en.errors.NOT_FOUND])
+  world.next = () => mailed('anna@example.com')
+
+  // when
+  fireEvent.click(sendAgainButton())
+  await idle()
+
+  // then
+  expect(alertsAbove()).toEqual([])
+  expect(alert.isConnected).toBe(true)
+})
+
+test('[web-teacher-students/R6-S28] Try again waits for another request', async () => {
+  // given Anna's notice with a resend error
+  const boris = held()
+  const { world } = await noticeWorld({ [RESET_BORIS]: boris.handler })
+  world.next = serverError
+  fireEvent.click(sendAgainButton())
+  const retry = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.ui.tryAgain,
+  })
+  await idle()
+
+  // when Boris's request is held
+  fireEvent.click(linkButton('Boris Ivanov'))
+  await waitFor(() => expect(retry.disabled).toBe(true))
+
+  // then natively disabled with no busy state, and a press sends nothing
+  expect(retry.getAttribute('aria-busy')).toBeNull()
+  expect(retry.getAttribute('aria-disabled')).toBeNull()
+  fireEvent.click(retry)
+  expect(calls(RESET)).toHaveLength(2)
+
+  // and enabled again when that request fails
+  boris.release(serverError())
+  await waitFor(() => expect(retry.disabled).toBe(false))
+
+  // its own retry is aria-disabled, not natively disabled, with focus on it
+  const answer = held()
+  world.next = answer.handler
+  retry.focus()
+  fireEvent.click(retry)
+  await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBe('true'))
+  expect(retry.disabled).toBe(false)
+  expect(document.activeElement).toBe(retry)
+  answer.release(mailed('anna@example.com'))
+  await idle()
+})

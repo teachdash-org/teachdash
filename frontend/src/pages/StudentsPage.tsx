@@ -42,6 +42,8 @@ import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
 import { NoticeSlot } from '../ui/NoticeSlot'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
+import { RowMessage } from '../ui/RowMessage'
+import { Stack } from '../ui/Stack'
 import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -50,6 +52,13 @@ import { AddStudentDialog, type AddedStudent } from './AddStudentDialog'
 import { AddStudentsDialog } from './AddStudentsDialog'
 import { JoinLinkPanel } from './JoinLinkPanel'
 import { RemoveStudentDialog } from './RemoveStudentDialog'
+import {
+  aboveTheList,
+  afterPress,
+  NO_MESSAGES,
+  withoutRow,
+  type Messages,
+} from './rowMessages'
 import { usePendingFocus } from './usePendingFocus'
 
 // The outcome of a removal, shown under the header until the next action.
@@ -110,6 +119,7 @@ function StudentRow({
   busy,
   pressed,
   refocus,
+  message,
   linkBox,
   onRefocused,
   onLink,
@@ -129,6 +139,8 @@ function StudentRow({
   pressed: boolean
   // Put focus back on this row's action once it is enabled again.
   refocus: boolean
+  // The failure of this row's link request, above its box or notice.
+  message?: string
   linkBox?: ReactNode
   onRefocused: () => void
   onLink: (issuer: HTMLButtonElement) => void
@@ -267,7 +279,18 @@ function StudentRow({
           </Button>
         </ButtonRow>,
       ]}
-      follow={linkBox}
+      follow={
+        message || linkBox ? (
+          <Stack>
+            {message ? (
+              <RowMessage>
+                <StatusMessage tone="danger">{message}</StatusMessage>
+              </RowMessage>
+            ) : null}
+            {linkBox}
+          </Stack>
+        ) : undefined
+      }
     />
   )
 }
@@ -333,7 +356,12 @@ export function StudentsPage() {
   // What the running request is: a row's link press, or the "Send again" of a notice (which
   // shows no busy label on the row's button).
   const [busyAction, setBusyAction] = useState<'link' | 'resend' | 'correct'>()
-  const [actionError, setActionError] = useState<string>()
+  const [messages, setMessages] = useState<Messages>(NO_MESSAGES)
+  const messageSeq = useRef(0)
+  // The rows shown at the last render: an answer reads them some renders after its press.
+  const shownIds = useRef<ReadonlySet<string>>(new Set<string>())
+  // The student of a failed link request, kept until the list load that may drop the row lands.
+  const failedRow = useRef<string>(undefined)
   const [refocusId, setRefocusId] = useState<string>()
   const [removing, setRemoving] = useState<{
     student: Student
@@ -353,6 +381,8 @@ export function StudentsPage() {
   const busyRef = useRef(false)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The newest list load that has been answered; behind `loadSeq` while one runs.
+  const settledSeq = useRef(0)
   const waitingSeq = useRef(0)
 
   // Its own guard: only the newest answer counts, and it never holds the list up.
@@ -385,9 +415,18 @@ export function StudentsPage() {
       try {
         const list = await listStudents()
         if (mounted.current && seq === loadSeq.current) {
+          settledSeq.current = seq
           setRetrying(false)
           setLoadError(false)
           setStudents(list)
+          const failed = failedRow.current
+          failedRow.current = undefined
+          if (failed && !list.some((item) => item.id === failed)) {
+            // Her row leaves with this list: focus that leaves with it goes to "Add student".
+            pendingFocus.set(() => {
+              if (focusUnmoved(null)) addStudent.current?.focus()
+            })
+          }
           // Checked before the render that removes the button.
           if (retry && focusUnmoved(retryButton.current)) {
             document.querySelector<HTMLElement>('main h1')?.focus()
@@ -395,12 +434,15 @@ export function StudentsPage() {
         }
       } catch {
         if (mounted.current && seq === loadSeq.current) {
+          settledSeq.current = seq
+          // The row stays: a later load moves no focus for it.
+          failedRow.current = undefined
           setRetrying(false)
           setLoadError(true)
         }
       }
     },
-    [loadWaiting],
+    [loadWaiting, pendingFocus],
   )
 
   useEffect(() => {
@@ -442,7 +484,15 @@ export function StudentsPage() {
   }
 
   function clearMessages() {
-    setActionError(undefined)
+    failedRow.current = undefined
+    setMessages(NO_MESSAGES)
+    setRemoval(undefined)
+  }
+
+  // A link press or a resend: the other rows keep their messages, a resend its own row's too.
+  function clearForPress(id: string, resend = false) {
+    failedRow.current = undefined
+    setMessages((current) => afterPress(current, id, resend, shownIds.current))
     setRemoval(undefined)
   }
 
@@ -464,10 +514,11 @@ export function StudentsPage() {
     busyRef.current = true
     setBusyId(student.id)
     setBusyAction('link')
-    clearMessages()
+    clearForPress(student.id)
     setRefocusId(undefined)
     // A refused request changed nothing: the list stays as it is.
     let refused = false
+    let failed = false
     try {
       const answer = await issueResetLink(student.id)
       if (mounted.current) {
@@ -482,16 +533,37 @@ export function StudentsPage() {
         }
       }
     } catch (failure) {
+      failed = true
       refused = isForbidden(failure)
       if (mounted.current) {
-        setActionError(errorMessage(failure, t))
+        const message = {
+          text: errorMessage(failure, t),
+          seq: ++messageSeq.current,
+        }
+        // A student who is gone loses her row with the reload.
+        const gone = failure instanceof ApiError && failure.status === 404
+        setMessages(({ rows, noRow }) =>
+          gone
+            ? { rows, noRow: message }
+            : { rows: { ...rows, [student.id]: message }, noRow },
+        )
       }
     } finally {
       busyRef.current = false
       if (mounted.current) {
         setBusyId(undefined)
         setBusyAction(undefined)
-        setRefocusId(student.id)
+        if (failed && !shownIds.current.has(student.id)) {
+          // Her row left while the request ran: nothing to return to.
+          if (focusUnmoved(issuer)) {
+            addStudent.current?.focus()
+          }
+        } else {
+          setRefocusId(student.id)
+          if (failed && (!refused || loadSeq.current !== settledSeq.current)) {
+            failedRow.current = student.id
+          }
+        }
         if (!refused) {
           void load()
         }
@@ -501,7 +573,7 @@ export function StudentsPage() {
 
   // "Send again" of the shown notice: the reset-link request of R3, under the page's guard but
   // with its own path: no busy label on the row's button, no `refocusId`, and its failures go
-  // to the notice, not to `actionError`. An answer that finds another box shown (Close, or a
+  // to the notice, not to the page's messages. An answer that finds another box shown (Close, or a
   // new box) is dropped with no message (R6-S16).
   async function resend(
     notice: PlacedLink,
@@ -512,7 +584,7 @@ export function StudentsPage() {
     busyRef.current = true
     setBusyId(notice.id)
     setBusyAction('resend')
-    clearMessages()
+    clearForPress(notice.id, true)
     const seq = shownSeq.current
     let result: SendAgainResult | undefined
     let refused = false
@@ -520,6 +592,7 @@ export function StudentsPage() {
       const answer = await issueResetLink(notice.id)
       if (mounted.current && seq === shownSeq.current) {
         if ('link' in answer) {
+          setMessages((current) => withoutRow(current, notice.id))
           // A link wins: the notice gives way to the link box. Decided now: focus the teacher
           // moved elsewhere meanwhile stays; focus lost with the busy button goes to the field.
           const active = document.activeElement
@@ -779,6 +852,16 @@ export function StudentsPage() {
     setShownLink(spent)
   }, [focusCorrect, focusBox, pageBusy])
 
+  const listedIds = new Set(shown?.map((item) => item.id))
+  useLayoutEffect(() => {
+    shownIds.current = new Set(shown?.map((item) => item.id))
+  })
+  const aboveId = aboveTheList(messages.rows, listedIds)
+  const aboveMessages = [
+    messages.noRow,
+    aboveId === undefined ? undefined : messages.rows[aboveId],
+  ].filter((message) => message !== undefined)
+
   const linkRowShown = linkStudent !== undefined
   const linkBox = shownLink ? (
     shownLink.kind === 'mailed' ? (
@@ -878,9 +961,11 @@ export function StudentsPage() {
             {t('students.remove.alreadyRemoved')}
           </StatusMessage>
         ) : null}
-        {actionError ? (
-          <StatusMessage tone="danger">{actionError}</StatusMessage>
-        ) : null}
+        {aboveMessages.map((message) => (
+          <StatusMessage key={message.seq} tone="danger">
+            {message.text}
+          </StatusMessage>
+        ))}
         {loadError ? (
           <ErrorWithRetry
             message={t('students.loadFailed')}
@@ -922,6 +1007,7 @@ export function StudentsPage() {
               busy={busyId !== undefined}
               pressed={busyId === student.id && busyAction === 'link'}
               refocus={student.id === refocusId}
+              message={messages.rows[student.id]?.text}
               linkBox={shownLink?.id === student.id ? linkBox : undefined}
               onRefocused={clearRefocus}
               onLink={(issuer) => void onLink(student, issuer)}
