@@ -341,6 +341,7 @@ How the hard THENs are triggered without waiting for real timeouts or luck:
 | R4-S7 | the child process renderer built with the boot jar's relative path as its classpath value |
 | R5-S18 | the three imports are written directly (rows, page row and bytes) |
 | R5-S20 | a test import storage holds the first read of the stored PDF; the clock moves past the lease and a second worker runs, held in the scripted renderer |
+| R5-S23 | the scripted renderer holds both runs after a saved page and, once released, gives the first run's next page or refusal without asking "still wanted?"; for the stale finish both are held after the last page, since with fewer pages in the newer run the page count alone would refuse it |
 | R5-S21 | the application is started again with and without the property; the registered fixed-delay tasks are read, as in R3-S12 |
 | R5-S22 | the test starts the real child with the renderer's command and writes `next`, then closes stdin; for the shutdown case the renderer's `@PreDestroy` method is called during a render on the endless page |
 | R4-S11, R5-S9 | the crashed state is written directly (job row, page row, bytes), then `runDue` |

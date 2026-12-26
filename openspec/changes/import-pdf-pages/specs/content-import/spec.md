@@ -183,6 +183,11 @@ A PDF that cannot be rendered whole SHALL end `failed` with a `failureCode`, kee
 - **WHEN** the standard input of the first is closed, and the backend's renderer is shut down for the second
 - **THEN** each process is gone within 5 seconds
 
+#### Scenario: content-import/R5-S23 An older run woken while the newer one renders changes nothing
+- **GIVEN** a two-page PDF import whose first run is held after storing page 1 and whose lease then expired, so that a second worker claimed the job and is held after storing its page 1
+- **WHEN** the first run is released and, in one case, gives page 2 and, in another, a `PDF_UNREADABLE` refusal; in a third case both runs are held after storing page 2 and the first is released to finish
+- **THEN** after the first run has ended the import is still `processing` with `render_attempt` 2, the second run's size, page rows and bytes and the PDF unchanged, and no new file of the first run is left; then the second run is released, the import is `ready` with its 2 pages, only their two files are stored and the job is `done` with `attempts` 2
+
 ## MODIFIED Requirements
 
 ### Requirement: R1 A teacher uploads a page image for import, within size and quota limits

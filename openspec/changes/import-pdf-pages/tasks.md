@@ -22,7 +22,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
   each fails at its THEN
 - [ ] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`,
   `S21`; verify each fails at its THEN
-- [ ] 1.7 Races and cleanup: `R5-S7`, `S10` to `S17`, `S20`; verify each fails at its THEN
+- [ ] 1.7 Races and cleanup: `R5-S7`, `S10` to `S17`, `S20`, `S23`; verify each fails at its THEN
 
 ## 2. Test review
 
@@ -34,7 +34,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
   3.2
 - [ ] 3.2 The child process renderer and the render properties with their start checks (design
   D-3, D-4, D-10), the classpath value in its constructor; verify `R4-S4`, `S5`, `S6`, `S7`, `S9`,
-  `S13`, `R5-S22` pass, and by breaking the `operatorException` override, the kill, the stdin
+  `S13`, `R5-S22` pass, and by breaking the `operatorException` override, the stdin
   reader, the `@PreDestroy`, the boot jar branch and the codec dependencies that their tests fail
 
 ## 4. Upload and read (backend)
@@ -49,14 +49,15 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 - [ ] 5.1 The handler and its start, save page, finish and fail transactions (design D-7, D-8);
   `teachdash.jobs.concurrency.[import.render]=1`; verify `R4-S3`, `S8`, `S10`, `S11`, `S12`,
-  `R5-S1` to `S6`, `S8`, `S19` pass
-- [ ] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20` pass, and remove each lock, the `render_attempt` check of
-  start and that of the later writes in turn to see its test fail; restore
+  `R5-S1` to `S6`, `S8`, `S19` pass and
+  that `R5-S4` fails without the parent's kill at the time limit
+- [ ] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20`, `S23` pass, and remove each lock and the `render_attempt`
+  check of start (`S20`) and of save page, fail and finish (`S23`) in turn to see its test fail; restore
 
 ## 6. Delete and cleanup (backend)
 
-- [ ] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass and
-  that `S13` fails without the lock
+- [ ] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass,
+  that `S13` fails without the lock and `S10` without the kill of a render no longer wanted
 - [ ] 6.2 Retention cleanup (import rows locked, null keys), run directory sweep, repair task;
   verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass
 
