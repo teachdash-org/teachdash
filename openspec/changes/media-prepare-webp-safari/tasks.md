@@ -21,7 +21,7 @@ Frontend-only change: no "Failing tests" section and no test review task; the te
 
 ## Workflow follow-up
 
-- Run `scripts/full-build` once, with the scenario coverage check.
+- Run `scripts/full-build` once, with the scenario coverage check. Run on 9664fb350: Vitest, checks, coverage and bridge ok; backend failed on one test, `HttpLlmClientRequestTest` `[llm/R1-S2]`, on a loaded machine. This change has no file under `backend/`, and the class passed when run alone afterwards. `ci-ok` on the head proves the backend.
 - Write the PR "Live check" block from design.md "Live-check items" (LC1-LC4, real Safari only, not done by agents) with `scripts/flow/pr-block live-check`.
 - Write the PR block "Decisions to check" (`scripts/flow/pr-block decisions`): proposal Clarifications 1, A1, A2 and A9 (engineer must look), A6 (the `eXIf` chunk, engineer must look), A5 (observation), and that the JPEG staying under 10 MiB is inferred, not proven.
 - Run the code review gate (`code-gate-reviewer`; no final shots and no `visual-reviewer`: no pixel changes).
