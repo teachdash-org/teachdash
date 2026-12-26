@@ -11,7 +11,7 @@ Frontend only: no "Failing tests" section and no test review. The slice lands it
 
 - [ ] 2.1 Compare the scenarios with what was built; any spec correction goes in one commit before the code review.
 - [ ] 2.2 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), in the background.
-- [ ] 2.3 The "Live check" block from design "Live-check items"; the PR description says the branch is stacked on `ui-join-return` (PR #1199).
+- [ ] 2.3 The "Live check" block from design "Live-check items"; the PR description says the branch was started on `ui-join-return` (PR #1199) and restacked onto `main`.
 
 ## Workflow follow-up
 

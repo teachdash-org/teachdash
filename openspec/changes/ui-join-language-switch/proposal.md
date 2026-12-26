@@ -48,4 +48,4 @@ None.
 
 ## Impact
 
-`frontend/src/pages/JoinPage.tsx` and `JoinPage.test.tsx` only. No API, backend, migration, dependency, i18n or token change. The branch is stacked on `ui-join-return` (PR #1199).
+`frontend/src/pages/JoinPage.tsx` and `JoinPage.test.tsx` only. No API, backend, migration, dependency, i18n or token change. The branch was started on `ui-join-return` (PR #1199) and restacked onto `main` after its merge.
