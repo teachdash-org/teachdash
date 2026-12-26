@@ -202,7 +202,8 @@ export function RegionSelect({
     }
     ignoreClick.current = false
     if (event.button !== 0) return
-    event.preventDefault()
+    // Some WebKit sends no `click` for a tap whose press was canceled.
+    if (event.pointerType === 'mouse') event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = pointOf(event)

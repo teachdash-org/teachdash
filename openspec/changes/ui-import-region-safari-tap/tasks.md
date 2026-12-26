@@ -4,7 +4,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## 1. Frontend: a tap is left to the browser
 
-- [ ] 1.1 Add Vitest cases to `frontend/src/ui/RegionSelect.test.tsx`, titles starting `[web-import/R4-S9]`, for `touch`, `pen` and `mouse`: the return value of `fireEvent.pointerDown`, and the event sequence for two points: `pointerDown`, `pointerUp`, `mouseDown`, `mouseUp`, `click` for `touch` and `pen`; `pointerDown`, `pointerUp`, `click` for `mouse` (a canceled `pointerdown` suppresses the compatibility mouse events). Leave the existing tests and helpers unchanged. Verify with `scripts/frontend-files test`, and prove each case able to fail with its named break, then restore:
+- [x] 1.1 Add Vitest cases to `frontend/src/ui/RegionSelect.test.tsx`, titles starting `[web-import/R4-S9]`, for `touch`, `pen` and `mouse`: the return value of `fireEvent.pointerDown`, and the event sequence for two points: `pointerDown`, `pointerUp`, `mouseDown`, `mouseUp`, `click` for `touch` and `pen`; `pointerDown`, `pointerUp`, `click` for `mouse` (a canceled `pointerdown` suppresses the compatibility mouse events). Leave the existing tests and helpers unchanged. Verify with `scripts/frontend-files test`, and prove each case able to fail with its named break, then restore:
 
   | Case | Expect | Break that fails it |
   |---|---|---|
@@ -14,7 +14,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
   | `mouse`: sequence at two points | the same | also set the corner in `onPointerUp` when the press did not move |
   | each type: after the sequence | focus is on the surface | drop the `focus()` call |
 
-- [ ] 1.2 In `onPointerDown` of `frontend/src/ui/RegionSelect.tsx` call `preventDefault()` only when `event.pointerType === 'mouse'`, with a short comment on why (a canceled tap sends no `click` in some WebKit). Verify: the 1.1 cases and the rest of the file pass, and `scripts/frontend-files check` and `format` pass on both files.
+- [x] 1.2 In `onPointerDown` of `frontend/src/ui/RegionSelect.tsx` call `preventDefault()` only when `event.pointerType === 'mouse'`, with a short comment on why (a canceled tap sends no `click` in some WebKit). Verify: the 1.1 cases and the rest of the file pass, and `scripts/frontend-files check` and `format` pass on both files.
 
 ## 2. Verification
 

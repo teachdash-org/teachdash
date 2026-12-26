@@ -405,3 +405,52 @@ test('[web-import/R6-S1] a read-only selection shows the region and takes no inp
   expect(document.querySelector('[tabindex]')).toBeNull()
   expect(document.querySelector('[data-handle]')).toBeNull()
 })
+
+describe('a tap and a mouse press', () => {
+  const press = (pointerType: string, x: number, y: number) =>
+    fireEvent.pointerDown(surface(), { ...at(x, y), pointerType })
+
+  // The events a browser makes of a tap or a click. A canceled `pointerdown` suppresses
+  // the compatibility mouse events, so the mouse sends none here.
+  function point(pointerType: string, x: number, y: number) {
+    const place = { clientX: x, clientY: y }
+    press(pointerType, x, y)
+    fireEvent.pointerUp(surface(), { ...at(x, y), pointerType })
+    if (pointerType !== 'mouse') {
+      fireEvent.mouseDown(surface(), place)
+      fireEvent.mouseUp(surface(), place)
+    }
+    fireEvent.click(surface(), place)
+  }
+
+  test.each(['touch', 'pen'])(
+    '[web-import/R4-S9] a %s press is not canceled',
+    (pointerType) => {
+      render(<Harness />)
+
+      expect(press(pointerType, 50, 100)).toBe(true)
+    },
+  )
+
+  test('[web-import/R4-S9] a mouse press is canceled', () => {
+    render(<Harness />)
+
+    expect(press('mouse', 50, 100)).toBe(false)
+  })
+
+  test.each(['touch', 'pen', 'mouse'])(
+    '[web-import/R4-S9] two points by %s mark a corner and then make the region',
+    (pointerType) => {
+      render(<Harness />)
+
+      point(pointerType, 50, 100)
+
+      expect(document.querySelectorAll('[data-corner]')).toHaveLength(1)
+
+      point(pointerType, 250, 300)
+
+      expect(changes.mock.calls).toEqual([[null], [rect(100, 200, 400, 400)]])
+      expect(document.activeElement).toBe(surface())
+    },
+  )
+})
