@@ -2584,6 +2584,7 @@
       "homeworkLimit": "This student already has 100 homework assignments that are not completed.",
       "itemLimit": "A homework can hold no more than 50 items.",
       "locked": "This homework can no longer be changed. Choose another one.",
+      "hidden": "The item is hidden from students. Show it, or the part it is in, to students first.",
       "other": "This item cannot be added ({{code}}).",
       "gone": "The student, the homework or an item is no longer available. Check your choice."
     },
