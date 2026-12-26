@@ -1,8 +1,9 @@
 import { apiRequest } from './client'
+import { readPreviousReview, type PreviousReview } from './previousReview'
 
 // One answered item of one student's lesson, as the teacher reads it: the answer and its
-// result, its review and the item as it was answered (web-course-students R5 to R8). Fields
-// the page does not show (previous, itemChanged) are not read.
+// result, its review, the earlier check (R14) and the item as it was answered
+// (web-course-students R5 to R8). `itemChanged`, which the page does not show, is not read.
 export type StudentResult = {
   itemId: string
   result: string
@@ -14,6 +15,7 @@ export type StudentResult = {
   checkedAt: string | null
   comment: string | null
   commentedAt: string | null
+  previous: PreviousReview | null
   attempts: number | null
   maxAttempts: number | null
   teacherOnly: boolean
@@ -60,6 +62,7 @@ export function toResult(raw: unknown): StudentResult {
     checkedAt: textOrNull(entry.checkedAt),
     comment: textOrNull(entry.comment),
     commentedAt: textOrNull(entry.commentedAt),
+    previous: readPreviousReview(entry.previous),
     attempts: toCount(entry.attempts),
     maxAttempts: toCount(entry.maxAttempts),
     teacherOnly: entry.teacherOnly === true,

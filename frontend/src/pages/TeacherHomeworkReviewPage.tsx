@@ -326,6 +326,7 @@ function Review({
             submittedAt={answer.submittedAt}
             comment={answer.comment}
             commentedAt={answer.commentedAt}
+            previous={answer.previous}
             onSaveComment={(text) =>
               saveComment(...write, { text, submittedAt: answer.submittedAt })
             }

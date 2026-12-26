@@ -3136,6 +3136,12 @@ const startAgain = (form: HTMLElement, name = 'Answer again') =>
   within(form).getByRole('button', { name })
 const itemDialog = (copy = en) =>
   screen.getByRole('dialog', { name: copy.studentLesson.restart.item.title })
+// The paragraphs that describe a confirmation.
+const described = (dialog: HTMLElement) =>
+  [
+    ...document.getElementById(dialog.getAttribute('aria-describedby')!)!
+      .children,
+  ].map((paragraph) => paragraph.textContent)
 
 // Items a (titled, answered), b (titled, answered, typed change), c (untitled, answered), d
 // (no entry), e (locked) and a theory item.
@@ -3412,6 +3418,10 @@ test('[web-student-content/R8-S2] The dialog names what is removed, and Cancel, 
     // then the modal dialog with its text, buttons in order and first focus on Cancel
     const dialog = itemDialog()
     expect(dialog.textContent).toContain(en.studentLesson.restart.item.body)
+    expect(described(dialog)).toEqual([
+      "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.",
+      'Any earlier check by your teacher will be removed too.',
+    ])
     const names = within(dialog)
       .getAllByRole('button')
       .map((button) => button.textContent)
@@ -3447,6 +3457,10 @@ test('[web-student-content/R8-S2] The dialog reads in Russian', async () => {
   fireEvent.click(startAgain(a, 'Ответить заново: Item a'))
   const dialog = itemDialog(ru)
   expect(dialog.textContent).toContain(ru.studentLesson.restart.item.body)
+  expect(described(dialog)).toEqual([
+    ru.studentLesson.restart.item.body,
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(dialog).getByRole('button', {
       name: ru.studentLesson.restart.cancel,
@@ -4203,6 +4217,10 @@ test('[web-student-content/R9-S2] The dialog says what is kept, and Cancel, Esca
     // then the modal dialog with its text, close button, Cancel first and the danger button
     const dialog = lessonDialog()
     expect(dialog.textContent).toContain(en.studentLesson.restart.lesson.body)
+    expect(described(dialog)).toEqual([
+      "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.",
+      'Any earlier check of a removed answer will be removed too.',
+    ])
     expect(
       within(dialog)
         .getAllByRole('button')
@@ -4463,6 +4481,10 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
 
   // then every text of it is Russian (copyRules.test.ts holds the U+00A0)
   expect(itemDlg.textContent).toContain(item.body)
+  expect(described(itemDlg)).toEqual([
+    item.body,
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(itemDlg)
       .getAllByRole('button')
@@ -4487,6 +4509,10 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
   fireEvent.click(screen.getByRole('button', { name: lessonText.action }))
   const lessonDlg = screen.getByRole('dialog', { name: lessonText.title })
   expect(lessonDlg.textContent).toContain(lessonText.body)
+  expect(described(lessonDlg)).toEqual([
+    lessonText.body,
+    'Прежняя проверка удаляемого ответа, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(lessonDlg)
       .getAllByRole('button')
@@ -4519,7 +4545,9 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
   // and no text of the restarts is English
   for (const text of [
     en.studentLesson.restart.item.body,
+    en.studentLesson.restart.item.earlier,
     en.studentLesson.restart.lesson.body,
+    en.studentLesson.restart.lesson.earlier,
     en.studentLesson.restart.lesson.done,
   ]) {
     expect(document.body.textContent).not.toContain(text)
@@ -4536,6 +4564,12 @@ test('[web-student-content/R9-S5] The Russian copy has its exact text', () => {
   )
   expect(plain(r.lesson.body)).toBe(
     'Все ваши ответы в этом уроке, проверки и комментарии учителя будут удалены. Ответы на элементы из отправленного домашнего задания сохранятся. Это нельзя отменить.',
+  )
+  expect(plain(r.item.earlier)).toBe(
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  )
+  expect(plain(r.lesson.earlier)).toBe(
+    'Прежняя проверка удаляемого ответа, если она есть, тоже будет удалена.',
   )
   expect(plain(r.item.done)).toBe('Ответ удалён. Вы можете ответить снова.')
   expect(plain(r.lesson.done)).toBe('Ваши ответы удалены.')
@@ -4693,53 +4727,80 @@ test('[web-student-content/R6-S4] The comment shows for every result and when th
   )
 })
 
-test('[web-student-content/R6-S8] A new send removes the verdict and the comment', async () => {
-  // given a checked answer with a comment, a held PUT, then an unchecked re-read
-  const held = pending()
-  let reads = 0
-  backend(lesson, {
-    [ANSWERS]: () => {
-      reads += 1
-      return Response.json([
-        reads === 1
-          ? entryOf('i3', {
-              answer: ['a', 'b'],
-              checkedAt: CHECKED,
-              comment: 'Look again',
-              commentedAt: COMMENTED,
-            })
-          : entryOf('i3', {
-              result: 'unchecked',
-              answer: ['a', 'b'],
-              marks: [null, null],
-              checkedAt: null,
-              comment: null,
-              commentedAt: null,
-            }),
-      ])
-    },
-    [PUT_I3]: () => held.promise as unknown as Response,
-  })
-  const { container } = open()
-  await ready()
-  const form = forms(container)[1]
-  expect(within(form).getByText('Look again')).toBeTruthy()
+test.each([['with', true] as const, ['without', false] as const])(
+  '[web-student-content/R6-S8] A new send removes the verdict and the comment, %s an earlier check',
+  async (_, kept) => {
+    // given a checked answer with a comment, a held PUT, then an unchecked re-read
+    const held = pending()
+    let reads = 0
+    backend(lesson, {
+      [ANSWERS]: () => {
+        reads += 1
+        return Response.json([
+          reads === 1
+            ? entryOf('i3', {
+                answer: ['a', 'b'],
+                checkedAt: CHECKED,
+                comment: 'Look again',
+                commentedAt: COMMENTED,
+              })
+            : entryOf('i3', {
+                result: 'unchecked',
+                answer: ['a', 'b'],
+                marks: [null, null],
+                checkedAt: null,
+                comment: null,
+                commentedAt: null,
+                previous: kept
+                  ? {
+                      result: 'wrong',
+                      checkedAt: CHECKED,
+                      comment: 'Look again',
+                      commentedAt: COMMENTED,
+                      answerSubmittedAt: '2026-01-01T00:00:00Z',
+                    }
+                  : null,
+              }),
+        ])
+      },
+      [PUT_I3]: () => held.promise as unknown as Response,
+    })
+    const { container } = open()
+    await ready()
+    const form = forms(container)[1]
+    expect(within(form).getByText('Look again')).toBeTruthy()
 
-  // when the student sends
-  fireEvent.click(sendButtons()[1])
-  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
+    // when the student sends
+    fireEvent.click(sendButtons()[1])
+    await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
 
-  // then during the request the old block stays with aria-busy
-  expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
-  expect(within(form).getByText('Look again')).toBeTruthy()
+    // then during the request the old block stays with aria-busy
+    expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
+    expect(within(form).getByText('Look again')).toBeTruthy()
 
-  // and after the re-read: the waiting line alone
-  held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
-  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
-  expect(resultBlock(form).textContent).toBe(en.studentLesson.result.unchecked)
-  expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
-  expect(within(form).queryByText('Look again')).toBeNull()
-})
+    // and after the re-read: the waiting line alone
+    held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
+    await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
+    expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
+    expect(within(form).queryByText(/Comment from your teacher/)).toBeNull()
+    const after = [...resultBlock(form).children]
+    expect(after[0].textContent).toBe(en.studentLesson.result.unchecked)
+    if (!kept) {
+      expect(after).toHaveLength(1)
+      expect(within(form).queryByText('Look again')).toBeNull()
+      return
+    }
+    // and the old verdict and comment stand in the earlier check, and only there
+    const group = within(form).getByRole('group', {
+      name: en.earlierCheck.titleStudent,
+    })
+    expect(after.slice(1)).toEqual([group])
+    expect(within(group).getByText(en.studentLesson.result.wrong)).toBeTruthy()
+    expect(within(form).getAllByText('Look again')).toEqual([
+      within(group).getByText('Look again'),
+    ])
+  },
+)
 
 test('[web-student-content/R6-S8] A failed re-read shows the partial result with no stale verdict or box', async () => {
   // given a checked answer with a comment, a 200 and a failing re-read
@@ -4754,6 +4815,13 @@ test('[web-student-content/R6-S8] A failed re-read shows the partial result with
               checkedAt: CHECKED,
               comment: 'Look again',
               commentedAt: COMMENTED,
+              previous: {
+                result: 'wrong',
+                checkedAt: CHECKED,
+                comment: 'Older',
+                commentedAt: COMMENTED,
+                answerSubmittedAt: '2025-12-01T00:00:00Z',
+              },
             }),
           ])
         : failing()
@@ -4772,6 +4840,9 @@ test('[web-student-content/R6-S8] A failed re-read shows the partial result with
   expect(within(form).getByText(en.studentLesson.result.correct)).toBeTruthy()
   expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
   expect(within(form).queryByText('Look again')).toBeNull()
+  // and no earlier check
+  expect(within(form).queryByRole('group')).toBeNull()
+  expect(within(form).queryByText('Older')).toBeNull()
 })
 
 test('[web-student-content/R7-S1] The verdict and the comment read in Russian', async () => {

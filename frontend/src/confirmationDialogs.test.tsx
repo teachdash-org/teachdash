@@ -140,7 +140,8 @@ function restart(kind: 'item' | 'lesson'): Case {
         />,
       ),
     title: copy.title,
-    body: copy.body,
+    // Two paragraphs; textContent joins them with nothing between.
+    body: copy.body + copy.earlier,
     safe: en.studentLesson.restart.cancel,
     danger: copy.action,
   }

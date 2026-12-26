@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { App } from '../App'
 import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
@@ -1126,6 +1126,76 @@ test('[web-course-students/R9-S10] Focus on the section\'s "Try again" that a re
   await answers.answer(json([roomRight, day]))
   await saved('Your room')
   await waitForFocus(h2('To check'))
+})
+
+// Two items, "Your room" with the reload alert of a saved verdict, then the verdict of
+// "Your day" with its re-read held; jsdom scrolls nothing, so the scrolls are recorded.
+async function markDayUnderAlert() {
+  backend({ [put('i1')]: noContent, [put('i2')]: noContent })
+  await open()
+  change({ [paths.answers]: failing })
+  press(correct('Your room'))
+  await waitFor(() => expect(retry('Your room')).toBeTruthy())
+  const answers = held()
+  change({ [paths.answers]: answers.route })
+  return answers
+}
+
+function recordScrolls(pressed: HTMLElement) {
+  const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+  const scrollIntoView = vi.fn()
+  const before = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = scrollIntoView
+  // The list above the row changes: the button stands 100px higher after the read.
+  const at = (top: number) => ({ top }) as DOMRect
+  vi.spyOn(pressed, 'getBoundingClientRect')
+    .mockReturnValue(at(200))
+    .mockReturnValueOnce(at(300))
+  onTestFinished(() => {
+    scrollBy.mockRestore()
+    Element.prototype.scrollIntoView = before
+  })
+  return { scrollBy, scrollIntoView }
+}
+
+const dayRight = entry('i2', 'Your day', checked('correct'))
+const keptInPlace = { top: -100, behavior: 'instant' }
+
+test('[web-course-students/R9-S11] Focus moved by a re-read is brought into view after the row is kept in place', async () => {
+  const answers = await markDayUnderAlert()
+  const { scrollBy, scrollIntoView } = recordScrolls(correct('Your day'))
+  press(correct('Your day'))
+  await waitFor(() => expect(answers.calls()).toBe(1))
+  retry('Your room').focus()
+  await answers.answer(json([room, dayRight]))
+  await saved('Your day')
+
+  expect(alerts('Your room')).toEqual([])
+  expect(document.activeElement).toBe(h2('Your room'))
+  expect(scrollBy.mock.calls).toEqual([[keptInPlace]])
+  expect(scrollIntoView.mock.calls).toEqual([
+    [{ block: 'nearest', behavior: 'instant' }],
+  ])
+  expect(scrollIntoView.mock.contexts).toEqual([h2('Your room')])
+  expect(scrollIntoView.mock.invocationCallOrder[0]).toBeGreaterThan(
+    scrollBy.mock.invocationCallOrder[0],
+  )
+})
+
+test('[web-course-students/R9-S11] A re-read that moves no focus only keeps the row in place', async () => {
+  backend({ [put('i2')]: noContent })
+  await open()
+  const answers = held()
+  change({ [paths.answers]: answers.route })
+  const { scrollBy, scrollIntoView } = recordScrolls(correct('Your day'))
+  press(correct('Your day'))
+  await waitFor(() => expect(answers.calls()).toBe(1))
+  await answers.answer(json([room, dayRight]))
+  await saved('Your day')
+
+  expect(document.activeElement).toBe(correct('Your day'))
+  expect(scrollBy.mock.calls).toEqual([[keptInPlace]])
+  expect(scrollIntoView).not.toHaveBeenCalled()
 })
 
 const gaps = entry('g1', 'Cats', {
