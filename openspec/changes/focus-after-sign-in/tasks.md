@@ -10,7 +10,7 @@ Frontend-only change: no "Failing tests" section and no test review task. No e2e
 - [x] 1.4 Correct the stale comments of design.md "Files and comments" (`auth/AuthProvider.tsx`, `auth/guards.tsx`, `ui/AppFrame.tsx`). Verify by reading each against the code.
 - [x] 1.5 Search `frontend/e2e` and `frontend/src` for older tests and texts that say a sign-in moves no focus or that start a Tab sequence right after a sign-in, and update them; no assertion gets weaker. Report `none` when there is none.
 - [x] 1.6 Run `scripts/frontend-files` on the changed files and verify it passes.
-- [ ] 1.7 Take the crop of design.md "Shot list" by `.agents/zshots.md` into `frontend/screenshots/focus-after-sign-in/`; verify the file exists and the temporary zshots spec is deleted.
+- [x] 1.7 Take the crop of design.md "Shot list" by `.agents/zshots.md` into `frontend/screenshots/focus-after-sign-in/`; verify the file exists and the temporary zshots spec is deleted.
 
 ## Workflow follow-up
 
