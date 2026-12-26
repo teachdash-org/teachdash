@@ -541,7 +541,7 @@ On the student page the `View` of `reorder` SHALL be controlled by the answer fr
 - **WHEN** the student presses "Send"
 - **THEN** exactly one `PUT /api/student/courses/<courseId>/lessons/<lessonId>/items/<itemId>/answer` is sent with the body `{"answer": [["I", "like", "green", "apples"], ["She", "reads", "books"]]}` for that order of presses: one list per entry, the texts in line order, never slots or indexes, and the entry has no `answerBody`
 - **AND** the 200 is followed by one `GET .../answers`, no request is sent for another item, and with the real backend the answer is stored and read back as the same value; an item with one entry sends a list of one list
-- **AND** Tab visits, per entry, the units of the line, the units of the bank and "Start again", then "Send"; messages, rows and live regions are no tab stops
+- **AND** Tab visits, per entry, the units of the line, the units of the bank and "Start again", then "Send" and, when the item shows one, the frame's "Answer again" (web-student-content R4-S15, which also gives the order after a right answer, with no "Send"); messages, rows and live regions are no tab stops
 - **AND** Enter and Space on a unit act as a press and never send the form; only "Send" sends it
 
 #### Scenario: web-item-reorder/R5-S3 Incomplete entries stop the send and every one is marked

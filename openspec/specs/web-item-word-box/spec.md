@@ -401,7 +401,7 @@ On the student page the `View` of `gap-fill-word-box` SHALL be controlled by the
 - **THEN** exactly one `PUT /api/student/courses/<courseId>/lessons/<lessonId>/items/<itemId>/answer` is sent with the body `{"answer": ["go", "ran", "go"]}` (the entry has no `answerBody`, the default is used; the order is the order of the gaps, each word exactly as the box holds it)
 - **AND** the page sends nothing else for another item, the 200 is followed by one `GET .../answers`, and with the real backend the answer is stored and read back as the same array
 - **AND** the box words, the gaps and "Start again" are `type="button"` with no key handler: Enter and Space on them act as a press and never send the form, and only the "Send" button does
-- **AND** Tab visits the enabled box words, the gaps in text order, "Start again" when enabled, then "Send"; no message, row or live region is a tab stop
+- **AND** Tab visits the enabled box words, the gaps in text order, "Start again" when enabled, then "Send" and, when the item shows one, the frame's "Answer again" (web-student-content R4-S15, which also gives the order after a right answer, with no "Send"); no message, row or live region is a tab stop
 
 #### Scenario: web-item-word-box/R5-S5 Empty gaps stop the send, every one is marked, and a change of a gap clears its mark only
 - **GIVEN** a word-box item of three gaps with gap 2 filled and gaps 1 and 3 empty, a log of every request, UI language `en`, in a second run `ru`, and in a third run all three gaps empty (a component test; the border in a browser test); the `check` of the entry in a unit test over `[null, "x", "go"]` and `["go", "go", "go"]` with the box `["go", "went", "go"]`

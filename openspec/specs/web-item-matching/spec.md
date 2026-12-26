@@ -289,7 +289,7 @@ On the student page the `View` of `matching` SHALL be controlled by the answer f
 - **WHEN** the student presses "Send"
 - **THEN** exactly one `PUT /api/student/courses/<courseId>/lessons/<lessonId>/items/<itemId>/answer` is sent with the body `{"answer": ["яблоко", "собака", "дом"]}` (the entry has no `answerBody`, the default is used; the order is the left order of the student view, never the order of the presses and never an index)
 - **AND** the page sends nothing else for another item, the 200 is followed by one `GET .../answers`, and with the real backend the answer is stored and read back as the same array
-- **AND** Tab visits the left items in their order ("Items"), then the right items ("Matches"), then "Send", and no message, row or live region is a tab stop
+- **AND** Tab visits the left items in their order ("Items"), then the right items ("Matches"), then "Send" and, when the item shows one, the frame's "Answer again" (web-student-content R4-S15, which also gives the order after a right answer, with no "Send"), and no message, row or live region is a tab stop
 - **AND** Enter and Space on an item act as a press and never send the form (the items are `type="button"` with no key handler), and only the "Send" button does
 
 #### Scenario: web-item-matching/R5-S3 Unpaired left items stop the send and every one is marked
