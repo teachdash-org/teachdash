@@ -160,7 +160,7 @@ public class GapFillItemType implements ItemType<GapFillPayload> {
 		}
 		CourseNormalisation normalisation = normalisation(context);
 		for (int i = 0; i < gaps.size(); i++) {
-			if (gapResult(gaps.get(i), answer.get(i), normalisation) != AnswerResult.CORRECT) {
+			if (gapResult(payload, gaps.get(i), answer.get(i), normalisation) != AnswerResult.CORRECT) {
 				return AnswerResult.WRONG;
 			}
 		}
@@ -173,7 +173,7 @@ public class GapFillItemType implements ItemType<GapFillPayload> {
 		CourseNormalisation normalisation = normalisation(context);
 		List<AnswerResult> marks = new ArrayList<>();
 		for (int i = 0; i < gaps.size(); i++) {
-			marks.add(gapResult(gaps.get(i), answer == null ? null : answer.get(i), normalisation));
+			marks.add(gapResult(payload, gaps.get(i), answer == null ? null : answer.get(i), normalisation));
 		}
 		return marks;
 	}
@@ -187,12 +187,17 @@ public class GapFillItemType implements ItemType<GapFillPayload> {
 		return normalisation;
 	}
 
-	private static AnswerResult gapResult(GapFillSegment gap, JsonNode given, CourseNormalisation normalisation) {
+	private static AnswerResult gapResult(GapFillPayload payload, GapFillSegment gap, JsonNode given,
+			CourseNormalisation normalisation) {
 		if (given == null || !given.isString()) {
 			return AnswerResult.WRONG;
 		}
+		boolean ignorePunctuation = Boolean.TRUE.equals(payload.ignorePunctuation());
 		boolean accepted = gap.answers().stream()
-				.anyMatch(candidate -> AnswerText.sameNormalised(normalisation, candidate, given.asString()));
+				.anyMatch(candidate -> ignorePunctuation
+						? normalisation.normaliseIgnoringPunctuation(candidate)
+								.equals(normalisation.normaliseIgnoringPunctuation(given.asString()))
+						: AnswerText.sameNormalised(normalisation, candidate, given.asString()));
 		return accepted ? AnswerResult.CORRECT : AnswerResult.WRONG;
 	}
 

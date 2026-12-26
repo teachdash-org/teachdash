@@ -1,6 +1,7 @@
 package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -53,6 +54,9 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		UUID second = partTitled(a.lesson(), "Page 2");
 		assertEquals(List.of(visible("theory", BAKERY_THEORY), visible("gap-fill", BAKERY_GAPS_STORED)), seen(first));
 		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS_STORED)), seen(second));
+		assertTrue(isPartHidden(first), "Page 1 is hidden");
+		assertTrue(isPartHidden(second), "Page 2 is hidden");
+		assertFalse(isPartHidden(warmUp), "Warm-up is not hidden");
 		assertEquals(partsBefore.get(0), partsOf(a.lesson()).get(0));
 		assertEquals(warmUpBefore, itemsOf(warmUp));
 		assertEquals(draftView("done", donePage(1, first, 2), donePage(2, second, 1)), read(a, draft));
@@ -135,6 +139,7 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 			assertImage(items.get(band), a.teacher(), 400, 100, BAND_COLOURS.get(band));
 			images.add(items.get(band).id());
 		}
+		assertTrue(isPartHidden(part), "the part is hidden");
 		assertEquals(7, mediaRows().size(), "library files");
 		assertEquals(draftView("done", pageView(1, "done", part, 1, 7, 0, images, null)), read(a, draft));
 		assertEquals(7, provider.requests().size(), "provider requests");
@@ -220,8 +225,8 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 	}
 
 	@Test
-	@DisplayName("[content-import/R15-S14] A student sees the part once it is saved, also during a live session")
-	void aStudentSeesThePartOnceItIsSavedAlsoDuringALiveSession() {
+	@DisplayName("[content-import/R15-S14] No student sees the page after the save, also during a live session, until it is shown")
+	void noStudentSeesThePageAfterTheSaveAlsoDuringALiveSessionUntilItIsShown() {
 		// given a lesson open for a student, a live session of it with a stored state, and a held provider
 		Desk a = desk("a@example.com", 1);
 		UUID warmUp = createPart(a.teacher(), a.lesson(), "Warm-up", 1);
@@ -244,14 +249,19 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		provider.release();
 		join(run);
 		Response after = reader.get(lesson);
+		// and after teacher A shows the part the student reads it once more
+		showPart(partTitled(a.lesson(), "Page 1"));
+		Response shown = reader.get(lesson);
 
 		// then
 		assertEquals("200", status(during), during.asString());
 		assertEquals(List.of("Warm-up"), during.jsonPath().getList("parts.title"));
 		assertEquals("200", status(after), after.asString());
-		assertEquals(List.of("Warm-up", "Page 1"), after.jsonPath().getList("parts.title"));
-		assertEquals(List.of("theory"), after.jsonPath().getList("parts[1].items.type"));
-		assertEquals("The bakery closes at six.", after.jsonPath().getString("parts[1].items[0].content.text"));
+		assertEquals(List.of("Warm-up"), after.jsonPath().getList("parts.title"));
+		assertEquals("200", status(shown), shown.asString());
+		assertEquals(List.of("Warm-up", "Page 1"), shown.jsonPath().getList("parts.title"));
+		assertEquals(List.of("theory"), shown.jsonPath().getList("parts[1].items.type"));
+		assertEquals("The bakery closes at six.", shown.jsonPath().getString("parts[1].items[0].content.text"));
 		assertTrue(held, "the first read was made during a provider call");
 		assertEquals(sessionBefore, sessions());
 		assertEquals("done",

@@ -6,7 +6,7 @@ Lets a teacher copy one own lesson, with its parts and items in order, into an o
 ## Requirements
 
 ### Requirement: R1 A teacher copies an own lesson into an own course
-`POST /api/teacher/courses/{courseId}/lessons/copy` with `{sourceLessonId}` SHALL deep-copy one own lesson, with its parts and items in order, to the end of the caller's course (may be the same) and return 201, the lesson-create body. The copy keeps titles (also none), type, payload, `teacherOnly`, `hint` and `maxAttempts`; ids are new, item version is 1. Media is reused and stays served after the original is deleted. The copy is independent of the original. Nothing student-related is copied.
+`POST /api/teacher/courses/{courseId}/lessons/copy` with `{sourceLessonId}` SHALL deep-copy one own lesson, with its parts and items in order, to the end of the caller's course (may be the same) and return 201, the lesson-create body. The copy keeps each part's `hidden`, titles (also none), type, payload, `teacherOnly`, `hint` and `maxAttempts`; ids are new, item version is 1. Media is reused. The copy is independent of the original. Nothing student-related is copied.
 
 #### Scenario: content-copy/R1-S1 Copy an English lesson into another course
 - **GIVEN** a logged-in teacher A with the courses "English B1" (instruction "en", target "en") and "English B2" (instruction "en", target "en"), where "English B2" has the lesson "Intro", and "English B1" has the lesson "Present Simple" with the part "Warm-up" holding the items "true-false" (with the title "Is it true?") and "free-text" (with no title) in this order and the part "Practice" holding one "gap-fill" item, with payloads as stored
@@ -52,6 +52,11 @@ Lets a teacher copy one own lesson, with its parts and items in order, into an o
 - **GIVEN** an English and a Russian lesson of teacher A, each with an item with `maxAttempts` 2 that a student has used up and an item without a limit
 - **WHEN** teacher A copies each, lists the copies, then sets another limit on the copy of the English one and clears it on the copy of the Russian one
 - **THEN** each copy lists the same `maxAttempts` values, null included, at the same positions, the copies have no answers, and after the changes both originals keep their limits
+
+#### Scenario: content-copy/R1-S10 A copy keeps hidden parts hidden
+- **GIVEN** an English and a Russian lesson of teacher A, each with a hidden part between two visible ones, and a student for whom the copy is then opened
+- **WHEN** teacher A copies each, lists the parts of the copies, the student reads them, and teacher A then shows the part of the English copy
+- **THEN** each copy lists its parts in the same positions with the same `hidden` values, the student reads no hidden part of a copy, and the original part stays hidden
 
 ### Requirement: R2 A copy is refused unless the caller owns both ends and the language pairs match
 The copy endpoint SHALL refuse a request without writing anything. Checks run in order: CSRF and role (403), deactivated (401), malformed course id (404), input (400), unknown or foreign target course (404), unknown or foreign source lesson (404), language pair mismatch (409 `LANGUAGE_PAIR_MISMATCH`), target at the lesson limit (409 `LESSON_LIMIT_REACHED`). Pairs match when instruction languages are equal and target languages are equal, two missing targets being equal.

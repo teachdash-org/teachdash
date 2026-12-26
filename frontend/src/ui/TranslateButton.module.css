@@ -12,8 +12,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Clear of the letters and of the touch handles; in a line with an input the highlight may
-     reach the button. */
+  /* Clear of the letters and of the touch handles; in a line with a field the distance is
+     kept from the field too. */
   row-gap: var(--space-group);
   column-gap: var(--space-inline);
   width: max-content;
@@ -21,6 +21,11 @@
   text-align: start;
   white-space: normal;
   user-select: none;
+}
+
+/* Docked below 64rem, a wrapped hint keeps the button at the inline end. */
+.float[data-side='docked'] {
+  justify-content: flex-end;
 }
 
 /* Not placed yet, or its words are scrolled out of the window. Still focusable. */

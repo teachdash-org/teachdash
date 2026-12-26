@@ -80,6 +80,7 @@ export function TranslatePanel({
   addToDictionary,
   onRetry,
   onDismiss,
+  onTabOut,
   onLeave,
 }: {
   open: OpenPanel
@@ -88,6 +89,7 @@ export function TranslatePanel({
   addToDictionary?: Translation['addToDictionary']
   onRetry: () => void
   onDismiss: () => void
+  onTabOut: () => void
   onLeave: () => void
 }) {
   const { t } = useTranslation()
@@ -217,11 +219,12 @@ export function TranslatePanel({
                 Node.DOCUMENT_POSITION_FOLLOWING,
             )
         if (!leaves) return
-      } else if (event.key !== 'Escape') {
-        return
+        event.preventDefault()
+        onTabOut()
+      } else if (event.key === 'Escape') {
+        event.preventDefault()
+        onDismiss()
       }
-      event.preventDefault()
-      onDismiss()
     }
     function onPointerDown(event: PointerEvent) {
       outside = isOutside(event.target)
@@ -247,7 +250,7 @@ export function TranslatePanel({
       document.removeEventListener('pointercancel', cancel, true)
       window.removeEventListener('scroll', cancel, true)
     }
-  }, [dialog, onDismiss, onLeave])
+  }, [dialog, onDismiss, onTabOut, onLeave])
 
   const failure = outcome?.failure
   const message = failure ? t(`selectionTranslate.${failure.key}`) : ''

@@ -945,7 +945,7 @@ changes their own through it.
 - **THEN** both of the teacher's responses show `nativeLanguage` "es", and the admin's responses have no `nativeLanguage` property
 
 ### Requirement: R16 Teacher-triggered mail is limited per teacher
-In `smtp` mode a teacher's call mailing a link (R1 register or assign, R17 bulk line, R12 reset link, accounts R23) SHALL spend one slot of a budget per teacher, shared, not per student or address. Default: 30 per hour (`teachdash.rate-limit.teacher-mail.max`, `.window`). Over it a call MUST answer 429 `RATE_LIMITED` (a bulk line fails with it) with `Retry-After` and change nothing. A 404 or 409 spends no slot, except accounts R23's 409 `EMAIL_TAKEN`. `response` mode and other callers are free.
+In `smtp` mode a teacher's link-mailing call (R1, R17 line, R12, accounts R23) SHALL spend a slot of one shared per-teacher budget, default 30/h (`teachdash.rate-limit.teacher-mail.max`, `.window`). Excess MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so), no change. 404/409 spend none but accounts R23's `EMAIL_TAKEN`. `response` mode/other callers: free. To fit a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R16-S1 Registering over the budget is refused
 - **GIVEN** `smtp` mode, a teacher budget of 2 per hour and a teacher who has used it
@@ -1139,7 +1139,7 @@ The bulk body SHALL be `{timeZone, nativeLanguage, students: [{name, email}]}`, 
 - **THEN** the lines fail with `EMAIL_TAKEN`, `EMAIL_TAKEN`, `STUDENT_EXISTS` and `ALREADY_ENROLLED`, the new line is `created`, the new student is in teacher A's list and not in teacher B's, and the student of teacher B is still in teacher B's list only
 
 ### Requirement: R19 Refused email lookups are limited per teacher
-A student add (R1 register, R17 bulk line) that ends in `EMAIL_TAKEN`, `STUDENT_EXISTS` or `ALREADY_ENROLLED` SHALL spend one slot of a per-teacher budget, shared by both endpoints and both mail modes, 30 per hour by default. Once used, any add (a new email too) MUST answer 429 `RATE_LIMITED` with `Retry-After` (a bulk line fails with it) before the email is looked up, and change nothing. No other outcome spends one, nor does a limited add a mail slot (R16).
+A student add (R1, R17 line) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend a per-teacher budget slot (shared by both endpoints and mail modes, default 30/h). Once spent, any add (new email too) MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so) before email lookup, no change. Nothing else spends one; limited adds spend no mail slot (R16). To fit a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R19-S1 Refusals below the limit keep their codes
 - **GIVEN** a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to teacher B and a student assigned to A
