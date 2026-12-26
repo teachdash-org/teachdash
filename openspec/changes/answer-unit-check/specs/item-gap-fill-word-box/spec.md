@@ -17,7 +17,7 @@
 
 #### Scenario: item-gap-fill-word-box/R3-S3 A Russian course ignores ё against е and case, and a decimal comma equals a dot
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding the word-box item "Лес" with the gaps "ёлка", "Лис" and "2.5", and the extra words "сосна" and "уж", and a student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A with an open lesson holding the word-box item "Pets" with the gap "2.5"
-- **WHEN** "Анна Иванова" submits `{"answer": ["сосна", "лис", "2,5"]}` and reads the answers, then submits `{"answer": ["елка", "лис", "2,5"]}` and `{"answer": ["ёлка", "ЛИС", "2.5"]}`, and Anna Smith submits `{"answer": ["2,5"]}`
+- **WHEN** "Анна Иванова" submits `{"answer": ["сосна", "лис", "2,5"]}` and reads the answers, then submits `{"answer": ["елка", "лис", "2,5"]}` and `{"answer": ["ёлка", "ЛИС", "2.5"]}`, each as a first answer: the student restarts the item (answers R15) before each of the two, and Anna Smith submits `{"answer": ["2,5"]}`
 - **THEN** the Russian submits are 200 with the results `wrong`, `correct` and `correct`, the read has the result `wrong`, `marks` ["wrong", "correct", "correct"] and `acceptedAnswers` [["ёлка"], ["Лис"], ["2.5"]]; the English submit is 200 with the result `correct` (a decimal comma equals a dot, answers R4-S10, as the same normalisation call as gap-fill gives)
 
 #### Scenario: item-gap-fill-word-box/R3-S4 The element is checked for type, then length, then characters, and a word not in the box is accepted

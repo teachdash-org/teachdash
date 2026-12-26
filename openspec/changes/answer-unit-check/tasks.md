@@ -23,7 +23,22 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 - [ ] 3.2 Storage and submit: `AnswerRepository` (conflict lock, select, update, the upsert of items not checked automatically) and `AnswerService` as in design.md "Submit". Verify: the tests of 1.1 to 1.5 pass except for reads added in 3.3
 - [ ] 3.3 Reads: `units` and `complete` on the submit response and the entries, the redo set query, hiding per unit (design.md "Reads"). Verify: the read tests of 1.4 and 1.6 pass
 - [ ] 3.4 Counts: `complete` in `countByLesson`, both `GroupResultsRepository` queries and `findStudentList`. Verify: answers/R32-S1, S2 pass
-- [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. The "To prove in pass 2" lists of the pass-1 reports are part of it. By a real break, not by reasoning: answers/R31-S31 fails in both runs when the row is read before the wait instead of under the lock; S32 fails without the increment of a unit's count; S34 fails when the new update keeps `comment_text`. Verify: the report lists them
+- [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. Every line below is proven by a real break, not by reasoning. Verify: the report lists each
+  - Races: R31-S31 fails in both runs when the row is read before the wait instead of under the lock; S32 without the increment of a unit's count (its row `attempts` too); S34 when the new update keeps `comment_text`, and its comment sent second leaves no current comment
+  - Finished unit skipped ("state.ok, or used up"): R19-S4, S5 (first and third submit), S6 (fifth), S8, S13, R19-S10 (putBefore row); stored values of R31-S1 (second, third), S3, S4, S5, S6, S7 (two columns); R31-S14, S16, S18 (fourth submit), S22, S25 (0 attempts); item-label-pictures/R4-S8 read entries
+  - Equal to stored skipped: R19-S2, R24-S1, S2, S5 (correct row, upgrade only), S11
+  - Empty sent unit keeps the stored value: R31-S1 (third), S2; S19 (no count for a unit not sent)
+  - Limit n-1 (break: `attemptsMax` = `maxAttempts`): R20-S2, R31-S2, S3, S5, S6, S7, S9, S10, S16 (4, and the current limit at the read)
+  - Payload compared, not the version: R24-S3 after the title save; R31-S21 (state read though the payload differs), S41 (old value kept); guard "item edited since"
+  - Nothing to check writes nothing and sends no event: R19-S2, R31-S13, S23 (snapshot not updated, `itemChanged` true), R32-S4 (no row), item-reorder/R4-S2 third read, item-sort/R3-S3 empty reads
+  - `redo` write when nothing is checked: R21-S3, R24-S4, R31-S26 (comment, both times, `unit_attempts`, two events), S35 (snapshot and version unchanged); S27 (a `redo` unit not finished at the limit)
+  - Units per type: R31-S11 (null, and `[]` where an option is right), S12 (raw JSON compared; the move counted), S36 (every blank treated as empty)
+  - R31-S15: counts 1 to 3, accepted answers without a limit; the guards "unchecked test made checked" and "item edited since" (accepted answers of an open unit hidden without a limit)
+  - Matching: R31-S17 (no check against right pairs), S20 (lock check after the used-once rule, or gone)
+  - Old rows: a read writes nothing (R31-S24, S38); teacher lists and `itemChanged` (S24); entry `attempts` = highest count and `complete` true (S25); S37, S40 and guard "no longer accepted" (lowered or rewritten); S38 (upgrade counted); S39 (`unit_attempts` unchanged); R32-S2 (`complete` computed without `row.complete`)
+  - R31-S28 (accepted answers for every unit; entry lists when any unit is finished); S29 (`previous` overwritten by a write without a review); S30 (entry marks from `type.marks`; equal value counted)
+  - Shapes: `assertCompleteAndUnits` for an item not checked automatically (units given, `complete` false: free text, photo, voice, unchecked test) and for a checked one (a unit property dropped, `complete` false on a full answer); an accepted text outside `units[].acceptedAnswers` in the seven type tests R3-S1 and R4-S1; unit values in R2-S1, R8-S1, R9-S1; units left out of homework/R4-S2, homework/R7-S1 and one read of R32-S3
+  - R32-S1: `complete` dropped from `countByLesson`, each `GroupResultsRepository` query and `findStudentList`, one at a time
 
 ## 4. E2E specs (frontend/)
 

@@ -155,7 +155,7 @@ An automatically checked item's units SHALL be its gaps, questions, statements, 
 #### Scenario: answers/R31-S29 The kept review survives the next checked unit
 - **GIVEN** a wrong two-gap answer with a teacher's comment
 - **WHEN** the student submits one gap and then the other
-- **THEN** after both `previous` holds the answer, result and comment from before the first submit
+- **THEN** after both `previous` holds the comment, its time and the `submittedAt` of the answer from before the first submit, with `result` null (the system's own result is never kept, R21)
 
 #### Scenario: answers/R31-S30 A right unit stays right and a once wrong equal value can become right
 - **GIVEN** unit state written directly: one gap right with a value that is not accepted now, one wrong with a value that is

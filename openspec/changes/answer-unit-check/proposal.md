@@ -71,6 +71,11 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **C3** LOOK. Until #596 and #1261 the homework page shows a part-filled item as "Answered" and its send dialog does not name it as unanswered, although `answeredCount` does not count it. (decided by the main agent on the engineer's delegation)
 - **C4** LOOK. O8 confirmed: the two web scenarios are corrected in this PR because they become untrue with it; no frontend requirement is added. (decided by the main agent on the engineer's delegation)
 
+### Tests phase
+
+- **T1** answers/R31-S29 named an answer and a result in `previous`. The row has neither: R21 keeps the review and the `submittedAt` of the overwritten answer, never the system's result. Only the wording of the THEN is corrected. (decided by the main agent on the engineer's delegation)
+- **T2** item-gap-fill-word-box/R3-S3 and item-label-pictures/R4-S3: the second and the third submit are first answers. Otherwise their variants of case and "ё" reach units that are already right, and nothing is checked. The results stay. (decided by the main agent on the engineer's delegation)
+
 ### Open pull requests (2026-12-26)
 
 None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration is V55. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only. The migration number is compared with `main` again right before the merge. One PR.

@@ -17,7 +17,7 @@
 
 #### Scenario: item-label-pictures/R4-S3 A Russian course ignores ё against е and case, and each picture is compared with its own label only
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding the label-pictures item "Животные" in the mode "drag" with the pictures labelled "ёж", "Лиса" and "Еж" (two labels that differ only in case and ё/е), and the extra label "волк"
-- **WHEN** Анна submits `{"answer": ["ёж", "лиса", "волк"]}` and reads the answers, then submits `{"answer": ["еж", "ЛИСА", "ёж"]}` and `{"answer": ["ёж", "лиса", "ёж"]}`
+- **WHEN** Анна submits `{"answer": ["ёж", "лиса", "волк"]}` and reads the answers, then submits `{"answer": ["еж", "ЛИСА", "ёж"]}` and `{"answer": ["ёж", "лиса", "ёж"]}`, each as a first answer: the student restarts the item (answers R15) before each of the two
 - **THEN** the three submits are 200 with the results `wrong`, `correct` and `correct` (the same text "ёж" is right for both the first and the third picture); the read has the result `wrong`, the answer ["ёж", "лиса", "волк"], `marks` ["correct", "correct", "wrong"] and `acceptedAnswers` [["ёж"], ["Лиса"], ["Еж"]]
 
 #### Scenario: item-label-pictures/R4-S4 The element is checked for type, then length, then characters, and a text that is not a label is accepted
