@@ -163,6 +163,8 @@ the work within about 2 seconds.
   The reported count is the file's own `/Count`, so the child also walks the page tree (every node
   once, up to one page past the limit, so a cyclic tree ends it) and refuses a tree that holds
   another number of pages: `PDF_UNREADABLE`, or `PDF_TOO_MANY_PAGES` past the limit.
+  A missing page object (a kid that resolves to nothing) is refused too, also when the number
+  matches, instead of being drawn blank: `PDF_UNREADABLE`, unless the tree is past the limit.
 - Scale per page: `min(dpi / 72, maxSide / longSidePt, sqrt(maxPixels / (widthPt * heightPt)))`
   from the crop box, width and height swapped for rotation 90 and 270; `renderImage` applies
   crop box and rotation; `ImageType.RGB`; JPEG quality 85.
@@ -399,6 +401,8 @@ when `failed`, or `ready` and `application/pdf`. Existing rows satisfy all of th
   A missing graphics state (`/Name gs`) is only logged, and an error inside the painting of a
   shading is swallowed by PDFBox's paint classes, so such a figure can be missing from the page. →
   The teacher sees the page before using it; nothing is published from it.
+- [Damage that is not detected] an invalid tree that lists a branch twice, with a `/Count` that
+  happens to match, can repeat a page and lose another. → no real writer is known to do this.
 - [JPEG 2000 above A4 600 dpi] may need more than 768 MB and fails as `PDF_UNREADABLE`. →
   `max-heap` is configurable.
 - [Memory] the child may take about 1 GB beside a backend heap of 40% on the 4 GB server, with
