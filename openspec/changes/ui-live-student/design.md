@@ -45,7 +45,7 @@ No delta of `web-item-wordlist`: the rules of the shared word list do not change
 - Every cause sets the same flag: the hook's `ended`, a 404 of a re-read, a 404 of the lesson in a frame's `recheck` or `probe`, and a 404 of a reload. The live page's not-found path of the shared hook keeps the loaded lesson and sets the flag instead; only the first load's 404 while running shows "not available" (S9).
 - The live `probe` answers `failed` for that 404, also when already ended. The frame then does not expect the page to replace it: the restart dialog shows its own "could not be removed" text and can be cancelled. A send answered 404 still ends the page, as the flag is set inside `probe`; the frame's send banner is hidden by `readOnly`.
 - An open restart dialog is left alone at the end; its confirm works as on the lesson page (S21).
-- A reload by the person's own press (frame, word list, restart) that succeeds remounts the lesson as on the lesson page. A failed one keeps the loaded lesson and the typed values, shows `studentLesson.loadFailed` with "Try again" above it and resolves `false`, so a restart dialog shows its error.
+- A reload by the person's own press (frame, word list, restart) that succeeds remounts the lesson as on the lesson page. A failed one keeps the loaded lesson and the typed values, shows `studentLesson.loadFailed` with "Try again" above it and resolves `false`, so a restart dialog shows its error. A reload fails when either read does, the answers alone too; "Try again" after a failed reload is such a reload.
 - End before the lesson has loaded: the load finishes and the lesson shows read-only; a 404 of it (or of a retry) leaves the ended notice alone, without `studentLesson.notFound` and without the lesson link; a failure keeps "Try again".
 - While ended the parts get `readOnly`. The lesson is not remounted, so typed values stay.
 - "Unsent" is the set of items reported by `onUnsavedChange`; the notice adds the sentence while it is not empty, so it goes when a send in flight succeeds.
@@ -53,12 +53,12 @@ No delta of `web-item-wordlist`: the rules of the shared word list do not change
 
 ### Re-reads (S10)
 
-1. Triggers: every `state` (it covers first connect and restore), every `answer-updated`, window focus, the tab becoming visible. A trigger during a load runs one re-read after it; a load or a retry drops re-reads started before it. While ended there is none: a waiting or running one is dropped (S22).
+1. Triggers: every `state` (it covers first connect and restore), every `answer-updated`, window focus, the tab becoming visible. No re-read runs without a loaded lesson (a failed or 404 first load). A trigger during a load runs one re-read after it, when it gave a lesson; a load or a retry drops re-reads started before it. While ended there is none: a waiting or running one is dropped (S22).
 2. One `useDebouncedCallback` of 300 ms; a `reading` and an `again` flag; an own 10 s abort, as `apiRequest` never times out.
 3. A write counter, bumped by `onSaved` and `onStoredChange`: a read started under an older value is dropped and scheduled again.
-4. Apply: replace `answers`, clear `reported`, keep `generation`. A 404 ends; any other failure changes nothing. Then, when focus was in the page's content and fell to `<body>` because its control went, focus the `h1` with `preventScroll`. Stale and unmounted answers are ignored.
+4. Apply: replace `answers`, clear `reported`, keep `generation`. A 404 ends; any other failure changes nothing. Then, when focus was in the page's content and fell to `<body>` because its control went or became disabled, focus the `h1` with `preventScroll`. Stale and unmounted answers are ignored.
 5. Exception: after a failed first answers read, a good read bumps `generation`, or the held fields would stay empty under a result. Nothing can be typed there before.
-6. The page's answers also hold what an item stored itself since the last page read: `onRead` puts that item's entry into the map, so that a later read without the entry removes the result (R6-S14). `onRemove` marks the item as removed by this tab from the start of the request, so a re-read that lands before the `DELETE` answers is not a teacher's reset; a failed request clears the mark.
+6. The page's answers also hold what an item stored itself since the last page read: `onRead` puts that item's entry into the map, so that a later read without the entry removes the result (R6-S14). `onRemove` marks the item as removed by this tab from the start of the request, so a re-read that lands before the `DELETE` answers is not a teacher's reset; a failed request clears the mark. So does the item's next stored entry: from `onSaved`, `onRead`, or an applied read that holds it after the removal has answered.
 
 ### Announcements and regions
 
@@ -162,7 +162,7 @@ Back is the course. The `h1` is `lessonTitle` of the session read, "Live lesson"
 | No parts / empty part | `studentLesson.empty` / `partEmpty` | none |
 | Sending an answer | as the lesson page: busy button, disabled item | as the frame |
 | Success | the frame's result block in place below its input; no highlight, no motion | review: announced once |
-| A re-read removes the focused control | the changed item | `h1`, no scroll |
+| A re-read removes or disables the focused control | the changed item | `h1`, no scroll |
 | 401 | the login page | as the app |
 
 ### Copy (i18n keys and text)
@@ -174,7 +174,7 @@ New keys inside the `live` section of `en.json` and `ru.json`; no key is moved o
 | `live.none` | There is no live lesson now. | Сейчас нет онлайн-урока. |
 | `live.teacherConnected` | Teacher connected | Учитель в сети |
 | `live.teacherNotConnected` | Teacher not connected | Учитель не в сети |
-| `live.unsent` | Some answers were not sent. They stay on this page until you leave it. If the lesson is still open to you, you can send them from the lesson page. | Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Если урок ещё открыт для вас, ответы можно отправить на странице урока. |
+| `live.unsent` | Some answers were not sent. They stay on this page until you leave it. You may be able to send them from the lesson page. | Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Возможно, их получится отправить на странице урока. |
 | `live.reviewed` | Your teacher reviewed an answer. | Учитель проверил ответ. |
 
 In `ru` a one-letter word is followed by U+00A0. Reused: `live.title`, `live.started`, `live.loadFailed`, `live.ended`, `live.toLesson`, `liveStream.lost`, `liveStream.restored`, `studentLessons.toHome`, `studentLesson.*`, `lessons.pageTitleFallback`, `ui.loading`, `ui.tryAgain`.
@@ -182,7 +182,7 @@ In `ru` a one-letter word is followed by U+00A0. Reused: `live.title`, `live.sta
 ### A11y (focus order, keyboard, aria)
 
 - Order: back link, the lesson's controls, or the "Go to the lesson" link when ended. Every action is a native button or link; no new shortcut.
-- Focus: see "Ending and read-only"; after a successful session retry to the `h1` unless the person moved it; after an applied re-read that removed the focused control to the `h1` without scrolling. Lost, restored, review and presence move no other focus.
+- Focus: see "Ending and read-only"; after a successful session retry to the `h1` unless the person moved it; after an applied re-read that removed or disabled the focused control to the `h1` without scrolling. Lost, restored, review and presence move no other focus.
 - Regions: see "Announcements and regions". Each text stands in one region. Errors are `role="alert"` through `ErrorWithRetry` and `StatusMessage tone="danger"`.
 - Lesson content carries the course's `lang`.
 

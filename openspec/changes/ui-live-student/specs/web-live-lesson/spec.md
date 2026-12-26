@@ -46,8 +46,9 @@ For students only, `/student/live` SHALL show the running live lesson: its title
 - **AND** after 30 minutes, a window focus and a return to the tab, no further session read is sent
 
 #### Scenario: web-live-lesson/R5-S7 The lesson is not available
-- **WHEN** the first read of the lesson answers 404
+- **WHEN** `state` arrives while the first read of the lesson is pending, and that read then answers 404
 - **THEN** the page shows "This lesson is not available. It may be closed or removed." with a link "Go to the course" to `/student/courses/c1`
+- **AND** no further read of the answers is sent, and no "The live lesson has ended." is shown
 
 #### Scenario: web-live-lesson/R5-S8 The lesson cannot be loaded
 - **WHEN** the lesson read answers 500
@@ -148,7 +149,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 #### Scenario: web-live-lesson/R6-S5 Unsent answers at the end
 - **GIVEN** the student typed «Я читал» into `i2` and has not sent it
 - **WHEN** the live lesson ends
-- **THEN** the disabled field still shows «Я читал», and the notice reads "The live lesson has ended." and "Some answers were not sent. They stay on this page until you leave it. If the lesson is still open to you, you can send them from the lesson page."
+- **THEN** the disabled field still shows «Я читал», and the notice reads "The live lesson has ended." and "Some answers were not sent. They stay on this page until you leave it. You may be able to send them from the lesson page."
 - **AND** pressing "Go to the lesson" opens the lesson page with no question asked
 
 #### Scenario: web-live-lesson/R6-S6 A send in flight when the lesson ends
@@ -219,7 +220,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 #### Scenario: web-live-lesson/R6-S17 The connection, the end and the review in Russian
 - **GIVEN** the UI is in Russian
 - **WHEN** the connection is lost and restored, a teacher's review arrives, an answer is reset, and the lesson ends with unsent text
-- **THEN** the page reads in turn «Соединение потеряно. Переподключение…», «Соединение восстановлено.», «Учитель проверил ответ.», «Ответ удалён. Вы можете ответить снова.», and at the end «Онлайн-урок завершён.», «Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Если урок ещё открыт для вас, ответы можно отправить на странице урока.» and «Перейти к уроку»
+- **THEN** the page reads in turn «Соединение потеряно. Переподключение…», «Соединение восстановлено.», «Учитель проверил ответ.», «Ответ удалён. Вы можете ответить снова.», and at the end «Онлайн-урок завершён.», «Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Возможно, их получится отправить на странице урока.» and «Перейти к уроку»
 
 #### Scenario: web-live-lesson/R6-S18 A restart dialog when the lesson ends or is closed
 - **GIVEN** a running page with an answered `i1` and its "Answer this item again?" dialog open
@@ -237,11 +238,13 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **GIVEN** a running page with an answered `i1`, and the `DELETE` of its "Answer again" pending
 - **WHEN** `answer-updated` arrives, its re-read answers without `i1`, and then the `DELETE` answers 204
 - **THEN** the page's own status region gets no text, and the item announces the removal as on the lesson page
+- **AND** when the student then sends `i1` again, and a later `answer-updated` read holds no entry for it, "Answer removed. You can answer again." stands once in the page's status region
 
 #### Scenario: web-live-lesson/R6-S21 A reload the student asked for
 - **GIVEN** a running page with unsent text in `i2`, where a "Send" of `i1` answered 400 and `i1` offers "Reload"
 - **WHEN** the student presses "Reload" and the lesson read answers 500
 - **THEN** the loaded lesson stays with the typed text, and "The lesson could not be loaded." with "Try again" stands above it
+- **AND** the same holds, with the fields not held, when the lesson read answers 200 and the answers read 500, for that press and for a "Try again"
 - **AND** a successful "Try again" shows the lesson anew, as the lesson page does, with focus on the `h1`
 - **AND** in a second run where the reload answers 404, the ended state is shown with the loaded lesson
 - **AND** in a third run, a restart whose reload fails shows "The answer could not be removed. Try again." in its dialog
@@ -251,6 +254,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **WHEN** a `state` and an `answer-updated` arrive, and then the lesson and its answers answer
 - **THEN** one more read of the answers is sent after that
 - **AND** a re-read sent before a "Reload" or a "Try again" is not applied when it answers after that load started
+- **AND** in a second run where the first lesson read answers 500, a window focus and an `answer-updated` send no read of the answers
 
 #### Scenario: web-live-lesson/R6-S23 The end before the lesson has loaded
 - **GIVEN** the session is read, and the lesson read is pending
@@ -259,9 +263,10 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **AND** in a second run where they answer 404, the notice stays with no "This lesson is not available. It may be closed or removed." and no "Go to the lesson"
 - **AND** in a third run where the lesson read answers 500, "The lesson could not be loaded." has "Try again", and a successful press shows the lesson read-only
 
-#### Scenario: web-live-lesson/R6-S24 A re-read takes away the focused control
+#### Scenario: web-live-lesson/R6-S24 A re-read takes away or disables the focused control
 - **GIVEN** a running page with an answer of `i1` and focus on its "Answer again"
 - **WHEN** `answer-updated` arrives and the read holds no entry for `i1`
 - **THEN** focus is on the `h1`, and the page has not scrolled
 - **AND** the same holds for focus on "Send" of an item that the read sets "correct" or locked by sent homework, and on the "Try again" of a failed first answers read
-- **AND** focus on a field that stays is not moved
+- **AND** the same holds for focus in a field that the read disables (locked by sent homework)
+- **AND** focus on a field that stays enabled is not moved
