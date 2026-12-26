@@ -1,0 +1,63 @@
+# An API request that never answers must not lock a dialog (issue #1177)
+
+## Clarifications
+
+Unattended run. The engineer's decisions are those of issue #1177 ("Decisions" and "Edge cases"); they stand.
+
+1. 30 s for every `apiRequest`; 150 s for the two translate calls and region extraction, passed by the caller as an option of `apiRequest`.
+2. Exempt: file uploads (XHR and the import upload), media downloads by the browser, `EventSource`.
+3. The limit covers the response headers and body.
+4. `ApiError` without status, message `errors.timeout` (en and ru exactly as in the issue). Never say that nothing was saved.
+5. `AbortController` + `setTimeout`, abort with a `DOMException` named `TimeoutError`; no `AbortSignal.any`. The caller's own `signal` still cancels silently.
+6. No automatic retry; a timeout runs neither the 401 nor the 403 handler.
+7. A page's own fixed text for a failed request stays.
+8. Edge cases: a late answer is ignored; a caller cancel before the limit gives no error; a timed-out save keeps the typed text; a phone that slept shows the error once on wake; polling pages keep polling.
+
+Questions from research, each decided by the main agent on the engineer's delegation (2026-12-26). [L] marks an item under "Engineer must look".
+
+- D1 (decided by the main agent on the engineer's delegation): no screenshots: the change adds one error string to existing banners, with no markup, CSS or token change.
+- D2 [L] (decided by the main agent on the engineer's delegation): the one text of the issue for every timed-out request, reads and sign-in included. Known mismatch: after a failed read or sign-in the text speaks of "Your change" (`CoursesPage`, `AdminTeachersPage`, login). Alternative: a second key for reads.
+- D3 [L] (decided by the main agent on the engineer's delegation): "Reload the page to check" stays as the issue wrote it, although a reload drops the typed text that the dialog keeps.
+- D4 (decided by the main agent on the engineer's delegation): the pages' own fixed texts stay (issue, "Decisions").
+- D5 (decided by the main agent on the engineer's delegation): U+00A0 after the one-letter words «а», «и», «и» of the Russian text; the words do not change.
+- D6 [L] (decided by the main agent on the engineer's delegation): `apiRequest` reads a 2xx body under the limit and returns a new `Response`; when the read failed its body is errored, so `json()` rejects with `ApiError(errors.timeout)` (any other cause: the raw error, as today). A call that does not read the body, whose 2xx headers arrived and whose body hangs, counts as success after the limit. Rejected: throwing from `apiRequest` (loses the sign-in of a single-use link, `api/emailVerification.ts`), wrapping the readers (timer left running), returning parsed data (about 90 call sites).
+- D7 [L] (decided by the main agent on the engineer's delegation): MODIFY `web-auth` R9 (S10) and R12 (S4) to agree with R51, and change their tests to the modified scenarios; a fresh `reviewer` checks that test diff in the code phase. Rejected: exempting the two calls (departs from the 30 s decision). Checked 2026-12-26: no delta of an open PR (#1301, 1302, 1304, 1305, 1306, 1308, 1309) touches `web-auth`.
+- D8 [L] (decided by the main agent on the engineer's delegation): `web-content-items` R25-S31 stays untouched (PR #1302 modifies R25); R51 says that "no time limit of its own" means no limit beyond R51's.
+- D9 [L] (decided by the main agent on the engineer's delegation): existing tests that change: `api/liveSessions.test.ts` (signal identity), `api/deleteImpact.test.ts` (same), `pages/ForgotPasswordPage.test.tsx` (R9-S10), `pages/VerifyEmailPage.test.tsx` (R12-S4). A run decision with a fresh `reviewer` of the test diff. A change that would weaken what a scenario checks is BLOCKED.
+- D10 (decided by the main agent on the engineer's delegation): a problem body cut by the limit gives the timeout error without status and runs no 401/403 handler; the limit ends before the forbidden handler starts, so its own `me` read (10 s) is not counted. A shorter limit that a caller sets itself (10 s, 20 s) keeps its present effect and text.
+
+### Research
+
+One angle, `frontend-researcher` 1 (the shared client, its callers, specs and tests). Conclusion: one `AbortController` and timer in `apiRequest`, a 2xx body read there and handed back as a new `Response`; this unlocks every waiting `apiRequest` caller. Two `web-auth` scenarios and several existing test assertions conflict with the limit (D7, D9).
+
+## Why
+
+`apiRequest` sets no time limit. When the server or the network takes a request and never answers, a dialog that waits for it (for example "End live lesson") keeps its controls disabled until the browser gives up.
+
+## What Changes
+
+- The shared client gives a request 30 s, and the two translate calls and region extraction 150 s, for headers and body; then it cancels it and fails it as a request error without a status.
+- A new text `errors.timeout` in `en` and `ru`, shown where the request error's own message is shown. Pages with their own failure text keep it.
+- Verify-email and forgot-password stop loading at the limit (`web-auth` R12-S4, R9-S10).
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `web-client`: ADDED R51 Request time limit.
+- `web-auth`: MODIFIED R9 and R12 (one scenario each).
+
+## Out of scope
+
+- Server-side timeouts; a progress indicator.
+- A limit on file uploads, media loaded by the browser and live streams.
+- Automatic retries, and protection against a double save by a second press.
+- A separate text for reads (D2), and new texts for pages that have their own (D4).
+
+## Impact
+
+`frontend/src/api/client.ts`, `api/translate.ts`, `api/imports.ts` (`extractDraft`), `i18n/en.json` and `ru.json`, three stale comments, and Vitest tests. No new dependency, no backend change, no new file expected in `src`.
