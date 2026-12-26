@@ -14,6 +14,6 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## Workflow follow-up
 
-- [ ] Code review gate: the PR-level review (no visual review: no screenshots).
-- [ ] Archive in the same PR.
+- [x] Code review gate: the PR-level review (no visual review: no screenshots).
+- [x] Archive in the same PR.
 - [ ] Mark the PR ready for the final code owner review.
