@@ -28,7 +28,7 @@ public class ImportFileRepository {
 			rs.getString("status"),
 			rs.getString("failure_code"),
 			rs.getTimestamp("created_at").toInstant(),
-			null); // STUB: fileName
+			rs.getString("file_name"));
 
 	private static final RowMapper<ImportPage> IMPORT_PAGE = (rs, row) -> new ImportPage(
 			rs.getObject("import_id", UUID.class),
@@ -79,8 +79,9 @@ public class ImportFileRepository {
 
 	public void insert(ImportFile file, ImportPage page) {
 		jdbc.sql("""
-				insert into import_files (id, teacher_id, content_type, size_bytes, sha256, storage_key, status, created_at)
-				values (:id, :teacher, :contentType, :size, :sha256, :key, 'ready', :createdAt)
+				insert into import_files (id, teacher_id, content_type, size_bytes, sha256, storage_key, status, created_at,
+				                          file_name)
+				values (:id, :teacher, :contentType, :size, :sha256, :key, 'ready', :createdAt, :fileName)
 				""")
 				.param("id", file.id())
 				.param("teacher", file.teacherId())
@@ -89,6 +90,7 @@ public class ImportFileRepository {
 				.param("sha256", file.sha256())
 				.param("key", file.storageKey())
 				.param("createdAt", Timestamp.from(file.createdAt()))
+				.param("fileName", file.fileName())
 				.update();
 		insertPage(page);
 	}
@@ -111,8 +113,8 @@ public class ImportFileRepository {
 	public void insertProcessing(ImportFile file, UUID renderJobId) {
 		jdbc.sql("""
 				insert into import_files (id, teacher_id, content_type, size_bytes, sha256, storage_key, status,
-				                          render_job_id, created_at)
-				values (:id, :teacher, :contentType, :size, :sha256, :key, 'processing', :jobId, :createdAt)
+				                          render_job_id, created_at, file_name)
+				values (:id, :teacher, :contentType, :size, :sha256, :key, 'processing', :jobId, :createdAt, :fileName)
 				""")
 				.param("id", file.id())
 				.param("teacher", file.teacherId())
@@ -122,6 +124,7 @@ public class ImportFileRepository {
 				.param("key", file.storageKey())
 				.param("jobId", renderJobId)
 				.param("createdAt", Timestamp.from(file.createdAt()))
+				.param("fileName", file.fileName())
 				.update();
 	}
 

@@ -23,4 +23,12 @@ public record ImportFile(
 	public boolean ready() {
 		return READY.equals(status);
 	}
+
+	/** Without the file name, so that it reaches no log through this record. */
+	@Override
+	public String toString() {
+		return "ImportFile[id=" + id + ", teacherId=" + teacherId + ", contentType=" + contentType + ", sizeBytes="
+				+ sizeBytes + ", sha256=" + sha256 + ", storageKey=" + storageKey + ", status=" + status
+				+ ", failureCode=" + failureCode + ", createdAt=" + createdAt + "]";
+	}
 }
