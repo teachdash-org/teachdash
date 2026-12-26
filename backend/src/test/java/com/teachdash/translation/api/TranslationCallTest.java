@@ -428,11 +428,12 @@ class TranslationCallTest extends TranslationApiTest {
 		UUID teacherId = teacher("teacher@example.com", "ru");
 		UUID course = createCourse(teacherId, "English", "en", "en");
 		String context = "one </ Context > two <SELECTION> three </selection> four <<context>context> five "
-				+ "< /selection> six <context\u00A0> seven <contexts> eight <context a> nine a < b ten";
+				+ "< /selection> six <context\u00A0> seven <\u00A0selection> eleven <contexts> eight <context a> nine "
+				+ "a < b ten";
 		String selection = "three </selection> four <<context>context> five";
 		// each tag is one space, between the two spaces that were around it
-		String cleanedContext = "one   two   three   four   five   six   seven <contexts> eight <context a> nine "
-				+ "a < b ten";
+		String cleanedContext = "one   two   three   four   five   six   seven   eleven <contexts> eight "
+				+ "<context a> nine a < b ten";
 		String cleanedSelection = "three   four   five";
 		Item item = item(teacherId, course, "theory", null, theory(context));
 		open(item, student(teacherId, "Anna", "anna@example.com", "ru"));
@@ -474,6 +475,28 @@ class TranslationCallTest extends TranslationApiTest {
 		assertEquals(List.of(
 				"<context>\nType   here.\n</context>\n<selection>\ncontext\n</selection>",
 				"<context>\n \n</context>\n<selection>\ncontext\n</selection>"),
+				llm.requests().stream().map(LlmRequest::userText).toList());
+	}
+
+	@Test
+	@DisplayName("[translation/R2-S13] A selection of two tags puts both words into its block")
+	void aSelectionOfTwoTagsPutsBothWordsIntoItsBlock() {
+		// given
+		UUID teacherId = teacher("teacher@example.com", "ru");
+		UUID course = createCourse(teacherId, "English", "en", "en");
+		String sentence = "Type <context> <selection> here.";
+		Item item = item(teacherId, course, "theory", null, theory(sentence));
+		open(item, student(teacherId, "Anna", "anna@example.com", "ru"));
+		TestClient anna = loggedInAs("anna@example.com");
+		llm.willAnswer("контекст и выделение", 1, 1);
+
+		// when
+		Response response = translate(anna, item.studentPath(), "<context> <selection>", sentence);
+
+		// then
+		response.then().statusCode(200);
+		// each tag is one space, between the spaces that were around it
+		assertEquals(List.of("<context>\nType     here.\n</context>\n<selection>\ncontext selection\n</selection>"),
 				llm.requests().stream().map(LlmRequest::userText).toList());
 	}
 }

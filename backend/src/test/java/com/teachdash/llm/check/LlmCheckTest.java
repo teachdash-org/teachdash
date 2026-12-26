@@ -67,15 +67,6 @@ class LlmCheckTest {
 
 	/** Cases that are known to fail, by name, with the issue that fixes them and removes the mark. */
 	private static final Map<String, Integer> EXPECTED_TO_FAIL = Map.ofEntries(
-			Map.entry("en-ru short word", 1174),
-			Map.entry("en-ru first", 1174),
-			Map.entry("en-ru likes", 1174),
-			Map.entry("en-ru chop", 1174),
-			Map.entry("en-ru at the end", 1174),
-			Map.entry("en-ru name", 1174),
-			Map.entry("en-ru instruction", 1174),
-			Map.entry("en-ru bank", 1174),
-			Map.entry("ru-en idiom", 1174),
 			Map.entry("import two columns", 1220),
 			Map.entry("import over the limits", 1228),
 			Map.entry("import continued exercise", 1220));

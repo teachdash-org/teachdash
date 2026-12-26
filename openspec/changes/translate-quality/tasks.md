@@ -19,7 +19,7 @@
 
 ## 4. Results of the check
 
-- [ ] 4.1 `LlmCheckTest`: add an accepted answer only when it is really right, each named with its reason in the PR; re-judge the table by hand with the additions, no second run; remove the marks of #1174 from cases with 3 of 3 so counted; mark every translation case that still fails, "en-ru idiom" and "ru-en skating" included, with the number of one follow-up issue, filed only if something fails; no mark names #1174 (proof: the diff against the table)
+- [x] 4.1 `LlmCheckTest`: remove the nine marks of #1174, each case 3 of 3 in the one run (D26), and add the two checks of D27 to `TranslationCallTest`; accepted answer additions, a re-judge, marks on failing cases and a follow-up issue are not needed: every translation case passed 3 of 3; no mark names #1174 (proof: the diff against the table, the two breaks)
 - [ ] 4.2 Engineer approves these test changes in the PR. HARD STOP
 - [ ] 4.3 PR "Proofs": the table as it came out, the before table of PR #1274 named as `haiku` and this one as `sonnet`, the marks removed, every case that still fails with the follow-up issue, the additions (proof: the block)
 - [ ] 4.4 `scripts/full-build` green, the scenario coverage check included (proof: exit code 0)
