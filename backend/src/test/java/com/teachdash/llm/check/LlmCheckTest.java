@@ -279,8 +279,8 @@ class LlmCheckTest {
 	}
 
 	/**
-	 * A theory block with the passage stands before the one true or false exercise, the task line is in a theory block or
-	 * is the title of the exercise, and no block failed.
+	 * A theory block with the passage stands before the one true or false exercise, the task line is the title of the
+	 * exercise, or that has no title and the line is in a theory block, and no block failed.
 	 */
 	private static boolean passageKept(List<PageAnalysis.Block> blocks) {
 		List<PageAnalysis.Block> exercises = blocks.stream()
@@ -294,7 +294,8 @@ class LlmCheckTest {
 		boolean passage = blocks.subList(0, blocks.indexOf(exercise))
 				.stream()
 				.anyMatch(block -> holds(block, PASSAGE_START) && holds(block, PASSAGE_END));
-		boolean task = titled(exercise, PASSAGE_TASK) || blocks.stream().anyMatch(block -> holds(block, PASSAGE_TASK));
+		boolean task = titled(exercise, PASSAGE_TASK)
+				|| (exercise.title() == null && blocks.stream().anyMatch(block -> holds(block, PASSAGE_TASK)));
 		return passage && task;
 	}
 

@@ -66,7 +66,7 @@ final class DraftTitle {
 
 	/** At most 200 units with the mark: at the last space that leaves a word, else inside one. */
 	private static String cut(String title, OptionalTitle titles) {
-		// index 199 does not count: nothing would be left for the mark
+		// only a space below index 199 counts: the bound the issue decided
 		int end = title.lastIndexOf(' ', MAX_LENGTH - 2);
 		while (end > 0 && title.charAt(end - 1) == ' ') {
 			end--;
