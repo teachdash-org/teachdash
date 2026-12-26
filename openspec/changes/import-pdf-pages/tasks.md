@@ -40,10 +40,10 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 ## 4. Upload and read (backend)
 
-- [ ] 4.1 Upload of a PDF with the job enqueued in its transaction, the PDF limit,
+- [x] 4.1 Upload of a PDF with the job enqueued in its transaction, the PDF limit,
   `MediaService.limitFor`, per-type limits (design D-6); verify `R1-S23`, `R1-S24`, `R4-S1`,
   `R4-S2` and the changed R1 and R2 tests pass
-- [ ] 4.2 List and detail of non-ready imports, 404 page image, 409 `IMPORT_NOT_READY` for crop
+- [x] 4.2 List and detail of non-ready imports, 404 page image, 409 `IMPORT_NOT_READY` for crop
   and extraction; verify the existing R2, R6 and R17 tests and `R5-S18` pass
 
 ## 5. The job (backend)
