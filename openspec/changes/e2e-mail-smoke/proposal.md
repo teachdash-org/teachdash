@@ -46,7 +46,7 @@ Decided by the change-orchestrator in the unattended run.
 
 ### In the code phase
 
-11. Decided by the main agent on the engineer's delegation (2026-12-26): the host has no JDK, so `scripts/full-build` could not run its backend step. Vitest, checks and coverage of task 3.1 passed locally on 16d80711a; the backend half is the PR CI run 51854881771 on the same head (`backend (1)`-`(4)`, `format` and `ci-ok` pass). The branch has no diff under `backend/` at that head. Deviation from `openspec/workflow.md` "Test runs", under "Engineer must look". Undo: rerun `scripts/full-build` once a JDK is installed.
+11. The full build of task 3.1 is a real one: `scripts/full-build` passed on the revert head 7f87ad152 with JDK 25 (2867 backend tests, 0 failed), so there is no deviation. History: the host had no JDK at first, and the main agent accepted the PR CI run 51854881771 on 16d80711a as the backend half for the time being; the JDK was installed on 2026-12-26. It ran after the breaking commit and its revert, not before them; the tree is the same as before them.
 
 ## Research
 
