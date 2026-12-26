@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R16 Teacher-triggered mail is limited per teacher
-In `smtp` mode a teacher's link-mailing call (R1, R17 line, R12, accounts R23) SHALL spend a slot of one per-teacher budget (not per student/address), default 30/hour (`teachdash.rate-limit.teacher-mail.*`). Over it a call MUST get 429 `RATE_LIMITED` (bulk lines too) with `Retry-After`, no change. 404/409 spend none, save accounts R23's 409 `EMAIL_TAKEN`. `response` mode, other callers: free. A full store admits a new teacher, dropping expired counts, else the soonest-ending, under-limit first.
+In `smtp` mode a teacher's link-mailing call (R1, R17 line, R12, accounts R23) SHALL spend a per-teacher budget slot (not per student/address), default 30/h (`teachdash.rate-limit.teacher-mail.max`, `.window`). Excess MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so), no change. 404/409 spend none but accounts R23's `EMAIL_TAKEN`. `response` mode/other callers: free. For a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R16-S1 Registering over the budget is refused
 - **GIVEN** `smtp` mode, a teacher budget of 2 per hour and a teacher who has used it
@@ -54,7 +54,7 @@ In `smtp` mode a teacher's link-mailing call (R1, R17 line, R12, accounts R23) S
 - **THEN** the response is 429 with code `RATE_LIMITED` and a `Retry-After` between 1 and the window in seconds, the student is not assigned to the teacher, no new link is stored, and no mail is queued or sent
 
 ### Requirement: R19 Refused email lookups are limited per teacher
-A student add (R1, R17 bulk line) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS` or `ALREADY_ENROLLED` SHALL spend a slot of a per-teacher budget (both endpoints and mail modes, default 30/hour). Once used up, any add (new email too) MUST get 429 `RATE_LIMITED` with `Retry-After` (a bulk line fails so) before email lookup, no change. Nothing else spends one; limited adds spend no mail slot (R16). A full store admits a new teacher, dropping expired counts, else the soonest-ending, under-limit first.
+A student add (R1, R17 line) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend a per-teacher budget slot (shared by both endpoints and mail modes, default 30/h). Once spent, any add (new email too) MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so) before email lookup, no change. Nothing else spends one; limited adds spend no mail slot (R16). To fit a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R19-S1 Refusals below the limit keep their codes
 - **GIVEN** a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to teacher B and a student assigned to A

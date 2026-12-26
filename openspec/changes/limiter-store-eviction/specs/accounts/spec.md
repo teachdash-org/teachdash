@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R15 Failed logins are limited per email and IP
-`POST /api/auth/login` SHALL count failed logins per pair of normalised email and IP key (R14), and per email from any IP (defaults: 10 and 100 per 15 minutes). At a limit a login MUST get 429 `RATE_LIMITED` with `Retry-After` (the IP limit's, else the longer), with no password check or count. Only `INVALID_CREDENTIALS` counts, not IP-limit, CSRF or validation rejections; success resets both. Each full store admits a new key, dropping expired counts, else the soonest-ending, under-limit first.
+`POST /api/auth/login` SHALL count failed logins per pair of normalised email and IP key (R14) and per email from any IP (defaults: 10 and 100/15 min). At a limit a login MUST get 429 `RATE_LIMITED` with `Retry-After` (the IP limit's, else the longer), no password check or count. Only `INVALID_CREDENTIALS` counts, not IP-limit, CSRF or validation rejections; success resets both. To fit a new key, each full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: accounts/R15-S1 Failures lock the pair, not other IPs
 - **GIVEN** a login pair limit of 2 failures per 15 minutes, a high email limit and IP limit, and two active teachers with passwords
@@ -99,7 +99,7 @@
 - **THEN** the first two responses are 401 with code `INVALID_CREDENTIALS`, the third is 429 with code `RATE_LIMITED` and a `Retry-After` header between 850 and 900, and the fourth is 429 with code `RATE_LIMITED` and a `Retry-After` header between 1 and 600
 
 ### Requirement: R31 Password change is rate limited
-`POST /api/me/password` SHALL limit per user failed current-password checks and per client IP key (R14) all attempts (defaults: 10/15 min, 30/10 min). Over a limit a try MUST get 429 `RATE_LIMITED`, whole-second `Retry-After`, before any password check, no change. The IP limit precedes CSRF, auth, validation. For a user only 400 `WRONG_PASSWORD` counts; success resets, others free the slot. A full user store takes a new user, dropping expired counts, else the soonest-ending, under-limit first.
+`POST /api/me/password` SHALL limit per user failed current-password checks, and per IP key (R14) all attempts (defaults 10/15 min, 30/10 min). Over a limit a try MUST get 429 `RATE_LIMITED`, whole-second `Retry-After` before any password check, no change. The IP limit precedes CSRF/auth/validation. For a user only 400 `WRONG_PASSWORD` counts; success resets, others free the slot. To fit a new user, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
 
 #### Scenario: accounts/R31-S1 Failed checks over the user limit are rejected
 - **GIVEN** a password change user limit of 2 failed checks per 15 minutes, a high IP limit, and a logged-in teacher

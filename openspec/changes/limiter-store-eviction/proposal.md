@@ -56,7 +56,7 @@ Questions and answers (2026-12-26):
 1. **What about the login limiter (R15, both stores)?** Accept today's behaviour and write it in the spec. If the engineer wants a strict cap, the way is F (a floor per salted hash bucket on the email store); the cheaper hardening is D (a larger store for login only). Cost figures as in "Research angles" (arithmetic, not measured). Undo: revert the text.
 2. **What about the other three (R31, student-enrolment R16, R19)?** Accept and specify. Undo: revert the text.
 3. **A WARN when a live entry is evicted?** No. Consequence: such an attack leaves no log line of its own.
-4. **The form of the change?** Text only in the 4 MODIFIED requirements: no new scenario, no tests phase, no tests gate; spec gate, code gate, archive. No test covers the forgotten count (see design.md for what the existing unit tests of one limiter assert). Precedent: PR #782.
+4. **The form of the change?** Text only in the 4 MODIFIED requirements: no new scenario, no tests phase, no tests gate; spec gate, code gate, archive. No scenario covers the forgotten count; one unit test, `TeacherLookupLimiterTest.aFullStoreEvictsTheEntryBelowTheLimitFirst`, does, for that limiter only (a correction found by the critic, spec-critic round 1; the decision is unchanged). Precedent: PR #782.
 
 Options not taken, and why. No stop-list option was chosen (B, C, E and possibly F are stop-list items).
 
