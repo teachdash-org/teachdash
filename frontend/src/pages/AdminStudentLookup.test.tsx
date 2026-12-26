@@ -713,11 +713,13 @@ test('[web-admin-teachers/R9-S13] The lookup leaves the list alone', async () =>
     expect(pagers[0].textContent).toContain('2')
     expect(rowError.isConnected).toBe(true)
     // the alert stands after its teacher's row
-    expect(rowError.closest('tr')).toBe(
-      within(screen.getByRole('table')).getByText(anna.name).closest('tr')!
-        .nextElementSibling,
-    )
-    const order = [section(), link, search, pagers[0]]
+    const teacherRow = within(screen.getByRole('table'))
+      .getByText(anna.name)
+      .closest('tr')!
+    const followRow = teacherRow.nextElementSibling
+    expect(followRow).toBeInstanceOf(HTMLTableRowElement)
+    expect(followRow!.contains(rowError)).toBe(true)
+    const order = [section(), link, search, pagers[0], teacherRow, rowError]
     order.slice(1).forEach((element, index) => {
       expect(
         order[index].compareDocumentPosition(element) &
@@ -1043,10 +1045,11 @@ test('[web-admin-teachers/R11-S2] A link answer shows the issued-link box', asyn
       await waitFor(() =>
         expect(screen.getByRole('table').closest('[aria-busy]')).toBeNull(),
       )
-      expect(above[0].closest('tr')).toBe(
-        within(screen.getByRole('table')).getByText(anna.name).closest('tr')!
-          .nextElementSibling,
-      )
+      const followRow = within(screen.getByRole('table'))
+        .getByText(anna.name)
+        .closest('tr')!.nextElementSibling
+      expect(followRow).toBeInstanceOf(HTMLTableRowElement)
+      expect(followRow!.contains(above[0])).toBe(true)
     }
     if (run === 'no link') {
       fireEvent.click(
