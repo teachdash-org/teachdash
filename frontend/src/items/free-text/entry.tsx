@@ -5,6 +5,7 @@ import { Content } from '../../ui/Content'
 import { FieldError } from '../../ui/FieldError'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { TextArea } from '../../ui/TextArea'
+import { Translatable } from '../../ui/Translatable'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
@@ -223,7 +224,9 @@ function FreeTextView({
           {t('items.editor.preview.empty')}
         </p>
       ) : (
-        <Content text={prompt} lang={lang} headingLevel={4} />
+        <Translatable>
+          <Content text={prompt} lang={lang} headingLevel={4} />
+        </Translatable>
       )}
       <TextArea
         label={t('items.freeText.view.answerLabel')}

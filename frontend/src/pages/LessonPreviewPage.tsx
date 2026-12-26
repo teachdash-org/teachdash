@@ -6,6 +6,7 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router'
+import { translatePreviewItem } from '../api/translate'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
@@ -18,7 +19,9 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { TranslateProvider } from '../ui/TranslateProvider'
 import { ownLinkState } from './linkState'
+import { translationFor } from './translationFor'
 import { type PreviewPart, useLessonPreview } from './useLessonPreview'
 
 // A title the lesson page passed in the navigation state: only a non-empty string counts.
@@ -89,6 +92,28 @@ function Preview({
   const courseHref = `/teacher/courses/${encodeURIComponent(courseId)}`
   // The course language; with no course it is '' and the content has no `lang` of its own (D16).
   const lang = preview.contentLanguage ?? ''
+  const translation = translationFor(
+    preview.targetLanguage,
+    auth.status === 'user' ? auth.user.nativeLanguage : undefined,
+    {
+      // The endpoint names the part of the item.
+      translate: (itemId, selection, context, signal) => {
+        const owner = preview.parts.find(
+          ({ items }) =>
+            items.status === 'ready' &&
+            items.items.some((item) => item.id === itemId),
+        )
+        return translatePreviewItem(
+          courseId,
+          lessonId,
+          owner?.part.id ?? '',
+          itemId,
+          { selection, context },
+          signal,
+        )
+      },
+    },
+  )
 
   function renderPart({ part, items }: PreviewPart) {
     // Students never see a hidden item.
@@ -185,7 +210,9 @@ function Preview({
           </>
         )}
       </PageIntro>
-      {preview.page === 'ready' ? preview.parts.map(renderPart) : null}
+      <TranslateProvider translation={translation}>
+        {preview.page === 'ready' ? preview.parts.map(renderPart) : null}
+      </TranslateProvider>
     </Page>
   )
 }

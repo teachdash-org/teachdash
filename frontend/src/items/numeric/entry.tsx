@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InlineAnswerInput } from '../../ui/InlineAnswerInput'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
@@ -264,9 +265,11 @@ function NumericView({
         const markId = `${base}-mark-${q}`
         return (
           <div key={q} className={styles.question}>
-            <label id={textId} htmlFor={inputId} className={styles.text}>
-              <PlainText text={question.text} lang={lang || undefined} />
-            </label>
+            <Translatable>
+              <label id={textId} htmlFor={inputId} className={styles.text}>
+                <PlainText text={question.text} lang={lang || undefined} />
+              </label>
+            </Translatable>
             <div>
               <div
                 className={own ? `${styles.row} ${styles.marked}` : styles.row}

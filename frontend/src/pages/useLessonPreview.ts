@@ -32,7 +32,7 @@ type State = {
   lessonTitle?: string
   // The course answered: its title and the content language (target, else instruction).
   // `undefined` when the course request failed other than 404 (D16).
-  course?: { title: string; language: string }
+  course?: { title: string; language: string; target: string | null }
   parts: PreviewPart[]
   focus?: PreviewFocus
 }
@@ -223,6 +223,7 @@ export function useLessonPreview(courseId: string, lessonId: string) {
             language:
               courseResult.value.targetLanguage ??
               courseResult.value.instructionLanguage,
+            target: courseResult.value.targetLanguage,
           }
         : undefined
     if (
@@ -309,6 +310,8 @@ export function useLessonPreview(courseId: string, lessonId: string) {
     // The content language from the course; undefined when it failed: the content then
     // takes the UI language and carries no `lang` of its own.
     contentLanguage: current?.course?.language,
+    // The course's own target language, for translation; null or undefined when it has none.
+    targetLanguage: current?.course?.target,
     parts: current?.parts ?? [],
     focus: current?.focus,
     retry,

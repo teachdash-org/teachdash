@@ -1,0 +1,755 @@
+#!/usr/bin/env python3
+"""A bridge from the local stack to Claude, for one developer's own machine.
+
+Answers `POST /v1/chat/completions` on 127.0.0.1 by running `claude -p` once per call, with no
+tools, under the developer's own Claude Code login. Never deploy or share it.
+Start: scripts/llm-bridge [--port 11500] [--parallel 3] [--env-file <path>]
+The key is the LLM_API_KEY line of the env file (default: the .env in the root of this checkout).
+Design and docs: docs/deployment.md, "Local stack with Claude".
+"""
+import argparse
+import errno
+import hmac
+import io
+import json
+import os
+import re
+import selectors
+import shutil
+import signal
+import socket
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+HOST = "127.0.0.1"  # no option for another address
+PATH = "/v1/chat/completions"
+BACKLOG = 64
+
+MAX_BODY = 8 * 1024 * 1024
+READ_TIMEOUT = 10.0  # each read of the socket
+HEAD_TIME = 10.0  # the request line and headers as a whole
+BODY_TIME = 10.0  # the body as a whole
+DEADLINE = 55.0  # from the end of the body; below the backend's read timeout of 60 s
+SLOT_WAIT = 15.0
+DRAIN_TIME = 2.0  # between SIGTERM and SIGKILL
+EXIT_GRACE = 1.0  # for a failed child to exit by itself, so that its exit code is its own
+LINGER = 1.0
+SHUTDOWN_WAIT = 5.0
+
+MAX_TOKENS = 32000
+THINKING_HEADROOM = 4000
+# Barrier against reading a file by `@path`: claude only scans the last part, when it is a text.
+LAST_PART = "Answer as the system message says."
+
+PASSED_ENV = (
+    "HOME", "PATH", "USER", "TMPDIR", "LANG", "CLAUDE_CONFIG_DIR",
+    "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+    "NODE_EXTRA_CA_CERTS",
+)
+OWN_ENV = {
+    "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",  # the other barrier against `@path`
+    "CLAUDE_CODE_MAX_RETRIES": "0",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1",
+}
+
+MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+KEY = re.compile(r"[A-Za-z0-9._~+/=-]{32,}")
+DATA_URL = re.compile(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})")
+ERROR_CODE = re.compile(r"[a-z_]{1,40}")
+
+ISOLATION = "isolation check failed"
+ERROR_BODY = {"error": {"message": "the bridge could not answer this request"}}
+UNREADABLE = "unreadable answer of claude, exit code {exit}; run `claude -p hi` by hand"
+
+
+class Refused(Exception):
+    """A call that ends in an HTTP error. The reason goes to the console only."""
+
+    def __init__(self, status, reason):
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
+class ClientGone(Exception):
+    pass
+
+
+def bad(reason):
+    return Refused(400, reason)
+
+
+def stopped():
+    return Refused(503, "bridge stopped")
+
+
+def isolation():
+    return Refused(502, ISOLATION)
+
+
+# The request
+
+def parse_request_body(body):
+    """Returns (model, limit, system message, content blocks for claude)."""
+    try:
+        request = json.loads(body.decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise bad("the body is not valid JSON")
+    tokens = [n for n in ("max_tokens", "max_completion_tokens")
+              if isinstance(request, dict) and n in request]
+    if len(tokens) != 1:
+        raise bad("the body needs exactly one of max_tokens and max_completion_tokens")
+    if set(request) != {"model", "messages", tokens[0]}:
+        raise bad("the body has a missing or unexpected field")
+    limit = request[tokens[0]]
+    if type(limit) is not int or not 1 <= limit <= MAX_TOKENS:
+        raise bad("the token limit is not an integer from 1 to %d" % MAX_TOKENS)
+    model = request["model"]
+    if not isinstance(model, str) or not MODEL.fullmatch(model):
+        raise bad("bad model name")
+    messages = request["messages"]
+    if not (isinstance(messages, list)
+            and all(isinstance(m, dict) and set(m) == {"role", "content"} for m in messages)
+            and [m["role"] for m in messages] == ["system", "user"]):
+        raise bad("the messages are not one system and one user message")
+    system = text_of(messages[0]["content"])
+    content = messages[1]["content"]
+    if isinstance(content, str):
+        content = [{"type": "text", "text": content}]
+    if not isinstance(content, list) or not content:
+        raise bad("the user content is not a string or a list of parts")
+    return model, limit, system, [block_of(part) for part in content]
+
+
+def text_of(value):
+    try:
+        value.encode("utf-8")
+    except (AttributeError, UnicodeError):
+        raise bad("a text is not a string of valid Unicode")
+    return value
+
+
+def block_of(part):
+    if isinstance(part, dict) and set(part) == {"type", "text"} and part["type"] == "text":
+        return {"type": "text", "text": text_of(part["text"])}
+    if isinstance(part, dict) and set(part) == {"type", "image_url"} \
+            and part["type"] == "image_url":
+        image = part["image_url"]
+        if isinstance(image, dict) and set(image) == {"url"} and isinstance(image["url"], str):
+            match = DATA_URL.fullmatch(image["url"])
+            if match and len(match.group(2)) % 4 == 0:
+                source = {"type": "base64", "media_type": match.group(1), "data": match.group(2)}
+                return {"type": "image", "source": source}
+        raise bad("an image is not a data: URI of png, jpeg, gif or webp in valid base64")
+    raise bad("a content part is not a text or an image_url part")
+
+
+# The child
+
+def command(claude, model, system_fd):
+    return [
+        claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+        "--verbose", "--include-partial-messages", "--model", model, "--effort", "low",
+        "--system-prompt-file", "/dev/fd/%d" % system_fd, "--tools", "", "--strict-mcp-config",
+        "--safe-mode", "--setting-sources", "", "--disable-slash-commands",
+        "--no-session-persistence", "--permission-mode", "dontAsk", "--no-chrome",
+    ]
+
+
+def child_env(limit):
+    env = {name: os.environ[name] for name in PASSED_ENV if name in os.environ}
+    env.update(OWN_ENV)
+    env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(limit + THINKING_HEADROOM)
+    return env
+
+
+def signal_group(proc, sig):
+    try:
+        os.killpg(proc.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass  # gone; macOS says PermissionError when only an unreaped zombie is left
+
+
+def drain(pipe, seconds):
+    """Reads and discards until the pipe closes, so that a writing child is not stuck."""
+    end = time.monotonic() + seconds
+    with selectors.DefaultSelector() as selector:
+        selector.register(pipe, selectors.EVENT_READ)
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                return
+            if selector.select(left) and not os.read(pipe.fileno(), 65536):
+                return
+
+
+def usage_of(usage):
+    """(prompt tokens, completion tokens), or None when the usage is not readable."""
+    if not isinstance(usage, dict):
+        return None
+    counts = [usage.get("input_tokens"), usage.get("cache_creation_input_tokens") or 0,
+              usage.get("cache_read_input_tokens") or 0, usage.get("output_tokens")]
+    if any(type(n) is not int or n < 0 for n in counts):
+        return None
+    return sum(counts[:3]), counts[3]
+
+
+class Stream:
+    """What the lines of one child's stdout have said so far."""
+
+    def __init__(self):
+        self.isolated = False  # a good init event was seen
+        self.model_message = False
+        self.stop_reason = None
+        self.error = None
+        self.limit_rejected = False
+
+    def feed(self, line):
+        """Returns (content, finish reason, usage) when the answer is complete, else None."""
+        try:
+            event = json.loads(line.decode("utf-8"))
+            return self.event(event)
+        except (ValueError, RecursionError, AttributeError, TypeError, KeyError):
+            raise Refused(502, UNREADABLE)
+
+    def event(self, event):
+        kind = event.get("type")
+        if kind == "system" and event.get("subtype") == "init":
+            if event.get("tools") != [] or event.get("mcp_servers") != []:
+                raise isolation()
+            self.isolated = True
+        elif kind == "assistant":
+            if event.get("error"):
+                self.error = event["error"]
+            if event["message"].get("model") != "<synthetic>":
+                self.model_message = True
+        elif kind == "rate_limit_event":
+            if event["rate_limit_info"].get("status") == "rejected":
+                self.limit_rejected = True
+        elif kind == "stream_event" and event["event"].get("type") == "message_delta":
+            return self.delta(event["event"])
+        elif kind == "result":
+            return self.result(event)
+        return None
+
+    def delta(self, event):
+        reason = event["delta"].get("stop_reason")
+        if reason is None:
+            return None
+        self.model_message = True
+        self.stop_reason = reason
+        if reason == "tool_use":
+            raise isolation()
+        if reason != "max_tokens":
+            return None
+        return self.cut(event.get("usage"))
+
+    def cut(self, usage):
+        if not self.isolated:
+            raise isolation()
+        counts = usage_of(usage)
+        if counts is None:
+            raise Refused(502, UNREADABLE)
+        # Empty on purpose: a partial answer would be taken, and cached, as a good one.
+        return "", "length", counts
+
+    def result(self, event):
+        reason = event.get("stop_reason") or self.stop_reason
+        if not self.isolated or reason == "tool_use":
+            raise isolation()
+        if event.get("is_error"):
+            raise self.failure(event, reason)
+        if reason == "refusal":
+            raise Refused(502, "refused")
+        if not self.model_message or reason not in ("end_turn", "max_tokens"):
+            raise Refused(502, "unexpected end")
+        if reason == "max_tokens":
+            return self.cut(event.get("usage"))
+        content, counts = event.get("result"), usage_of(event.get("usage"))
+        if not isinstance(content, str) or counts is None:
+            raise Refused(502, UNREADABLE)
+        return content, "stop", counts
+
+    def failure(self, event, reason):
+        status, api_error = event.get("api_error_status"), event.get("api_error")
+        if status == 404 or self.error == "model_not_found":
+            return Refused(404, "unknown model")
+        if status == 429 or self.error == "rate_limit" or self.limit_rejected:
+            return Refused(429, "plan limit used up")
+        if api_error == "no_credential" or self.error == "authentication_failed":
+            return Refused(502, "Claude Code is not logged in")
+        if reason == "refusal":
+            return Refused(502, "refused")
+        said = "claude failed, exit code {exit}"
+        code = self.error or api_error
+        if isinstance(code, str) and ERROR_CODE.fullmatch(code):
+            said += ", error " + code
+        return Refused(502, said)
+
+
+def client_closed(client):
+    """Call when the client socket is readable. Anything it still sends is thrown away."""
+    try:
+        return not client.recv(65536)
+    except OSError:
+        return True
+
+
+class App:
+    def __init__(self, key, claude, port, parallel, out):
+        self.authorization = b"Bearer " + key.encode("ascii")
+        self.claude = claude
+        self.out = out
+        self.slots = threading.BoundedSemaphore(parallel)
+        # One lock for spawn, the registry of running children and reaping.
+        self.lock = threading.Condition()
+        self.children = {}  # process -> its temp folder
+        self.stopping = False
+        self.calls = 0
+        self.waiting = 0
+        self.wake_read, self.wake_write = os.pipe()  # readable for good once stopping
+        self.server = Server((HOST, port), Handler)
+        self.server.app = self
+        self.thread = None
+
+    def start(self):
+        self.thread = threading.Thread(target=self.server.serve_forever,
+                                       kwargs={"poll_interval": 0.05}, daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        with self.lock:
+            self.stopping = True
+            os.write(self.wake_write, b"x")
+        self.server.shutdown()
+        self.server.server_close()
+        with self.lock:
+            if self.lock.wait_for(lambda: not self.calls, SHUTDOWN_WAIT):
+                os.close(self.wake_read)
+                os.close(self.wake_write)
+            for proc, folder in self.children.items():
+                signal_group(proc, signal.SIGKILL)
+                shutil.rmtree(folder, ignore_errors=True)
+
+    def log(self, model, status, seconds, tokens, reason):
+        counts = "%d/%d" % tokens if tokens else "-"
+        status = status if status == "-" else int(status)  # http.server passes HTTPStatus
+        line = "%s model=%s status=%s seconds=%.1f tokens=%s %s" % (
+            time.strftime("%H:%M:%S"), model, status, seconds, counts, reason)
+        try:
+            self.out(line)
+        except OSError:
+            pass  # the console is gone; the call still counts
+
+    def call(self, client, model, limit, system, blocks):
+        deadline = time.monotonic() + DEADLINE
+        self.take_slot(client, deadline)
+        try:
+            return self.run_child(client, model, limit, system, blocks, deadline)
+        finally:
+            self.slots.release()
+
+    def entered(self):
+        with self.lock:
+            self.calls += 1
+
+    def finished(self):
+        """After the answer is sent: the shutdown waits for this."""
+        with self.lock:
+            self.calls -= 1
+            self.lock.notify_all()
+
+    def take_slot(self, client, deadline):
+        end = min(time.monotonic() + SLOT_WAIT, deadline)
+        with selectors.DefaultSelector() as selector:
+            selector.register(client, selectors.EVENT_READ)
+            with self.lock:
+                self.waiting += 1
+            try:
+                while True:
+                    if self.stopping:
+                        raise stopped()
+                    if self.slots.acquire(blocking=False):
+                        return
+                    if time.monotonic() >= end:
+                        raise Refused(503, "busy")
+                    if selector.select(0.05) and client_closed(client):
+                        raise ClientGone()
+            finally:
+                with self.lock:
+                    self.waiting -= 1
+
+    def run_child(self, client, model, limit, system, blocks, deadline):
+        blocks = blocks + [{"type": "text", "text": LAST_PART}]
+        message = {"type": "user", "message": {"role": "user", "content": blocks}}
+        folder = tempfile.mkdtemp(prefix="llm-bridge-")
+        try:
+            proc, system_pipe = self.spawn(model, limit, folder)
+            refused = None
+            try:
+                answer = self.converse(proc, client, deadline, {
+                    proc.stdin: (json.dumps(message) + "\n").encode("ascii"),
+                    system_pipe: system.encode("utf-8"),
+                })
+            except Refused as e:
+                refused = e
+            finally:
+                self.reap(proc, system_pipe)
+            if self.stopping:
+                raise stopped()
+            if refused:
+                refused.reason = refused.reason.replace("{exit}", str(proc.returncode))
+                raise refused
+            return answer
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def spawn(self, model, limit, folder):
+        read_end, write_end = os.pipe()
+        system_pipe = os.fdopen(write_end, "wb", buffering=0)
+        try:
+            with self.lock:
+                if self.stopping:
+                    raise stopped()
+                proc = subprocess.Popen(
+                    command(self.claude, model, read_end), env=child_env(limit), cwd=folder,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    bufsize=0, pass_fds=(read_end,), start_new_session=True)
+                self.children[proc] = folder
+        except BaseException:
+            system_pipe.close()
+            raise
+        finally:
+            os.close(read_end)
+        return proc, system_pipe
+
+    def reap(self, proc, system_pipe):
+        """Stops the whole group, always before the leader is reaped, so its id is still ours."""
+        try:
+            signal_group(proc, signal.SIGTERM)
+            proc.stdin.close()
+            system_pipe.close()
+            drain(proc.stdout, DRAIN_TIME)
+        finally:
+            with self.lock:
+                signal_group(proc, signal.SIGKILL)
+                proc.wait()
+                del self.children[proc]
+            proc.stdout.close()
+
+    def converse(self, proc, client, deadline, inputs):
+        """Writes the inputs and reads the stream, all in one loop, so nothing can block."""
+        stream = Stream()
+        buffered = bytearray()
+        failed = None
+        with selectors.DefaultSelector() as selector:
+            selector.register(proc.stdout, selectors.EVENT_READ, "stdout")
+            selector.register(client, selectors.EVENT_READ, "client")
+            selector.register(self.wake_read, selectors.EVENT_READ, "wake")
+            for pipe, data in inputs.items():
+                if data:
+                    os.set_blocking(pipe.fileno(), False)
+                    selector.register(pipe, selectors.EVENT_WRITE, memoryview(data))
+                else:
+                    pipe.close()
+            while True:
+                if self.stopping:
+                    raise stopped()
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise failed or Refused(504, "timed out")
+                for key, _ in selector.select(left):
+                    if key.data == "client":
+                        if client_closed(client):
+                            raise ClientGone()
+                    elif key.data == "stdout":
+                        chunk = os.read(key.fd, 65536)
+                        buffered += chunk
+                        lines = []
+                        if not chunk:
+                            lines = [bytes(buffered)]
+                        elif b"\n" in chunk:
+                            *lines, buffered = buffered.split(b"\n")
+                        for line in lines:
+                            if not line.strip():
+                                continue
+                            try:
+                                answer = stream.feed(line)
+                            except Refused as e:
+                                if e.reason == ISOLATION or not stream.isolated:
+                                    raise  # nothing may go on running without a good init
+                                failed = failed or e
+                                deadline = min(deadline, time.monotonic() + EXIT_GRACE)
+                                continue
+                            if answer and not failed:
+                                return answer
+                        if not chunk:
+                            raise failed or Refused(502, UNREADABLE)
+                    elif key.data != "wake":
+                        self.write_some(selector, key)
+
+    @staticmethod
+    def write_some(selector, key):
+        data = key.data
+        try:
+            data = data[os.write(key.fd, data):]
+        except BlockingIOError:
+            return
+        except OSError:
+            data = data[:0]  # the child does not read any more; by itself not an error
+        selector.unregister(key.fileobj)
+        if data:
+            selector.register(key.fileobj, selectors.EVENT_WRITE, data)
+        else:
+            key.fileobj.close()
+
+
+class TimedReader(io.RawIOBase):
+    """The socket's input. Until `end` is cleared, all reads together have to be done by then."""
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.end = time.monotonic() + HEAD_TIME
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if self.end is not None:
+            left = self.end - time.monotonic()
+            if left <= 0:
+                raise socket.timeout()
+            self.connection.settimeout(min(left, READ_TIMEOUT))
+        return self.connection.recv_into(buffer)
+
+
+class Handler(BaseHTTPRequestHandler):
+    """One request per connection. All answers are written by `answer`, errors of
+    http.server itself included: its own pages and request log, which repeat the request,
+    are never used."""
+
+    def setup(self):
+        self.timeout = READ_TIMEOUT
+        super().setup()
+        self.rfile.close()
+        self.reader = TimedReader(self.connection)
+        self.rfile = io.BufferedReader(self.reader)
+        self.app = self.server.app
+        self.model = "-"
+        self.started = time.monotonic()
+        self.body_read = False
+
+    def handle(self):
+        try:
+            self.handle_one_request()
+        except OSError:
+            pass  # the request line or the headers did not arrive
+
+    def handle_one_request(self):
+        self.command = None
+        self.request_version = self.default_request_version
+        self.requestline = ""
+        self.raw_requestline = self.rfile.readline(65537)
+        self.started = time.monotonic()
+        if len(self.raw_requestline) > 65536:
+            self.send_error(414)
+        elif self.raw_requestline and self.parse_request():
+            self.reader.end = None  # the headers are there; the body has its own time
+            self.connection.settimeout(READ_TIMEOUT)
+            self.route()
+
+    def send_error(self, code, message=None, explain=None):
+        self.answer(code, "bad request", ERROR_BODY)
+
+    def route(self):
+        counted = False
+        headers = {}
+        tokens = None
+        try:
+            try:
+                self.check_headers()
+                body = self.read_body()
+                self.model, limit, system, blocks = parse_request_body(body)
+                self.app.entered()
+                counted = True
+                content, finish, tokens = self.app.call(
+                    self.connection, self.model, limit, system, blocks)
+                status = 200
+                reason = "ok" if finish == "stop" else "cut at the output limit"
+                payload = {
+                    "choices": [{"message": {"role": "assistant", "content": content},
+                                 "finish_reason": finish}],
+                    "usage": {"prompt_tokens": tokens[0], "completion_tokens": tokens[1]},
+                }
+            except Refused as e:
+                status, reason, payload = e.status, e.reason, ERROR_BODY
+                if status == 405:
+                    headers["Allow"] = "POST"
+                if status == 503:
+                    headers["Retry-After"] = "5"
+            except ClientGone:
+                self.gone()
+                return
+            except Exception as e:
+                status, reason, payload = 500, type(e).__name__, ERROR_BODY
+            self.answer(status, reason, payload, headers, tokens)
+        finally:
+            if counted:
+                self.app.finished()
+
+    def check_headers(self):
+        # The model name is not read yet, and nothing of the request is logged.
+        if self.path != PATH:
+            raise Refused(404, "no such endpoint")
+        if self.command != "POST":
+            raise Refused(405, "no such endpoint")
+        given = self.headers.get("Authorization", "").encode("utf-8", "replace")
+        if not hmac.compare_digest(given, self.app.authorization):
+            raise Refused(401, "bad key")
+        content_type = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            raise Refused(415, "the content type is not application/json")
+
+    def read_body(self):
+        if "Transfer-Encoding" in self.headers:
+            raise Refused(411, "Transfer-Encoding is not accepted")
+        lengths = self.headers.get_all("Content-Length")
+        if not lengths:
+            raise Refused(411, "no Content-Length")
+        length = lengths[0].strip()
+        if len(lengths) != 1 or not re.fullmatch(r"[0-9]+", length):
+            raise bad("bad Content-Length")
+        length = length.lstrip("0") or "0"  # int() refuses thousands of digits, zeros included
+        if len(length) > 8 or int(length) > MAX_BODY:
+            raise Refused(413, "the body is larger than 8 MB")
+        left, body = int(length), bytearray()
+        if self.headers.get("Expect", "").lower() == "100-continue":
+            self.wfile.write(b"HTTP/1.1 100 Continue\r\n\r\n")
+        end = time.monotonic() + BODY_TIME
+        try:
+            while left:
+                seconds = end - time.monotonic()
+                if seconds <= 0:
+                    raise socket.timeout()
+                self.connection.settimeout(min(seconds, READ_TIMEOUT))
+                chunk = self.rfile.read1(left)
+                if not chunk:
+                    raise bad("the body is shorter than its Content-Length")
+                body += chunk
+                left -= len(chunk)
+        except socket.timeout:
+            raise bad("the body did not arrive in time")
+        except OSError:
+            raise ClientGone()
+        self.connection.settimeout(READ_TIMEOUT)
+        self.body_read = True
+        return bytes(body)
+
+    def answer(self, status, reason, payload, headers=None, tokens=None):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8", "replace")
+        head = ["HTTP/1.1 %d %s" % (status, self.responses.get(status, ("Error",))[0]),
+                "Content-Type: application/json", "Content-Length: %d" % len(body),
+                "Connection: close"]
+        head += ["%s: %s" % item for item in (headers or {}).items()]
+        self.close_connection = True
+        try:
+            self.wfile.write("\r\n".join(head + ["", ""]).encode("ascii") + body)
+        except OSError:
+            self.gone()
+            return
+        self.app.log(self.model, status, time.monotonic() - self.started, tokens, reason)
+        if not self.body_read:
+            self.linger()
+
+    def gone(self):
+        self.app.log(self.model, "-", time.monotonic() - self.started, None,
+                     "client closed the connection")
+
+    def linger(self):
+        """Closing with unread data resets the connection, and the answer can be lost."""
+        end = time.monotonic() + LINGER
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            while time.monotonic() < end:
+                self.connection.settimeout(max(end - time.monotonic(), 0.01))
+                if not self.connection.recv(65536):
+                    break
+        except OSError:
+            pass
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    block_on_close = False
+    request_queue_size = BACKLOG
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)  # without HTTPServer's name lookup
+
+    def handle_error(self, request, client_address):
+        self.app.log("-", "-", 0, None, sys.exc_info()[0].__name__)
+
+
+# Start
+
+def read_key(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            text = file.read()
+    except OSError:
+        raise SystemExit("llm-bridge: cannot read the env file %s" % path)
+    values = re.findall(r"(?m)^[ \t]*LLM_API_KEY[ \t]*=(.*)$", text)
+    if not values or not KEY.fullmatch(values[-1].strip()):
+        raise SystemExit("llm-bridge: %s needs a line LLM_API_KEY with at least 32 characters "
+                         "of A-Z a-z 0-9 . _ ~ + / = - and no quotes "
+                         "(make one with: openssl rand -hex 32)" % path)
+    return values[-1].strip()
+
+
+def number(low, high):
+    def parse(text):
+        if not re.fullmatch(r"[0-9]{1,5}", text) or not low <= int(text) <= high:
+            raise argparse.ArgumentTypeError("a number from %d to %d" % (low, high))
+        return int(text)
+    return parse
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="llm-bridge", description=__doc__.split("\n")[0])
+    parser.add_argument("--port", type=number(1, 65535), default=11500)
+    parser.add_argument("--parallel", type=number(1, 10), default=3)
+    parser.add_argument("--env-file", default=os.path.join(ROOT, ".env"))
+    args = parser.parse_args()
+    claude = shutil.which("claude")
+    if claude is None:
+        raise SystemExit("llm-bridge: claude is not on PATH")
+    key = read_key(args.env_file)
+    try:
+        app = App(key, os.path.abspath(claude), args.port, args.parallel,
+                  lambda line: print(line, flush=True))
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        raise SystemExit("llm-bridge: port %d is in use; another bridge probably runs "
+                         "(clones with the same key can share it)" % args.port)
+    read_end, write_end = os.pipe()
+    os.set_blocking(write_end, False)
+    signal.set_wakeup_fd(write_end)  # wakes the main thread, whichever thread gets the signal
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: None)
+    app.start()
+    print("llm-bridge listens on %s:%d, %d calls at a time" % (HOST, args.port, args.parallel),
+          flush=True)
+    os.read(read_end, 1)
+    app.stop()
+
+
+if __name__ == "__main__":
+    main()

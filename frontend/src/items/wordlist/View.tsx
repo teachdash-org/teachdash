@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button'
 import { ErrorWithRetry } from '../../ui/ErrorWithRetry'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { StatusMessage } from '../../ui/StatusMessage'
+import { Translatable } from '../../ui/Translatable'
 import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
 import type { Word } from './Editor'
@@ -134,7 +135,9 @@ export function WordlistView({
         {words.map((row, index) => (
           <li key={index} className={styles.row}>
             <span className={styles.word}>
-              <PlainText text={row.word} lang={lang || undefined} />
+              <Translatable>
+                <PlainText text={row.word} lang={lang || undefined} />
+              </Translatable>
             </span>
             <span className={styles.translation}>
               <PlainText text={row.translation} lang={language || undefined} />

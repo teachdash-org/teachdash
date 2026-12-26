@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
@@ -398,9 +399,11 @@ function Exercise({
             ) : null}
           </div>
           {hint === undefined ? null : (
-            <p className={styles.note}>
-              <PlainText text={hint} lang={lang || undefined} />
-            </p>
+            <Translatable>
+              <p className={styles.note}>
+                <PlainText text={hint} lang={lang || undefined} />
+              </p>
+            </Translatable>
           )}
         </div>
         <UnitMessages messages={messages} />
@@ -595,7 +598,9 @@ function orderOf(
     <Fragment key={at}>
       {at > 0 ? ' ' : null}
       <span className={styles.sentence}>
-        <PlainText text={unit} lang={lang} />
+        <Translatable>
+          <PlainText text={unit} lang={lang} />
+        </Translatable>
       </span>
     </Fragment>
   ))

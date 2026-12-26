@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceInput } from '../../ui/Choice'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
@@ -262,14 +263,16 @@ function TrueFalseView({
             tabIndex={marked ? -1 : undefined}
             disabled={controlled ? disabled : undefined}
           >
-            <legend className={styles.legend}>
-              <PlainText text={statement.text} lang={lang || undefined} />
-              {legendMark && (
-                <span className={styles.legendMark}>
-                  <MarkIcon mark={legendMark} />
-                </span>
-              )}
-            </legend>
+            <Translatable>
+              <legend className={styles.legend}>
+                <PlainText text={statement.text} lang={lang || undefined} />
+                {legendMark && (
+                  <span className={styles.legendMark}>
+                    <MarkIcon mark={legendMark} />
+                  </span>
+                )}
+              </legend>
+            </Translatable>
             <div className={styles.options}>
               {ANSWERS.filter(
                 ([code]) => code !== 'not-stated' || allowNotStated,

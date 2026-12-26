@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TEmbedIcon } from '../../ui/icons'
+import { Translatable } from '../../ui/Translatable'
 import { isBlank } from '../isBlank'
 import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
@@ -72,9 +73,11 @@ export function EmbedView({ content, lang }: ViewProps<EmbedContent, unknown>) {
   return (
     <div className={videoStyles.view}>
       {activityTitle !== undefined && (
-        <p className={videoStyles.title} lang={lang || undefined}>
-          <PlainText text={activityTitle} />
-        </p>
+        <Translatable>
+          <p className={videoStyles.title} lang={lang || undefined}>
+            <PlainText text={activityTitle} />
+          </p>
+        </Translatable>
       )}
       <Frame
         key={src}

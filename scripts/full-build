@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# The local full build: all backend tests, all Vitest tests, lint, format, build and the
-# scenario coverage check. No e2e: it runs on main after the merge.
+# The local full build: all backend tests, all Vitest tests, lint, format, build, the
+# scenario coverage check and the tests of scripts/llm-bridge. No e2e: it runs on main after
+# the merge.
 # Usage: scripts/full-build [--all]
 # Backend, Vitest and the checks run side by side. A half that did not change since its last
 # green run is skipped: Gradle does that for the backend, a stamp file for the frontend.
+# The groups coverage and bridge always run.
 # --all runs everything anew. Prints one line per group and the failures; full logs are in
 # frontend/node_modules/.cache/full-build/. Exit 0 only when every group passed, 1 otherwise.
 # Two builds on one machine never run at the same time: the second waits for the first.
@@ -75,6 +77,9 @@ checks() {
 coverage() {
   scripts/check-scenario-coverage.sh
 }
+bridge() {
+  python3 -I scripts/test-llm-bridge.py
+}
 
 started=()
 names=()
@@ -123,6 +128,7 @@ if [ "$frontend_runs" = 1 ]; then
   start checks
 fi
 start coverage
+start bridge
 
 for pid in "${started[@]}"; do wait "$pid" || true; done
 

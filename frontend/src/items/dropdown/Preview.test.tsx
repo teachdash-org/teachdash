@@ -283,7 +283,8 @@ test('[web-item-dropdown/R4-S2] An empty text shows the muted line and a text wi
     expect(
       within(pane())
         .getAllByText('Only text')
-        .some((el) => el.tagName === 'P'),
+        // the text segment stands in a span of its own inside the paragraph
+        .some((el) => el.closest('p')?.textContent === 'Only text'),
     ).toBe(true),
   )
   expect(selects()).toHaveLength(0)
