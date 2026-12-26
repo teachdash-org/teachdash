@@ -6,7 +6,7 @@ See proposal.md - Why. All five files are under `frontend/src/pages/`. In each g
 
 ## Goals / Non-Goals
 
-**Goals:** the four changed files pass when answers are late, and each check can fail.
+**Goals:** the four changed files pass when answers are late, and each changed check can fail (one exception, "Counts").
 
 **Non-Goals:** other test files, product code, a longer timeout.
 
@@ -23,9 +23,11 @@ See proposal.md - Why. All five files are under `frontend/src/pages/`. In each g
 
 ### Edits in `StudentLivePage.test.tsx`
 
-- `backend`: the same `answered` and per-call `mine`, pushing `String(url)`. Add the helper `answersReadTwice`, which waits until `answered` holds `/api/${ANSWERS}` twice. Both `json` and `text` are wrapped (errors are read with `text`); the wrapper must type-check.
-- `settled` and R6-S17 "the connection, the end and the review in Russian": `await answersReadTwice()` in place of `await waitFor(() => expect(reads()).toBe(2))`. `reads()` counts requests sent, and once the timers are fake a late body never arrives.
-- R5-S2 "loading, and before the first state": first await the level 1 heading `en.live.title`, then `screen.getByText(en.ui.loading)`. Today `findByText` can match the app's startup "Loading…". Both existing `expect`s stay (the research variant dropped `expect(h1().textContent).toBe(en.live.title)`; keep it, after the two lines, Clarifications 3).
+- `backend`: the same `answered` and per-call `mine`, pushing `String(url)`. Add one helper `bodiesRead(path, times)`, which waits until `answered` holds `/api/${path}` that many times. Both `json` and `text` are wrapped (errors are read with `text`); the wrapper must type-check.
+- `settled` and R6-S17 "the connection, the end and the review in Russian": `await bodiesRead(ANSWERS, 2)` in place of `await waitFor(() => expect(reads()).toBe(2))`. `reads()` counts requests sent, and once the timers are fake a late body never arrives.
+- R5-S2 "loading, and before the first state": first await the level 1 heading `en.live.title`, then `screen.getByText(en.ui.loading)`. Today `findByText` can match the app's startup "Loading…". Both existing `expect`s stay (the research variant dropped `expect(h1().textContent).toBe(en.live.title)`; keep it, after the two lines, Clarifications 3). After `waitFor` of the lesson request, add `await bodiesRead(LESSON, 1)`, so the "nothing of it shows" checks run after the lesson was read.
+- R5-S16 "no session while the lesson is still read": after `await lessonRead.release()`, `await bodiesRead(LESSON, 1)`.
+- R6-S4 "a second session read still pending at the end changes nothing": after `await again.release()`, `await bodiesRead(SESSION, 2)`.
 - R5-S5 "a session read that %s, and its retry": after `await failedRetry.release()`, wait until `retry` has no `aria-disabled`, or the next click is ignored.
 
 ### Edits in the other two files
@@ -45,10 +47,18 @@ See proposal.md - Why. All five files are under `frontend/src/pages/`. In each g
 A Vitest config, a setup file and a plugin, all outside the repo and never committed.
 
 - The config first runs `process.chdir('<clone>/frontend')`, because `StudentLivePage.test.tsx` reads `src/i18n/ru.json` relative to the current directory (otherwise ENOENT hides the real result). It then takes `<clone>/frontend/vite.config.ts` (called with `{ mode: 'test', command: 'serve' }` if it is a function), sets `root` to `<clone>/frontend` and `server.fs.strict: false`, appends the setup file to `test.setupFiles` and adds the plugin.
-- Setup file: wraps `Response.prototype.json` and `text`. After the original call it may wait `MS` ms (default 50) with `setTimeout` before returning; never while `vi.isFakeTimers()`, and never for a `text` body that is not JSON. `SLOW=all` delays every body. `SLOW=first` delays the first body of each shape per test (shape: whether it is an array, plus the sorted keys of the object or first element; the set is cleared in `beforeEach`). `SLOW=courses` delays only a body whose object or first element has `instructionLanguage`.
+- Setup file: wraps `Response.prototype.json` and `text`. After the original call it may wait `MS` ms (default 50) with `setTimeout` before returning; never while `vi.isFakeTimers()`, and never for a `text` body that is not JSON. `SLOW=all` delays every body. `SLOW=first` delays the first body of each shape per test (shape: whether it is an array, plus the sorted keys of the object or first element; the set is cleared in `beforeEach`). `SLOW=courses` delays only a body whose object or first element has `instructionLanguage`; `SLOW=lesson` only a lesson (`parts`); `SLOW=s2` only the session `s2` (`id` `s2` with `lessonId`).
 - Plugin, `enforce: 'pre'`, a `transform` that replaces exact strings in memory and throws if one is missing:
   - `BLOCK=1`, the 40 ms hold in `choose`: in `translate.test.tsx`, after the line `fireEvent(document, new Event('selectionchange'))` add `setImmediate(() => {}); queueMicrotask(() => { const end = performance.now() + 40; while (performance.now() < end); })`.
   - `BREAK=courses`, for R15-S12: in `ui/LiveSessionBanner.tsx`, `{children}{' '}` becomes `<span key={Math.random()}>{children}</span>{' '}`, so the text is remounted on every read.
+  - `BREAK=early`, for R5-S2, the lesson shows before the answers: in `pages/useStudentLesson.ts`, before `const [lesson, answers] = await Promise.allSettled([` add
+    ```ts
+    const early = getLesson(courseId, lessonId)
+    void early.then((value) => { if (current()) setLoaded({ status: 'ready', lesson: value, answers: new Map(), answersFailed: false, generation: 0, reported: new Map() }) }, () => undefined)
+    ```
+    and pass `early` to `allSettled` in place of `getLesson(courseId, lessonId)`.
+  - `BREAK=stale`, for R5-S16, an overtaken lesson read is applied: in `pages/useStudentLesson.ts`, `const current = () => mounted.current && seq === loadSeq.current` loses `&& seq === loadSeq.current`.
+  - `BREAK=late`, for R6-S4, a session read pending at the end is applied: in `pages/StudentLivePage.tsx`, delete `readSeq.current += 1`.
   - `BREAK=hidden`, for R1-S17: in `pages/translationFor.ts`, the two `return null` checks and the `return` of `translationFor` become
     ```ts
     if (courseLanguage === undefined) return null
@@ -73,12 +83,20 @@ Measured on 2026-12-26 by the research, the "after" rows with the edits applied 
 | edited | no delay, `first`, `all` | 28/28 | 116/116 | 37/37 | 80/80 | 23/23 |
 | edited | `BLOCK=1` | 28/28 | - | - | - | - |
 
-- Edited `StudentLivePage.test.tsx` with `SLOW=all MS=200`: 116/116.
+- Edited `StudentLivePage.test.tsx` with `SLOW=all MS=200`: 116/116. Its counts were repeated with the three waits of Clarifications 11: the same.
 - `BREAK=courses`, `CoursesPageLive.test.tsx`: unchanged 23/23; edited, R15-S12 "The banner moves no focus and is announced once" fails.
 - `BREAK=hidden`, the 12 R1-S17 rows: 9 fail with no delay (the 3 "course read fails" rows cannot, by design of the break). With `SLOW=courses MS=600` only the 3 preview rows fail without the R1-S17 wait, and all 9 with it.
+- Exception to Clarifications 5: the three R1-S17 rows whose course read fails are never seen failing, because `BREAK=hidden` offers the button only once the course was read. The wait is harmless there: the failed answer's body is read too, and the rows pass.
+- The three checks of Clarifications 11, each run alone with `MS=300`:
+
+| test | break, slow mode | unchanged file | edited, without the wait | edited, with the wait | break, no delay, without the wait |
+|---|---|---|---|---|---|
+| R5-S2 | `early`, `SLOW=lesson` | passes | passes | fails: no "Loading…" | fails |
+| R5-S16 | `stale`, `SLOW=lesson` | passes | passes | fails: a textbox shows | fails |
+| R6-S4 | `late`, `SLOW=s2` | passes | passes | fails: the second lesson was asked for | fails |
 
 ## Risks / Trade-offs
 
 - [The CI failure of #1213 is reproduced, not proven to be what happened in CI] → the next `main` runs show it; CI load itself was not reproduced, delays and the hold simulate it.
-- [`StudentLiveBanner.test.tsx` passes 80 of 80 in all modes, but those runs prove little: it runs on fake timers, where the delay does nothing. An artificial probe (each body takes one more real event loop turn) fails 56 of 80 there and 7 of 23 in `CoursesPageLive.test.tsx`] → the research infers, without proof, that load cannot cause that order, because nothing in a mocked `Response` waits on time. No change.
+- [`StudentLiveBanner.test.tsx` passes 80 of 80 in all modes, but those runs prove little: it runs on fake timers, where the delay does nothing. The same holds for `CoursesPageLive.test.tsx`: the `SLOW` runs delay nothing there, and the proof of R15-S12 is `BREAK=courses`. An artificial probe (each body takes one more real event loop turn) fails 56 of 80 in `StudentLiveBanner.test.tsx` and 7 of 23 in `CoursesPageLive.test.tsx`] → the research infers, without proof, that load cannot cause that order, because nothing in a mocked `Response` waits on time. No change.
 - [Older files still fail under delay] → the comment on #1144 (proposal, Clarifications 4).
