@@ -73,6 +73,11 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 				itemName + " <- " + Arrays.toString(answers));
 	}
 
+	private Sent sendFirst(TestClient student, Room room, String itemName, UUID item, String... answers) {
+		removeAnswer(room.student(), item);
+		return send(student, room, itemName, item, answers);
+	}
+
 	private static Executable is(String result, Sent sent) {
 		return () -> {
 			assertEquals(200, sent.response().statusCode(), sent.input());
@@ -102,12 +107,12 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 		TestClient student = loggedInAs(ANNA);
 		String[] plain = answer("if it rains we stay in", "We stay, in.");
 
-		// when the student submits to the three items and then two more answers to the first
-		Sent first = send(student, room, "flagged", flagged, plain);
-		Sent onAbsent = send(student, room, "no flag", absent, plain);
-		Sent onOff = send(student, room, "flag false", off, plain);
-		Sent second = send(student, room, "flagged", flagged, "If it rains — we stay in!", "(we stay in)");
-		Sent third = send(student, room, "flagged", flagged, "if it rains we stay out", "we stay in");
+		// when the student submits to the three items and then two more answers to the first, each as a first answer
+		Sent first = sendFirst(student, room, "flagged", flagged, plain);
+		Sent onAbsent = sendFirst(student, room, "no flag", absent, plain);
+		Sent onOff = sendFirst(student, room, "flag false", off, plain);
+		Sent second = sendFirst(student, room, "flagged", flagged, "If it rains — we stay in!", "(we stay in)");
+		Sent third = sendFirst(student, room, "flagged", flagged, "if it rains we stay out", "we stay in");
 
 		// then the flagged item is correct, correct and wrong, and the other two are wrong
 		assertAll(
@@ -130,12 +135,12 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 		String bare = "он сказал москва наша елка и ушел";
 		String marked = "Он сказал, Москва – наша ёлка! И ушёл?";
 
-		// when the student submits both answers to both items and a different word to the flagged one
-		Sent bareFlagged = send(student, room, "flagged", flagged, bare);
-		Sent markedFlagged = send(student, room, "flagged", flagged, marked);
-		Sent barePlain = send(student, room, "no flag", plain, bare);
-		Sent markedPlain = send(student, room, "no flag", plain, marked);
-		Sent otherWord = send(student, room, "flagged", flagged, "он сказал москва ваша елка и ушел");
+		// when the student submits both answers to both items and a different word to the flagged one, each as a first answer
+		Sent bareFlagged = sendFirst(student, room, "flagged", flagged, bare);
+		Sent markedFlagged = sendFirst(student, room, "flagged", flagged, marked);
+		Sent barePlain = sendFirst(student, room, "no flag", plain, bare);
+		Sent markedPlain = sendFirst(student, room, "no flag", plain, marked);
+		Sent otherWord = sendFirst(student, room, "flagged", flagged, "он сказал москва ваша елка и ушел");
 
 		// then the first two are correct on the flagged item and wrong without it, and the other word is wrong
 		assertAll(
@@ -160,16 +165,16 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 				"well");
 		String[] ruAnswer = answer("из-за", "москва столица", "5-10");
 
-		// when the student submits both, then each with one gap changed
-		Sent enRight = send(student, english, "en", en, enAnswer);
-		Sent ruRight = send(student, russian, "ru", ru, ruAnswer);
+		// when the student submits both, then each with one gap changed, each as a first answer
+		Sent enRight = sendFirst(student, english, "en", en, enAnswer);
+		Sent ruRight = sendFirst(student, russian, "ru", ru, ruAnswer);
 		List<Sent> wrong = List.of(
-				send(student, english, "en", en, changed(enAnswer, 0, "dont")),
-				send(student, english, "en", en, changed(enAnswer, 1, "well known")),
-				send(student, english, "en", en, changed(enAnswer, 6, "q\u0301 tip")),
-				send(student, russian, "ru", ru, changed(ruAnswer, 0, "из за")),
-				send(student, russian, "ru", ru, changed(ruAnswer, 1, "москва-столица")),
-				send(student, russian, "ru", ru, changed(ruAnswer, 2, "5 10")));
+				sendFirst(student, english, "en", en, changed(enAnswer, 0, "dont")),
+				sendFirst(student, english, "en", en, changed(enAnswer, 1, "well known")),
+				sendFirst(student, english, "en", en, changed(enAnswer, 6, "q\u0301 tip")),
+				sendFirst(student, russian, "ru", ru, changed(ruAnswer, 0, "из за")),
+				sendFirst(student, russian, "ru", ru, changed(ruAnswer, 1, "москва-столица")),
+				sendFirst(student, russian, "ru", ru, changed(ruAnswer, 2, "5 10")));
 
 		// then the first two are correct and the six others are wrong
 		List<Executable> checks = new ArrayList<>(List.of(is("correct", enRight), is("correct", ruRight)));
@@ -194,26 +199,26 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 		String[] numberAnswer = answer("(-5).", "(.5)", "(-.5)", "(0,5),", "1,000!", "«10:30»", "wait...5", "p.5");
 		String[] ruAnswer = answer("\u22125.", "0.5;", "(№ 5)", "стр.5");
 
-		// when the student submits the first answers, then the answers with one gap changed
-		Sent numbersRight = send(student, english, "numbers", numbers, numberAnswer);
-		Sent symbolsRight = send(student, english, "symbols", symbolItem, symbolAnswers);
-		Sent ruRight = send(student, russian, "ru numbers", ru, ruAnswer);
+		// when the student submits the first answers, then the answers with one gap changed, each as a first answer
+		Sent numbersRight = sendFirst(student, english, "numbers", numbers, numberAnswer);
+		Sent symbolsRight = sendFirst(student, english, "symbols", symbolItem, symbolAnswers);
+		Sent ruRight = sendFirst(student, russian, "ru numbers", ru, ruAnswer);
 		List<Sent> wrong = new ArrayList<>();
 		for (int i = 0; i < symbols.size(); i++) {
-			wrong.add(send(student, english, "symbol " + symbols.get(i), symbolItem,
+			wrong.add(sendFirst(student, english, "symbol " + symbols.get(i), symbolItem,
 					changed(symbolAnswers, i, "x y")));
 		}
 		String[] numberChanges = { "5", "5", "-5", "05", "1000", "10 30" };
 		for (int i = 0; i < numberChanges.length; i++) {
-			wrong.add(send(student, english, "numbers", numbers, changed(numberAnswer, i, numberChanges[i])));
+			wrong.add(sendFirst(student, english, "numbers", numbers, changed(numberAnswer, i, numberChanges[i])));
 		}
 		String[] ruChanges = { "5", "05", "5" };
 		for (int i = 0; i < ruChanges.length; i++) {
-			wrong.add(send(student, russian, "ru numbers", ru, changed(ruAnswer, i, ruChanges[i])));
+			wrong.add(sendFirst(student, russian, "ru numbers", ru, changed(ruAnswer, i, ruChanges[i])));
 		}
-		wrong.add(send(student, english, "numbers", numbers, changed(numberAnswer, 3, "0 5")));
-		wrong.add(send(student, english, "numbers", numbers, changed(numberAnswer, 4, "1 000")));
-		wrong.add(send(student, russian, "ru numbers", ru, changed(ruAnswer, 1, "0 5")));
+		wrong.add(sendFirst(student, english, "numbers", numbers, changed(numberAnswer, 3, "0 5")));
+		wrong.add(sendFirst(student, english, "numbers", numbers, changed(numberAnswer, 4, "1 000")));
+		wrong.add(sendFirst(student, russian, "ru numbers", ru, changed(ruAnswer, 1, "0 5")));
 
 		// then the first submit to each item is correct and every submit with a changed gap is wrong
 		List<Executable> checks = new ArrayList<>(
@@ -234,22 +239,22 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 		UUID marks = insert(room, 5, true, gap("!"), gap("?"), gap("«»"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits each character, the spacing variants, and then the four wrong answers
+		// when the student submits each character, the spacing variants, and then the four wrong answers, each as a first answer
 		List<Sent> right = new ArrayList<>();
 		for (char c : ".,;:!?…¿¡\"()[]{}‚‹›‒―«»“”„".toCharArray()) {
-			right.add(send(student, room, "one two with U+" + Integer.toHexString(c), oneTwo, "one" + c + "two"));
+			right.add(sendFirst(student, room, "one two with U+" + Integer.toHexString(c), oneTwo, "one" + c + "two"));
 		}
-		right.add(send(student, room, "yes,no", yesNo, "yes no"));
-		right.add(send(student, room, "yes,no", yesNo, "yes , no"));
-		right.add(send(student, room, "e.g.", eg, "e g"));
-		right.add(send(student, room, "in", in, "in ."));
-		right.add(send(student, room, "in", in, "( in )"));
-		right.add(send(student, room, "! ? «»", marks, "!", "?", "\"\""));
+		right.add(sendFirst(student, room, "yes,no", yesNo, "yes no"));
+		right.add(sendFirst(student, room, "yes,no", yesNo, "yes , no"));
+		right.add(sendFirst(student, room, "e.g.", eg, "e g"));
+		right.add(sendFirst(student, room, "in", in, "in ."));
+		right.add(sendFirst(student, room, "in", in, "( in )"));
+		right.add(sendFirst(student, room, "! ? «»", marks, "!", "?", "\"\""));
 		List<Sent> wrong = List.of(
-				send(student, room, "yes,no", yesNo, "yesno"),
-				send(student, room, "e.g.", eg, "eg"),
-				send(student, room, "! ? «»", marks, "?", "?", "«»"),
-				send(student, room, "! ? «»", marks, "!", "?", ""));
+				sendFirst(student, room, "yes,no", yesNo, "yesno"),
+				sendFirst(student, room, "e.g.", eg, "eg"),
+				sendFirst(student, room, "! ? «»", marks, "?", "?", "«»"),
+				sendFirst(student, room, "! ? «»", marks, "!", "?", ""));
 
 		// then every submit before "yesno" is correct and the last four are wrong
 		List<Executable> checks = new ArrayList<>(all("correct", right));

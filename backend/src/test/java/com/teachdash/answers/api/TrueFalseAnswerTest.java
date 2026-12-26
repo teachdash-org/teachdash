@@ -68,9 +68,9 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 						statement("В тексте названа дата.", "not-stated")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits ["false", "false", "true"], then ["true", null, "not-stated"] and reads, then ["true", "false", "not-stated"] and reads again
+		// when she submits ["false", null, "true"], then ["true", null, "not-stated"] and reads, then ["true", "false", "not-stated"] and reads again
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[\"false\", \"false\", \"true\"]"));
+				body("[\"false\", null, \"true\"]"));
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body("[\"true\", null, \"not-stated\"]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
@@ -156,9 +156,9 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(8), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with the result null and answers has no row
+		assertNothingStored(responses.get(8));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test

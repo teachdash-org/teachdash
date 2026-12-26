@@ -78,9 +78,9 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 						question("Что растёт?", option("дом", false), option("ёлка", true))));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits [[0], [1]], [[0, 1, 2], [1]] and [[0, 1], [0]] and reads, then [[1, 0], [1]] and reads again
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[0], [1]]"));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[0, 1, 2], [1]]"));
+		// when she submits [[0], [0]], [[0, 1, 2], [0]] and [[0, 1], [0]] and reads, then [[1, 0], [1]] and reads again
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[0], [0]]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[0, 1, 2], [0]]"));
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[0, 1], [0]]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
@@ -95,7 +95,7 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"wrong\"]");
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[[1, 0], [1]]", false,
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[[0, 1], [1]]", false,
 				"[[\"ёж\", \"лиса\"], [\"ёлка\"]]", "[\"correct\", \"correct\"]");
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
@@ -120,9 +120,9 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, [0]]", false,
 				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]");
-		// and the second read has the answer [[], [0]] and the marks [wrong, correct]
+		// and the second read has the answer [null, [0]] still and the marks [wrong, correct]
 		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[[], [0]]", false,
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[null, [0]]", false,
 				"[[\"A\"], [\"A\"]]", "[\"wrong\", \"correct\"]");
 	}
 
@@ -133,24 +133,24 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 		Open open = openItem("test", "Quiz", fruitsAndOpinion());
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student submits [[0, 1], []], [[0, 1], null] and [[0, 1], [1]], reading the answers after each
-		Response first = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0, 1], []]"));
+		// when the student submits [[0, 1], [1]], [[0, 1], null] and [[0, 1], []], reading the answers after each
+		Response first = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0, 1], [1]]"));
 		Response firstRead = studentReads(student, open.course(), open.lesson());
 		Response second = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0, 1], null]"));
 		Response secondRead = studentReads(student, open.course(), open.lesson());
-		Response third = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0, 1], [1]]"));
+		Response third = submitRaw(student, open.course(), open.lesson(), open.item(), body("[[0, 1], []]"));
 		Response thirdRead = studentReads(student, open.course(), open.lesson());
 
-		// then the responses are 200 with the results correct, wrong and wrong
-		assertResults(List.of(first, second, third), open.item(), "correct", "wrong", "wrong");
-		// and the three reads have the marks and the accepted answers as listed
+		// then the responses are 200 with the results wrong, wrong and correct
+		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		// and the three reads have the marks and the accepted answers as listed, the null question keeping [1]
 		String accepted = "[[\"apple\", \"pear\"], []]";
-		assertStudentChoiceEntry(okEntries(firstRead, 1).get(0), open.item(), "correct", "[[0, 1], []]", false,
+		assertStudentChoiceEntry(okEntries(firstRead, 1).get(0), open.item(), "wrong", "[[0, 1], [1]]", false,
+				accepted, "[\"correct\", \"wrong\"]");
+		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[[0, 1], [1]]", false,
+				accepted, "[\"correct\", \"wrong\"]");
+		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "correct", "[[0, 1], []]", false,
 				accepted, "[\"correct\", \"correct\"]");
-		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[[0, 1], null]", false,
-				accepted, "[\"correct\", \"wrong\"]");
-		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "wrong", "[[0, 1], [1]]", false,
-				accepted, "[\"correct\", \"wrong\"]");
 	}
 
 	@Test
@@ -222,8 +222,9 @@ class TestItemAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer[1]", "INVALID_TYPE"),
 				errors("answer[0]", "INVALID_TYPE"),
 				errors("answer", "TOO_LONG", "answer[1]", "INVALID_TYPE")), "2147483648", "1.5");
-		// and the last is 200 with the result wrong
-		assertSubmitted(accepted, open.item(), "wrong");
+		// and the last is 200 with the result null and leaves no row
+		assertNothingStored(accepted);
+		assertEquals(0, countAnswers());
 	}
 
 	@Test

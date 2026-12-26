@@ -67,21 +67,19 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 						dd(1, "уж", "ёж", "лис"), dd(0, "ёлка", "сосна"), dd(1, "тихо", "шумно")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits [0, 0, 1], then [1, null, 1] and reads, then [1, 0, 1] and reads again
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[0, 0, 1]"));
-		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, null, 1]"));
+		// when she submits [0, null, 1] and reads, then [1, 0, 1] and reads again
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[0, null, 1]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0, 1]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0, 1]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		// then the two submits are 200 with the results wrong and correct
+		assertResults(List.of(first, second), open.item(), "wrong", "correct");
 		// and the first read has the result wrong with its answer, marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[1, null, 1]", false,
-				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"correct\", \"wrong\", \"correct\"]");
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[0, null, 1]", false,
+				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"wrong\", \"wrong\", \"correct\"]");
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[1, 0, 1]", false,
@@ -145,9 +143,9 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(9), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with the result null and answers has no row
+		assertNothingStored(responses.get(9));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test

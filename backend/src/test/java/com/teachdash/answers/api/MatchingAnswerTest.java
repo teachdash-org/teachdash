@@ -66,13 +66,13 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		Open open = openItem("matching", "Animals", ANIMALS);
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when Anna submits a swapped answer and reads, then an answer with nulls and reads, then the correct answer and reads
+		// when Anna submits an answer with nulls and reads, then a partly swapped one and reads, then the correct answer and reads
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("собака", "яблоко", "дом")));
+				body("[null, \"собака\", null]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[null, \"собака\", null]"));
+				body("[\"дом\", null, \"яблоко\"]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
@@ -81,13 +81,13 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the three submits are 200 with the results wrong, wrong and correct
 		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
-		// and the first read has the result wrong, its marks and accepted answers
+		// and the first read has the result wrong, the answer as sent, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[\"собака\", \"яблоко\", \"дом\"]", false,
-				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"wrong\", \"correct\"]");
-		// and the second read has the answer as sent and its marks
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, \"собака\", null]", false,
+				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]");
+		// and the second read keeps "собака" and has its marks
 		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[null, \"собака\", null]", false,
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[\"дом\", \"собака\", \"яблоко\"]", false,
 				"[[\"яблоко\"], [\"собака\"], [\"дом\"]]", "[\"wrong\", \"correct\", \"wrong\"]");
 		// and the third read has the result correct, its marks and a later submittedAt
 		JsonNode thirdEntries = okEntries(thirdRead, 1);
@@ -106,27 +106,28 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 						pair("Зверь", "ёж"), pair("Новогодняя", "ёлка"), pair("Обычная", "елка"))));
 		TestClient anna = loggedInAs("anna.i@example.com");
 
-		// when "Анна Иванова" submits the four answers and reads
+		// when "Анна Иванова" submits the three answers, reads, and then submits the correct one
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("ёж", "ёлка", "елка")));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("ёж", "елка", "ёлка")));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("еж", "ёлка", "елка")));
-		Response fourth = submitRaw(anna, open.course(), open.lesson(), open.item(),
+		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("Ёж", "ёлка", "елка")));
 		Response read = studentReads(anna, open.course(), open.lesson());
+		Response fourth = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("ёж", "ёлка", "елка")));
 
-		// then the first submit is 200 correct, the second is 200 wrong
-		assertSubmitted(first, open.item(), "correct");
-		assertSubmitted(second, open.item(), "wrong");
-		// and the third and the fourth are 400 at answer[0] without the sent value
-		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"), "еж");
-		assertErrors(fourth, errors("answer[0]", "INVALID_FORMAT"), "Ёж");
-		// and the read has the second answer with its marks and accepted answers
+		// then the first submit is 200 wrong
+		assertSubmitted(first, open.item(), "wrong");
+		// and the second and the third are 400 at answer[0] without the sent value
+		assertErrors(second, errors("answer[0]", "INVALID_FORMAT"), "еж");
+		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"), "Ёж");
+		// and the read has the first answer with its marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "wrong", "[\"ёж\", \"елка\", \"ёлка\"]", false,
 				"[[\"ёж\"], [\"ёлка\"], [\"елка\"]]", "[\"correct\", \"wrong\", \"wrong\"]");
+		// and the last submit is 200 correct
+		assertSubmitted(fourth, open.item(), "correct");
 	}
 
 	@Test

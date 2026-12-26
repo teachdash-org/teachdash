@@ -3,6 +3,7 @@ package com.teachdash.answers.support;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -98,6 +99,24 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 			String contentType,
 			String body) {
 		return client.put(answerPath(courseId, lessonId, itemId), contentType, body);
+	}
+
+	/** Submits the strings as a first answer: the stored answer of the fixture's student is removed before. */
+	protected Response submitFirstAnswer(TestClient student, Open open, String... answers) {
+		removeAnswer(open.student(), open.item());
+		return submit(student, open.course(), open.lesson(), open.item(), answers);
+	}
+
+	/** A 200 for a submit that had nothing to store and no stored answer to show (answers R32). */
+	protected static void assertNothingStored(Response response) {
+		response.then().statusCode(200)
+				.body("$", hasKey("result"))
+				.body("result", nullValue())
+				.body("$", hasKey("submittedAt"))
+				.body("submittedAt", nullValue())
+				.body("$", hasKey("units"))
+				.body("units", nullValue())
+				.body("complete", equalTo(false));
 	}
 
 	protected static Instant timeOf(Response response) {
