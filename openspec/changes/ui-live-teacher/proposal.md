@@ -56,6 +56,7 @@ Earlier split decision, tentative until the research and confirmed by S1: the is
 - F8: `web-client` R50 is MODIFIED to name the end confirmation.
 - F9: while the lesson title is unknown the back link reads with `parts.pageTitleFallback`.
 - F10: the "End live lesson" button, without its dialog, is part of task 2.3.
+- Round 2: F11 (the 30-student keyboard test is skipped on phones) and F12 (inset focus ring) are fixed. F13 (no crop for the pending session read and for a lesson 404) repeats the class of F5, so by the re-review rule the shot list stays as it is and the cause is recorded on #1059.
 
 ### Research angles
 
