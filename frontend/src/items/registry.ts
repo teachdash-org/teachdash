@@ -48,9 +48,6 @@ export type EditorProps<P> = {
   // Registers the Editor's check, or removes it with `null`; the registration ends when the
   // Editor unmounts.
   registerCheck: (check: EditorCheck | null) => void
-  // The limit of attempts of a saved item: `set` while one is stored or typed, `clear` puts the
-  // typed one back to the stored one. A local draft has none.
-  attemptLimit?: { set: boolean; clear: () => void }
 }
 
 // Without `onAnswer` a View keeps its own state and sends nothing (the teacher's preview);

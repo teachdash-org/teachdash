@@ -6,19 +6,20 @@ import {
   useMemo,
   useRef,
   useState,
+  type ContextType,
   type ReactNode,
   type Ref,
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Item } from '../api/items'
+import { AttemptLimitContext } from '../items/attemptLimit'
 import {
   entryFor,
   ItemTypesContext,
   typeNames,
   type AnyItemTypeEntry,
   type EditorCheck,
-  type EditorProps,
   type PayloadErrors,
 } from '../items/registry'
 import { Button } from './Button'
@@ -313,7 +314,7 @@ function showBanner(form: HTMLFormElement) {
     ?.parentElement?.scrollIntoView?.({ block: 'nearest' })
 }
 
-// The limit of attempts as the type's Editor may ask about it (`EditorProps.attemptLimit`).
+// The limit of attempts as the type's Editor may ask about it (`AttemptLimitContext`).
 function attemptLimitOf(settings: EditorSettings | undefined) {
   if (!settings) return undefined
   const { maxAttempts, storedMaxAttempts, onMaxAttempts } = settings
@@ -379,7 +380,7 @@ function ItemForm({
   lockWhileSaving?: boolean
   bannerAction?: ReactNode
   bannerValues?: Record<string, string>
-  attemptLimit?: EditorProps<unknown>['attemptLimit']
+  attemptLimit?: ContextType<typeof AttemptLimitContext>
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -570,16 +571,17 @@ function ItemForm({
         className={styles.editorRegion}
         data-editor-region
       >
-        <Editor
-          key={resets}
-          payload={draft.payload}
-          onChange={onChange}
-          errors={errors?.payload ?? NO_ERRORS}
-          lang={lang}
-          onBusy={onBusy}
-          registerCheck={registerCheck}
-          attemptLimit={attemptLimit}
-        />
+        <AttemptLimitContext value={attemptLimit}>
+          <Editor
+            key={resets}
+            payload={draft.payload}
+            onChange={onChange}
+            errors={errors?.payload ?? NO_ERRORS}
+            lang={lang}
+            onBusy={onBusy}
+            registerCheck={registerCheck}
+          />
+        </AttemptLimitContext>
       </div>
     </>
   )

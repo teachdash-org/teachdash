@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { use, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { jsonEqual } from '../../pages/useItemDraft'
 import { Button } from '../../ui/Button'
@@ -9,6 +9,7 @@ import { IconButton } from '../../ui/IconButton'
 import { InfoIcon } from '../../ui/icons'
 import { TextArea } from '../../ui/TextArea'
 import { TextInput } from '../../ui/TextInput'
+import { AttemptLimitContext } from '../attemptLimit'
 import { isBlank } from '../isBlank'
 import type { EditorProps } from '../registry'
 import { RemoveRowDialog } from '../rowList/RemoveRowDialog'
@@ -117,9 +118,9 @@ export function TestEditor({
   errors,
   lang,
   registerCheck,
-  attemptLimit,
 }: EditorProps<TestPayload>) {
   const { t, i18n } = useTranslation()
+  const attemptLimit = use(AttemptLimitContext)
   const base = useId()
   const [rows, setRows] = useState(() => withIds(plainFrom(payload)))
   // The questions whose "only the first marked option stays marked" notice shows, and the text
