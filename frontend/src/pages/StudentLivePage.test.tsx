@@ -22,6 +22,9 @@ import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
 import { restoreLayout, select, stubLayout } from '../ui/translateTestSupport'
 
+// The real read, not the default of `test-setup.ts`.
+vi.unmock('../api/liveSessions')
+
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
   ...(await importActual<typeof import('../ui/overlayPosition')>()),

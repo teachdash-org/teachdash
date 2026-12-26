@@ -945,8 +945,9 @@ test('[web-student-content/R4-S1] An answerable item has a form with one Send bu
 
   // and the theory item and the unregistered item have none of it
   expect(sendButtons()).toHaveLength(2)
-  // (the two frames' regions and the page's own region of R9-S3, no other)
-  expect(container.querySelectorAll('[role="status"]')).toHaveLength(3)
+  // (the two frames' regions, the page's own region of R9-S3 and the live lesson bar's,
+  // outside `main`, no other)
+  expect(container.querySelectorAll('[role="status"]')).toHaveLength(4)
   expect(container.querySelectorAll('form [role="status"]')).toHaveLength(2)
   const odd = screen.getByRole('heading', { level: 3, name: 'Odd' })
   expect(odd.parentElement?.querySelector('form, button')).toBeNull()

@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -69,7 +70,8 @@ function useFocusHeadingOnNavigation(
   }, [location.key, location.pathname, navigationType, ownQuery, column, role])
 }
 
-export function AppFrame() {
+// `banner` is the student's live lesson bar: a page calls the API, the frame only places it.
+export function AppFrame({ banner }: { banner?: ReactNode }) {
   const { state, logout, loggingOut, watchLogoutFailure } = useAuth()
   const departingControlHadFocus = useRef(false)
   const captureFocus = useCallback(() => {
@@ -154,6 +156,9 @@ export function AppFrame() {
           <div ref={column} className={styles.column}>
             <Outlet context={wide} />
           </div>
+          {/* Outside the column, which is a size container, and after it, so that its read
+              follows the page's own. */}
+          {user?.role === 'STUDENT' ? banner : null}
           {wide ? null : navigation}
         </div>
       </LogoutFailed>

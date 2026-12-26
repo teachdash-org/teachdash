@@ -15,3 +15,14 @@
     padding-inline: var(--space-page);
   }
 }
+
+/* The student's bar at the bottom of the page. It has a look only while it says something. */
+.bottom {
+  box-sizing: border-box;
+}
+
+.filled {
+  padding: var(--space-group);
+  background: var(--color-surface);
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
