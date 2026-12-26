@@ -52,7 +52,7 @@ A visitor who turns out to have an account presses "Sign in" on the join page, l
 - The email-taken banner no longer asks to open the link again (en and ru).
 - `web-auth` texts that still speak of a visitor join answering 201 are corrected.
 
-Out of scope: a new teacher for a student who already has one (#1033), the `/share` target (#378), focus after other sign-ins (#1077), any backend change, a notice on the login page.
+Out of scope: the second link check on a language switch (#1033), the `/share` target (#378), focus after other sign-ins (#1077), any backend change, a notice on the login page.
 
 ## Capabilities
 

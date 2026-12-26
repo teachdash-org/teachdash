@@ -23,6 +23,6 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## Workflow follow-up
 
-- Reviews: the slice reviews, the whole-PR review (`code-gate-reviewer`) and the visual review of the shots; code review gate.
+- Reviews (no slice review in a frontend change): the whole-PR review (`code-gate-reviewer`) and the visual review of the shots; code review gate.
 - Archive the change in the same PR. After the sync, rename the scenario "web-auth/R11-S12 A resend answered 201" to "A resend answered 200" in `openspec/specs/web-auth/spec.md` (design "Scenario title") and run `openspec validate --specs --strict`.
 - Mark the PR ready for the final code owner review.
