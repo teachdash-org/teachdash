@@ -23,7 +23,7 @@ Read design.md first. A slice runs only the tests it wrote or changed. Every new
 
 ## 4. E2E specs and seeds (frontend/)
 
-- [ ] 4.1 Remove the limit in the setup of the specs that rely on none, with no check weaker: `DELETE .../attempts` after each add in `frontend/e2e/studentSetup.ts` `seedStudent` and in `openItem` of `itemAttempts.spec.ts` when no limit is wanted; check `item*Answer.spec.ts`, `studentLesson.spec.ts` (web-student-content/R9-S3), `studentResults`, `studentHomeworkDo`, `answerButton`, `answerResultLayout` and `items.spec.ts`. Search `frontend/e2e` and `frontend/src` for other tests and texts that rely on a null limit, a restart of a checked item or an equal resubmit, and update the tests. Verify: `scripts/frontend-files check` and `format` on the changed files, and each changed spec read once more (waits for the state it reads, no macOS font or focus dependency, all 3 projects). Not run
+- [x] 4.1 Remove the limit in the setup of the specs that rely on none, with no check weaker: `DELETE .../attempts` after each add in `frontend/e2e/studentSetup.ts` `seedStudent` and in `openItem` of `itemAttempts.spec.ts` when no limit is wanted; check `item*Answer.spec.ts`, `studentLesson.spec.ts` (web-student-content/R9-S3), `studentResults`, `studentHomeworkDo`, `answerButton`, `answerResultLayout` and `items.spec.ts`. Search `frontend/e2e` and `frontend/src` for other tests and texts that rely on a null limit, a restart of a checked item or an equal resubmit, and update the tests. Verify: `scripts/frontend-files check` and `format` on the changed files, and each changed spec read once more (waits for the state it reads, no macOS font or focus dependency, all 3 projects). Not run
 
 ## 5. Integration
 
