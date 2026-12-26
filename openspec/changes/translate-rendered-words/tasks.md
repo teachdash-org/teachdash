@@ -46,25 +46,28 @@
   words of the page that the reducer misses. Fix each found word and add it as a test case.
   Verify: no such word, every shape count above zero; seed, counts and result are in the report
   and the PR block "Proofs".
-- [ ] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
+- [x] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
   tests use `assertAll`), restore, and record break and failure.
   - Another string: match the words of all strings joined into one list. Red: S8's two
     statements.
   - Hidden text: build the second form from every string of the stored payload of every item type
-    instead of the student view. Red: S8's hidden script and gap answer.
+    instead of the student view. Red: S8's hidden script (student and teacher) and gap answer, S20
+    "words" and "segment", S9.
   - Any context: the match accepts any context. Red: S8 "wrong order" and "extra word", S25
-    "zqmissing".
+    "zqmissing" (and every other refusal).
   - Addresses: append every link and image address after its block's text. Red: S8
     "zqaddress" and "zqimage", S23's third step.
   - Underscore: drop every `_`. Red: S8 "snakecase", S22 "underscore".
   - Digits: drop an unpaired `*` between two digits. Red: S8 "23".
   - Lone asterisk: drop every unpaired `*`. Red: S8 "23", S22 "anks", "sted" and "lone", S28
-    first "unbreak", "bcd" (the one without `|-`), "ped" and "anks".
-  - S19: check Markdown fields only in the rendered form. Red: S19 "un break able".
+    first "unbreak", "bcd" (the one without `|-`), "ped" and "anks", and the found word "ba"
+    (NUL).
+  - S19: check Markdown fields only in the rendered form. Red: S19 "un break able", S23
+    "zqaddress".
   - S20: render every translatable string, the title included.
   - Code span: reduce its content as text. Red: S21 "codex", S27 "unbreakable".
-  - Column-0 fence: ignore a fence sign at column 0. Red: S21 "fenced", S31 "undergo",
-    "unfolded" and "untied".
+  - Column-0 fence: ignore a fence sign at column 0. Red: S21 "fenced", S31 "undergo" and
+    "unfolded" ("untied" stays: its indented sign is off column 0; see "Closing indent").
   - Fence sign place: look for it only at the start of a line (after spaces, `>` and markers) and
     copy from that line. Red: S30's paragraph.
   - Fence off column 0: let the next column-0 fence line close it. Red: S30's list item, S31
@@ -80,19 +83,21 @@
   - Formula: treat `$` as an ordinary character and drop the `$$` search. Red: S21 "formula" and
     "display", S27 "abc".
   - Autolink: reduce inside `<scheme:...>`. Red: S21 "autolink".
-  - Escape: let an escaped character be a delimiter. Red: S21 "escaped".
+  - Escape: let an escaped `*` or `_` be a delimiter, its flanking read without the backslash.
+    Red: S21 "escaped".
   - Entity: let a decoded `*` be a delimiter. Red: S21 "entity".
   - Escaped `&`: resolve escapes first and decode entities in a second pass. Red: S21 "naïve".
   - Blank line: do not reset the pairing at a blank line (shapes are still judged per run).
-    Red: S22 "anks", S28 "anks"; S24 may also fail.
+    Red: S22 "anks", S28 "anks"; S24 and S25 may also fail.
   - Line breaks: split lines at `\n` only. Red: S28 "anks".
   - List item: join a marker line with the lines before it. Red: S22 "sted".
   - Reference link: render `[x][y]` as `x` instead of copying the block, and drop the rule for a
-    `]` in a string that holds `]:`. Red: S22 "reference".
+    `]` in a string that holds `]:`. Red: S22 "reference" and the found word "reference defined
+    elsewhere".
   - Entity names: add `zcaron` to the names (red: S22 "koža"); accept an entity without `;`
     (red: S22 "rosé").
   - Two forms: put the words of the rendered form, followed by the stored ones, into one list.
-    Red: S23's third step.
+    Red: S23's third step, S8 "zqaddress" and "zqimage", S34.
   - Cost: forget that a `$` search found no closer (on paper: with `$a ` every opener reads up to
     2,000 units, several hundred reads per unit, over the bound of 64). Red: S24.
   - Pipe: end a block at every `|`. Red: S27 "unbreakable" and "abc".
@@ -104,7 +109,8 @@
   - Table pipe: do not ask a table line to hold `|`. Red: S28 "bcd" (the one with `|-`).
   - Line break in a block: end a paragraph block at each line break. Red: S28 "bcd" (the one
     without `|-`); S26 "breaking".
-  - Cells: make a table row one block. Red: S28 "ped".
+  - Cells: make a table row one block. Red: S28 "ped" and the found word "cell that starts with
+    U+FEFF".
   - Indented table: drop the indent condition of the table shape. Red: S29 "abc".
   - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32
     "unbreakable".
@@ -119,9 +125,10 @@
   - Table white space: do not ask about white space at the ends of a table line. Red: S28 "bcd"
     (the one with U+00A0).
   - Definition: drop the `]:` search and the rule for a `]` in a string that holds `]:`. Red:
-    S33, all four words.
+    S33, all four words, and the found word "reference defined elsewhere".
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
-  - Optional field: render `script` and `text` without the null check. Red: S35 (500).
+  - Optional field: render `script` and `text` without the null check. Red: S35 (500), also S8's hidden script
+    and S9.
 - [ ] 3.5 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
   exit 0.
 
