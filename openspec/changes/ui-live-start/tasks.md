@@ -41,7 +41,7 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
   - (17) `e2e/items.spec.ts` `[web-content-items/R14-S1]` ~8961, at ~8978-9001: one more Tab onto "Start live lesson" between "Import from a file" and the skip link;
   - (18) `e2e/itemDraft.spec.ts` `[web-content-items/R14-S9]` ~193, at ~212-228: the same extra Tab;
   - (19) `e2e/homeworkSelect.spec.ts` `[web-homework/R1-S13]` `labels` ~170-178: add `copy.live.start.action`.
-- [ ] 3.4 Add `src/ui/StudentPickList` and the list of the dialog (load, retry, 404, ticks, limit, no students, all closed, nothing ticked, opening access; the 10 s abort of the re-read, design.md "State and races", "Focus"); verify in `StartLiveDialog.test.tsx`: R1-S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S33.
+- [x] 3.4 Add `src/ui/StudentPickList` and the list of the dialog (load, retry, 404, ticks, limit, no students, all closed, nothing ticked, opening access; the 10 s abort of the re-read, design.md "State and races", "Focus"); verify in `StartLiveDialog.test.tsx`: R1-S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S33.
 
 ## 4. Starting (R1)
 
