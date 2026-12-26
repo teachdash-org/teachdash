@@ -167,7 +167,11 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 		assertChanged(awaitStateChanged(owner, anna, exercise2), reading);
 		assertChanged(annaStream, reading);
 		// and teacher B's stream holds no state-changed
-		assertNoStateChanged(other);
+		List<Item> otherItems = readQuiet(other);
+		assertTrue(
+				otherItems.stream()
+						.noneMatch(item -> item instanceof Event event && "state-changed".equals(event.name())),
+				otherItems.toString());
 		// and the stored state is "Reading" with no item and the same updatedAt as before
 		Stored afterSecond = stored(session);
 		assertEquals(reading, afterSecond.partId());

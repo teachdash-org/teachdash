@@ -689,7 +689,8 @@ class LiveStateApiTest extends LiveEventApiTest {
 
 		// and the last delete succeeds, no stream holds an event of it, and the state is still "Reading" and "Exercise 2"
 		quizDelete.then().statusCode(204);
-		assertNoStateChanged(owner, anna);
+		assertOpenAndQuiet(owner);
+		assertOpenAndQuiet(anna);
 		assertStored(session, reading, exercise2, storedAt);
 	}
 
