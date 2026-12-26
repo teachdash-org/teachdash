@@ -6,8 +6,8 @@ Backend only. Scenario IDs below are short for `live-lesson/R<n>-S<n>`; see desi
 
 - [x] 1.1 Stubs only, each marked `STUB`: the `POST /api/teacher/live-sessions/{id}/participants` endpoint returns 501; `LiveEventHub.participantsAdded(sessionId, studentIds)` exists and does nothing (for the R17-S5 hub test). Verify: the backend compiles; the stubs are listed in `.agents/reports/live-participants/stubs.md`.
 - [x] 1.2 API tests R16-S1 to R16-S13, one per scenario: S1 to S12 in a new class on `LiveEventApiTest` (test-profile heartbeat, `assertOpenAndQuiet`), S13 in a class with a 1 h heartbeat and a `readFor` quiet window; race tests with `HeldRace` and `HeldLock`; setup creates data directly or through existing endpoints. Verify: each fails at its THEN step.
-- [ ] 1.3 Tests R17-S1 to R17-S6: S1, S2 and S6 in a new API class (test-profile heartbeat, `assertOpenAndQuiet`), S3 and S4 in the 1 h heartbeat class (`hub.tickNow()`, `readFor` quiet window), S5 as a mocked-repository hub test. Verify: each fails at its THEN step.
-- [ ] 1.4 Change the approved test R6-S5 in `LiveEventClosingApiTest` (D8): the teacher stream gets exactly one `participant-removed` with the id of "Борис" and no other event but `ping`; the other assertions stay. Verify: it fails at the new assertion; a fresh `reviewer` checks the diff against the scenario; the PR marks it "Engineer must look".
+- [x] 1.3 Tests R17-S1 to R17-S6: S1, S2 and S6 in a new API class (test-profile heartbeat, `assertOpenAndQuiet`), S3 and S4 in the 1 h heartbeat class (`hub.tickNow()`, `readFor` quiet window), S5 as a mocked-repository hub test. Verify: each fails at its THEN step.
+- [x] 1.4 Change the approved test R6-S5 in `LiveEventClosingApiTest` (D8): the teacher stream gets exactly one `participant-removed` with the id of "Борис" and no other event but `ping`; the other assertions stay. Verify: it fails at the new assertion; a fresh `reviewer` checks the diff against the scenario; the PR marks it "Engineer must look".
 
 ## 2. Test review
 
