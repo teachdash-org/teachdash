@@ -135,7 +135,7 @@ After a drop the browser's own retry SHALL run; if it gives up, the session read
 - **GIVEN** a page whose every new stream is refused while the session reads show an active session or fail
 - **WHEN** this repeats
 - **THEN** the waits before a new stream are 2 s, 5 s, 10 s, 30 s and then 30 s each time, and the waits before a failed read is repeated are the same, counted apart
-- **AND** a successful read sets only the read waits back to 2 s: after three failed reads, the first new stream follows the successful one by 2 s
+- **AND** a successful read sets only the read waits back to 2 s: after three failed reads, the first new stream follows the successful one by 2 s, and when that stream is refused and the next read fails, the read is repeated 2 s later
 - **AND** after a `state`, both start at 2 s again
 
 #### Scenario: web-live-lesson/R14-S9 The session is kept alive every 10 minutes
