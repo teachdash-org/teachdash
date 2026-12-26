@@ -32,7 +32,7 @@ It is read by the same code as `rect` (numbers, side over 2, clamping, 32 px), b
 2. It is set to none when it lies wholly inside the own `rect`, or when it is over 90% of the page while at least two usable blocks have a `rect` that is not.
 3. It is set to none when it covers two or more other blocks: each of a block's rectangles has more than half of its own area inside it. This is counted on the rectangles as they stand after step 2, for all continuations at once and before any block is removed, so one continuation ignored here does not change the count for another. A continuation that serves as `rect` (step 1) is tested too: when it covers two or more other blocks it is unusable, so the block has no usable rectangle, is left out as today and is counted as an ignored continuation. It still counts as a block in the test of the others, as all are tested at once.
 
-A missing or null value is none and is not counted; an unusable one, a page-sized one and one of step 3 are counted as ignored. One inside its own `rect` is not counted. The parser returns the blocks, the count of ignored continuations and the count of blocks dropped because of a continuation; `PageAnalyser` adds both counts of the accepted answer to its "Page analysis" INFO line (numbers, no rectangle). The parser runs twice per call (the answer check and the result), so the counts come from the second run.
+A missing or null value is none and is not counted; an unusable one, a page-sized one and one of step 3 are counted as ignored. One inside its own `rect` is not counted. The parser returns the blocks, the count of ignored continuations and the count of blocks dropped because of a continuation; `PageAnalyser` adds both counts of the accepted answer to its "Page analysis" INFO line (numbers, no rectangle). They go at the end of the line, as `ignored continuations <n> dropped by continuations <n>`; the tests read these two numbers. The parser runs twice per call (the answer check and the result), so the counts come from the second run.
 
 ### `PageAnalysis.Block` gets `continues`
 
@@ -70,6 +70,11 @@ The other pages stay as they are.
 | `ImportDraftSaveTestBase.extractedBlock` and `failedBlock` | pass a null continuation | new record component |
 
 Checked and unchanged: R11-S4 (a), (c) and (e) hold separators now and keep their order by the "beside on the left" rule; R11-S1, S5, S6, S7, R12-S1 to S4, R13-S8, the R15 tests and `PageSaverTest` use full-width or left-half blocks, or a right block that is already last. No assertion gets weaker.
+
+Decided for the tests by the main agent on the engineer's delegation:
+
+- R12-S7 also asserts that the image of the second request is the stacked one (200 by 200 pixels). With "exactly one image" alone it passes on today's code and says nothing about a continuation.
+- A scenario whose THEN holds on today's code (among R20-S5, R21-S10 and single cases of others) keeps its test as a guard. The implementer's report names it with the break that shows it can fail.
 
 ## Migrations and dependencies
 
