@@ -656,9 +656,11 @@ test('[web-live-lesson/R2-S10] Nothing entered in the lesson is sent', async () 
   fireEvent.keyDown(gap, { key: 'Enter' })
   const choice = screen.getAllByRole('radio')[0] as HTMLInputElement
   fireEvent.click(choice)
-  for (const block of main().querySelectorAll<HTMLElement>(
+  const blocks = main().querySelectorAll<HTMLElement>(
     `.${lessonItemStyles.item}`,
-  )) {
+  )
+  expect(blocks).toHaveLength(3)
+  for (const block of blocks) {
     for (const button of within(block).queryAllByRole('button')) {
       fireEvent.click(button)
     }
