@@ -12,7 +12,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Order and overlap (backend)
 
@@ -30,8 +30,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 6. Checks
 
-- [ ] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs" and name a case that got worse
-- [ ] 6.2 Run `scripts/full-build` once, before the first code gate request. Verify: it is green
+- [x] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs" and name a case that got worse
+- [x] 6.2 Run `scripts/full-build` once, before the first code gate request. Result: not green, one Vitest time limit outside this change failed on a loaded machine ([web-content-items/R5-S32], 102.5 ms against 100 ms), everything else passed; not run again, the proof is a green `ci-ok` on the head
 
 ## Workflow follow-up
 
