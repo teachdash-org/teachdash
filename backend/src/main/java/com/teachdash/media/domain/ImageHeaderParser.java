@@ -5,6 +5,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ public class ImageHeaderParser {
 	private static final int DAC = 0xCC;
 	private static final int PNG_HEADER_BYTES = 33;
 	private static final long PNG_MAX_SIDE = 0x7FFFFFFFL;
+	private static final byte[] PNG_SIGNATURE = { (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
 
 	public boolean hasReadableHeader(String contentType, InputStreamSource file) {
 		try (InputStream in = new BufferedInputStream(file.getInputStream())) {
@@ -69,16 +71,23 @@ public class ImageHeaderParser {
 		}
 	}
 
-	/** The marker after any fill bytes, or -1 when the file ends or the next byte is not a marker prefix. */
+	/**
+	 * The next marker, or -1 when the file ends. Like libjpeg next_marker, it skips any bytes before the FF prefix, the
+	 * fill FF bytes and the pair FF 00, which is not a marker.
+	 */
 	private static int nextMarker(InputStream in) throws IOException {
-		if (in.read() != MARKER_PREFIX) {
-			return -1;
+		int marker;
+		do {
+			do {
+				marker = in.read();
+			}
+			while (marker >= 0 && marker != MARKER_PREFIX);
+			while (marker == MARKER_PREFIX) {
+				marker = in.read();
+			}
 		}
-		int marker = in.read();
-		while (marker == MARKER_PREFIX) {
-			marker = in.read();
-		}
-		return marker == 0 ? -1 : marker;
+		while (marker == 0);
+		return marker;
 	}
 
 	private static boolean isRestart(int marker) {
@@ -109,7 +118,9 @@ public class ImageHeaderParser {
 	/** The signature, then a complete IHDR chunk with its CRC bytes; the CRC is not checked. */
 	private static boolean png(InputStream in) throws IOException {
 		byte[] header = in.readNBytes(PNG_HEADER_BYTES);
-		if (header.length < PNG_HEADER_BYTES || unsignedBigEndian(header, 8, 4) != 13 || !hasText(header, 12, "IHDR")) {
+		if (header.length < PNG_HEADER_BYTES
+				|| !Arrays.equals(header, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length)
+				|| unsignedBigEndian(header, 8, 4) != 13 || !hasText(header, 12, "IHDR")) {
 			return false;
 		}
 		long width = unsignedBigEndian(header, 16, 4);
@@ -120,7 +131,7 @@ public class ImageHeaderParser {
 	/** RIFF, a size, WEBP and a complete VP8, VP8L or VP8X header; the RIFF size is not compared with the file. */
 	private static boolean webp(InputStream in) throws IOException {
 		byte[] riff = in.readNBytes(20);
-		if (riff.length < 20) {
+		if (riff.length < 20 || !hasText(riff, 0, "RIFF") || !hasText(riff, 8, "WEBP")) {
 			return false;
 		}
 		if (hasText(riff, 12, "VP8 ")) {
@@ -144,7 +155,8 @@ public class ImageHeaderParser {
 
 	private static boolean gif(InputStream in) throws IOException {
 		byte[] header = in.readNBytes(10);
-		return header.length == 10 && littleEndian(header, 6, 2) > 0 && littleEndian(header, 8, 2) > 0;
+		return header.length == 10 && (hasText(header, 0, "GIF87a") || hasText(header, 0, "GIF89a"))
+				&& littleEndian(header, 6, 2) > 0 && littleEndian(header, 8, 2) > 0;
 	}
 
 	private static long unsignedBigEndian(byte[] bytes, int offset, int length) {

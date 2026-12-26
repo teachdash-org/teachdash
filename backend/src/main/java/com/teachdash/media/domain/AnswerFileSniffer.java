@@ -9,7 +9,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Decides the type of an answer upload from its first bytes: a WebM or an MP4 recording, or a JPEG, PNG or WebP
- * photo. It is a separate set from the library one in {@link MediaSniffer}, so the library rules do not change.
+ * photo. This set is separate from the library set of {@link MediaSniffer}. A photo is sniffed by it, so both paths
+ * share the header check of {@link ImageHeaderParser}.
  */
 @Component
 public class AnswerFileSniffer {

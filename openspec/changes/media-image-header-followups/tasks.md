@@ -9,13 +9,13 @@
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend
 
-- [ ] 3.1 `ImageHeaderParser.nextMarker`: skip non-`FF` bytes and `FF 00` up to the next marker, ending at the end of the file; update its comment (R1-S17, R4-S22).
-- [ ] 3.2 `ImageHeaderParser`: check the PNG, WebP and GIF signature in `png`, `webp` and `gif` (`ImageHeaderParserTest`).
-- [ ] 3.3 `AnswerFileSniffer`: correct the class comment (the answer sniff set is separate from the library set, and both share the header check of `ImageHeaderParser`). Proven by reading it in the diff (E5).
+- [x] 3.1 `ImageHeaderParser.nextMarker`: skip non-`FF` bytes and `FF 00` up to the next marker, ending at the end of the file; update its comment (R1-S17, R4-S22).
+- [x] 3.2 `ImageHeaderParser`: check the PNG, WebP and GIF signature in `png`, `webp` and `gif` (`ImageHeaderParserTest`).
+- [x] 3.3 `AnswerFileSniffer`: correct the class comment (the answer sniff set is separate from the library set, and both share the header check of `ImageHeaderParser`). Proven by reading it in the diff (E5).
 - [ ] 3.4 Run `scripts/full-build` until green.
 
 ## Workflow follow-up
