@@ -50,8 +50,14 @@ function isNotFound(failure: unknown) {
 // one. An items 404 reads the parts list again (as the lesson page does, R1-S38): the part is
 // dropped, or the lesson is `notFound` when the list answers 404 (D17). A 401 is handled by the
 // API client (the session-ended flow), so here it only marks the request as failed.
-export function useLessonPreview(courseId: string, lessonId: string) {
-  const key = `${courseId}/${lessonId}`
+// With a null course id nothing is loaded and the page stays 'loading' until an id arrives.
+export function useLessonPreview(
+  courseIdOrNull: string | null,
+  lessonId: string,
+) {
+  const idle = courseIdOrNull === null
+  const courseId = courseIdOrNull ?? ''
+  const key = idle ? '' : `${courseId}/${lessonId}`
   const [state, setState] = useState<State>({
     key,
     page: 'loading',
@@ -180,6 +186,7 @@ export function useLessonPreview(courseId: string, lessonId: string) {
 
   // The course, the lessons and the parts load together. Returns the page state it reached.
   async function load(moveFocus: boolean) {
+    if (idle) return
     const gen = ++generation.current
     partSeq.current.clear()
     partRetrying.current.clear()
@@ -263,6 +270,8 @@ export function useLessonPreview(courseId: string, lessonId: string) {
     void load(false)
     return () => {
       mounted.current = false
+      // Ids that go away or change leave no request of theirs to be applied.
+      generation.current += 1
     }
     // The load reads the ids through `key`; it must run again only when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps

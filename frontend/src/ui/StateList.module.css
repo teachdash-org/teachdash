@@ -7,6 +7,13 @@
   list-style: none;
 }
 
+/* After `.list`: the holder scrolls instead. */
+.unbounded {
+  max-block-size: none;
+  overflow-y: visible;
+  overscroll-behavior: auto;
+}
+
 /* A failed call's banner after the list: a cut row and the focus outline keep clear of it. */
 .list + [role='alert'] {
   margin-block-start: var(--space-block);
@@ -35,4 +42,17 @@
 .state {
   flex: none;
   color: var(--color-text-muted);
+}
+
+/* In a narrow panel the mark goes under a name it would squeeze to a few letters a line. */
+.unbounded .item {
+  flex-wrap: wrap;
+  /* The holder pads itself, so a mark ends flush with the dividers. */
+  padding-inline-end: 0;
+  /* A contained row paints over the holder's inset focus ring. */
+  content-visibility: visible;
+}
+
+.unbounded .state {
+  margin-inline-start: auto;
 }

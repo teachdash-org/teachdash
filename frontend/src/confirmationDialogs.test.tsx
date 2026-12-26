@@ -608,8 +608,29 @@ const closeForAll: Case = {
   danger: forAll.close,
 }
 
+const endLive: Case = {
+  name: 'end a live lesson',
+  open: () =>
+    render(
+      <ConfirmCloseDialog
+        title={en.live.end.title}
+        body={en.live.end.body}
+        keepLabel={en.live.end.keep}
+        confirmLabel={en.live.end.confirm}
+        confirmingLabel={en.live.end.confirming}
+        opener={opener()}
+        onCancel={noop}
+        onConfirm={failsOnce()}
+      />,
+    ),
+  title: en.live.end.title,
+  body: en.live.end.body,
+  safe: en.live.end.keep,
+  danger: en.live.end.confirm,
+}
+
 test('[web-client/R50-S1] [web-client/R50-S4] "Close all" and "Close for all" are described by their body and show the request error after both buttons', async () => {
-  for (const one of [closeAll, closeForAll]) {
+  for (const one of [closeAll, closeForAll, endLive]) {
     const dialog = await openCase(one)
     expect(described(dialog), one.name).toBe(one.body)
     const buttons = [one.safe, one.danger].map((name) =>

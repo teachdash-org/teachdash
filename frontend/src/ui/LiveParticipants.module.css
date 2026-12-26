@@ -1,0 +1,32 @@
+/* Beside the text it reaches the window's edges: the ring stays inside. Under the text the
+   usual ring keeps off the names. */
+@container main (min-width: 59rem) {
+  .panel:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-strong));
+  }
+}
+
+.heading {
+  margin: 0 0 var(--space-group);
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+}
+
+/* The mark and the hidden room share a cell, so a row's size does not depend on its mark. */
+.mark {
+  display: grid;
+  justify-items: end;
+}
+
+.mark > * {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
+.room [data-room]::after {
+  content: attr(data-room);
+}

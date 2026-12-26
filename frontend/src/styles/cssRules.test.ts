@@ -664,3 +664,56 @@ test('A text link underline sits at the underline offset token', () => {
     'text-underline-offset: var(--underline-offset);',
   )
 })
+
+test('[web-live-lesson/R2-S16] The live panel insets its focus ring only beside the text', () => {
+  // given LiveParticipants.module.css
+  const css = squash(ui('LiveParticipants').replace(/\/\*[\s\S]*?\*\//g, ''))
+
+  // when the block of the layout's side-by-side width is taken out
+  const beside =
+    /@container main \(min-width: 59rem\) \{((?:[^{}]*\{[^{}]*\})*)\s*\}/.exec(
+      css,
+    )
+
+  // then the inset is in it, and nowhere else: under the text the ring stays off the names
+  expect(beside).not.toBeNull()
+  expect(beside![1]).toContain(
+    '.panel:focus-visible { outline-offset: calc(-1 * var(--border-width-strong)); }',
+  )
+  expect(css.replace(beside![0], '')).not.toContain('outline-offset')
+})
+
+test('[web-live-lesson/R2-S16] A mark goes under a name it would squeeze', () => {
+  // given StateList.module.css, when the rules of a list that its holder scrolls are read
+  // then the row wraps and the mark keeps the end side
+  const css = ui('StateList')
+  expect(rule(css, '.unbounded .item')).toContain('flex-wrap: wrap;')
+  expect(rule(css, '.unbounded .state')).toContain('margin-inline-start: auto;')
+})
+
+test('[web-live-lesson/R2-S2] The head and the rows keep the room of what arrives later', () => {
+  // given the rules of the live head and of the participants panel, when they are read
+  // then the count has one line kept for it, in tabular figures
+  const head = ui('LiveHead')
+  expect(rule(head, '.pending')).toContain(
+    'min-block-size: calc(var(--line-height) * var(--text-base));',
+  )
+  expect(rule(head, '.lines')).toContain('font-variant-numeric: tabular-nums;')
+  // and the hidden room and the mark share a cell, so the row takes the wider of the two
+  const panel = ui('LiveParticipants')
+  expect(rule(panel, '.mark')).toContain('display: grid;')
+  expect(squash(panel)).toContain('.mark > * { grid-area: 1 / 1; }')
+  expect(rule(panel, '.room')).toContain('visibility: hidden;')
+  expect(squash(panel)).toContain(
+    '.room [data-room]::after { content: attr(data-room); }',
+  )
+})
+
+test('[web-live-lesson/R2-S16] No row of the live panel covers its focus ring or stops short', () => {
+  // given StateList.module.css, when the rule of a row its holder scrolls is read
+  const row = rule(ui('StateList'), '.unbounded .item')
+
+  // then the row is not contained, so the ring is painted over it, and it ends at the divider
+  expect(row).toContain('content-visibility: visible;')
+  expect(row).toContain('padding-inline-end: 0;')
+})

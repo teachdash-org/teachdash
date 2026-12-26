@@ -3,16 +3,25 @@ import styles from './StateList.module.css'
 
 // Names with a state each, in a scroll area of its own with a bounded height, so what follows
 // it (a dialog's buttons) stays in view. The area is a named tab stop: the arrow keys scroll it.
+// `ownScroll={false}` leaves both to what holds the list.
 export function StateList({
   label,
   items,
+  ownScroll = true,
 }: {
   label: string
   items: { key: string; name: string; state: ReactNode }[]
+  // False where what holds the list scrolls and is the tab stop itself.
+  ownScroll?: boolean
 }) {
   return (
     // `role`: Safari drops the list semantics of a list without markers.
-    <ul className={styles.list} role="list" aria-label={label} tabIndex={0}>
+    <ul
+      className={ownScroll ? styles.list : `${styles.list} ${styles.unbounded}`}
+      role="list"
+      aria-label={label}
+      tabIndex={ownScroll ? 0 : undefined}
+    >
       {items.map((item) => (
         <li key={item.key} className={styles.item}>
           <span className={styles.name}>{item.name}</span>

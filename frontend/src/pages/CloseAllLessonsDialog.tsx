@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
@@ -14,6 +14,7 @@ export function ConfirmCloseDialog({
   confirmLabel,
   confirmingLabel,
   opener,
+  fallbackFocus,
   onCancel,
   onConfirm,
 }: {
@@ -23,6 +24,8 @@ export function ConfirmCloseDialog({
   confirmLabel: string
   confirmingLabel: string
   opener: HTMLElement
+  // Gets focus when the opener is gone at closing. Must keep its identity.
+  fallbackFocus?: RefObject<HTMLElement | null>
   onCancel: () => void
   onConfirm: () => Promise<void>
 }) {
@@ -36,6 +39,7 @@ export function ConfirmCloseDialog({
     <Dialog
       title={title}
       returnFocusTo={opener}
+      fallbackFocus={fallbackFocus}
       initialFocus={keep}
       onCancel={() => {
         if (!inFlight.current) {

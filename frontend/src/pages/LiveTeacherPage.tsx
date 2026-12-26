@@ -1,0 +1,344 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useOutletContext, useParams } from 'react-router'
+import { ApiError } from '../api/client'
+import {
+  endLiveSession,
+  getLiveSession,
+  type LiveSession,
+} from '../api/liveSessions'
+import { useLiveStream } from '../api/useLiveStream'
+import { BackLink } from '../ui/BackLink'
+import { Button } from '../ui/Button'
+import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { focusUnmoved } from '../ui/focusUnmoved'
+import { HomeworkLayout } from '../ui/HomeworkLayout'
+import { LiveHead } from '../ui/LiveHead'
+import { LiveParticipants } from '../ui/LiveParticipants'
+import { StatusMessage } from '../ui/StatusMessage'
+import { Text } from '../ui/Text'
+import { TextLink } from '../ui/TextLink'
+import { TitleBar } from '../ui/TitleBar'
+import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
+import { LessonParts } from './LessonParts'
+import { useLessonPreview } from './useLessonPreview'
+
+export function LiveTeacherPage() {
+  const { sessionId = '' } = useParams()
+  // Another session is another page: nothing of the old one is kept.
+  return <Live key={sessionId} sessionId={sessionId} />
+}
+
+type Read =
+  | { status: 'loading' }
+  | { status: 'failed'; retrying: boolean }
+  | { status: 'notFound' }
+  | { status: 'ready'; session: LiveSession }
+
+// The teacher's page of a live lesson (web-live-lesson R2, R3). One tree serves every state, so
+// the h1 is never remounted.
+function Live({ sessionId }: { sessionId: string }) {
+  const { t, i18n } = useTranslation()
+  const wide = useOutletContext<boolean>()
+  const navigate = useNavigate()
+  const [read, setRead] = useState<Read>({ status: 'loading' })
+  // Set by a read of a running session and kept after its end, so the title stays known.
+  const [lesson, setLesson] = useState<{ courseId: string; lessonId: string }>()
+  // Latched: the stream's url goes null with it, which resets the stream's own status.
+  const [ended, setEnded] = useState(false)
+  // Who is connected, from the stream only; null until its first `state`.
+  const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
+  // Counts the answers that may have removed the focused element: a retry has taken the
+  // "Try again" button away, a second read that says 404 the whole running page.
+  const [refocus, setRefocus] = useState(0)
+  // The "End live lesson" button while its confirmation is open.
+  const [ending, setEnding] = useState<HTMLElement | null>(null)
+  const ownEnd = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const head = useRef<HTMLDivElement>(null)
+  const headings = useRef(new Map<string, HTMLHeadingElement>())
+  const mounted = useRef(false)
+  const readSeq = useRef(0)
+
+  // Only the newest read may change the page. `again` is the read that follows a state of
+  // another session: its failure, other than a 404, changes nothing.
+  const load = useCallback(
+    async (kind: 'first' | 'retry' | 'again') => {
+      const seq = ++readSeq.current
+      const stale = () => !mounted.current || seq !== readSeq.current
+      let session: LiveSession
+      try {
+        session = await getLiveSession(sessionId)
+      } catch (error) {
+        if (stale()) return
+        if (error instanceof ApiError && error.status === 404) {
+          setRead({ status: 'notFound' })
+          if (kind !== 'first') setRefocus((count) => count + 1)
+        } else if (kind !== 'again') {
+          setRead({ status: 'failed', retrying: false })
+        }
+        return
+      }
+      if (stale()) return
+      setRead({ status: 'ready', session })
+      if (session.endedAt === null) {
+        const { courseId, lessonId } = session
+        setLesson({ courseId, lessonId })
+      } else {
+        setEnded(true)
+      }
+      if (kind === 'retry') setRefocus((count) => count + 1)
+    },
+    [sessionId],
+  )
+
+  useEffect(() => {
+    mounted.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void load('first')
+    return () => {
+      mounted.current = false
+    }
+  }, [load])
+
+  useLayoutEffect(() => {
+    if (refocus && focusUnmoved(null)) title.current?.focus()
+  }, [refocus])
+
+  const session = read.status === 'ready' ? read.session : undefined
+  const running = session !== undefined && !ended
+  const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const { status, announcement } = useLiveStream(
+    running ? `${sessionUrl}/events` : null,
+    {
+      state: (data) => {
+        if (data.sessionId !== session?.id) {
+          void load('again')
+          return
+        }
+        const participants = data.presence.participants ?? []
+        setMarks(
+          new Map(
+            participants.map(({ studentId, connected }) => [
+              studentId,
+              connected,
+            ]),
+          ),
+        )
+      },
+      'presence-changed': (data) => {
+        if (!('studentId' in data)) return
+        // Someone the last state did not name is not listed.
+        setMarks((current) =>
+          current?.has(data.studentId)
+            ? new Map(current).set(data.studentId, data.connected)
+            : current,
+        )
+      },
+    },
+    { sessionUrl },
+  )
+  if (status === 'ended' && !ended) setEnded(true)
+  const lost = status === 'lost'
+
+  // The end of a running page. Focus goes to the h1 after an own end, and when the end has
+  // removed the focused element (it is then on <body>); else it stays. `lesson` is unset for
+  // a session that had already ended when it was read.
+  const wasRunning = lesson !== undefined
+  useLayoutEffect(() => {
+    if (!ended || !wasRunning) return
+    if (ownEnd.current || document.activeElement === document.body) {
+      title.current?.focus()
+    }
+  }, [ended, wasRunning])
+
+  // A 404 means the lesson was deleted meanwhile: the session is over too. Any other
+  // failure is the dialog's error.
+  async function end() {
+    try {
+      await endLiveSession(sessionId)
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error
+    }
+    ownEnd.current = true
+    setEnded(true)
+  }
+
+  const preview = useLessonPreview(
+    lesson?.courseId ?? null,
+    lesson?.lessonId ?? '',
+  )
+  // A successful retry of the lesson or of a part has removed the pressed button.
+  const { focus } = preview
+  useLayoutEffect(() => {
+    if (!focus || !focusUnmoved(null)) return
+    if (focus.target === 'page') title.current?.focus()
+    else headings.current.get(focus.partId)?.focus()
+  }, [focus])
+
+  const notFound = read.status === 'notFound'
+  const heading =
+    (notFound ? undefined : preview.lessonTitle) ?? t('live.title')
+  const lessonName = preview.lessonTitle ?? t('parts.pageTitleFallback')
+  const lessonHref = session
+    ? `/teacher/courses/${encodeURIComponent(session.courseId)}/lessons/${encodeURIComponent(session.lessonId)}`
+    : ''
+  // A participant the last state did not name has left the list; a later one can bring them
+  // back.
+  const participants = (session?.participants ?? [])
+    .filter(({ studentId }) => marks === null || marks.has(studentId))
+    .map((participant) => ({
+      ...participant,
+      connected: marks?.get(participant.studentId) ?? null,
+    }))
+
+  function lessonArea() {
+    return (
+      <>
+        {preview.page === 'ready' && preview.parts.length > 0 ? (
+          <Text>{t('live.localOnly')}</Text>
+        ) : null}
+        {preview.page === 'loading' ? (
+          <Text>{t('ui.loading')}</Text>
+        ) : preview.page === 'failed' ? (
+          <ErrorWithRetry
+            message={t('parts.loadFailed')}
+            retryVariant="secondary"
+            busy={preview.retrying}
+            onRetry={() => void preview.retry()}
+          />
+        ) : preview.page === 'notFound' ? (
+          <StatusMessage tone="danger">
+            {t('parts.lessonNotFound')}
+          </StatusMessage>
+        ) : preview.parts.length === 0 ? (
+          <Text>{t('studentLesson.empty')}</Text>
+        ) : (
+          <LessonParts
+            parts={preview.parts}
+            lang={preview.contentLanguage ?? ''}
+            headingRef={(partId, element) => {
+              if (element) headings.current.set(partId, element)
+              else headings.current.delete(partId)
+            }}
+            onRetryPart={(partId) => void preview.retryPart(partId)}
+          />
+        )}
+      </>
+    )
+  }
+
+  return (
+    <HomeworkLayout
+      head={
+        <>
+          {running && wide ? (
+            <BackLink to={lessonHref}>
+              {t('lessonPreview.back', { lesson: lessonName })}
+            </BackLink>
+          ) : null}
+          <TitleBar
+            title={heading}
+            reading
+            titleRef={title}
+            back={
+              running && !wide
+                ? {
+                    label: preview.courseTitle ?? t('tree.course'),
+                    target: lessonName,
+                    onClick: () => void navigate(lessonHref),
+                    avoidBelow: head,
+                  }
+                : undefined
+            }
+          />
+          <LiveHead
+            ref={head}
+            error={notFound ? t('live.notFound') : undefined}
+            notice={ended ? t('live.ended') : lost ? announcement : null}
+            // Each text stands in one region only.
+            announcement={ended || lost ? '' : announcement}
+            started={
+              session &&
+              t('live.started', {
+                time: new Intl.DateTimeFormat(i18n.language, {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                }).format(new Date(session.startedAt)),
+              })
+            }
+            // null keeps the line's room until the first `state`.
+            connected={
+              !running
+                ? undefined
+                : marks === null
+                  ? null
+                  : t('live.connectedCount', {
+                      connected: participants.filter((each) => each.connected)
+                        .length,
+                      count: participants.length,
+                    })
+            }
+            action={
+              running ? (
+                <Button
+                  variant="secondary"
+                  onClick={(event) => setEnding(event.currentTarget)}
+                >
+                  {t('live.end.action')}
+                </Button>
+              ) : undefined
+            }
+          />
+        </>
+      }
+      panel={
+        running ? <LiveParticipants participants={participants} /> : undefined
+      }
+    >
+      {read.status === 'loading' ? (
+        <Text>{t('ui.loading')}</Text>
+      ) : read.status === 'failed' ? (
+        <ErrorWithRetry
+          message={t('live.loadFailed')}
+          retryVariant="secondary"
+          busy={read.retrying}
+          onRetry={() => {
+            setRead({ status: 'failed', retrying: true })
+            void load('retry')
+          }}
+        />
+      ) : read.status === 'notFound' ? (
+        <Text>
+          <TextLink to="/teacher">{t('lessons.toCourses')}</TextLink>
+        </Text>
+      ) : ended ? (
+        <Text>
+          <TextLink to={lessonHref}>{t('live.toLesson')}</TextLink>
+        </Text>
+      ) : (
+        lessonArea()
+      )}
+      {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
+      {ending && running ? (
+        <ConfirmCloseDialog
+          title={t('live.end.title')}
+          body={t('live.end.body')}
+          keepLabel={t('live.end.keep')}
+          confirmLabel={t('live.end.confirm')}
+          confirmingLabel={t('live.end.confirming')}
+          opener={ending}
+          fallbackFocus={title}
+          onCancel={() => setEnding(null)}
+          onConfirm={end}
+        />
+      ) : null}
+    </HomeworkLayout>
+  )
+}
