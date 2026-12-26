@@ -5,19 +5,19 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V56__item_answers_suggested.sql` (number compared with origin/main) and a `STUB` 501 mapping of
+- [x] 1.1 Add `V56__item_answers_suggested.sql` (number compared with origin/main) and a `STUB` 501 mapping of
   `DELETE .../items/{itemId}/answers-suggested`; list both in `.agents/reports/import-suggested-answers/stubs.md`.
   Verify: `compileJava` and `compileTestJava` pass.
-- [ ] 1.2 `support/ApiTest`: `itemSnapshot()` selects `answers_suggested`; add helpers that set and read the
+- [x] 1.2 `support/ApiTest`: `itemSnapshot()` selects `answers_suggested`; add helpers that set and read the
   flag by SQL. Verify: compiles.
-- [ ] 1.3 New `imports/api/ImportSuggestedAnswersTest` (extends `ImportDraftSaveTestBase`; no base file and no
+- [x] 1.3 New `imports/api/ImportSuggestedAnswersTest` (extends `ImportDraftSaveTestBase`; no base file and no
   `ImportDraftSaveTest` edit, no `new PageAnalysis.Block(`). Verify: each fails at its THEN.
   - `aPageDraftSetsTheFlagForEachBlock` [items/R15-S1] (break: `PageSaver` passes false; then true for every
     block). Check that the gap fill without a gap ends as an image, and put it last in the layout.
   - `aRussianPageKeepsTheSourcesApart` [items/R15-S2] (break: passes `answerSource != null`)
   - `joinedAndCutAnswersKeepTheFlag` [items/R15-S3] (break: passes false)
   - `anItemAddedByHandOrFromARegionDraftIsFalse` [items/R15-S4] (break: `create` inserts true)
-- [ ] 1.4 New `items/api/ItemAnswersSuggestedTest`. Verify: red at THEN, or green with the break noted.
+- [x] 1.4 New `items/api/ItemAnswersSuggestedTest`. Verify: red at THEN, or green with the break noted.
   - `theTeacherItemResponsesCarryTheFlag` [items/R15-S5] (break: `ItemResponse.from` passes false)
   - `theOtherWritesKeepTheStoredFlag` [items/R15-S6] (green in pass 1; break: clear the flag in `setHint`,
     then in `setPart`)
@@ -36,27 +36,27 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
     of R8; then the clear deletes the item's answers; then it sets `teacher_only` false)
   - `anEditorOpenedBeforeAClearStillSaves` [items/R16-S14] (break: the clear adds 1 to `version`)
   - `onlyIdsReachTheLog` [items/R16-S15] (break: log the title)
-- [ ] 1.5 New `items/api/ItemAnswersSuggestedLiveTest`: `clearingSendsNoLiveEvent` [items/R16-S9]: after the
+- [x] 1.5 New `items/api/ItemAnswersSuggestedLiveTest`: `clearingSendsNoLiveEvent` [items/R16-S9]: after the
   `DELETE` `assertOnlyKeepalives` on both streams, then the hint and exactly one `content-changed` each
   (break: the clear publishes `LessonContentChanged`).
-- [ ] 1.6 New `items/api/ItemAnswersSuggestedRaceTest` (pattern of `ItemAttemptsRaceTest` and
+- [x] 1.6 New `items/api/ItemAnswersSuggestedRaceTest` (pattern of `ItemAttemptsRaceTest` and
   `TeacherOnlyItemRaceTest`): `clearingRacingAnEdit` [items/R16-S10], `twoClearsAtOnce` [items/R16-S11] (break
   for both: the clear without `lockForWrite`), `clearingRacingADelete` [items/R16-S12] (break: `.single()`),
   `aTeacherDeactivatedWhileTheCallWaitsIsRefused` [items/R16-S13] (break: without `lockForWrite`).
-- [ ] 1.7 New `admincontent/api/AdminAnswersSuggestedReadTest`: `theAdminLessonReadCarriesTheFlag`
+- [x] 1.7 New `admincontent/api/AdminAnswersSuggestedReadTest`: `theAdminLessonReadCarriesTheFlag`
   [items/R15-S7] (break: `ItemResponse.from` passes false).
-- [ ] 1.8 New `studentcontent/api/AnswersSuggestedStudentReadTest`:
+- [x] 1.8 New `studentcontent/api/AnswersSuggestedStudentReadTest`:
   `theStudentLessonAndTheSharePreviewsDoNotCarryTheFlag` [items/R15-S8]; new
   `live/api/AnswersSuggestedStudentLiveTest`: `theStudentHomeworkAndTheLiveStateDoNotCarryTheFlag`
   [items/R15-S9]. Each sets the flag by SQL and asserts that the raw body does not contain `answersSuggested`,
   all bodies under `assertAll`. Green in pass 1; break: add the property to the student item record, then to
   the student homework record.
-- [ ] 1.9 New `lessons/api/CopyLessonAnswersSuggestedTest`: `aLessonCopyKeepsEachValue` [items/R15-S10]; new
+- [x] 1.9 New `lessons/api/CopyLessonAnswersSuggestedTest`: `aLessonCopyKeepsEachValue` [items/R15-S10]; new
   `sharelinks/api/ShareCopyAnswersSuggestedTest`: `aShareCopyOfALessonKeepsEachValue` [items/R15-S11],
   `aShareCopyOfACourseKeepsEachValue` [items/R15-S12]. Verify: red in pass 1; in pass 2 each also fails with
   the column left out of the copy insert, and S11 (the one with a media remap) with `setPayload`
   clearing the flag.
-- [ ] 1.10 Changed existing tests, each only gets `answersSuggested` in its exact key set, because R1's item
+- [x] 1.10 Changed existing tests, each only gets `answersSuggested` in its exact key set, because R1's item
   response has one more property (the THEN of each modified scenario; R12 see design D3). Verify: each is red.
   - `AddItemTest.addAnEnglishItem` [items/R1-S1], with the value false
   - `ListItemsTest.itemsAreListedByPositionWithTheItemFields` [items/R3-S1], value false
