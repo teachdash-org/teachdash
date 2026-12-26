@@ -217,6 +217,7 @@ async function openItem(query = '?item=i1') {
   openPage(query)
   await screen.findByRole('region', { name: en.items.editor.label })
   await waitFor(() => expect(startButton()).toBeTruthy())
+  await waitFor(() => expect(titleField()).toBeTruthy())
 }
 
 test('[web-live-lesson/R1-S1] The button is the last one of the head, and loading asks for nothing', async () => {
@@ -297,6 +298,7 @@ test('[web-live-lesson/R1-S1] There is no button in select mode, on not-found or
   backend()
   openPage('?item=i1')
   await screen.findByRole('region', { name: en.items.editor.label })
+  await waitFor(() => expect(titleField()).toBeTruthy())
   noStartButton()
 })
 
