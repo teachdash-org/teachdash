@@ -20,6 +20,11 @@ public interface ItemExtractor {
 	/** What to transcribe for this type. */
 	String promptText();
 
+	/** One line on how the type looks on a page, for the layout prompt. */
+	default String layoutHint() {
+		return ""; // STUB (import-page-analyse)
+	}
+
 	/** The item payload made of {@code item}; empty for a wrong shape. */
 	Optional<Map<String, Object>> payload(JsonNode item);
 }

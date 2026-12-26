@@ -7,12 +7,12 @@ the three properties, the `layoutHint` default). The service stub throws 501. Fi
 answers are invented, in English and Russian. The tests call the service through the application
 context with the fake provider. Each test must fail at its THEN.
 
-- [ ] 1.1 Test support: a base on `ImportExtractApiTest` with layout answer builders, the
+- [x] 1.1 Test support: a base on `ImportExtractApiTest` with layout answer builders, the
   callback recorder, pages of chosen sizes and a page with a colour per band
   (`CropFixtures.pngOf`); verify the existing extraction tests pass
-- [ ] 1.2 Layout: `content-import/R11-S1` to `S11`; verify each fails at its THEN
-- [ ] 1.3 Blocks and stops: `R12-S1` to `S6`; verify each fails at its THEN
-- [ ] 1.4 Access, limits, privacy, settings: `R13-S1` to `S8`; verify each fails at its THEN
+- [x] 1.2 Layout: `content-import/R11-S1` to `S11`; verify each fails at its THEN
+- [x] 1.3 Blocks and stops: `R12-S1` to `S6`; verify each fails at its THEN
+- [x] 1.4 Access, limits, privacy, settings: `R13-S1` to `S8`; verify each fails at its THEN
 
 ## 2. Test review
 

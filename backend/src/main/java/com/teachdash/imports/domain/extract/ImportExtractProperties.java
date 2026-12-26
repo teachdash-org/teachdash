@@ -10,7 +10,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record ImportExtractProperties(
 		@DefaultValue("10") Integer extractMaxConcurrent,
 		@DefaultValue("4000") Integer extractMaxOutputTokens,
-		@DefaultValue Map<String, Language> languages) {
+		@DefaultValue Map<String, Language> languages,
+		// STUB (import-page-analyse): pass 2 adds the start checks
+		@DefaultValue("30") Integer maxBlocks,
+		@DefaultValue("31") Integer maxCallsPerPage,
+		@DefaultValue("4000") Integer layoutMaxOutputTokens) {
 
 	public record Language(
 			String name) {
