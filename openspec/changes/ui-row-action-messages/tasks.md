@@ -33,9 +33,9 @@ change".
 
 ## 5. Browser specs (frontend)
 
-- [ ] 5.1 `e2e/adminTeachers.spec.ts`: R4-S20 (the pressed button's `boundingBox()` before the press and after the message, also with an older message in the first row, at 1280 and 360) and R4-S29 (360, `en` and `ru`, no horizontal scroll); verify with `scripts/frontend-files check` on the file
-- [ ] 5.2 `e2e/students.spec.ts`: R3-S16 and R3-S21, the same way; verify with `scripts/frontend-files check` on the file
-- [ ] 5.3 `e2e/errorBanner.spec.ts` R31-S12, students block: replace the `getByRole('alert').first()` comparison, which would now compare the reload banner with itself, by the row alert found by `en.errors.INTERNAL_ERROR`, asserted in the table after the student's row and below the reload banner, which is outside the table; `e2e/adminDialogs.spec.ts` R32-S6: assert the alert in the teacher's row. Verify with `scripts/frontend-files check` on both files
+- [x] 5.1 `e2e/adminTeachers.spec.ts`: R4-S20 (the pressed button's `boundingBox()` before the press and after the message, also with an older message in the first row, at 1280 and 360) and R4-S29 (360, `en` and `ru`, no horizontal scroll); verify with `scripts/frontend-files check` on the file
+- [x] 5.2 `e2e/students.spec.ts`: R3-S16 and R3-S21, the same way; verify with `scripts/frontend-files check` on the file
+- [x] 5.3 `e2e/errorBanner.spec.ts` R31-S12, students block: replace the `getByRole('alert').first()` comparison, which would now compare the reload banner with itself, by the row alert found by `en.errors.INTERNAL_ERROR`, asserted in the table after the student's row and below the reload banner, which is outside the table; `e2e/adminDialogs.spec.ts` R32-S6: assert the alert in the teacher's row. Verify with `scripts/frontend-files check` on both files
 
 ## 6. Shots and live checks (frontend)
 

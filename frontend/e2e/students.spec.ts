@@ -16,7 +16,14 @@ import {
 } from './accounts'
 import { holdAnswers } from './hold'
 import { post } from './itemSetup'
-import { headerBox, settle, stableBox } from './layout'
+import {
+  boxInMiddle,
+  expectNotMoved,
+  expectRowMessagesFit,
+  headerBox,
+  settle,
+  stableBox,
+} from './layout'
 
 const longEmail = `${'a'.repeat(28)}@example.com`.slice(0, 40)
 const longZone = 'America/Argentina/ComodRivadavia'
@@ -2583,3 +2590,152 @@ test('[web-teacher-students/R1-S14] The invited row against the real backend fit
     }
   }
 })
+
+// ---- A refused link request's alert in the student's row (R3-S16, R3-S21) ----
+
+const linkRequests = '**/api/teacher/students/*/reset-link'
+
+async function mockRows(
+  page: Page,
+  students: { id: string; name: string; hasPassword?: boolean }[],
+) {
+  await page.route('**/api/teacher/students?*', (route) =>
+    route.fulfill({
+      json: pageOf(
+        students.map((student) => ({
+          email: `${student.id}@example.com`,
+          timeZone: 'Europe/Berlin',
+          active: true,
+          nativeLanguage: 'en',
+          ...student,
+        })),
+      ),
+    }),
+  )
+}
+
+const rowFollow = (page: Page, texts: typeof en, id: string) =>
+  studentRowOf(page, texts, `${id}@example.com`).locator(
+    'xpath=following-sibling::tr[1]',
+  )
+
+const failedLink = problemAnswer(500, 'INTERNAL_ERROR')
+
+for (const width of [1280, 360]) {
+  test(`[web-teacher-students/R3-S16] The pressed button does not move when its alert appears at ${width} px`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.slow()
+    await page.setViewportSize({ width, height: 800 })
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+    await page.route(linkRequests, failedLink)
+
+    for (const invited of [false, true]) {
+      // given three students, with a password or (invited) without one
+      const names = ['Anna Smith', 'Boris Ivanov', 'Clara Weber']
+      await mockRows(
+        page,
+        names.map((name, index) => ({
+          id: `s${index + 1}`,
+          name,
+          hasPassword: !invited,
+        })),
+      )
+      const action = invited ? en.students.resendInvite : en.students.resetLink
+      const linkOf = (index: number) =>
+        page.getByRole('button', {
+          name: action.aria.replace('{{name}}', names[index]),
+        })
+      const alertOf = (id: string) => rowFollow(page, en, id).getByRole('alert')
+
+      for (const older of [false, true]) {
+        const site = `${action.label}${older ? ' with an older alert' : ''}`
+        await page.goto('/teacher/students')
+        await expect(linkOf(2)).toBeVisible()
+        if (older) {
+          await linkOf(0).click()
+          await expect(alertOf('s1')).toHaveText(en.errors.INTERNAL_ERROR)
+        }
+        const before = await boxInMiddle(linkOf(1))
+        const olderBefore = older ? await stableBox(alertOf('s1')) : undefined
+
+        // when the second row's link button is pressed and the failure arrives
+        await linkOf(1).click()
+
+        // then the alert is below the second row and nothing above it has moved
+        await expect(alertOf('s2')).toHaveText(en.errors.INTERNAL_ERROR)
+        await expect(linkOf(1)).toBeEnabled()
+        await expectNotMoved(linkOf(1), before, site)
+        expect(
+          (await stableBox(alertOf('s2'))).y,
+          `${site}: alert below the button`,
+        ).toBeGreaterThanOrEqual(before.y + before.height)
+        if (olderBefore) {
+          await expectNotMoved(alertOf('s1'), olderBefore, `${site}: older`)
+        }
+        await expect(page.getByRole('main').getByRole('alert')).toHaveCount(
+          older ? 2 : 1,
+        )
+      }
+    }
+  })
+}
+
+for (const [code, copy] of [
+  ['en', en],
+  ['ru', ru],
+] as const) {
+  test(`[web-teacher-students/R3-S21] A row alert fits a phone (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the 360 px screen and a student with a long name and no password
+    await page.setViewportSize({ width: 360, height: 800 })
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+    await mockRows(page, [{ id: 's1', name: longName, hasPassword: false }])
+    await page.route(
+      linkRequests,
+      problemAnswer(409, 'TARGET_ACCOUNT_DEACTIVATED'),
+    )
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    await page.goto('/teacher/students')
+    const send = page.getByRole('button', {
+      name: copy.students.resendInvite.aria.replace('{{name}}', longName),
+    })
+    const follow = rowFollow(page, copy, 's1')
+
+    // when her row shows the deactivated-account alert
+    await send.click()
+    await expect(follow.getByRole('alert')).toHaveText(
+      copy.errors.TARGET_ACCOUNT_DEACTIVATED,
+    )
+    await expect(send).toBeEnabled()
+
+    // then it wraps inside the screen and touches nothing
+    await expectRowMessagesFit(page, 1)
+
+    // and so does an alert above her link box
+    await page.unroute(linkRequests)
+    let requests = 0
+    await page.route(linkRequests, (route) =>
+      requests++ === 0
+        ? route.fulfill({
+            status: 201,
+            json: { link: 'https://teachdash.example/set-password#token=abc' },
+          })
+        : failedLink(route),
+    )
+    await page.goto('/teacher/students')
+    await send.click()
+    await expect(follow.locator('input[readonly]')).toBeVisible()
+    await send.click()
+    await expect(follow.getByRole('alert')).toHaveText(
+      copy.errors.INTERNAL_ERROR,
+    )
+    await expect(follow.locator('input[readonly]')).toBeVisible()
+    await expectRowMessagesFit(page, 1)
+  })
+}
