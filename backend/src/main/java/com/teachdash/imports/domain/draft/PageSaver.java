@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.teachdash.common.ApiException;
 import com.teachdash.imports.domain.CropRect;
 import com.teachdash.imports.domain.ImportCropService;
+import com.teachdash.imports.domain.extract.PageAnalyser;
 import com.teachdash.imports.domain.extract.PageAnalysis;
 import com.teachdash.items.domain.ItemPayloadValidator;
 import com.teachdash.items.domain.ItemService;
@@ -28,9 +29,6 @@ import com.teachdash.plans.domain.PlanService;
 public class PageSaver {
 
 	private static final String IMAGE = "image";
-
-	/** A call that was sent and got no usable answer in time. */
-	private static final Set<String> OUTAGES = Set.of("LLM_TIMEOUT", "LLM_PROVIDER_ERROR");
 
 	/** Block codes for which no call was sent. */
 	private static final Set<String> NOT_SENT = Set.of("UNKNOWN_TYPE", "CALL_LIMIT");
@@ -124,7 +122,8 @@ public class PageSaver {
 				.filter(block -> block.failureCode() == null || !NOT_SENT.contains(block.failureCode()))
 				.toList();
 		boolean lost = sent.stream()
-				.allMatch(block -> block.failureCode() != null && OUTAGES.contains(block.failureCode()));
+				.allMatch(block -> block.failureCode() != null
+						&& PageAnalyser.PROVIDER_FAILURES.contains(block.failureCode()));
 		return lost && !sent.isEmpty() ? sent.getFirst().failureCode() : null;
 	}
 
@@ -157,7 +156,9 @@ public class PageSaver {
 
 	/**
 	 * Saves the page as the part "Page n" in the caller's transaction, or one of its own. No refusal of a limit is
-	 * caught, since it would leave the transaction rollback-only: the part count and the free space are read first.
+	 * caught, since it would leave the transaction rollback-only: the part count and the free space are read first. The
+	 * caller holds the locks of the user and import rows (design D-5): without the user lock a parallel add can pass
+	 * these two reads, and the refusal then rolls the page back.
 	 */
 	@Transactional
 	public Saved save(

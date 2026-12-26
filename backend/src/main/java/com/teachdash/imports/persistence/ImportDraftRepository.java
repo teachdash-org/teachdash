@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -27,6 +28,40 @@ public class ImportDraftRepository {
 			UUID importId,
 			String status) {
 	}
+
+	/** Whose a draft is and where it saves; fixed when the draft is made. */
+	public record Target(
+			UUID teacherId,
+			UUID importId,
+			UUID courseId,
+			UUID lessonId) {
+	}
+
+	/** What a run reads at its start: the draft and its lowest unfinished page, null when there is none. */
+	public record State(
+			String status,
+			UUID jobId,
+			Integer jobAttempt,
+			Integer page) {
+	}
+
+	/** What the fence of a run lets through: whether the draft was cancelled and whether the teacher is active. */
+	public record Fence(
+			boolean cancelled,
+			boolean active) {
+	}
+
+	/** The fence of a run (design D-5); no row means the run may not write or call the provider any more. */
+	private static final String FENCE = """
+			select d.status, u.active from import_drafts d
+			join users u on u.id = d.teacher_id
+			join import_draft_pages p on p.draft_id = d.id and p.n = :n
+			where d.id = :draft and d.teacher_id = :teacher
+			  and d.status not in ('done', 'failed')
+			  and d.job_id = :job
+			  and d.job_attempt = :attempt
+			  and p.status = 'running'
+			""";
 
 	/**
 	 * The dead drafts of the import and of the lesson: the current job is neither queued nor running, and the draft is
@@ -216,22 +251,159 @@ public class ImportDraftRepository {
 				.update();
 	}
 
-	/** Fails the draft; every unfinished page fails with the code and is released. */
-	public void fail(UUID teacherId, UUID draftId, String code) {
-		jdbc.sql("update import_drafts set status = 'failed' where id = :draft and teacher_id = :teacher")
+	/** Not scoped: a job knows its draft only, and takes the teacher for every later query from here. */
+	public Optional<Target> findTarget(UUID draftId) {
+		return jdbc.sql("select teacher_id, import_id, course_id, lesson_id from import_drafts where id = :draft")
+				.param("draft", draftId)
+				.query((rs, row) -> new Target(
+						rs.getObject("teacher_id", UUID.class),
+						rs.getObject("import_id", UUID.class),
+						rs.getObject("course_id", UUID.class),
+						rs.getObject("lesson_id", UUID.class)))
+				.optional();
+	}
+
+	/** The state of the draft, its row locked for the rest of the transaction. */
+	public Optional<State> lockState(UUID teacherId, UUID draftId) {
+		return jdbc.sql("""
+				select d.status, d.job_id, d.job_attempt,
+				       (select min(p.n) from import_draft_pages p
+				        where p.draft_id = d.id and p.status in ('pending', 'running')) as n
+				from import_drafts d
+				where d.id = :draft and d.teacher_id = :teacher
+				for update of d
+				""")
+				.param("draft", draftId)
+				.param("teacher", teacherId)
+				.query((rs, row) -> new State(
+						rs.getString("status"),
+						rs.getObject("job_id", UUID.class),
+						rs.getObject("job_attempt", Integer.class),
+						rs.getObject("n", Integer.class)))
+				.optional();
+	}
+
+	/** The fence of the run that has page n. */
+	public Optional<Fence> findFence(UUID teacherId, UUID draftId, int n, UUID jobId, int attempt) {
+		return fence(FENCE, teacherId, draftId, n, jobId, attempt);
+	}
+
+	/** As {@link #findFence}, and locks the draft row for the rest of the transaction. */
+	public Optional<Fence> lockFence(UUID teacherId, UUID draftId, int n, UUID jobId, int attempt) {
+		return fence(FENCE + "for update of d", teacherId, draftId, n, jobId, attempt);
+	}
+
+	private Optional<Fence> fence(String sql, UUID teacherId, UUID draftId, int n, UUID jobId, int attempt) {
+		return jdbc.sql(sql)
+				.param("teacher", teacherId)
+				.param("draft", draftId)
+				.param("n", n)
+				.param("job", jobId)
+				.param("attempt", attempt)
+				.query((rs, row) -> new Fence("cancelled".equals(rs.getString("status")), rs.getBoolean("active")))
+				.optional();
+	}
+
+	/** The draft and page n are running, in the run with this attempt. */
+	public void startPage(UUID teacherId, UUID draftId, int n, int attempt) {
+		jdbc.sql("""
+				update import_drafts set status = 'running', job_attempt = :attempt
+				where id = :draft and teacher_id = :teacher
+				""")
+				.param("attempt", attempt)
 				.param("draft", draftId)
 				.param("teacher", teacherId)
 				.update();
 		jdbc.sql("""
+				update import_draft_pages p set status = 'running' from import_drafts d
+				where d.id = p.draft_id and d.teacher_id = :teacher and p.draft_id = :draft and p.n = :n
+				""")
+				.param("teacher", teacherId)
+				.param("draft", draftId)
+				.param("n", n)
+				.update();
+	}
+
+	/**
+	 * Ends page n: done without a failure code, else failed. It stays claimed only when a part was made of it.
+	 */
+	public void endPage(UUID teacherId, UUID draftId, DraftStatus.Page page) {
+		jdbc.sql("""
+				update import_draft_pages p
+				set status = :status, claims = :claims, part_id = :part, saved = :saved, as_image = :asImage,
+				    failed = :failed, image_item_ids = cast(:images as uuid[]), failure_code = :code
+				from import_drafts d
+				where d.id = p.draft_id and d.teacher_id = :teacher and p.draft_id = :draft and p.n = :n
+				""")
+				.param("status", page.status())
+				.param("claims", page.partId() != null)
+				.param("part", page.partId(), Types.OTHER)
+				.param("saved", page.saved())
+				.param("asImage", page.asImage())
+				.param("failed", page.failed())
+				.param("images", page.imageItemIds().stream().map(UUID::toString)
+						.collect(Collectors.joining(",", "{", "}")))
+				.param("code", page.failureCode(), Types.VARCHAR)
+				.param("teacher", teacherId)
+				.param("draft", draftId)
+				.param("n", page.n())
+				.update();
+	}
+
+	/** The lowest page of the draft that is not ended. */
+	public Optional<Integer> nextPage(UUID teacherId, UUID draftId) {
+		return jdbc.sql("""
+				select p.n from import_draft_pages p join import_drafts d on d.id = p.draft_id
+				where d.teacher_id = :teacher and p.draft_id = :draft and p.status in ('pending', 'running')
+				order by p.n limit 1
+				""")
+				.param("teacher", teacherId)
+				.param("draft", draftId)
+				.query(Integer.class)
+				.optional();
+	}
+
+	/** The job of the next page; no run of it has started. */
+	public void setJob(UUID teacherId, UUID draftId, UUID jobId) {
+		jdbc.sql(
+				"update import_drafts set job_id = :job, job_attempt = null where id = :draft and teacher_id = :teacher")
+				.param("job", jobId)
+				.param("draft", draftId)
+				.param("teacher", teacherId)
+				.update();
+	}
+
+	/** Every page ended, saved or failed alone. */
+	public void finish(UUID teacherId, UUID draftId) {
+		jdbc.sql("update import_drafts set status = 'done' where id = :draft and teacher_id = :teacher")
+				.param("draft", draftId)
+				.param("teacher", teacherId)
+				.update();
+	}
+
+	/**
+	 * Fails the draft; every unfinished page fails with the code and is released. Gives those pages, ascending.
+	 */
+	public List<Integer> fail(UUID teacherId, UUID draftId, String code) {
+		jdbc.sql("update import_drafts set status = 'failed' where id = :draft and teacher_id = :teacher")
+				.param("draft", draftId)
+				.param("teacher", teacherId)
+				.update();
+		return jdbc.sql("""
 				update import_draft_pages p set status = 'failed', claims = false, failure_code = :code
 				from import_drafts d
 				where d.id = p.draft_id and d.teacher_id = :teacher and p.draft_id = :draft
 				  and p.status in ('pending', 'running')
+				returning p.n
 				""")
 				.param("draft", draftId)
 				.param("teacher", teacherId)
 				.param("code", code)
-				.update();
+				.query(Integer.class)
+				.list()
+				.stream()
+				.sorted()
+				.toList();
 	}
 
 	/**

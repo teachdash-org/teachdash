@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,7 +35,7 @@ public class ImportDraftService {
 	public static final String JOB_TYPE = "import.draft";
 
 	/** The code of a page whose job is over without a result. */
-	private static final String DRAFT_FAILED = "IMPORT_DRAFT_FAILED";
+	static final String DRAFT_FAILED = "IMPORT_DRAFT_FAILED";
 
 	private final ImportDraftRepository drafts;
 	private final ImportFileRepository imports;
@@ -68,7 +69,9 @@ public class ImportDraftService {
 		settle(teacherId, importId, lessonId);
 		return transaction.execute(status -> {
 			// serialises the two checks and the insert of one teacher's parallel requests
-			users.findByIdForUpdate(teacherId);
+			// the request filter's check may be out of date by now
+			users.findActiveByIdForUpdate(teacherId)
+					.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 			ImportFile file = imports.lockShared(teacherId, List.of(importId)).stream()
 					.findFirst()
 					.orElseThrow(ApiException::notFound);
