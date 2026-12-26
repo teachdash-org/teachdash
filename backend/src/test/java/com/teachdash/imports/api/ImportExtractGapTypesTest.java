@@ -176,11 +176,14 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		valid.put(WORD_BOX, boxed(List.of(), text("A "), word("x")));
 		valid.put(DROPDOWN, pieces(text("A "), choice("x", List.of("x", "y"))));
 		List<String> common = List.of("\"pieces\"", "one gap for every blank mark", "underscores", "brackets",
-				"mark that shows the answer", "filled-in blank is a gap");
+				"mark that shows the answer", "filled-in blank is a gap", "Never write", "printed answer key",
+				"leave no underscores", "Keep sentence numbers and line breaks", "form that fits the sentence");
 		Map<String, List<String>> own = Map.of(
 				GAP_FILL, List.of("\"answers\"", "printed word box as text"),
-				WORD_BOX, List.of("\"answer\"", "\"extraWords\"", "word box out of the text", "must change their form"),
-				DROPDOWN, List.of("\"options\"", "\"correct\"", "copied exactly", "choice printed in the line"));
+				WORD_BOX, List.of("\"answer\"", "\"extraWords\"", "word box out of the text", "must change their form",
+						"fill no gap", "Answer \"other_type\""),
+				DROPDOWN, List.of("\"options\"", "\"correct\"", "copied exactly", "choice printed in the line",
+						"remove it from the text"));
 
 		// when and then
 		assertPrompts(a, valid, common, own);
@@ -226,6 +229,15 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				dropdown.apply(pieces(text("A "), choice("sleep", List.of("sleep", "sleeps", 5)))));
 		cases.put("correct sleep with a space in the option",
 				dropdown.apply(pieces(text("A "), choice("sleep", List.of("sleep ", "sleeps")))));
+		cases.put("a piece with text and options",
+				badPiece.apply(Map.of("text", "B ", "options", List.of("y", "z"))));
+		cases.put("options [] with correct sleep", dropdown.apply(pieces(text("A "), choice("sleep", List.of()))));
+		// repeated keys are sent as raw JSON text: a map cannot hold them
+		cases.put("a piece with text twice", gapFill.apply("""
+				{"status":"ok","answerSource":"page","item":{"pieces":[{"text":"A "},{"answers":["x"]},\
+				{"text":"B ","text":"C "}]}}"""));
+		cases.put("a theory item with text twice",
+				new Case("theory", "{\"status\":\"ok\",\"item\":{\"text\":\"A\",\"text\":\"B\"}}", INVALID_TWICE));
 
 		// when and then
 		assertCases(a, cases);
@@ -285,6 +297,12 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				pieces(text("A "), choice("b", List.of(chars.apply(100), "b"))), OK_ONCE));
 		cases.put("options to, to", new Case(DROPDOWN,
 				pieces(text("A "), choice("to", List.of("to", "to", "too"))), INVALID_ONCE));
+		cases.put("gap answer of one space in a word box", new Case(WORD_BOX,
+				boxed(List.of(), text("A "), word("x"), text(" and "), word(" ")), INVALID_ONCE));
+		cases.put("extra word of one space", new Case(WORD_BOX,
+				boxed(List.of("den", " "), text("A "), word("x")), INVALID_ONCE));
+		cases.put("option of one space", new Case(DROPDOWN,
+				pieces(text("A "), choice("a", List.of("a", "b", " "))), INVALID_ONCE));
 
 		// when and then
 		assertCases(a, cases);

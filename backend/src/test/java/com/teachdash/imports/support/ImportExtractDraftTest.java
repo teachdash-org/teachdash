@@ -144,7 +144,8 @@ public abstract class ImportExtractDraftTest extends ImportExtractApiTest {
 							.stream()
 							.filter(phrase -> !request.userText().contains(phrase))
 							.forEach(missing::add);
-					for (String phrase : List.of("prints the solution of every part", "are not a solution")) {
+					for (String phrase : List.of("prints the solution of every part", "are not a solution",
+							"Use \"page\" only when")) {
 						if (!request.systemText().contains(phrase)) {
 							missing.add("system: " + phrase);
 						}

@@ -26,8 +26,8 @@ items as R7-S3 does. In the red run each fails at its THEN (today the extract an
 
 ## 5. Review fix round
 
-- [ ] 5.1 The parser refuses a repeated key; verify the repeated-key cases of R9-S5 and R10-S5
-- [ ] 5.2 Added cases of R9-S4 to S6 and R10-S4 to S6 in the two test classes
+- [x] 5.1 The parser refuses a repeated key; verify the repeated-key cases of R9-S5 and R10-S5
+- [x] 5.2 Added cases of R9-S4 to S6 and R10-S4 to S6 in the two test classes
 
 ## Workflow follow-up
 

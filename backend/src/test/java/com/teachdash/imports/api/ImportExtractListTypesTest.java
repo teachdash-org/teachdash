@@ -3,6 +3,7 @@ package com.teachdash.imports.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,10 +141,12 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		valid.put(TEST, questions(question("Q?", option("x", true), option("y", false))));
 		valid.put(TRUE_FALSE, statements(false, statement("Snow is white.", "true")));
 		valid.put(MATCHING, pairs(pair("cow", "calf"), pair("hen", "chick")));
-		List<String> common = List.of("option letters", "mark that shows the answer");
+		List<String> common = List.of("option letters", "mark that shows the answer", "Never write",
+				"printed answer key", "Leave out item numbers", "reading passage", "Keep the order of the page");
 		Map<String, List<String>> own = Map.of(
 				TEST, List.of("\"questions\"", "every correct option", "that instruction line"),
-				TRUE_FALSE, List.of("\"statements\"", "\"allowNotStated\"", "\"not-stated\"", "third choice"),
+				TRUE_FALSE, List.of("\"statements\"", "\"allowNotStated\"", "\"not-stated\"", "third choice",
+						"in these English words"),
 				MATCHING, List.of("\"pairs\"", "other_type", "not one to one"));
 
 		// when and then
@@ -190,6 +193,34 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		cases.put("a pair without right", badPair.apply(Map.of("left", "cat")));
 		cases.put("left a number", badPair.apply(pair(5, "kitten")));
 		cases.put("right a number", badPair.apply(pair("cat", 5)));
+
+		cases.put("an option without correct",
+				badQuestion.apply(question("R?", option("x", true), Map.of("text", "y"))));
+		cases.put("a question without text",
+				badQuestion.apply(Map.of("options", List.of(option("x", true), option("y", false)))));
+		cases.put("an option without text",
+				badQuestion.apply(question("R?", option("x", true), option("y", false), Map.of("correct", false))));
+		cases.put("a string entry in questions", badQuestion.apply("R?"));
+		cases.put("a null entry in questions",
+				test.apply(raw(Map.of("questions", Arrays.asList(good, null)))));
+		cases.put("a string entry in options",
+				badQuestion.apply(question("R?", option("x", true), option("y", false), "z")));
+		cases.put("a null entry in options", badQuestion.apply(Map.of("text", "R?", "options",
+				Arrays.asList(option("x", true), option("y", false), null))));
+		cases.put("a statement without answer",
+				trueFalse.apply(statements(false, fact, Map.of("text", "Ice is warm."))));
+		cases.put("a statement without text", trueFalse.apply(statements(false, fact, Map.of("answer", "true"))));
+		cases.put("a string entry in statements", trueFalse.apply(statements(false, fact, "Ice is warm.")));
+		cases.put("a null entry in statements", trueFalse.apply(
+				raw(Map.of("allowNotStated", false, "statements", Arrays.asList(fact, null)))));
+		cases.put("a pair without left", badPair.apply(Map.of("right", "kitten")));
+		cases.put("a string entry in pairs", badPair.apply("cat - kitten"));
+		cases.put("a null entry in pairs", matching.apply(
+				raw(Map.of("pairs", Arrays.asList(pair("cow", "calf"), pair("hen", "chick"), null)))));
+		// a repeated key is sent as raw JSON text: a map cannot hold it
+		cases.put("a pair with left twice", matching.apply("""
+				{"status":"ok","answerSource":"page","item":{"pairs":[{"left":"cow","right":"calf"},\
+				{"left":"hen","right":"chick"},{"left":"cat","left":"dog","right":"pup"}]}}"""));
 
 		// when and then
 		assertCases(a, cases);
@@ -263,6 +294,17 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 				new Case(MATCHING, pairs(pair("x", chars.apply(100)), pair("c", "d")), OK_ONCE));
 		cases.put("same left twice", new Case(MATCHING, pairs(pair("a", "b"), pair("a", "d"), spare), INVALID_ONCE));
 		cases.put("same right twice", new Case(MATCHING, pairs(pair("a", "b"), pair("c", "b"), spare), INVALID_ONCE));
+
+		cases.put("question of one space",
+				new Case(TEST, questions(plain, question(" ", options.apply(2))), INVALID_ONCE));
+		cases.put("option of one space", new Case(TEST,
+				questions(question("Q?", option("x", true), option("y", false), option(" ", false))), INVALID_ONCE));
+		cases.put("statement of one space",
+				new Case(TRUE_FALSE, statements(false, other, statement(" ", "true")), INVALID_ONCE));
+		cases.put("left of one space",
+				new Case(MATCHING, pairs(pair(" ", "x"), pair("c", "d"), spare), INVALID_ONCE));
+		cases.put("right of one space",
+				new Case(MATCHING, pairs(pair("x", " "), pair("c", "d"), spare), INVALID_ONCE));
 
 		// when and then
 		assertCases(a, cases);
