@@ -4,7 +4,7 @@
 
 ### Requirement: R11 The teacher saves a region as an image item
 
-In the mode, "Save as image" SHALL be offered whatever item types are listed, and SHALL open a form with a course, a lesson, a part and an optional caption in place of the type and "Get draft". "Save image" SHALL crop the region and create an `image` item in that part, and send nothing while a value is missing or invalid. While it runs, the form, the page and the region SHALL be locked. After a save the mode SHALL return to selecting. A typed caption or a running save SHALL NOT be lost unasked.
+In the mode, "Save as image" SHALL be offered whatever item types are listed, and SHALL open a form with a course, lesson, part and optional caption in place of the type and "Get draft". "Save image" SHALL crop the region and create an `image` item there, and send nothing while a value is missing or invalid. While it runs, the form, page and region SHALL be locked. After a save the mode SHALL return to selecting. Leaving the page SHALL ask before a typed caption or a running save is lost.
 
 #### Scenario: web-import/R11-S1 "Save as image" opens the form
 - **GIVEN** the mode with types and courses, the address with `courseId=c1`, `lessonId=l2` and `partId=p2`
@@ -18,6 +18,7 @@ In the mode, "Save as image" SHALL be offered whatever item types are listed, an
 - **GIVEN** the form with a region and no course, and then with each value given in turn
 - **WHEN** the teacher presses "Save image", last with a caption of 1001 characters and then of 1000
 - **THEN** "Choose a course.", "Choose a lesson." or "Choose a part." stands at the select that is missing, focus is on the first of them, and no item, crop or create request is sent
+- **AND** with no course, "Lesson" and "Part" are empty and disabled, neither reads "Loading…", and no lesson or part request is sent
 - **AND** with 1001 characters "The caption is longer than 1000 characters. Shorten it." stands at the caption, which has focus, and nothing is sent; with 1000 the save starts
 
 #### Scenario: web-import/R11-S3 The requests of one save
@@ -33,6 +34,7 @@ In the mode, "Save as image" SHALL be offered whatever item types are listed, an
 - **THEN** "Image saved." is announced and shown with the link "Open the item" to `/teacher/courses/c1/lessons/l1?item={id}`, the form and the region are gone, the mode, type and course stay, and focus is on the selection
 - **AND** "Image saved." goes with the new region
 - **AND** the form opens with `c1`, `l1` and `p1` chosen and an empty caption, and a draft of `c1` opened next has `l1` and `p1` chosen
+- **AND** with a second lesson in `c1`, after another course is chosen in the form and then `c1` again, no lesson is chosen: the place is remembered for the course used last only
 
 #### Scenario: web-import/R11-S5 Busy while the image is saved
 - **GIVEN** the save held at the item read, and in further runs at the crop and at the create
@@ -61,11 +63,13 @@ In the mode, "Save as image" SHALL be offered whatever item types are listed, an
 - **THEN** in the first run each way out asks "Discard changes?" with "The image is not saved and the caption will be lost.", "Keep editing" stays with the caption, `beforeunload` is cancelled, and "Done" leaves the mode with no question
 - **AND** in the second run nothing is asked and `beforeunload` is not cancelled
 - **AND** in the third the question reads "The item is being saved and may already be in the lesson." and `beforeunload` is cancelled
+- **AND** in a fourth run, where the import is then read as 404 with the caption typed, the viewer says the file is not available, the form is gone, nothing is asked on leaving and `beforeunload` is not cancelled
 
 #### Scenario: web-import/R11-S9 The import is gone while the image is saved
 - **GIVEN** a save held at the create request
 - **WHEN** the image's "Try again" reads the import, which answers 404, and the create then answers 201
 - **THEN** the viewer reads "This file is not available. It may have been deleted or it expired.", and "Image saved." with "Open the item" is shown with it
+- **AND** while the create is still held, leaving asks "The item is being saved and may already be in the lesson."
 
 #### Scenario: web-import/R11-S10 The form reads in Russian
 - **GIVEN** the UI language `ru` and a course whose content language is `en`
@@ -80,7 +84,7 @@ In the mode, "Save as image" SHALL be offered whatever item types are listed, an
 
 ### Requirement: R12 The image is saved with its exercise and never twice
 
-A draft SHALL offer "Also save the region as an image above this exercise", unchecked. With it checked, "Save" SHALL create the image item before the exercise item, only when the part has room for both. A finished step SHALL NOT be repeated: while the region stays, this "Save" and "Save image" SHALL reuse the cropped file, and SHALL find out whether an unanswered image create succeeded before creating again. Once the page is left, no further request SHALL start.
+A draft SHALL offer "Also save the region as an image above this exercise", unchecked. With it checked, "Save" SHALL create the image item before the exercise item, only when the part has room for both. A step whose result still stands SHALL NOT be repeated: while the region stays, this "Save" and "Save image" SHALL reuse the cropped file, and SHALL find out whether an unanswered image create succeeded before creating again. Once the page is left, no further request SHALL start.
 
 #### Scenario: web-import/R12-S1 The checkbox is unchecked and changes nothing until checked
 - **GIVEN** a draft, in `en` and in a second run in `ru`, and in a third run a draft opened after one saved with the box checked
@@ -102,13 +106,14 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 - **THEN** with 48 the save goes on
 - **AND** with 49 the footer reads "“Warm-up” has one free place, and the image and the exercise need two. Choose another part, delete an item or clear the checkbox.", only the items were read, focus is on "Save", and the second "Save" creates the exercise alone
 - **AND** with 50 the footer reads "“Warm-up” has reached the item limit. Choose another part or delete an item there." and only the items were read
+- **AND** from the form, with 50 the alert reads the same, only the items were read and no crop is sent; with 49 the image is saved
 
 #### Scenario: web-import/R12-S4 The image is saved and the exercise is refused
 - **GIVEN** a draft with the box checked, whose exercise create answers 400 with a field error, and in a second run 409 `ITEM_LIMIT_REACHED`
 - **WHEN** the teacher presses "Save", corrects the draft, chooses part `p2`, and presses "Save" again
-- **THEN** after the first press the checkbox is replaced by "The image is saved in the part “Warm-up”." with "Open the item" (the image item, new tab), announced, and the error is shown as in R6-S6
+- **THEN** after the first press the checkbox is replaced by "The image is saved in the part “Warm-up”." with "Open the item" (the image item, new tab), announced once through the page's status region with no live role of its own, and the error is shown as in R6-S6
 - **AND** the second press sends only the read of the items of `p2` and one create of the exercise in `p2`: no crop and no image create
-- **AND** then "The image is saved in the part “Warm-up”. Item saved." is shown
+- **AND** then "The image is saved in the part “Warm-up”. Item saved." is shown, with "Open the item" to the exercise item
 
 #### Scenario: web-import/R12-S5 The image is saved and the exercise's outcome is unknown
 - **GIVEN** a draft with the box checked, whose exercise create ends with a network error
@@ -127,7 +132,7 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 - **WHEN** the teacher saves again, with `p1` chosen and, in further runs, `p2`, from the form and from the draft
 - **THEN** after the first save "The image may have been saved. Save again: the lesson is checked first." is shown and no exercise is created
 - **AND** the second save reads the items of `p1` and sends no crop and no image create
-- **AND** with `p1` chosen the form ends as a save ("Image saved.", as R11-S4) and the draft goes on to create the exercise
+- **AND** with `p1` chosen and the caption unchanged the form ends as a save ("Image saved.", as R11-S4) and the draft goes on to create the exercise
 - **AND** with `p2` chosen the form reads "The image is saved in the part “Warm-up”." and keeps the region and caption, a further "Save image" creating one image item in `p2` with the same `mediaId`; the draft creates the exercise in `p2` and shows "The image is saved in the part “Warm-up”. Item saved."
 
 #### Scenario: web-import/R12-S8 An image create with no answer that did not succeed
@@ -157,9 +162,10 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 - **GIVEN** a draft saved with the box checked whose exercise was refused
 - **WHEN** the teacher presses "Discard", "Discard changes", gets a draft of the unchanged region and saves it; and in a further run saves the region with "Save as image" after "Discard", into the part that holds it and into another part
 - **THEN** the question reads "The draft is not saved and will be lost. The image stays in the part."
-- **AND** the new draft shows the status line of R12-S4 and no checkbox, and "Save" sends only the items read and the exercise create
-- **AND** in the form, the part that holds the image gets no create: "The image is saved in the part “Warm-up”." with "Open the item" is shown and the mode returns to selecting as after a save
+- **AND** the new draft shows the status line of R12-S4, announced after "The draft is ready.", and no checkbox, and "Save" sends only the items read and the exercise create
+- **AND** in the form with a blank caption, the part that holds the image gets no create: "The image is saved in the part “Warm-up”." with "Open the item" is shown and the mode returns to selecting as after a save
 - **AND** another part gets one image create with the same `mediaId` and no crop
+- **AND** with the image item deleted elsewhere meanwhile, the form saving into the part that held it creates it again with the same `mediaId`
 
 #### Scenario: web-import/R12-S13 One free place is enough once the image is saved
 - **GIVEN** a draft with the status line of R12-S4, and the chosen part holding 49 items, in a second run 50
@@ -177,11 +183,50 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 - **WHEN** the teacher leaves
 - **THEN** the first asks with "The draft is not saved and will be lost."
 - **AND** the second asks with "The image and the exercise are being saved and may already be in the lesson."
+- **AND** in a third run, a draft with the status line of R12-S4 whose exercise create is held asks with "The item is being saved and may already be in the lesson."
 
 #### Scenario: web-import/R12-S16 The editor's own check comes first
 - **GIVEN** a draft with the box checked that the editor's own check refuses, and in a second run no part chosen
 - **WHEN** the teacher presses "Save"
 - **THEN** the messages and focus of R6-S6 and R6-S5 are shown, and no items are read and nothing is cropped or created
+
+#### Scenario: web-import/R12-S17 The part of an unanswered create cannot be read
+- **GIVEN** an image create sent to `p1` that ended with a network error, from the form and from a draft with the box checked, and then `p2` chosen
+- **WHEN** the teacher saves again while the read of the items of `p1` fails, in separate runs with a network error and a 500, and saves once more when it succeeds
+- **THEN** the failed save sends that one read and nothing else, and shows the text of R13-S6
+- **AND** the next save reads the items of `p1` again, and no image item is created before that read succeeds
+
+#### Scenario: web-import/R12-S18 The unanswered create took the last place
+- **GIVEN** part "Warm-up" with 49 items, an image create there that ends with a network error, and the part then holding 50 items, one of them the image
+- **WHEN** the teacher saves again with "Warm-up" chosen, from the form and from a draft, and in the draft then chooses `p2` and saves
+- **THEN** the form ends as a save with "Image saved.", with no crop and no create
+- **AND** the draft shows the status line of R12-S4 and "“Warm-up” has reached the item limit. Choose another part or delete an item there.", and creates nothing
+- **AND** the save with `p2` creates the exercise only
+
+#### Scenario: web-import/R12-S19 A caption typed for an image that is already there
+- **GIVEN** an image item of the region in "Warm-up", in one run saved by a draft with no caption, in another by an unanswered create with the caption "A", and the form with "Warm-up" chosen
+- **WHEN** the teacher types a caption other than the stored one, presses "Save image", and then tries to leave the page
+- **THEN** only items are read, and the form, region and caption stay with focus on "Save image" and "The image is already saved in the part “Warm-up”. This caption was not added: open the item to change it." («Изображение уже сохранено в части «Warm-up». Эта подпись не добавлена: откройте элемент, чтобы изменить её.» in `ru`) and "Open the item" (new tab)
+- **AND** leaving asks with "The caption is not saved and will be lost." («Подпись не сохранена и будет потеряна.»)
+- **AND** with the stored caption typed, "A" in the second run, the save ends as in R12-S12 or, for the unanswered create, with "Image saved."
+
+#### Scenario: web-import/R12-S20 A hint when the region has printed answers
+- **GIVEN** drafts answered, in separate runs, with `answerSource` `page`, in `en` and `ru`, with `suggested` and with null
+- **WHEN** the draft is shown, and in the `page` run the box is checked and "Save" pressed
+- **THEN** with `page` the unchecked checkbox has under it, as its description, "The answers are printed in this region: students will see them in the image." («В этой области напечатаны ответы: ученики увидят их на изображении.»), and the save goes on as R12-S2
+- **AND** with `suggested` or null there is no such hint, and the form of "Save as image" never has it
+
+#### Scenario: web-import/R12-S21 The part that held the image is gone
+- **GIVEN** a draft with the box checked whose image is created in "Warm-up", and an exercise create that answers 404 because, in separate runs, that part or its lesson was deleted
+- **WHEN** the lessons and parts are read again, and the teacher chooses another part and presses "Save"
+- **THEN** the status line is gone and the checkbox is back, checked
+- **AND** the save sends the read of the chosen part's items, one image create there with the same `mediaId`, no crop, and then the exercise create
+
+#### Scenario: web-import/R12-S22 A draft of another course
+- **GIVEN** an image of the region saved in course `c1` by a draft whose exercise was refused
+- **WHEN** the teacher presses "Discard", "Discard changes", chooses course `c2`, gets a draft of the unchanged region, checks the box and saves
+- **THEN** that draft opens with the unchecked checkbox and no status line
+- **AND** the save sends no crop and creates one image item with the same `mediaId` in the part of `c2`, then the exercise
 
 ### Requirement: R13 A failed draft offers the image and a failed image save says why
 
@@ -190,7 +235,7 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 #### Scenario: web-import/R13-S1 The alert of a failed draft offers the image
 - **GIVEN** a draft request answered, in separate runs, with `NOTHING_RECOGNISED`, `NOT_THIS_TYPE`, `EXTRACTION_INVALID`, `LLM_UNAVAILABLE`, `LLM_LIMIT_REACHED`, `LLM_BUDGET_EXHAUSTED`, `RATE_LIMITED`, `LLM_TIMEOUT`, a 500, a network error and a refused `type`
 - **WHEN** the alert is shown, and the teacher presses "Save the region as an image instead"
-- **THEN** the alert holds that secondary button, beside "Try again" where R7 gives one, and the button row has no "Save as image"
+- **THEN** the alert holds that secondary button, beside "Try again" where R7 gives one and else alone, and the button row has no "Save as image"
 - **AND** the press removes the alert and opens the form of R11-S1 with focus on "Course", sends no extract request, and the saved image is an `image` item as in R11-S3
 - **AND** with the region removed meanwhile, the press shows "Select a region first." with focus on the selection, and the alert stays
 
@@ -206,10 +251,12 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 - **AND** the alert takes focus, except in the second run; no item is created; region and caption are kept; the next "Save image" sends the requests again
 
 #### Scenario: web-import/R13-S4 A crop that the server refuses, under a draft
-- **GIVEN** a draft with the box checked, and a crop answering as in R13-S3, and also 404 and a 400 on `rect.width`
+- **GIVEN** a draft of page 2 with the box checked, and a crop answering as in R13-S3, and also 404, 409 `IMPORT_NOT_READY` and a 400 on `rect.width`; in a further run the import was read as 404 before the first "Save"
 - **WHEN** the teacher presses "Save"
 - **THEN** the footer reads the texts of R13-S3, except "This page cannot be read, so the image cannot be saved. Clear the checkbox to save the exercise alone." for the 422, "This file is no longer available. Clear the checkbox to save the exercise without the image." for the 404, and "The image could not be saved. Try again." for the 400
 - **AND** no item is created, the draft and what was typed stay, focus is on "Save", and with the box cleared "Save" creates the exercise
+- **AND** the 409 reads "This file is not ready yet. Try again in a moment." and the import is not read again
+- **AND** in the further run the crop is still sent, for page 2 with the region's `rect`, and its 404 shows the 404 text
 
 #### Scenario: web-import/R13-S5 A refused region or a gone file in the form
 - **GIVEN** the form, and a crop answering a 400 on `rect.width`, and in further runs 404 with the import then answering 404 or `ready`, and 409 `IMPORT_NOT_READY` with the import then answering `processing` or `ready`
@@ -238,11 +285,17 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 - **THEN** "That choice no longer exists. The list has been updated." is shown, the teacher chooses again and saves, and after a 404 of the items read nothing was cropped
 - **AND** focus is on the first invalid field or select, else on "Save image" or "Save"
 - **AND** in the last run it reads "“English B1” no longer exists. The list has been updated.", and nothing more is sent; the draft can still be discarded, and the form canceled
+- **AND** in the form's last run focus is on "Course", also after a "Try again" or "Check again" that finds the course gone
 
 #### Scenario: web-import/R13-S9 Failed image saves in Russian
 - **GIVEN** the UI language `ru` and a crop answering 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 524288000, and then 429
 - **WHEN** the alert is shown, and the language is switched to `en`
 - **THEN** it reads «Библиотека заполнена: лимит 500 МБ. Удалите элементы с ненужными файлами; место освободится позже, не сразу.», then «Другие изображения ещё сохраняются. Повторите через полминуты.», and after the switch the English text
+
+#### Scenario: web-import/R13-S10 The form's message goes
+- **GIVEN** the form showing the alert of a failed save
+- **WHEN** the teacher, in separate runs, presses "Save image" again, "Cancel", "Done" and another page's thumbnail
+- **THEN** the alert is gone in each, and a form opened again after "Cancel" or "Done" shows none
 
 ## MODIFIED Requirements
 

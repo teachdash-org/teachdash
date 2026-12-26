@@ -23,10 +23,14 @@ See `proposal.md`. On `main`:
 
 A new `pages/useRegionImage.ts`, held by the page:
 
-- `picture`: `{mediaId?, sentTo?: Place, saved?: {itemId, place}}`, with the page number and the `Rect` it belongs to. `Place` is course, lesson, part and the part's title. The page drops it from the three places where a region changes (unless the new `Rect` is equal), and after a success.
-- `run(place, needs, caption?)`: the chain of Clarification 23, steps (b) to (e), returning an outcome (`saved` with the item and whether it is in the chosen part, or a failure code). It works on its own copy of the picture, so a region dropped mid-chain (import gone) does not stop it.
+- `picture`: `{mediaId?, sentTo?: Place, saved?: Record<courseId, {itemId, place}>}`, with the page number and the `Rect` it belongs to. `Place` is course, lesson, part and the part's title. The page drops it from the places where a region changes (unless the new `Rect` is equal), and after a success. The page number that falls back to 1 when the import is found gone drops nothing.
+- `run(crop, place, flow, caption?)`: the chain of Clarification 23, steps (b) to (e), returning an outcome (`saved` with the item and whether it is in the chosen part, `captionNotAdded`, or a failure code). It works on its own copy of the picture, so a region dropped mid-chain (import gone) does not stop it.
+- `crop` is `{page, rect}` with the fractions already computed: a draft takes it when it opens (kept in `RegionDraft`, from the request for the draft), the form when its save starts. `run` never needs the shown page, so a draft whose import is gone still sends the crop.
+- A read of the chosen part looks for the held `mediaId` before it counts places. Form: no create when that part holds it. Draft: no image create once `saved` has the draft's course; a found image is stored there with the part where it is.
+- The status line and "places needed 1" follow `saved[draft course]` only. A draft of another course has the unchecked checkbox and reuses `mediaId`.
+- A lesson or part found gone by the read after a 404 drops every `saved` entry in it and keeps `mediaId`; `useDraftPlace.reread()` returns the lists it read for this. The checkbox then returns checked.
 - One in-flight ref for both flows. `mounted` is checked before every call. No `AbortController`: a running call is left to end.
-- `useRegionDraft.save` calls `run(place, 2)` before its create when the box is checked, `run(place, 1)` when the image is already saved, and nothing more when unchecked.
+- `useRegionDraft.save` calls `run` with 2 places before its create when the box is checked and the image is not saved in the course, with 1 when it is, and not at all when unchecked with nothing saved.
 
 Alternative: the state inside `useRegionDraft` with the form as a second mode of it. Rejected: the picture outlives the draft and the form.
 
@@ -34,22 +38,28 @@ A step is never repeated because its result is stored before the next one starts
 
 ### How a save ends
 
-- Image form, the image in the chosen part (created, found, or already there): success as Clarification 29: region, form and caption cleared, focus on the selection. The text is "Image saved." for a create or a found unanswered create, and "already" for an image that was known saved.
-- Image form, an unanswered create found in another part: the "already" text in the form's status, region and caption kept; the next press creates in the chosen part (Clarifications 25 and 28).
-- Draft, the image in the chosen part: "The image and the exercise are saved.", linking to the exercise. In another part: the "already" text followed by "Item saved." (both existing keys, one banner).
+- Image form, created in the chosen part, or an unanswered create found there with the same caption: success as Clarification 29 with "Image saved.": region, form and caption cleared, focus on the selection.
+- Image form, an image known saved and held by the chosen part, with the same caption: the same success with the `already` text.
+- Image form, the chosen part holds the image (found or known) and the typed caption differs from the stored one (blank equals none): nothing created; form, region and caption stay; the neutral `captionNotAdded` message with "Open the item" (new tab) above the fields; focus back on "Save image" unless moved.
+- Image form, an unanswered create found in another part: nothing more is sent; the `already` text with "Open the item" in the same neutral place, region and caption kept; the next press creates in the chosen part with the typed caption (Clarifications 25 and 28).
+- Draft, the image in the chosen part: "The image and the exercise are saved.". In another part: the `already` text followed by "Item saved." (both existing keys, one banner). In both, "Open the item" leads to the exercise.
 
 ### Reads of the import
 
-A crop 404, and in the form a crop 409 `IMPORT_NOT_READY`, call the page's `readImportAgain` (busy state kept while it runs), so the viewer shows its own state exactly as R7 does. In a draft, a 404 shows its own text with no read, and the draft stays.
+A crop 404, and in the form a crop 409 `IMPORT_NOT_READY`, call the page's `readImportAgain` (busy state kept while it runs), so the viewer shows its own state exactly as R7 does. In a draft, a 404 shows its own text and a 409 `IMPORT_NOT_READY` the `notReady` text, both with no read of the import, and the draft stays.
 
 ### Components
 
-- `pages/ImportRegionImageForm.tsx`: course `Select`, `ImportRegionPickers` with its own refs, `TextArea` (3 rows, `lang`), `ButtonRow`. It takes the place of the type select and "Get draft" inside `ImportRegionSetup`'s column. With no course chosen the lesson and part selects are empty and disabled. A course gone shows the pickers' `coursePicker.gone` with the title it had.
-- `useDraftPlace` is shared: the form calls `place.open(courseId)` when it opens and when the course changes, so the last lesson and part of either flow come back.
+- `pages/ImportRegionImageForm.tsx`: course `Select`, `ImportRegionPickers` with its own refs, `TextArea` (3 rows, `lang`), `ButtonRow`, the alert and the neutral message above the fields. It takes the place of the type select and "Get draft" inside `ImportRegionSetup`'s column. With no course chosen it renders the lesson and part selects itself, empty and disabled with no "Loading…", and reads nothing. A course found gone keeps the pickers (`coursePicker.gone` with the title it had) and moves focus to the course select, which stays also with no course left: `headingRef` of `ImportRegionPickers` widens to any element and the form passes that select.
+- `pages/ImportRegionSetup.tsx`: the "Save as image" button, not rendered while the alert offers the fallback; the form in place of the type and "Get draft".
+- `pages/ImportRegionFailure.tsx`: the fallback button for the codes of Clarification 11, in the slot of `ui/ErrorWithRetry` where there is "Try again", else alone under the banner.
+- `ui/ErrorWithRetry`: an optional `secondAction` slot, rendered with the retry button in one `ButtonRow`. Without it the markup is as now, so no other caller changes.
+- `pages/ImportRegionDraft.tsx`: the checkbox or the status line, and under the checkbox the printed-answers hint, tied by `Choice`'s `describedBy`. `RegionDraft` carries `answersPrinted` (`answerSource === 'page'`) and `crop`.
+- `useDraftPlace` is shared: the form calls `place.open(courseId)` when it opens and when the course changes, so the last lesson and part of either flow come back for the course used last (it keeps one choice, not one for each course).
 - `ui/EditorPane`: an optional prop `bannerValues?: Record<string, string>` passed to `t(errors.banner, bannerValues)`; `SaveErrors` is unchanged.
-- `useRegionLeave` also takes the caption-not-blank and image-saving states and picks the dialog body.
+- `useRegionLeave` also takes the caption-not-blank, image-saving and image-saved states and picks the dialog body. The caption state is true only while the form is open, so closing the mode leaves no guard for it; a running save stays guarded until it ends.
 - `api/imports.ts`: `cropRegion(importId, page, rect)`, reading `id` with `toId`.
-- `changeRegion` and the page change also clear the form's missing-region message as they do "Get draft"'s; the form's alert goes with a page change, "Done", "Cancel" and the next press.
+- `changeRegion` and the page change also clear the form's missing-region message as they do "Get draft"'s; the form's alert and neutral message go with a page change, "Done", "Cancel" and the next "Save image".
 
 No new dependency, no Flyway migration. No text of `design-code.md` needs a change.
 
@@ -85,8 +95,10 @@ Narrow (< 64rem, 360 px): one column; the image form follows the help under the 
 |---|---|---|
 | Empty | no course: no entry button; no lesson or part: link and "Check again" of the draft pickers | unchanged |
 | Loading | pickers' "Loading…" | unchanged |
-| Error | field errors; alert above "Course" | footer banner |
-| Disabled | while saving: selects, caption, "Cancel", "Done", pager, surface; "Save as image" while an extraction runs | checkbox, selects, "Discard" |
+| Error | field errors (missing course, lesson, part; long caption); alert above "Course" | footer banner |
+| Already saved | neutral message with "Open the item" above "Course" | status line in place of the checkbox |
+| Printed answers | none | hint under the checkbox |
+| Disabled | no course chosen: lesson and part, empty. While saving: selects, caption, "Cancel", "Done", pager, surface; "Save as image" while an extraction runs | checkbox, selects, "Discard" |
 | Busy | "Save image" reads "Saving…" (width reserved) | "Save" reads "Saving…" |
 | Success | success banner above the setup column | success banner |
 
@@ -114,28 +126,34 @@ Under `imports.region.image`, next to `imports.region`; no key is reordered. In 
 | `discardImageBody` | The image is not saved and the caption will be lost. | Изображение не сохранено, подпись будет потеряна. |
 | `discardAfter` | The draft is not saved and will be lost. The image stays in the part. | Черновик не сохранён и будет потерян. Изображение останется в части. |
 | `savingBothBody` | The image and the exercise are being saved and may already be in the lesson. | Изображение и упражнение сохраняются и, возможно, уже есть в уроке. |
+| `answersPrinted` | The answers are printed in this region: students will see them in the image. | В этой области напечатаны ответы: ученики увидят их на изображении. |
+| `captionNotAdded` | The image is already saved in the part “{{part}}”. This caption was not added: open the item to change it. | Изображение уже сохранено в части «{{part}}». Эта подпись не добавлена: откройте элемент, чтобы изменить её. |
+| `discardCaptionBody` | The caption is not saved and will be lost. | Подпись не сохранена и будет потеряна. |
 
 Reused: `imports.region.errors.notReady`, `.errors.network`, `.cancel`, `.open`, `.saved`, `.needRegion`, `.tooSmall`, `.leaveSavingBody`, `items.image.caption`, `items.image.errors.caption.TOO_LONG`, `media.upload.errorQuotaUnknown` (no `limitBytes`), `items.moveTo.limit`, `.targetGone`, `.loadFailed`, `coursePicker.*`, `items.editor.saving`. The quota limit is formatted by `media/formatBytes`.
 
 ### A11y (focus order, keyboard, aria-*)
 
-Order in the form: selection, course, lesson, part, caption, "Save image", "Cancel". Focus: course on open; "Save as image" on "Cancel"; selection after a success or a region message; the alert after a failure in the form, unless moved; the first invalid field or "Save" in a draft. When the checkbox is replaced after a failed Save, focus is on "Save". Success and the status line `role="status"`, errors `role="alert"`; the status line is also announced through the page's `LiveStatus`. Caption and titles carry the course `lang`.
+Order in the form: selection, course, lesson, part, caption, "Save image", "Cancel". Focus: course on open; "Save as image" on "Cancel"; selection after a success or a region message; the alert after a failure in the form, unless moved; "Save image" after the neutral message, unless moved; "Course" when the course is found gone; the first invalid field or "Save" in a draft. When the checkbox is replaced after a failed Save, focus is on "Save". Success and the form's neutral message `role="status"`, errors `role="alert"`. The draft's status line is plain text with no live role, announced once through the page's `LiveStatus` (with a new draft, after "The draft is ready."). The hint describes the checkbox. Caption and titles carry the course `lang`.
 
 ### Components and tokens
 
-Reused: `Button`, `ButtonRow`, `Select`, `TextArea`, `Choice`, `StatusMessage`, `TextLink`, `ImportRegionPickers`, `DiscardChangesDialog`, `LiveStatus`. No new component in `ui/`, no new token.
+Reused: `Button`, `ButtonRow`, `Select`, `TextArea`, `Choice`, `StatusMessage`, `Text`, `ErrorWithRetry` (with the new slot), `TextLink`, `ImportRegionPickers`, `DiscardChangesDialog`, `LiveStatus`. No new component in `ui/`, no new token.
 
 ### Visual plan per screen and state
 
 Density: as the builder editor and the mode of #502. No new token.
 
 - Mode, a region drawn, lists ready (>= 64rem): 1 the page with its region; 2 type, course, primary "Get draft"; 3 secondary "Save as image", same button row (wraps). No types: `noTypes` text, course, "Save as image" as primary.
-- Image form: as the sketch. Primary "Save image"; secondary "Cancel"; the page stays the largest element. Alert, when present, above "Course". Picker empty and load-failed states are those of the draft (link, "Check again", "Try again"); "Save image" stays and marks what is missing.
+- Image form: as the sketch. Primary "Save image"; secondary "Cancel"; the page stays the largest element. Alert, when present, above "Course". Picker empty and load-failed states are those of the draft (link, "Check again", "Try again"); "Save image" stays and marks what is missing. With no course: lesson and part empty and disabled.
+- Image form, field errors: the message under its select or the caption, the caption with the error border; the column grows, the page stays.
+- Image form, already saved (caption not added, or found in another part): a neutral banner with "Open the item" above "Course", the fields and the typed caption unchanged.
 - Saving: "Save image" busy "Saving…" (width reserved), everything else disabled, surface read-only.
 - Saved: success banner above the setup column, as "Item saved.".
-- Failure with fallback: danger banner, under it one button row: "Try again" (where the table of #502 gives one), "Save the region as an image instead", both secondary.
-- Draft (>= 64rem): under the editor head: Lesson, Part, checkbox (label wraps, box aligned to the first line), then the suggestion banner; `--space-group` between. 1 editor and "Save"; 2 page with region; 3 place and checkbox.
-- Image saved, exercise failed: the checkbox's place holds a neutral status line with "Open the item"; footer banner of the exercise error.
+- Failure with fallback: danger banner, under it one button row: "Try again" (where the table of #502 gives one), "Save the region as an image instead", both secondary; with no "Try again" the second stands there alone.
+- Draft (>= 64rem): under the editor head: Lesson, Part, checkbox (label wraps, box aligned to the first line), then the suggestion banner; `--space-group` between. With printed answers the hint stands directly under the checkbox, with its label's indent or flush, wrapping in the column. 1 editor and "Save"; 2 page with region; 3 place and checkbox.
+- Image saved, exercise failed: the checkbox's place holds a plain status line with "Open the item"; footer banner of the exercise error.
+- Saved with the image in another part: one success banner, the `already` text then "Item saved.", its "Open the item" to the exercise.
 - Dialogs: the existing discard dialog with the new bodies.
 
 ### Live-check items
@@ -143,7 +161,7 @@ Density: as the builder editor and the mode of #502. No new token.
 - `/teacher/imports/<id>`, teacher, ru, 360 px: image form, long button labels and checkbox wrap, footer banner `needsTwo` and `quota`. Reason: locale and width not shot.
 - Same, teacher, en, real phone: caption field with the on-screen keyboard; "Save image" reachable. Reason: real device.
 - Same, teacher, en, about 900 px: form and draft stacked. Reason: width not shot.
-- Same, teacher, en, keyboard and VoiceOver: focus to course on open, back to "Save as image" on Cancel; "Image saved." and errors announced. Reason: screen reader.
+- Same, teacher, en, keyboard and VoiceOver: focus to course on open, back to "Save as image" on Cancel; "Image saved.", errors and the status line (once) announced. Reason: screen reader.
 - Same, teacher, en, 1280 px, local stack, self-drawn page: one real "Save as image" (no provider needed), open the item, the picture matches the region; "Open full size". Reason: the real crop path, tests mock it.
 - Lesson page of that item, student with access, en, 1280 and 360 px: the picture at the text column width. Reason: other screen, unchanged code.
 - Same viewer, teacher, en: course with no lesson and lesson with no part in the image form. Reason: same layout as a #502 shot.
@@ -196,13 +214,17 @@ Desktop 1280x800, drawn pages and invented texts.
 | crop `image-quota` | alert with the limit, focused |
 | crop `draft-needs-two` | footer banner |
 | crop `draft-image-already` | status line in place of the checkbox, with the exercise error |
+| crop `image-form-errors` | missing lesson and part, caption too long |
+| crop `image-form-already` | the neutral message with its link, caption kept |
+| crop `draft-answers-printed` | the hint under the checkbox |
+| crop `draft-saved-other-part` | the combined banner |
 | crop `image-discard-dialog` | body after the image was saved |
 
 ## Risks / Trade-offs
 
-- [A crop whose answer is lost leaves an unused file that counts in the quota] → at most one per press the teacher makes, never a second item; the nightly clean-up removes it after the grace.
+- [A crop whose answer is lost leaves an unused file that counts in the quota] → one for each lost crop answer, never a second item; the nightly clean-up removes it after the grace.
 - [A place is taken in another tab between the read and the creates] → the exercise create answers 409 and the status line keeps the image from being added again.
 - [The teacher deletes the saved image item elsewhere while the status line shows] → the line is not re-checked; the link shows that it is gone.
 - [A draft the server keeps refusing leaves the image in the part] → accepted by the issue; the status line and the discard dialog say so.
 - [The selection's help says "Enter goes on", but with the form open Enter does nothing] → accepted (Clarification 19).
-- [A reload forgets the held picture] → the teacher would save it again as a new item; the leave guard warns first.
+- [A reload forgets the held picture] → the image would be saved again as a new item. The draft and the form with a caption or a running save ask first; after an unanswered create with a blank caption the form does not ask, so a reload there is not warned about and can lead to a second image. Accepted.

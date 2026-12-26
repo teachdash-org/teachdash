@@ -5,19 +5,19 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 ## 1. The image form (frontend/)
 
 - [ ] 1.1 `cropRegion` in `api/imports.ts` and the `imports.region.image` keys of `design.md` in `en` and `ru`, next to `imports.region`; verified by the i18n parity and copy tests
-- [ ] 1.2 `pages/useRegionImage.ts`: the held picture and the chain (one in flight, `mounted` before every call), dropped by a changed region or page; verified by the tests of 1.3
-- [ ] 1.3 `pages/ImportRegionImageForm.tsx`, the entry button, client checks, locks, success. Vitest (`pages/ImportRegionImage.test.tsx`): [web-import/R11-S1], [web-import/R11-S2], [web-import/R11-S3], [web-import/R11-S4], [web-import/R11-S5], [web-import/R11-S6], [web-import/R11-S7], [web-import/R11-S9], [web-import/R11-S10]
+- [ ] 1.2 `pages/useRegionImage.ts`: the held picture (saved place for each course) and the chain (one in flight, `mounted` before every call, the held file looked for before places are counted, fractions passed in), dropped by a changed region or page; verified by the tests of 1.3
+- [ ] 1.3 `pages/ImportRegionImageForm.tsx`, the entry button, client checks, locks, success, the selects with no course or a gone one (`headingRef` of the pickers widened). Vitest (`pages/ImportRegionImage.test.tsx`): [web-import/R11-S1], [web-import/R11-S2], [web-import/R11-S3], [web-import/R11-S4], [web-import/R11-S5], [web-import/R11-S6], [web-import/R11-S7], [web-import/R11-S9], [web-import/R11-S10]
 - [ ] 1.4 The leave guard of the form in `useRegionLeave`. Vitest: [web-import/R11-S8]
 
 ## 2. The image with the exercise (frontend/)
 
-- [ ] 2.1 The checkbox, `bannerValues` in `ui/EditorPane`, the chain before the exercise create, the two-places check. Vitest (`pages/ImportRegionImageBoth.test.tsx`): [web-import/R12-S1], [web-import/R12-S2], [web-import/R12-S3], [web-import/R12-S16]
-- [ ] 2.2 The status line, unknown and refused steps, the held picture across both flows, the dialog bodies. Vitest: [web-import/R12-S4], [web-import/R12-S5], [web-import/R12-S6], [web-import/R12-S7], [web-import/R12-S8], [web-import/R12-S9], [web-import/R12-S10], [web-import/R12-S11], [web-import/R12-S12], [web-import/R12-S13], [web-import/R12-S14], [web-import/R12-S15]
+- [ ] 2.1 The checkbox with its printed-answers hint, `crop` and `answersPrinted` in `RegionDraft`, `bannerValues` in `ui/EditorPane`, the chain before the exercise create, the two-places check. Vitest (`pages/ImportRegionImageBoth.test.tsx`): [web-import/R12-S1], [web-import/R12-S2], [web-import/R12-S3], [web-import/R12-S16], [web-import/R12-S20]
+- [ ] 2.2 The status line (per course, dropped with a gone lesson or part; `reread()` returns its lists), unknown and refused steps, the caption-not-added message, the held picture across both flows, the dialog bodies. Vitest: [web-import/R12-S4], [web-import/R12-S5], [web-import/R12-S6], [web-import/R12-S7], [web-import/R12-S8], [web-import/R12-S9], [web-import/R12-S10], [web-import/R12-S11], [web-import/R12-S12], [web-import/R12-S13], [web-import/R12-S14], [web-import/R12-S15], [web-import/R12-S17], [web-import/R12-S18], [web-import/R12-S19], [web-import/R12-S21], [web-import/R12-S22]
 
 ## 3. Fallback and failures (frontend/)
 
-- [ ] 3.1 "Save the region as an image instead" in `ImportRegionFailure`. Vitest (`pages/ImportRegionImageFailures.test.tsx`): [web-import/R13-S1], [web-import/R13-S2]
-- [ ] 3.2 The texts of crop, item read and image create in both flows, the reads of the import and of lessons and parts, focus. Vitest: [web-import/R13-S3], [web-import/R13-S4], [web-import/R13-S5], [web-import/R13-S6], [web-import/R13-S7], [web-import/R13-S8], [web-import/R13-S9]
+- [ ] 3.1 "Save the region as an image instead" in `ImportRegionFailure` and `ImportRegionSetup`, through the optional `secondAction` slot of `ui/ErrorWithRetry` (other callers unchanged, their tests stay as they are). Vitest (`pages/ImportRegionImageFailures.test.tsx`): [web-import/R13-S1], [web-import/R13-S2]
+- [ ] 3.2 The texts of crop, item read and image create in both flows, the reads of the import and of lessons and parts, focus. Vitest: [web-import/R13-S3], [web-import/R13-S4], [web-import/R13-S5], [web-import/R13-S6], [web-import/R13-S7], [web-import/R13-S8], [web-import/R13-S9], [web-import/R13-S10]
 
 ## 4. E2E spec, shots and checks (frontend/)
 
@@ -25,7 +25,7 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 - [ ] 4.2 Shots of every entry of the shot list, as `.agents/zshots.md` says, drawn pages and invented texts only; verified by reading each image
 - [ ] 4.3 `scripts/full-build` is green, with the scenario coverage check (once, before the code gate)
 - [ ] 4.4 Read the new e2e test once more against the rules of 4.1 before the code gate; record the result in the report
-- [ ] 4.5 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with Clarifications 11, 12, 13 and 26 first; verified in the PR description
+- [ ] 4.5 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with Clarifications 11, 12, 13, 26 and 40 first; verified in the PR description
 
 ## Workflow follow-up
 
