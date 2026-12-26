@@ -72,7 +72,7 @@ The follow rows and badges on the student's page carry `OWN_UI_ATTRIBUTE`, so se
 
 - [Images or embeds loading after a jump push the target out of view] → accepted; the student has the highlight, and unticking and ticking moves again.
 - [A phone keyboard is open at a jump: the next keystroke scrolls back to the caret] → accepted by D1.
-- [A part or item added after the load cannot be shown] → D2; follow-up issue.
+- [A part or item added after the load cannot be shown] → D2; follow-up issue #1223.
 - [#506 changes the same teacher files] → own files and generic slots; the second to merge rebases.
 - [On a lesson shorter than the window the sticky bar stands after the content] → as the homework bar; covered by the live check.
 

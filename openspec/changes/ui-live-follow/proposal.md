@@ -16,7 +16,7 @@ Unattended run. Spec and code gates, archiving and questions are delegated to th
 ### Decisions the engineer must look at
 
 - **D1. The teacher moves the page while the student types, has a dialog open or records.** Scroll anyway, never move keyboard focus. Decided by the main agent on the engineer's delegation. Reason: the issue's literal text, and the easiest to undo. Rejected: holding the scroll while a text field has focus, a dialog is open or a recording runs.
-- **D2. The target was added after the student loaded the page.** Go to the part if it is known, else stay; no lesson re-read; a follow-up issue for showing the content. Decided by the main agent on the engineer's delegation. Reason: a state causes no read of the lesson (R6-S9), and the easiest to undo. Rejected: one in-place lesson re-read.
+- **D2. The target was added after the student loaded the page.** Go to the part if it is known, else stay; no lesson re-read; follow-up issue #1223 shows the content. Decided by the main agent on the engineer's delegation. Reason: a state causes no read of the lesson (R6-S9), and the easiest to undo. Rejected: one in-place lesson re-read.
 - **D3. The "switch" is the existing native checkbox (`Choice`) "Following the teacher"; no drawn switch.** This departs from the issue's word "switch". Decided by the main agent on the engineer's delegation. Reason: a drawn switch needs a new radius (C5). Rejected: a drawn switch; a checkbox with `role="switch"`.
 - **D4. A changed existing test: the press loop of R2-S10 is narrowed to the item blocks.** Its THEN and assertions do not change; a fresh `reviewer` checks that test diff in the code phase. Decided by the main agent on the engineer's delegation. Reason: the new buttons send a write, so pressing every button in `main` no longer tests what the scenario says. Rejected: keeping the follow buttons out of `main`, which this layout cannot do.
 - **D5. A sticky bottom bar, like the homework bar, holds the checkbox and "Go to the teacher's place".** Existing tokens only; if it needs a new token, radius or shadow, it falls back to the page head and that is logged. Decided by the main agent on the engineer's delegation. Not the easiest to undo. Reason: in the head the controls are off screen exactly when the student has scrolled away. Rejected: the page head.
@@ -52,7 +52,7 @@ Rule of the coordinator: keep the edits in files that #506 also changes as small
 
 ## Out of scope
 
-- Showing content added after the student loaded the page: a follow-up issue.
+- Showing content added after the student loaded the page: follow-up issue #1223.
 - Refreshing the teacher's lesson after it changed (the page asks for a reload).
 - Answer counters and results (#506), drafts, the group shortcut (#606).
 - Any backend change.

@@ -33,5 +33,5 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 ## Workflow follow-up
 
 - Code review and visual review, then the code gate.
-- File the follow-up issue on content added after the student loaded the page.
+- Content added after the student loaded the page is follow-up issue #1223 (filed).
 - Archive in the same PR (add following to the Purpose of `web-live-lesson`), then mark the PR ready for the final code owner review.
