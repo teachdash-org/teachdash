@@ -136,10 +136,11 @@ except as web-auth R6 says.
 - **AND** the page is mounted once and sends each of its requests once, even though signed-in navigation appears after the startup check
 
 #### Scenario: web-client/R36-S20 Signing in does not move focus
-- **GIVEN** an anonymous person, at 64rem and wider and in separate runs below 64rem; each of these starts in its own run: on the login page opened by its URL; on the login page after a session end on a page of the role's cabinet (web-auth R6); on the login page after a student's session ended on a signed-in not-found page under `/student/`; on `/set-password` with a valid link
+- **GIVEN** a person, anonymous unless a run says otherwise, at 64rem and wider and in separate runs below 64rem; each of these starts in its own run: on the login page opened by its URL; on the login page after a session end on a page of the role's cabinet (web-auth R6); on the login page after a student's session ended on a signed-in not-found page under `/student/`; on `/set-password` with a valid link; on `/set-password` with a valid link while signed in (web-auth R5); on the login page after a session end on `/profile` (web-auth R6); on the login page reached from a student's "Sign in" link of `/join` (web-auth R15)
 - **WHEN** the person logs in, or submits the new password, and the next page opens
-- **THEN** focus is on the h1 of the page that opened (the cabinet, the page that sent the 401, or the link account's cabinet), also while its data loads and after it has loaded
+- **THEN** in every run but the `/join` one, focus is on the h1 of the page that opened (the cabinet, the page that sent the 401, or the link account's cabinet), also while its data loads, after it has loaded and after it has failed to load
 - **AND** a later reload of that page moves no focus
+- **AND** in the `/join` run, when the student, back on `/join`, then opens `/admin` and is redirected to `/student`, focus is not on its h1
 
 #### Scenario: web-client/R36-S21 The header's readings are checked below 64rem
 - **GIVEN** the UI language is `ru` and a logged-in teacher named "Анна"

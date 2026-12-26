@@ -2,7 +2,7 @@
 
 ## Context
 
-`/login` and `/set-password` are under `PublicFrame`, their targets under `AppFrame`, so `AppFrame` mounts anew after a sign-in and `useFocusHeadingOnNavigation` never sees that navigation (and it ignores REPLACE). `StartupFocus` (in every guard, `auth/guards.tsx`) is a mount effect that takes a one-shot ref of `AuthProvider` once and focuses `main h1`; today only a successful startup retry sets it. Every guarded target has its h1 on the first commit after a sign-in, and keeps the same h1 through loading and error.
+`/login` and `/set-password` are under `PublicFrame`, their targets under `AppFrame`, so `AppFrame` mounts anew after a sign-in and `useFocusHeadingOnNavigation` never sees that navigation (and it ignores REPLACE). `StartupFocus` (in every guard, `auth/guards.tsx`) is a mount effect that takes a one-shot ref of `AuthProvider` once and focuses `main h1`; today only a successful startup retry sets it. Every guarded target has its h1 on the first commit after a sign-in, and keeps it through loading and error, except `/teacher/students/:studentId/vocabulary`: on a 404 `TeacherVocabularyPage` puts `NotFoundPage` in its place and focuses the new h1 itself.
 
 ## Goals / Non-Goals
 
@@ -41,7 +41,7 @@ A student's remembered page can be a signed-in not-found page (the live bar poll
 - `pages/LoginPage.tsx`, `pages/SetPasswordPage.tsx`: the calls of D2.
 - `App.tsx`: the `*` route of D3.
 - `ui/AppFrame.tsx`: comment only. The header of `useFocusHeadingOnNavigation` says that signing in is no view change; it must say that the hook ignores it and the sign-in pages ask for focus themselves.
-- `frame.test.tsx`: R36-S20 rewritten (proposal D9) and the `/join` leftover test.
+- `frame.test.tsx`: R36-S20 rewritten (proposal D9), with its `/join` leftover test and failed-data run.
 
 `pages/pages.test.tsx` mocks `useAuth` without `focusNextTitle` and is not affected: none of its tests submits the login form, and the function is called only after a successful login. If `LoginPage` called it on render, that file would fail.
 
@@ -51,7 +51,7 @@ No Flyway migration and no new dependency.
 
 ## Risks / Trade-offs
 
-- A request set on a path without a consumer would focus an h1 on a later redirect. Covered by D2 and D3 and by the `/join` leftover test.
+- A request set on a path without a consumer would focus an h1 on a later redirect. Covered by D2 and D3 and by the `/join` run of R36-S20.
 - After a sign-in, Tab goes from the h1 into the page content, past the skip link and the rail, as after any view change.
 - A lesson or course reached after a 401 has no link state: the focused h1 reads the fallback title until the page has loaded.
 - A browser may show the ring after a mouse sign-in (live check).
@@ -64,7 +64,7 @@ None: frontend only.
 
 ### Screens touched
 
-The pages that open after a login or a set-password: the cabinets `/admin`, `/teacher`, `/student`, the remembered page of web-auth R6 (the signed-in not-found page included) and the set-password target. `/login` and `/set-password` look as before.
+The pages that open after a login or a set-password: the cabinets `/admin`, `/teacher`, `/student`, the remembered page of web-auth R6 (`/profile` and the signed-in not-found page included) and the set-password target (also for a person who was signed in). `/login` and `/set-password` look as before.
 
 ### Layout (desktop and 360 px)
 
@@ -72,7 +72,7 @@ No layout change. The h1 is in the page header at 64rem and wider and in the tit
 
 ### States per screen
 
-Loading, load error and not found: the same h1 keeps focus, with no second focus move. Empty, success: as before. Disabled: the sign-in forms are busy as before.
+Loading, load error and not found: focus stays on the h1; the one h1 that is replaced, on a 404 of a student's vocabulary, gets focus from that page. Empty, success: as before. Disabled: the sign-in forms are busy as before.
 
 ### Copy (i18n keys and text)
 
@@ -99,7 +99,7 @@ Both screens keep their look; only focus moves. No new or changed token, compone
 - The h1 in the title bar holds focus; the ring stays inside the bar; no scroll, nothing sticky covers it.
 
 **States**
-- Loading, load error, not found: the same h1 keeps focus; no second focus move.
+- Loading, load error, not found: focus stays on the h1; a 404 of a student's vocabulary replaces it and that page focuses the new one.
 - After a mouse sign-in the ring may be absent; focus is still on the h1.
 - A reload, Back or an already signed-in redirect: no change from today.
 - `/login` and `/set-password` themselves: unchanged.
@@ -110,8 +110,8 @@ Both screens keep their look; only focus moves. No new or changed token, compone
 - `/student`, student, ru, 360 px, sign in by tap: h1 focused, no odd ring, no scroll jump (locale and touch).
 - `/admin`, admin, en, 1280, sign in by mouse click in Chrome, Firefox and Safari: whether a ring shows (browser-dependent).
 - `/set-password#token=…`, invited teacher, en, 1280, submit by Enter: lands on `/teacher` with the h1 focused.
-- Any role, VoiceOver or NVDA after sign-in: the h1 is announced; next Tab goes into the content.
-- Session end on a lesson page, teacher, en, sign in again: the lesson h1 is focused (fallback title, then the name).
+- `/teacher`, teacher, en, 1280, sign in with Enter with VoiceOver or NVDA on: the h1 is announced; next Tab goes into the content.
+- `/teacher/courses/<id>/lessons/<id>`, teacher, en, 1280, session ended on the page, sign in again: the lesson h1 is focused (fallback title, then the name).
 
 ### Design rules in play
 
@@ -135,8 +135,8 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 - Crop, `/teacher` h1 after a sign-in with Enter, 1280x800: the only visible effect (focus ring). No "before": it is the plain heading.
 - Cabinet after a mouse sign-in: no shot: the frame test for R36-S20 and the live check.
-- Remembered page and set-password target: no shot: same h1 and ring; R36-S20 test.
+- Remembered page and set-password target: no shot: the h1 style and ring of the crop; R36-S20 test.
 - Below 64rem: no shot: phone width is not shot; live check.
-- Loading, load error, not found: no shot: same h1 and ring; R36-S20 test.
+- Loading, load error, not found: no shot: the ring of the crop; R36-S20 test (held, answered and failed data, signed-in not-found page).
 - A reload, Back or an already signed-in redirect: no shot: no change from today; R36-S20 (reload), R36-S9 (Back).
 - `/login` and `/set-password`: no shot: unchanged.

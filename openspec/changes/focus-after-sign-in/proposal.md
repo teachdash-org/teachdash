@@ -25,6 +25,16 @@ After a successful login or set-password the target page replaces the history en
 - D8, decided by the main agent on the engineer's delegation. Shots. Choice: one crop, the `/teacher` h1 after a sign-in with Enter at 1280x800; the rest by test or live check. Reason: the focus ring is the only visible effect. Undo: drop the crop.
 - D9, decided by the main agent on the engineer's delegation. Tests. Choice: R36-S20 in `frontend/src/frame.test.tsx` is rewritten with the changed THEN, which the engineer allowed (answer 1). No other existing test is expected to change. Undo: restore the old test together with the delta.
 
+### Spec critique, round 1
+
+Decided by the main agent on the engineer's delegation.
+
+- F1: the `/join` return had no scenario. R36-S20 gets a `/join` run with a later redirect; task 1.2 is titled with it.
+- F2: R36-S20 gets two runs: set-password while signed in (web-auth R5) and the remembered `/profile`.
+- F3: the reload check could not fail. It remounts at the location and history state the sign-in left.
+- F4: R36-S20 and task 1.1 cover failed data; the "same h1" sentences and "no shot" reasons are corrected.
+- F5: every live-check item names route, account and state.
+
 Not filed: `LoginPage` still navigates to the cabinet when the person opened "Forgot password?" during the request (existing behaviour, low).
 
 ## Research
