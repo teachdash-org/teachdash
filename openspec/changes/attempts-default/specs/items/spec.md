@@ -26,10 +26,10 @@ Whatever creates a new item (editor add, import) SHALL store and return `maxAtte
 - **THEN** both edits are 200 with `version` 2, the first item has `maxAttempts` null and the second 7
 
 #### Scenario: items/R14-S5 A copy keeps the value of the source, null included
-- **GIVEN** an English and a Russian lesson of teacher A, each with a gap-fill item with `maxAttempts` 7 and one with no limit, and teacher B with a lesson link to each
-- **WHEN** teacher A copies each lesson (content-copy R1) teacher B copies each shared lesson (content-sharing), and teacher A then moves the source item with no limit to another part and then to another lesson
+- **GIVEN** an English and a Russian lesson of teacher A, each with a gap-fill item with `maxAttempts` 7 and one with no limit, a second part in each and a third lesson of teacher A, and teacher B with a lesson link to each of the first two
+- **WHEN** teacher A copies each of the two lessons (content-copy R1) and teacher B copies each shared lesson (content-sharing), and teacher A then moves each source item with no limit to the second part of its lesson and then to the third lesson
 - **THEN** every copy has the items with `maxAttempts` 7 and null as the source, none with 3
-- **AND** both moves are 200 and the moved item keeps `maxAttempts` null
+- **AND** every move is 200 and each moved item keeps `maxAttempts` null
 
 #### Scenario: items/R14-S6 A test that becomes checked later keeps no limit
 - **GIVEN** teacher A with a `test` item added checked, so with `maxAttempts` 3, and a `test` item added with `"unchecked": true`

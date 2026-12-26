@@ -154,10 +154,9 @@ Scenarios whose GIVEN names no limit mean an item stored without one (created di
 
 ## Interim frontend state (until #596)
 
-No `frontend/src` change. `AnswerFrame.handleFailure` and `RestartDialog.send` treat every 409 as "homework sent", whatever its code. With the limit of 3 by default, on any exercise, no homework needed:
+No `frontend/src` change. The rule: `AnswerFrame.handleFailure` and `RestartDialog.send` ignore the code of a 409, so **every** 409 of a submit or an item restart, whatever its reason and in no homework too, shows "This item is in homework you sent", disables the inputs and removes "Check". A reload always lifts this lock. Without one, the lock after a refused restart lifts when the homework page reads the homework again by itself; the lock after `NO_ATTEMPTS_LEFT` lifts only when a read brings another stored answer. With the limit of 3 by default this becomes a normal case.
 
-- The 4th "Check" with a different answer (409 `NO_ATTEMPTS_LEFT`) shows "This item is in homework you sent", disables the inputs and removes "Check". A reload shows the stored answer again; no attempt is left, so a further different answer gets the same line.
-- "Answer again" with attempts left (409 `RESTART_NOT_ALLOWED`), although its dialog promised a new answer, ends in the same line, disables the inputs and removes "Check" until a reload; after it the student can submit again. The homework page reads the homework again by itself, and that read lifts this lock.
+Examples, not a full list: a different answer after the last attempt; a different answer after a correct one; "Answer again" with attempts left, although its dialog promised a new answer (after the lock lifts the student can submit again).
 
 A reload starts each field from the stored answer: text typed and not sent is lost, nothing sent or stored is. The lesson restart announces that all answers are removed although limited ones stay. The teacher editor shows 3 on a new item.
 
