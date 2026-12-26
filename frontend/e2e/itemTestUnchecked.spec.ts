@@ -82,9 +82,8 @@ async function openEditor(
     expect(response.status(), 'the limit').toBe(200)
   }
   await page.setViewportSize({ width, height: 800 })
-  await page.goto(
-    `/teacher/courses/${course.id}/lessons/${lesson.id}?item=${item.id}`,
-  )
+  const address = `/teacher/courses/${course.id}/lessons/${lesson.id}?item=${item.id}`
+  await page.goto(address)
   await expect(uncheckedBox(page, lang)).toBeVisible()
   await settle(page)
   const stored = async () => {
@@ -102,7 +101,7 @@ async function openEditor(
     }[]
     return items.find((each) => String(each.id) === String(item.id))!
   }
-  return { stored, otherId: String(other.id) }
+  return { address, stored, otherId: String(other.id) }
 }
 
 const pane = (page: Page, lang: Lang = 'en') =>
@@ -181,17 +180,17 @@ test('[web-item-test/R7-S11] Saving an unchecked item with a typed limit leaves 
   ).toEqual([false, false, false])
   expect(saved.maxAttempts).toBeNull()
 
-  // and after a reload the checkbox is checked and there is no attempts select
-  await page.reload()
-  await expect(uncheckedBox(page)).toBeChecked()
-  await expect(limitField(page)).toHaveCount(0)
-
   // and choosing another item asks nothing
   await page.getByRole('button', { name: /Notes/ }).click()
   await expect(page).toHaveURL(new RegExp(`\\?item=${item.otherId}$`))
   await expect(
     page.getByRole('dialog', { name: en.items.discard.title }),
   ).toHaveCount(0)
+
+  // and after a reload the checkbox is checked and there is no attempts select
+  await page.goto(item.address)
+  await expect(uncheckedBox(page)).toBeChecked()
+  await expect(limitField(page)).toHaveCount(0)
 })
 
 test('[web-item-test/R8-S2] The editor and dialog work by keyboard', async ({
