@@ -80,6 +80,14 @@ The run is unattended (`unattended: yes`): decisions were taken by the orchestra
 - D17 (M): R16-S9 checks that only keepalives follow the `DELETE`, and then exactly one event for the hint.
 - D18 (M): R15 is reworded: a page draft sets the flag, a new item is otherwise false, copies keep it, R16
   clears it.
+- D19 (M): test review F1: the breaks that pass 1 did not show are run in pass 2. No test changed.
+- D20 (M): the SQL of the clear names `teacher_id`, though no test can show it alone (`lockForWrite` and the
+  part condition hide it); the code review checks it.
+- D21 (O): #1312 was merged on 2026-12-26. A block that goes on in another column is one image, one model call
+  and one answer source, which still reaches `PageSaver`, so the flag is right for it without more code. `main`
+  is not merged into the branch: there is no conflict.
+- D22 (O): #1305 (open) also has a V56 now. V56 stays here while `main` ends at V55; the change that is merged
+  second renumbers its migration.
 
 ## Why
 

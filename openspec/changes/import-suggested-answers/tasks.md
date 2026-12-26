@@ -75,7 +75,7 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend (one slice)
 
