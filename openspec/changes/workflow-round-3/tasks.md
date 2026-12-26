@@ -29,7 +29,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 2. The whitespace-only path goes (section 8)
 
-- [ ] 2.1 K2 in `gate-check`, `gate-approve`, `workflow.md` "Gates" and `scripts/flow/test`.
+- [x] 2.1 K2 in `gate-check`, `gate-approve`, `workflow.md` "Gates" and `scripts/flow/test`.
       Proof: `tests formatting:` (without a report refused, with a `reapproval` report passes);
       the kept F4, FR10 and H11 cases pass with a report; G-ws
       `'whitespace.only|whitespace_only|only in whitespace|changes (only )?white ?space|ws_norm|ws_only|ws_start_ok'` finds

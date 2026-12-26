@@ -2439,7 +2439,7 @@ rc=0" "$out"
   git -C "$gc" reset -q --hard "$a5_arch"
   git -C "$gc" push -q -f origin chg 2>/dev/null
 
-  # --- workflow-fewer-rounds, A1-A3 and E1 on a fresh repository (the helpers read $gc, $gc_base, $rep).
+  # --- workflow-fewer-rounds, A1, A2 and E1 on a fresh repository (the helpers read $gc, $gc_base, $rep).
   wf_saved_gc=$gc
   wf_saved_base=$gc_base
   wf_saved_rep=$rep
@@ -2458,7 +2458,6 @@ rc=0" "$out"
       base) printf 'class FooTest {\n    // keep this\n    @Test void a() {\n        assertEquals(1, compute(2,\n            3));\n    }\n}\n' ;;
       fmt) printf 'class FooTest {\n  // keep this\n  @Test void a() {\n    assertEquals(1, compute(2, 3));\n  }\n}\n' ;;
       token) printf 'class FooTest {\n  // keep this\n  @Test void a() {\n    assertEquals(1, compute(2, 4));\n  }\n}\n' ;;
-      joined) printf 'class FooTest {\n    // keep this @Test void a() {\n        assertEquals(1, compute(2,\n            3));\n    }\n}\n' ;;
       *) printf 'class FooTest {\n    // %s\n}\n' "$1" ;;
     esac
   }
@@ -2774,7 +2773,7 @@ rc=0" "$out"
   out=$(gc_run tests "$rep/reviewer-1.md")
   check "a chain link without a report refused" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_s0:0:7}\\.\\.${wf_x1:0:7}" "$out")"
 
-  # F4: a gap in the chain is not hidden by the whitespace path.
+  # F4: a gap in the chain is refused, also when the requests after it only reformat.
   wf_reset
   wf_foo t1 >"$gc/backend/src/test/FooTest.java"
   wf_commit "unrequested test edit" backend/src/test/FooTest.java
@@ -2786,115 +2785,24 @@ rc=0" "$out"
   wf_commit "ws 2" backend/src/test/FooTest.java
   wf_y2=$(wf_h)
   wf_requests "$(wf_range "$wf_x1" "$wf_y1")" "$(wf_range "$wf_y1" "$wf_y2")"
-  out=$(gc_run tests)
-  check "gap plus whitespace-only requests: the union gap is refused" 1 "$(gc_has 'FAIL tests union .*gap in the chain' "$out")"
-  check "gap plus whitespace-only requests: no whitespace pass" 0 "$(gc_has 'whitespace only' "$out")"
+  wf_rep "$(wf_range "$wf_y1" "$wf_y2")" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "gap plus formatting requests: the union gap is refused" 1 "$(gc_has 'FAIL tests union .*gap in the chain' "$out")"
 
-  # F4: two whitespace-only requests print the union line and the approval logs S..HEAD.
-  wf_reset
-  wf_foo fmt >"$gc/backend/src/test/FooTest.java"
-  wf_commit "ws 1" backend/src/test/FooTest.java
-  wf_y1=$(wf_h)
-  wf_foo fmt | sed 's/^/ /' >"$gc/backend/src/test/FooTest.java"
-  wf_commit "ws 2" backend/src/test/FooTest.java
-  wf_y2=$(wf_h)
-  wf_requests "$(wf_range "$wf_s0" "$wf_y1")" "$(wf_range "$wf_y1" "$wf_y2")"
-  out=$(gc_run tests)
-  check "whitespace-only union prints the union line" 1 "$(gc_has "ok   tests union ${wf_s0:0:7}\\.\\.${wf_y2:0:7} \\(2 requests\\)" "$out")"
-  out=$(ga_run tests --diff-checked "${wf_s0:0:7}..${wf_y2:0:7}")
-  check "whitespace-only union is approved" 1 "$(gc_has 'PR #7: tests approved' "$out")"
-  check "whitespace-only union: the log holds S..HEAD" 1 "$(state_get "$gc_state" 7 approved | grep -c "tests: approved ${wf_s0:0:7}\\.\\.${wf_y2:0:7} ")"
-
-  # A3: a range that only changes white space in test files needs no report.
+  # tests formatting: (K1) a formatting-only range of approved tests takes the re-approval.
   wf_reset
   wf_foo fmt >"$gc/backend/src/test/FooTest.java"
   wf_commit "format" backend/src/test/FooTest.java
   wf_r=$(wf_range "$wf_s0" "$(wf_h)")
   wf_requests "$wf_r"
   out=$(gc_run tests)
-  check "whitespace-only range passes" 1 "$(gc_has "^CHECK diff ${wf_s0:0:7}\.\.$(wf_h | cut -c1-7) \(whitespace only\)" "$out")"
-  check "whitespace-only range exits 2 (a CHECK diff)" 1 "$(gc_has 'rc=2$' "$out")"
+  check "tests formatting: gate-check without a report is a usage error" "1 1 0" "$(gc_has 'usage: gate-check' "$out") $(gc_has 'rc=1$' "$out") $(gc_has 'CHECK diff' "$out")"
   out=$(ga_run tests)
-  check "whitespace-only range needs the diff range named" 1 "$(gc_has 'a CHECK diff is left' "$out")"
-  out=$(ga_run tests --diff-checked "${wf_s0:0:7}..$(wf_h | cut -c1-7)")
-  check "whitespace-only range is approved with --diff-checked and zero reports" 1 "$(gc_has 'PR #7: tests approved' "$out")"
-  wf_reset
-  wf_foo token >"$gc/backend/src/test/FooTest.java"
-  wf_commit "token change" backend/src/test/FooTest.java
-  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "token change falls to the normal path" 0 "$(gc_has 'whitespace only' "$out")"
-  check "token change falls to the normal path: no report fails" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  wf_reset
-  wf_foo joined >"$gc/backend/src/test/FooTest.java"
-  wf_commit "join a comment line" backend/src/test/FooTest.java
-  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "comment line joined with the next line is refused" 0 "$(gc_has 'whitespace only' "$out")"
-  wf_reset
-  wf_foo fmt >"$gc/backend/src/test/FooTest.java"
-  mkdir -p "$gc/backend/src/main"
-  echo prod >"$gc/backend/src/main/Prod.java"
-  wf_commit "format and production" backend/src/test/FooTest.java backend/src/main/Prod.java
-  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "production file in the range falls to the normal path" 0 "$(gc_has 'whitespace only' "$out")"
-  # --- final review 2 (O25): FR9, FR10, H1, H2, H5, H6, H11 on the wf repository.
-  # S is moved to a LitTest.java commit per case and put back after the block.
-  o25_s0=$wf_s0
-  o25_state() { printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" "approved: tests: approved ${gc_base:0:7}..${wf_s0:0:7} 2026-12-01" >"$gc_state"; }
-  o25_at() { # <file text>: commits it as LitTest.java and makes that commit the last approval
-    wf_reset
-    printf '%s' "$1" >"$gc/backend/src/test/LitTest.java"
-    wf_commit "base" backend/src/test/LitTest.java
-    wf_s0=$(wf_h)
-    o25_state
-  }
-  o25_change() { # <file text> <message>
-    printf '%s' "$1" >"$gc/backend/src/test/LitTest.java"
-    wf_commit "$2" backend/src/test/LitTest.java
-  }
-  o25_ws() { # <base text> <changed text>: the verdict of the whitespace path for S..HEAD
-    o25_at "$1"
-    o25_change "$2" "change"
-    wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
-    gc_run tests
-  }
-  o25_lit_a=$'class LitTest {\n  void a() {\n    assertEquals("hello world", x);\n  }\n}\n'
-  out=$(o25_ws "$o25_lit_a" $'class LitTest {\n  void a() {\n    assertEquals("helloworld", x);\n  }\n}\n')
-  check "FR9: a space removed inside a string literal is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "FR9: a space removed inside a string literal needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  out=$(o25_ws $'class LitTest {\n  void a() {\n    Object o = new Foo();\n  }\n}\n' $'class LitTest {\n  void a() {\n    Object o = newFoo();\n  }\n}\n')
-  check "FR9: new Foo() to newFoo() is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "FR9: new Foo() to newFoo() needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  out=$(o25_ws "$o25_lit_a" $'class LitTest {\n  void a() {\n      assertEquals("hello world", x);\n  }\n}\n')
-  check "FR9: a reindented line that holds a string literal is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  out=$(o25_ws $'class LitTest {\n  void a() {\n    char c = \'a\';\n  }\n}\n' $'class LitTest {\n  void a() {\n      char c = \'a\';\n  }\n}\n')
-  check "FR9: a reindented line that holds a character literal is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  # F20: only the inner line changes, and it holds no quote, so only the text-block guard refuses it.
-  out=$(o25_ws $'class LitTest {\n  String s = """\n    hello\n    world""";\n}\n' $'class LitTest {\n  String s = """\n      hello\n    world""";\n}\n')
-  check "FR9: a reindented text block is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  out=$(o25_ws "$o25_lit_a" $'class LitTest {\n    void a() {\n    assertEquals("hello world", x);\n  }\n}\n')
-  check "FR9: a literal elsewhere in the file does not stop a plain reindent" 1 "$(gc_has '^CHECK diff [0-9a-f]+\.\.[0-9a-f]+ \(whitespace only\)' "$out")"
-  # F16: changed lines that look like diff headers (`--- ` and `+++ `) are content, not headers.
-  out=$(o25_ws $'class LitTest {\n-- i; ++ k; assertEquals("hello, world", x);\n}\n' $'class LitTest {\n-- i;\n++ k; assertEquals("hello,world", x);\n}\n')
-  check "F16: changed lines that start like diff headers are checked for literals" 0 "$(gc_has 'whitespace only' "$out")"
-  check "F16: the literal change needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  # F17: a lone CR ends a Java line, so joining it into a // comment changes the code.
-  out=$(o25_ws $'class LitTest {\n  void a() { run(); // note\rassertTrue(ok); }\n}\n' $'class LitTest {\n  void a() { run(); // note assertTrue(ok); }\n}\n')
-  check "F17: a lone CR replaced by a space is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "F17: the lone CR change needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  out=$(o25_ws $'class LitTest {\n  void a() {\n    run();\n  }\n}\n' $'class LitTest {\r\n  void a() {\r\n    run();\r\n  }\r\n}\r\n')
-  check "F17: a CRLF conversion is still whitespace only" 1 "$(gc_has '^CHECK diff [0-9a-f]+\.\.[0-9a-f]+ \(whitespace only\)' "$out")"
-  # F19: a unicode escape can spell the quote, so a changed line with one is not whitespace only.
-  out=$(o25_ws $'class LitTest {\n  String s = \\u0022a ,b\\u0022;\n}\n' $'class LitTest {\n  String s = \\u0022a,b\\u0022;\n}\n')
-  check "F19: a changed line with a unicode escape is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "F19: the unicode escape change needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  # F25: an escape on an unchanged line opens a text block; only the inner line changes.
-  out=$(o25_ws $'class LitTest {\n  String s = \\u0022\\u0022\\u0022\n    a ,b\n    \\u0022\\u0022\\u0022;\n}\n' $'class LitTest {\n  String s = \\u0022\\u0022\\u0022\n    a,b\n    \\u0022\\u0022\\u0022;\n}\n')
-  check "F25: a text block opened by unicode escapes is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "F25: the escaped text block change needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-
+  check "tests formatting: gate-approve without a report is a usage error and posts nothing" "1 0" "$(gc_has 'usage: gate-approve' "$out") $(wc -l <"$gc_fix/posted.log" | tr -d ' ')"
+  wf_rep "$wf_r" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "tests formatting: passes with a reapproval report, without a CHECK diff" "1 1 0" "$(gc_has '^ok   re-approval$' "$out") $(gc_has 'gate-check tests: PASSED' "$out") $(gc_has 'CHECK diff' "$out")"
+  # --- final review 2 (O25): FR10, H1, H2, H5, H6, H11 on the wf repository.
   # FR10: a real test change, then a formatting commit, with only the formatting commit requested.
   wf_reset
   wf_foo token >"$gc/backend/src/test/FooTest.java"
@@ -2903,8 +2811,8 @@ rc=0" "$out"
   wf_foo token | sed 's/^/ /' >"$gc/backend/src/test/FooTest.java"
   wf_commit "format" backend/src/test/FooTest.java
   wf_requests "$(wf_range "$o25_x1" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "FR10: only the formatting commit requested is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
+  wf_rep "$(wf_range "$o25_x1" "$(wf_h)")" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
   check "FR10: the test change before the requested range is refused as a gap" 1 "$(gc_has 'FAIL tests union .*gap in the chain: test files change between the last approval end' "$out")"
   check "FR10: the gate does not pass" 0 "$(gc_has 'gate-check tests: PASSED|rc=2$' "$out")"
   # H2: the same gap with one request on the normal path (a red proof) is refused too.
@@ -2934,26 +2842,6 @@ rc=0" "$out"
   out=$(gc_run tests "$rep/reviewer-1.md")
   check "F21: a first link start that is neither before nor after S is refused" 1 "$(gc_has 'FAIL tests union .*is neither before nor after the last approval end' "$out")"
   check "F21: the gate does not pass" 0 "$(gc_has 'gate-check tests: PASSED' "$out")"
-  # FR10, F18: with no logged approval there is no whitespace-only path, also for a range at the merge-base.
-  wf_reset
-  git -C "$gc" push -q origin "$wf_s0:refs/heads/main" 2>/dev/null
-  printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" >"$gc_state"
-  jq '.baseRefName = "main"' "$gc_fix/pr.json" >"$gc_fix/pr.tmp" && mv "$gc_fix/pr.tmp" "$gc_fix/pr.json"
-  wf_foo token >"$gc/backend/src/test/FooTest.java"
-  wf_commit "real change" backend/src/test/FooTest.java
-  o25_x1=$(wf_h)
-  wf_foo token | sed 's/^/ /' >"$gc/backend/src/test/FooTest.java"
-  wf_commit "format" backend/src/test/FooTest.java
-  wf_requests "$(wf_range "$o25_x1" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "FR10: with no approval a range that does not start at the merge-base is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  git -C "$gc" push -q origin "$o25_x1:refs/heads/main" 2>/dev/null
-  wf_requests "$(wf_range "$o25_x1" "$(wf_h)")"
-  out=$(gc_run tests)
-  check "F18: with no logged approval a range that starts at the merge-base is not whitespace only" 0 "$(gc_has 'whitespace only' "$out")"
-  check "F18: with no logged approval the range takes the reviewed path and needs a report" 1 "$(gc_has 'FAIL no report of reviewer' "$out")"
-  git -C "$gc" push -q -f origin "$gc_base:refs/heads/main" 2>/dev/null
-
   # H1: a production file moved into a bookkeeping folder is not bookkeeping.
   wf_reset
   o25_p=$(wf_prod 7)
@@ -3010,23 +2898,10 @@ rc=0" "$out"
   wf_commit "real change" backend/src/test/FooTest.java
   wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
   jq '.[0].user.login = "mallory"' "$gc_fix/comments.json" >"$gc_fix/c.tmp" && mv "$gc_fix/c.tmp" "$gc_fix/comments.json"
-  out=$(gc_run tests)
+  wf_rep "$(wf_range "$wf_s0" "$(wf_h)")" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
   check "H11: a Tests request posted by another login is not read" 1 "$(gc_has 'FAIL no Tests gate request comment with a range' "$out")"
-  wf_s0=$o25_s0
   wf_reset
-
-  # The 150-line cap: a big whitespace-only range passes with --diff-checked.
-  wf_reset
-  for wf_i in $(seq 1 100); do printf 'class B%s {\n    int x%s;\n}\n' "$wf_i" "$wf_i"; done >"$gc/backend/src/test/BigTest.java"
-  wf_commit "big file" backend/src/test/BigTest.java
-  wf_s0=$(wf_h)
-  printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" "approved: tests: approved ${gc_base:0:7}..${wf_s0:0:7} 2026-12-01" >"$gc_state"
-  for wf_i in $(seq 1 100); do printf 'class B%s {\n  int x%s;\n}\n' "$wf_i" "$wf_i"; done >"$gc/backend/src/test/BigTest.java"
-  wf_commit "reindent" backend/src/test/BigTest.java
-  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
-  out=$(ga_run tests --diff-checked "${wf_s0:0:7}..$(wf_h | cut -c1-7)")
-  check "150-line cap skipped only for the whitespace tag" 1 "$(gc_has 'PR #7: tests approved' "$out")"
-  check "150-line cap skipped: the diff is over 150 lines" 1 "$([ "$(git -C "$gc" diff --numstat "$wf_s0" HEAD | awk '{ s += $1 + $2 } END { print s }')" -gt 150 ] && echo 1 || echo 0)"
 
   # E1: gh reads are retried, writes never. A fake gh that fails the first `pr view`, or all of them.
   mkdir -p "$work/fakeflaky"

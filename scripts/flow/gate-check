@@ -46,7 +46,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>... | gate-check archived"
 gate=$1
 shift
-[ "$gate" = archived ] || [ "$gate" = tests ] || [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>..."
+[ "$gate" = archived ] || [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>..."
 label=$(gate_label "$gate")
 max_fix_lines=150
 
@@ -155,46 +155,15 @@ else
   esac
 fi
 
-# (1b) The tests gate: the earlier approval, the union of the Tests requests since the last logged
-# approval (A2: one approval over several test commits) and a range that only changes whitespace
-# in test files (A3: needs no report).
+# (1b) The tests gate: the earlier approval and the union of the Tests requests since the last logged
+# approval (A2: one approval over several test commits).
 earlier_approval=0
 req_a_full=$(commit_of "${req_a:-none}")
 span_a=$req_a_full
 union_n=0
 union_s=""
 union_bad=""
-ws_only=0
 reviewed_heads=""
-
-# ws_norm: the text with white space removed where it separates no two tokens: runs collapse to one
-# space and the space next to ( ) { } [ ] ; , . @ goes, so a wrapped or joined line is equal and
-# `new Foo()` is not equal to `newFoo()`.
-ws_norm() { LC_ALL=C tr '\r\n\t' '   ' | LC_ALL=C sed -E 's/  +/ /g; s/ ?([][(){};,.@]) ?/\1/g; s/^ //; s/ $//'; }
-
-# whitespace_only <a> <b>: every changed file is a modified backend/src/test/**/*.java whose
-# ws_norm text is the same, whose comment lines (a line with //, /* or */, white space removed) are
-# the same list, and no changed line holds a string or character literal or a text block (FR9: white
-# space inside a literal changes behaviour).
-whitespace_only() {
-  local a=$1 b=$2 files st f
-  files=$(git diff --name-status --no-renames "$a" "$b") || return 1
-  [ -n "$files" ] || return 1
-  # The changed lines are the ones after the first @@ of each file; the header lines before it are
-  # skipped by position, since a content line can start with `-- ` or `++ ` (F16).
-  if git diff -U0 --no-renames "$a" "$b" | LC_ALL=C awk '/^diff --git /{h=1; next} /^@@/{h=0; next} !h && /^[-+]/' | LC_ALL=C grep -aE "[\"']|\\\\u" >/dev/null; then return 1; fi
-  while IFS=$'\t' read -r st f; do
-    [ "$st" = M ] || return 1
-    [[ $f =~ ^backend/src/test/.*\.java$ ]] || return 1
-    # A unicode escape on an unchanged line can open a text block (F25).
-    if git show "$a:$f" "$b:$f" | LC_ALL=C grep -aF -e '"""' -e '\u' >/dev/null; then return 1; fi
-    # Java ends a line at a lone CR too, which the comment check below does not split on (F17).
-    if git show "$a:$f" "$b:$f" | LC_ALL=C sed $'s/\r$//' | LC_ALL=C grep -a $'\r' >/dev/null; then return 1; fi
-    cmp -s <(git show "$a:$f" | ws_norm) <(git show "$b:$f" | ws_norm) || return 1
-    cmp -s <(git show "$a:$f" | LC_ALL=C grep -aE '//|/\*|\*/' | LC_ALL=C tr -d ' \t\r') \
-      <(git show "$b:$f" | LC_ALL=C grep -aE '//|/\*|\*/' | LC_ALL=C tr -d ' \t\r') || return 1
-  done <<<"$files"
-}
 
 if [ "$gate" = tests ]; then
   # An earlier tests approval: in the state file log, or one gate-status reports for the PR
@@ -300,23 +269,6 @@ if [ "$gate" = tests ]; then
     if [ "${chain_b[union_n - 1]}" != "$head" ]; then
       union_bad="the chain does not end at the pushed head ${head:0:7}"
     fi
-  fi
-
-  # ws_start_ok <start>: the whitespace-only range starts at the end of the last tests approval, or
-  # after it with no test file changed between (FR10). With no logged approval, or one of unknown end,
-  # there is nothing to compare with: no whitespace-only path (F18).
-  ws_start_ok() {
-    local start=$1 base=$s_full
-    [ -n "$base" ] || return 1
-    [ "$start" = "$base" ] && return 0
-    git merge-base --is-ancestor "$base" "$start" 2>/dev/null || return 1
-    ! gap_has_tests "$base" "$start"
-  }
-  if [ "$#" = 0 ] && [ "$range_ok" = 1 ] && [ -n "$span_a" ] && [ -z "$union_bad" ] && whitespace_only "$span_a" "$head" && ws_start_ok "$span_a"; then
-    ws_only=1
-    check_diff=1
-    if [ "$union_n" -ge 2 ]; then pass "tests union ${union_s:0:7}..${head:0:7} ($union_n requests)"; fi
-    echo "CHECK diff ${span_a:0:7}..${head:0:7} (whitespace only)"
   fi
 fi
 
@@ -622,7 +574,7 @@ case $gate in
 esac
 # The latest round of every gate role that has a report in the change folder must
 # be given; at least one of the roles must be given.
-if [ "$gate" != archived ] && [ "$ws_only" = 0 ]; then
+if [ "$gate" != archived ]; then
   found=0
   for r in $want; do
     case $roles in *" $r "*) found=1 ;; esac
@@ -635,7 +587,7 @@ if [ "$gate" != archived ] && [ "$ws_only" = 0 ]; then
 fi
 
 # (2a) The tests gate: the red proof, or a re-approval after pass 2 (design D15, D20, D25-D31).
-if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
+if [ "$gate" = tests ]; then
   reapproval_text="tests changed after pass 2"
   # Test files of the range (the newest request, or the union since the last approval) that existed
   # at its start and are modified or deleted (a rename counts as a delete). New test files and stubs do not.

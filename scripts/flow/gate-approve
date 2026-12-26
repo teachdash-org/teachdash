@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
     shift
   fi
 done
-[ "$gate" = archived ] || [ "$gate" = tests ] || [ "${#reports[@]}" -ge 1 ] || die "usage: gate-approve <spec|tests|code> [--diff-checked <a..b>] <report-file>..."
+[ "$gate" = archived ] || [ "${#reports[@]}" -ge 1 ] || die "usage: gate-approve <spec|tests|code> [--diff-checked <a..b>] <report-file>..."
 
 guard_branch >/dev/null
 top=$(git rev-parse --show-toplevel)
@@ -91,8 +91,6 @@ if [ "$rc" -eq 2 ]; then
       die "a CHECK diff is left: read ${a:0:7}..${b:0:7}, then run again with --diff-checked ${a:0:7}..${b:0:7}; nothing approved"
     fi
     changed=$(own_lines "$a" "$b")
-    # The cap does not apply to a whitespace-only range (gate-check proved it file by file).
-    case $line in *"(whitespace only)"*) changed=0 ;; esac
     [ "${changed:-0}" -le 150 ] || die "the diff ${a:0:7}..${b:0:7} has $changed changed lines (over 150); it needs a re-review, nothing approved"
   done <<<"$out"
   [ "$seen" = 1 ] || { printf '%s\n' "$out"; die "gate-check exit 2 without a CHECK diff line, nothing approved"; }
