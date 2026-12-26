@@ -358,7 +358,7 @@ export function StudentsPage() {
   const [busyAction, setBusyAction] = useState<'link' | 'resend' | 'correct'>()
   const [messages, setMessages] = useState<Messages>(NO_MESSAGES)
   const messageSeq = useRef(0)
-  // The rows shown, for an answer that arrives renders after its press.
+  // The rows shown at the last render: an answer reads them some renders after its press.
   const shownIds = useRef<ReadonlySet<string>>(new Set<string>())
   // The student of a failed link request, kept until the list load that may drop the row lands.
   const failedRow = useRef<string>(undefined)

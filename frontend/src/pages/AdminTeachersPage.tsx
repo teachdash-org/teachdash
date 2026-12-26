@@ -119,8 +119,10 @@ type RowAction =
 
 // Where focus goes after the reload of a row action; a row that has left the view passes it to
 // Add teacher. 'add': the row takes none (the pressed button already has it). 'deactivate': her
-// "Deactivate", which also takes it before the reload lands.
-type Refocus = 'reactivate' | 'link' | 'deactivate' | 'add'
+// "Deactivate", which also takes it before the reload lands; 'current': the button the row now
+// shows in place of the pressed one; 'viewFailed': no row, the list of another view failed.
+type Refocus =
+  'reactivate' | 'link' | 'deactivate' | 'add' | 'current' | 'viewFailed'
 
 function TeacherRow({
   teacher,
@@ -181,6 +183,13 @@ function TeacherRow({
       // the alert take no focus.
       if (focusUnmoved(linkButton.current)) {
         linkButton.current.focus()
+      }
+      onRefocused()
+    } else if (refocus === 'current') {
+      // Focus was lost with the pressed button: the page has checked it.
+      const button = linkButton.current ?? reactivate.current
+      if (button && focusUnmoved(button)) {
+        button.focus()
       }
       onRefocused()
     }
@@ -531,11 +540,13 @@ export function AdminTeachersPage() {
   // The ids of the rows in the view, as a press reads them.
   const shownIds = useRef<ReadonlySet<string>>(new Set())
   // The row whose button takes focus once the reload that follows its action has landed;
-  // `since` is the number of landed loads when that reload started.
+  // `since` is the number of landed loads when that reload started, `pressed` the button the
+  // action was started from.
   const [refocus, setRefocus] = useState<{
     id: string
     to: Refocus
     since: number
+    pressed: RowAction
   }>()
   const landed = useRef(0)
   const reloadSince = useRef(0)
@@ -563,6 +574,8 @@ export function AdminTeachersPage() {
   const landedView = useRef({ q, page })
   // The pin lookup's own sequence, never shared with `loadSeq`.
   const pinSeq = useRef(0)
+  // The latest pin lookup that has answered: while it is behind `pinSeq`, one runs.
+  const pinSettled = useRef(0)
   // The pin as `load()` reads it (state is for the render).
   const pinRef = useRef<Pin | undefined>(undefined)
   // The pin ended because its repeated lookup failed: focus lost with its row goes to Add teacher.
@@ -658,6 +671,7 @@ export function AdminTeachersPage() {
       if (!mounted.current || seq !== pinSeq.current) {
         return
       }
+      pinSettled.current = seq
       const now = viewRef.current
       if (now.q !== current.q || now.page !== current.page) {
         return
@@ -679,6 +693,7 @@ export function AdminTeachersPage() {
     const seq = ++pinSeq.current
     const found = await lookUp(id, email, view, seq)
     if (found) {
+      pinSettled.current = seq
       setPinTo({ teacher: found, ...view })
     }
   }
@@ -785,17 +800,19 @@ export function AdminTeachersPage() {
           retryPressed.current = false
           setStatus('')
           // The row of a reactivated teacher stays as it was: focus goes to its "Reactivate". Every
-          // other intent ends here; a restored button keeps the focus it has.
+          // other intent of this view ends here; a restored button keeps the focus it has. The
+          // failed load of another view removes the rows, and the refocus effect takes over.
           const sameView =
             landedView.current.q === view.q &&
             landedView.current.page === view.page
-          setRefocus((previous) =>
-            previous?.to === 'link' &&
-            sameView &&
-            shownIds.current.has(previous.id)
+          setRefocus((previous) => {
+            if (!sameView) {
+              return previous && { ...previous, to: 'viewFailed' }
+            }
+            return previous?.to === 'link' && shownIds.current.has(previous.id)
               ? { ...previous, to: 'reactivate' }
-              : undefined,
-          )
+              : undefined
+          })
           // A failed refresh of the same view keeps its rows; a failed view change removes them.
           setLoaded((previous) =>
             previous && previous.q === view.q && previous.page === view.page
@@ -1216,11 +1233,17 @@ export function AdminTeachersPage() {
               id: teacher.id,
               to: afterFailure,
               since: landed.current,
+              pressed,
             })
           }
         }
       } else if (reloading && latest && focusLinkButton) {
-        setRefocus({ id: teacher.id, to: 'link', since: reloadSince.current })
+        setRefocus({
+          id: teacher.id,
+          to: 'link',
+          since: reloadSince.current,
+          pressed,
+        })
       }
       if (reloading) {
         void load()
@@ -1343,7 +1366,7 @@ export function AdminTeachersPage() {
       if (failure.code === 'TARGET_ACCOUNT_DEACTIVATED') {
         return {
           ok: false,
-          // The teacher's text says to reload the list, which holds no student.
+          // The teacher's text speaks of a "new link", a student's of a "password link".
           message: notice.student ? t('studentLookup.deactivated') : message,
           retryable: false,
           final: true,
@@ -1427,6 +1450,7 @@ export function AdminTeachersPage() {
         id: target.id,
         to: done ? 'reactivate' : 'deactivate',
         since: reloadSince.current,
+        pressed: 'deactivate',
       })
     }
   }
@@ -1550,26 +1574,57 @@ export function AdminTeachersPage() {
   // The reload after the action has landed: the intent of a row that is not in the view is
   // dropped, so a later reload cannot pull focus, and focus that was lost goes to Add teacher
   // (the opener or the pressed button left with the row). A row that is in the view takes its
-  // own focus; the intent after a failure ends there.
+  // own focus; the intent after a failure ends there, unless the row now shows another button
+  // than the pressed one and focus was lost with it. The failed load of another view removes
+  // the rows, so lost focus goes to Add teacher too.
   useEffect(() => {
-    if (!refocus || !teachers || landed.current <= refocus.since) {
+    if (!refocus) {
       return
     }
-    if (
-      pinnedId === refocus.id ||
-      teachers.some((item) => item.id === refocus.id)
-    ) {
-      if (refocus.to === 'add' || refocus.to === 'deactivate') {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
-        setRefocus(undefined)
+    if (refocus.to !== 'viewFailed') {
+      if (!teachers || landed.current <= refocus.since) {
+        return
       }
-      return
+      const row =
+        pinned?.id === refocus.id
+          ? pinned
+          : teachers.find((item) => item.id === refocus.id)
+      if (row) {
+        // TeacherRow takes these.
+        if (
+          refocus.to === 'link' ||
+          refocus.to === 'current' ||
+          (refocus.to === 'reactivate' && !row.active)
+        ) {
+          return
+        }
+        // The pinned row shows the lookup's data, which may land after the list.
+        if (row === pinned && pinSettled.current !== pinSeq.current) {
+          return
+        }
+        const shows = !row.active
+          ? 'reactivate'
+          : row.hasPassword
+            ? 'reset'
+            : 'invite'
+        const swapped =
+          refocus.pressed === 'deactivate'
+            ? !row.active
+            : shows !== refocus.pressed
+        setRefocus(
+          swapped && focusUnmoved(null)
+            ? { ...refocus, to: 'current' }
+            : undefined,
+        )
+        return
+      }
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
     setRefocus(undefined)
     if (focusUnmoved(null)) {
       addTeacher.current?.focus()
     }
-  }, [refocus, teachers, pinnedId])
+  }, [refocus, teachers, pinned])
 
   useEffect(() => {
     const id = confirming?.id
