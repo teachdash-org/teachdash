@@ -46,28 +46,29 @@ export function useLiveStream(
 
 | State | Event | Next |
 |---|---|---|
-| open (no `state` yet, or live) | `state`, same or first session | live: status `connected`, waits reset |
+| open (no `state` yet, or live) | `state`, same or first session | live: status `connected`, both wait positions reset |
 | open | `error`, CONNECTING | the same source, the browser retries |
 | open | `error`, CLOSED | close; reading |
 | reading | 204, 404, `endedAt` set, 401, 403, another `id` | ended |
-| reading | 200 active | waiting to open |
+| reading | 200 active | read position reset; waiting to open |
 | reading | other failure, abort at 10 s | waiting to read |
 | waiting | timer, or return / `online` | open or reading |
-| open | return after 60 s hidden / `online` | closed and opened anew |
+| open | return after 60 s hidden / `online`, unless opened under 5 s ago with no `state` yet | closed and opened anew |
 | any | `ended` event, another session's `state`, keep-alive 401 | ended (final for this url) |
 
-   The waits are `[2, 5, 10, 30]` s, the last repeated; the position moves each time a wait is scheduled.
-3. **`lost` is a separate grace timer**, not a state of the machine. It starts at the first connection, at an `error` or at a replacement, if it is not running and `lost` is not yet reported; a `state` cancels it. On expiry: status `lost`, lost text, `onLost`.
+   The waits are `[2, 5, 10, 30]` s, the last repeated, with two positions: one for waits to read after a failed read (reset by a successful read and by `state`), one for waits to open (reset only by `state`). A position moves each time its wait is scheduled. So a backend restart of 10 s costs about 19 s, and a refused stream (429) still backs off.
+3. **`lost` is a separate grace timer**, not a state of the machine. It starts at the first connection, at an `error` or at a replacement, if it is not running and `lost` is not yet reported; a `state` cancels it. So the 8 s run from the first moment without a live stream, and a replacement or a further error during them does not restart them. On expiry: status `lost`, lost text, `onLost`.
 4. **Order of callbacks.** On `state`: status and announcement, the `state` handler, then `onRestored` when an `error` or a replacement happened or `lost` was reported since the last `state` (or since the start of this url) (O7). On `ended`: close the source, clear timers, abort the read, set status `ended` and an empty announcement, then the `ended` handler (O14), so a handler that navigates or re-reads sees a finished hook. An end found by a read, a keep-alive or another session has no payload and calls no handler; the page reads `status`. A malformed event is ignored whole (O13): a broken `ended` leads to the server's close, then 404 and the read.
-5. **Returned state** is stored with the url and `sessionUrl` it belongs to and reset during render when they differ: react-hooks v7 rejects a synchronous `setState` in the effect, and no stale `connected` shows after a url change.
+5. **Returned state** is stored with the url and `sessionUrl` it belongs to and reset during render when they differ: react-hooks v7 rejects a synchronous `setState` in the effect, and no stale `connected` shows after a url change. For the announcement it stores only the kind (none, lost, restored); the text is translated during render and `t` is never used in the effect, so a language switch changes the text and never reopens the stream.
 6. **Requests** use `apiRequest` with the default session check, so a 401 also shows the login page; `endSession` runs once, so two 401s are harmless. Success bodies not read are dropped with `discardBody`. One `AbortController` per request (no `AbortSignal.any`, iOS 16.4); any rejection that is not an ending status is a failed read.
 7. **Keep-alive** `apiRequest('me')` on a 10 min timer; the time of the last one is kept by `Date.now()`, so that on return or `online` an overdue one runs at once and the interval restarts.
-8. **Why these values** (judgements, not from a source). 8 s: covers the browser's own retry of a few seconds and stays below the backend's 10 s presence grace; the cost is that a real outage is told 8 s late. 60 s hidden: a glance at another tab costs no new stream and re-read, sleep and a long app switch do. 10 s for the read: `apiRequest` never times out, so a hanging read would stop the schedule.
+8. **Why these values** (judgements, not from a source). 8 s: covers the browser's own retry of a few seconds and stays below the backend's 10 s presence grace; the cost is that a real outage is told 8 s late. 60 s hidden: a glance at another tab costs no new stream and re-read, sleep and a long app switch do. 10 s for the read: `apiRequest` never times out, so a hanging read would stop the schedule. 5 s: the two events of one wake come together, and the server frees a closed stream's slot only at its next write (about 40 s), so a second replacement could bring 2 tabs over the limit of 5. An effect that starts while the tab is hidden takes its start as the start of the hidden time.
 
 ## Rules for the pages (#504-#507, #590)
 
 - One hook call per page: a second call is a second stream and a second announcement.
 - One live region per text (O4). Render `LiveStatus` always. With a visible banner: `<StatusMessage tone="neutral">{status === 'lost' ? announcement : null}</StatusMessage>` and `<LiveStatus message={status === 'lost' ? '' : announcement} />`; neutral, not `alert`; no focus move.
+- In the `state` handler compare `sessionId` with the session the page read before; a different one means the page reads again. The student url has no id, so the session can change before the first `state`, which the hook adopts.
 - `onRestored` re-reads what the page shows. Events between the page's first read and the first `state` are lost too, so re-read on the first `state` in its handler if that matters.
 - `answer-updated` may be the tab's own change and comes in bursts (O16): treat it as idempotent, debounce, never overwrite a focused or dirty input (#505). The hook's doc comment says this.
 - Two tabs are two streams. A sixth stream of a user gets 429: the read says active, retries go on every 30 s and the status stays `lost` until a tab closes.
@@ -125,7 +126,7 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - `project-rules.md#Base rules`: "UI copy goes through i18n (`frontend/src/i18n/`): sentence case, neutral tone."
 - `project-rules.md#Resolved conflicts` C10: "Copy is neutral, in the second person, with no apologies. A message says what happened and how to fix it."
 - `project-rules.md#Resolved conflicts` C11: "Quotes follow each language's typography in the i18n files (ru uses «»)."
-- `design-code.md#Copy and languages`: "In Russian copy a one-letter word is followed by a non-breaking space (U+00A0)."; "«…» for the ellipsis"; "A busy label on a button is a noun too"; glossary "session = «сеанс»"; "Always write ё".
+- `design-code.md#Copy and languages`: "In Russian copy a one-letter word is followed by a non-breaking space (U+00A0)."; "«» quotes; `…` for the ellipsis"; "A busy label on a button is a noun too"; glossary "session = «сеанс»"; "Always write ё".
 - `design-code.md#Components/Banner`: "Error banners are `role="alert"`; success and neutral banners are `role="status"`."
 - `design-code.md#Accessibility`: "Error banners `role="alert"`, success and neutral `role="status"`".
 - `accessibility.md#Live regions (4.1.3)`: "Use live regions to announce dynamic content changes without moving focus."

@@ -6,8 +6,8 @@ Frontend only: no "Failing tests" section and no test review. One slice (the hoo
 
 - [ ] 1.1 Add `web-live-lesson` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`, committed together with the first tests: without it the script looks for backend tests and reports MISSING once a task here is ticked. Verified by 2.2.
 - [ ] 1.2 `frontend/src/test-eventsource.ts` and `frontend/src/api/useLiveStream.ts`: types, one stream per url, dispatch, status, `ended`, another session, url changes and unmount (design decisions 1, 2, 4, 5), with the doc comment about `answer-updated`. Vitest: R13-S1, R13-S2, R13-S3, R13-S4, R13-S5, R13-S8, R13-S9, R13-S10, R13-S11.
-- [ ] 1.3 Reconnect: the session read and its waits, the 8 s grace, `onLost`, `onRestored`, the announcement, keys `liveStream.lost` and `liveStream.restored` appended to `en.json` and `ru.json` (design decisions 2 to 4 and 6). Vitest: R13-S6, R13-S7, R14-S1, R14-S2 (both languages), R14-S3, R14-S4, R14-S5, R14-S6, R14-S7, R14-S8, and the waiting and read parts of R13-S9 and R13-S11.
-- [ ] 1.4 Keep-alive, return to the tab and `online` (design decisions 7 and 8). Vitest: R14-S9, R14-S10, R14-S11, R14-S12, R14-S13, and the keep-alive, return and `online` parts of R13-S5, R13-S8, R13-S9 and R13-S11. The i18n tests (parity, copy rules) pass.
+- [ ] 1.3 Reconnect: the session read and its two wait positions, the 8 s grace, `onLost`, `onRestored`, the announcement, keys `liveStream.lost` and `liveStream.restored` appended to `en.json` and `ru.json` (design decisions 2 to 4 and 6). Vitest: R13-S6, R13-S7, R14-S1, R14-S2 (both languages), R14-S3, R14-S4, R14-S5, R14-S6, R14-S7, R14-S8, and the waiting and read parts of R13-S9 and R13-S11.
+- [ ] 1.4 Keep-alive, return to the tab and `online` (design decisions 7 and 8). Vitest: R14-S9, R14-S10, R14-S11, R14-S12, R14-S13, R14-S14, and the keep-alive, return and `online` parts of R13-S5, R13-S8, R13-S9 and R13-S11. The i18n tests (parity, copy rules) pass.
 
 ## 2. After the slice
 
