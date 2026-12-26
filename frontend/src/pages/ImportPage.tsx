@@ -46,7 +46,7 @@ import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
-import { alreadySaved, closedFailure } from './regionMessages'
+import { alreadySaved, closedFailure, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
@@ -353,6 +353,9 @@ function Viewer({ id }: { id: string }) {
   // A file that is gone or not ready ends the mode: the viewer says why.
   const unavailable =
     gone || (detail !== undefined && detail.status !== 'ready')
+  // The form that says why an image save failed closes with the mode.
+  const closedAlert =
+    unavailable && imageForm.alert ? closedFailure(imageForm.alert) : undefined
   if (selecting && !draft && unavailable) {
     stopSelecting({ keepSaved: true })
     setFocusAfter({ to: 'heading' })
@@ -627,10 +630,12 @@ function Viewer({ id }: { id: string }) {
         <StatusMessage tone="success">
           {unavailable ? savedMessage : undefined}
         </StatusMessage>
-        {/* The form that says why an image save failed closes with the mode. */}
         <StatusMessage tone="danger">
-          {unavailable && imageForm.alert
-            ? t(closedFailure(imageForm.alert))
+          {closedAlert
+            ? t(
+                closedAlert.key,
+                messageValues(closedAlert, i18n.resolvedLanguage),
+              )
             : undefined}
         </StatusMessage>
         <StatusMessage tone="neutral">

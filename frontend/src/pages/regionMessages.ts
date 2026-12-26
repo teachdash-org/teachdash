@@ -74,11 +74,23 @@ function cropFailure(error: ApiError, flow: ImageFlow['kind']): Message {
   return GENERIC
 }
 
-// Under a form that is gone, no text may name a further step.
-export const closedFailure = ({ key }: Message) =>
-  key === 'imports.region.image.maybeSaved'
-    ? 'imports.region.image.closedMaybeSaved'
-    : 'imports.region.image.closedFailed'
+// Their steps stay possible after the form is gone.
+const KEPT_WHEN_CLOSED = [
+  'imports.region.image.errors.quota',
+  'media.upload.errorQuotaUnknown',
+  'imports.region.image.errors.unreadable',
+]
+
+// Under a form that is gone, no text may name a step that is no longer possible.
+export const closedFailure = (message: Message): Message => {
+  if (KEPT_WHEN_CLOSED.includes(message.key)) return message
+  return {
+    key:
+      message.key === 'imports.region.image.maybeSaved'
+        ? 'imports.region.image.closedMaybeSaved'
+        : 'imports.region.image.closedFailed',
+  }
+}
 
 // Why the image was not saved.
 export function imageFailure(

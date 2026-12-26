@@ -1170,6 +1170,24 @@ describe('a save that fails after the import is gone', () => {
       response: () => refused('payload.caption', 'TOO_LONG'),
       text: copy.closedFailed,
     },
+    {
+      name: 'a full library with its limit',
+      queue: 'crop' as const,
+      response: quota,
+      text: quotaText,
+    },
+    {
+      name: 'a full library of unknown size',
+      queue: 'crop' as const,
+      response: () => problem(409, 'MEDIA_QUOTA_EXCEEDED'),
+      text: en.media.upload.errorQuotaUnknown,
+    },
+    {
+      name: 'an unreadable page',
+      queue: 'crop' as const,
+      response: () => problem(422, 'PAGE_UNREADABLE'),
+      text: copy.errors.unreadable,
+    },
   ])(
     '[web-import/R11-S9] $name is still said',
     async ({ queue, response, text }) => {
