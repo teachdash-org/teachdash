@@ -50,14 +50,17 @@ class LiveEventListener {
 		hub.stateChanged(event.sessionId());
 	}
 
-	/** A deleted part or item, or a hidden item, may have cleared the stored state of a session of the lesson; the hub re-reads it. */
+	/**
+	 * A deleted part or item, or a hidden or moved item, may have cleared the stored state of a session of the
+	 * lesson; the hub re-reads it and then announces the content change.
+	 */
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onLessonContentDeleted(LessonContentDeleted event) {
 		hub.lessonContentDeleted(event.lessonId());
 	}
 
-	/** STUB (live-events-followups): does nothing yet. */
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onLessonContentChanged(LessonContentChanged event) {
+		hub.lessonContentChanged(event.lessonId());
 	}
 }
