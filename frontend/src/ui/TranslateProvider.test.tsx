@@ -681,3 +681,56 @@ test.each(['nothing selected', 'hidden by Escape'])(
     expect(errors).not.toHaveBeenCalled()
   },
 )
+
+const LINK = '[More](https://example.com)'
+
+test.each([
+  {
+    name: 'the scroll region of a table',
+    text: `| Fruit |\n|---|\n| green apples |\n\n${LINK}`,
+    container: () => screen.getByRole('group'),
+  },
+  {
+    name: 'a link',
+    text: 'I like [green apples](https://example.com).',
+    container: () => screen.getByRole('link', { name: /green apples/ }),
+  },
+])(
+  '[web-translate/R4-S3] Tab from a focused container of the words inside the marked text focuses the button: $name',
+  ({ text, container: focused }) => {
+    const { container } = showInMain(theory(text))
+
+    // The browser leaves the focus there after a mouse drag over the words.
+    focused().focus()
+    select(container, 'green apples')
+    expect(document.activeElement).toBe(focused())
+    expect(focused().closest('[data-translate]')).not.toBeNull()
+
+    expectTabToFocusButton()
+  },
+)
+
+test('[web-translate/R4-S12] Tab from a link in the marked text that does not contain the words stays native', () => {
+  const { container } = showInMain(theory(`${THEORY} ${LINK}`))
+  const link = screen.getByRole('link', { name: /More/ })
+
+  link.focus()
+  select(container, 'green apples')
+  expect(document.activeElement).toBe(link)
+  expect(link.closest('[data-translate]')).not.toBeNull()
+  expect(button()).not.toBeNull()
+
+  expectNativeTab()
+})
+
+test('[web-translate/R4-S12] A Tab after the selected words left the page stays native', () => {
+  const { container } = showInMain()
+
+  select(container, 'green apples')
+  main().focus()
+  // The words go and the button, which stands after them, stays.
+  container.querySelector('[data-translate]')!.remove()
+  expect(button()).not.toBeNull()
+
+  expectNativeTab()
+})

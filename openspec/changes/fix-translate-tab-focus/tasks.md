@@ -17,6 +17,10 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
   | S12: panel open, focus on `main` | not prevented, focus unchanged | drop the `panel.current` test |
   | S12: `onKeyDown` of `main` prevented the event, focus on `main` | button not focused | drop the `defaultPrevented` test |
   | S12: no selection; after Escape; focus on `main` | not prevented, no error | drop the guard on capture and button (it throws) |
+  | S3: focus on a table's scroll region inside the mark that holds the words, a link after it | prevented, button focused | test `contains(capture.mark)` |
+  | S3: focus on a link that contains the words | prevented, button focused | test `contains(capture.mark)` |
+  | S12: focus on a link inside the mark without the words | not prevented, focus unchanged | drop the `contains` test |
+  | S12: the marked element removed, focus on `main` | not prevented, focus unchanged | drop `mark.isConnected` |
 
 - [x] 1.2 Add the Tab branch to `onKeyDown` in `frontend/src/ui/useTranslateSelection.ts` as in design.md, leaving Escape as it is. Verify: the 1.1 cases and the rest of the file pass, and `scripts/frontend-files check` and `format` pass on both files.
 - [x] 1.3 In `frontend/e2e/itemWordBoxAnswer.spec.ts` (`textLayout`, #1164) read the child nodes of `:scope > span:not([class])`, keeping the text-node filter; in `frontend/e2e/itemGapFill.spec.ts` use `el.nextSibling!.firstChild!`. Remove or weaken no assertion; do not change `frontend/e2e/translate.spec.ts`. Verify: read both changed specs once more (they wait for the state they read, no macOS font or focus dependence, all 3 projects) and `scripts/frontend-files check` passes on them.

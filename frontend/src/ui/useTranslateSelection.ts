@@ -150,8 +150,9 @@ export function useTranslateSelection({
       }
     }
 
-    // A mouse selection leaves focus on the page or on a container of the words, from where the
-    // next Tab would not reach the button: it goes there instead (R4-S3). From a control, and
+    // A mouse selection leaves focus on the page or on a container of the words (a table's
+    // scroll region in the marked text too), from where the next Tab may not reach the button:
+    // it goes there instead (R4-S3). From a control that does not contain all the words, and
     // with the panel open, Tab stays native (R4-S12).
     function onTab(event: KeyboardEvent) {
       const capture = current.current
@@ -165,7 +166,9 @@ export function useTranslateSelection({
         panel.current ||
         !capture ||
         !target ||
-        (focused && !focused.contains(capture.mark))
+        // The range of words that left the page moves to an ancestor that stayed.
+        !capture.mark.isConnected ||
+        (focused && !focused.contains(capture.range.commonAncestorContainer))
       ) {
         return
       }

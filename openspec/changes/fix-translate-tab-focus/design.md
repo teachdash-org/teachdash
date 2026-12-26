@@ -24,16 +24,19 @@ The branch runs only when all of these hold.
 | not `defaultPrevented` | another handler has taken the key |
 | no panel open | the panel handles its own Tab (R4-S5) |
 | a capture and the button exist | otherwise there is nothing to focus; a Tab within 250 ms of selecting stays native |
-| `document.activeElement` is null or contains the marked text | focus is on the page or on a container of the words; a focused control keeps its own tab order |
+| the marked element is still in the document | the range of words that left the page moves to an ancestor that stayed |
+| `document.activeElement` is null or contains the selected words (`range.commonAncestorContainer`) | focus is on the page or on a container of the words; a control that does not contain them keeps its own tab order |
 
-The test is on the marked element, not on the button's host: the host follows the whole `label` or disabled `fieldset`, and every focusable element that contains the host also contains the mark.
+The test is on the selected words, not on the marked element or the button's host: a container of the words can stand inside the mark, as the scroll region of a `Content` table or code block does (`role="group" tabindex="0"`), and a mouse drag there leaves focus on it.
+
+Two decisions of fix round 1: (1) test the words, with `mark.isConnected`; (2) a focused element that itself contains all the selected words, a link included, counts as a container of the text (R4-S3), with no special case for links. R4-S12 speaks only of a control that does not contain the marked text.
 
 Then: `button.focus({ preventScroll: true, focusVisible: true })` first, and `preventDefault()` only if `document.activeElement` is now the button. A focus that fails (the button is inert behind a modal dialog) must not swallow the Tab.
 
 - `preventScroll`: the button is `position: fixed` and stays visible while focused, also when its words are scrolled away.
 - `focusVisible`: without it Option+Tab gets no ring. A browser that does not know the option ignores it.
 
-**Alternatives.** Focus the button when it appears: against R4-S3. Drop `tabindex="-1"` from `main`: breaks the skip link. Change only the e2e test: hides the defect. No `focusVisible`, or no Alt: Safari users with Option+Tab keep the defect or get no ring.
+**Alternatives.** Test the marked element: misses the containers inside it. Focus the button when it appears: against R4-S3. Drop `tabindex="-1"` from `main`: breaks the skip link. Change only the e2e test: hides the defect. No `focusVisible`, or no Alt: Safari users with Option+Tab keep the defect or get no ring.
 
 ### E2E reads after #1150
 
@@ -43,7 +46,7 @@ No new dependency. No Flyway migration.
 
 ## Risks / Trade-offs
 
-- [The handler departs from the native tab order] → limited to focus on the page or a container of the text; R4-S3 asks for it.
+- [The handler departs from the native tab order] → limited to focus on the page or a container of the selected words; R4-S3 asks for it.
 - [A keyboard user on `main` with a selection left on screen who wants the first link gets "Translate" first, also right after the skip link] → Shift+Tab or Escape recovers.
 - [Tab within 250 ms of selecting behaves as today] → accepted.
 - [Real Safari was not tried, only Playwright WebKit] → live-check item.
