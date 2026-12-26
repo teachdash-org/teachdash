@@ -981,9 +981,9 @@ pointer.
 
 A button whose request is in flight SHALL be natively disabled, with `aria-busy="true"`,
 its own busy label, no spinner and an unchanged width. This covers form submits, the
-deactivate dialog's "Deactivate" and the pressed row button, no other (not "Try again"); Log out has
-its own state (R36-S30). A busy label ends with "…"; in Russian it is a noun. Login, set-password and "Add teacher" fields SHALL be
-disabled while their request runs; after a failure focus follows R29-S9.
+deactivate dialog's "Deactivate", the pressed row button, a
+mailed-link notice's "Send again", a found student's "Send password link", no other; Log out has its own state (R36-S30). A busy label ends with "…"; in Russian it is a noun. Login, set-password and "Add teacher" fields SHALL be
+disabled while their request runs.
 
 #### Scenario: web-client/R29-S1 A busy button is disabled, marked busy and named by its busy label
 - **GIVEN** a `Button` with an idle label and a busy label, rendered idle and then busy (a unit test)
