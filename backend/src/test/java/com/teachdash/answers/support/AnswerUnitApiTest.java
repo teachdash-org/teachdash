@@ -25,7 +25,7 @@ public abstract class AnswerUnitApiTest extends ChoiceAnswersApiTest {
 		return submitRaw(student, open.course(), open.lesson(), item, body(answerJson));
 	}
 
-	protected static JsonNode ok(Response response) {
+	public static JsonNode ok(Response response) {
 		response.then().statusCode(200);
 		return tree(response);
 	}
@@ -34,7 +34,7 @@ public abstract class AnswerUnitApiTest extends ChoiceAnswersApiTest {
 		return answerOf(readAnswer(open.student(), item));
 	}
 
-	protected static void assertKeys(JsonNode response, String... keys) {
+	public static void assertKeys(JsonNode response, String... keys) {
 		List<String> actual = new ArrayList<>();
 		JsonNode units = response.get("units");
 		if (units != null) {
@@ -43,15 +43,15 @@ public abstract class AnswerUnitApiTest extends ChoiceAnswersApiTest {
 		assertEquals(List.of(keys), actual, "unit keys of " + response);
 	}
 
-	protected static void assertResult(JsonNode response, String result) {
+	public static void assertResult(JsonNode response, String result) {
 		assertEquals(json("\"" + result + "\""), response.get("result"), "result of " + response);
 	}
 
-	protected static void assertComplete(JsonNode response) {
+	public static void assertComplete(JsonNode response) {
 		assertComplete(response, true);
 	}
 
-	protected static void assertComplete(JsonNode response, boolean complete) {
+	public static void assertComplete(JsonNode response, boolean complete) {
 		assertEquals(json(Boolean.toString(complete)), response.get("complete"), "complete of " + response);
 	}
 }
