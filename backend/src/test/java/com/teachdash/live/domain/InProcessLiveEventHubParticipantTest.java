@@ -58,6 +58,16 @@ class InProcessLiveEventHubParticipantTest {
 	/** Runs once, inside the next read of the participant ids, after the ids are taken. */
 	private final AtomicReference<Runnable> duringRead = new AtomicReference<>();
 
+	/** Runs once, inside the next read of the participant ids, before the ids are taken. */
+	private final AtomicReference<Runnable> beforeRead = new AtomicReference<>();
+
+	/** Runs once, inside the next read of the session, after the row is taken. */
+	private final AtomicReference<Runnable> afterSessionRead = new AtomicReference<>();
+
+	private final AtomicBoolean userActive = new AtomicBoolean(true);
+
+	private final AtomicBoolean sessionAbsent = new AtomicBoolean();
+
 	private InProcessLiveEventHub hub;
 
 	private MockMvc mvc;
@@ -69,29 +79,41 @@ class InProcessLiveEventHubParticipantTest {
 		User user = mock(User.class);
 		when(user.isActive()).thenReturn(true);
 		when(user.getSessionVersion()).thenReturn(0);
+		User deactivated = mock(User.class);
 		UserRepository users = mock(UserRepository.class);
-		when(users.findById(any())).thenReturn(Optional.of(user));
+		// The state at the time of the read, as a loaded row: a later change does not show in it.
+		when(users.findById(any())).thenAnswer(call -> Optional.of(userActive.get() ? user : deactivated));
 		@SuppressWarnings("unchecked")
 		SessionRepository<Session> httpSessions = mock(SessionRepository.class);
 		when(httpSessions.findById(any())).thenReturn(mock(Session.class));
 		LiveSessionRepository repository = mock(LiveSessionRepository.class);
-		when(repository.findById(any())).thenAnswer(call -> Optional
-				.of(new SessionRow(sessionId, UUID.randomUUID(), UUID.randomUUID(), clock.instant(), null)));
+		when(repository.findById(any())).thenAnswer(call -> {
+			Optional<SessionRow> row = sessionAbsent.get() ? Optional.empty()
+					: Optional.of(
+							new SessionRow(sessionId, UUID.randomUUID(), UUID.randomUUID(), clock.instant(), null));
+			run(afterSessionRead);
+			return row;
+		});
 		when(repository.findState(any())).thenReturn(Optional.of(new StateRow(null, null, null)));
 		when(repository.findParticipants(any())).thenAnswer(call -> participants.stream()
 				.map(id -> new LiveParticipantResponse(id, "Student"))
 				.toList());
 		when(repository.findParticipantIds(any())).thenAnswer(call -> {
+			run(beforeRead);
 			Set<UUID> read = Set.copyOf(participants);
-			Runnable hook = duringRead.getAndSet(null);
-			if (hook != null) {
-				hook.run();
-			}
+			run(duringRead);
 			return read;
 		});
 		hub = new InProcessLiveEventHub(properties, users, httpSessions, repository, clock);
 		hub.start();
 		mvc = MockMvcBuilders.standaloneSetup(new InProcessLiveEventHubStateTest.Probe(hub)).build();
+	}
+
+	private static void run(AtomicReference<Runnable> once) {
+		Runnable hook = once.getAndSet(null);
+		if (hook != null) {
+			hook.run();
+		}
 	}
 
 	@AfterEach
@@ -209,5 +231,71 @@ class InProcessLiveEventHubParticipantTest {
 		assertTrue(yAdded.get(), "no tick read the participants");
 		assertTrue(named(stream, "participant-added").stream().anyMatch(event -> names(event, y)),
 				written(stream).toString());
+	}
+
+	/** Opens a teacher stream of a session with one participant and waits for its first state. */
+	private MvcResult openWithParticipant(UUID student, UUID teacher) throws Exception {
+		participants.add(student);
+		MvcResult stream = mvc.perform(get("/stream/" + sessionId + "/" + UUID.randomUUID() + "/" + teacher))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+		assertTrue(awaitCount(stream, "state", 1, BOUND), "no state event");
+		assertTrue(named(stream, "state").get(0).data().toString().contains(student.toString()));
+		return stream;
+	}
+
+	private void awaitClosed(UUID teacher, MvcResult stream) throws InterruptedException {
+		long deadline = System.nanoTime() + BOUND.toNanos();
+		while (hub.openStreams(teacher) > 0) {
+			assertTrue(System.nanoTime() < deadline, "the stream stays open: " + written(stream));
+			Thread.sleep(10);
+		}
+	}
+
+	@Test
+	@DisplayName("A deactivation that lands during the participant read closes the stream with no participant-removed")
+	void aDeactivationDuringTheParticipantReadGivesNoRemoval() throws Exception {
+		// given a teacher stream with a participant in its first state
+		UUID x = UUID.randomUUID();
+		UUID teacher = UUID.randomUUID();
+		MvcResult stream = openWithParticipant(x, teacher);
+		AtomicBoolean ran = new AtomicBoolean();
+		beforeRead.set(() -> {
+			participants.remove(x);
+			userActive.set(false);
+			ran.set(true);
+		});
+
+		// when a tick reads the participants as the removal and the deactivation commit
+		hub.tickNow();
+
+		// then the stream is closed and no participant-removed was written
+		awaitClosed(teacher, stream);
+		assertTrue(ran.get(), "no tick read the participants");
+		assertEquals(List.of(), named(stream, REMOVED));
+	}
+
+	@Test
+	@DisplayName("A session deleted right after the session read gives one ended and no participant-removed")
+	void aDeletionAfterTheSessionReadGivesOneEndedAndNoRemoval() throws Exception {
+		// given a teacher stream with a participant in its first state
+		UUID teacher = UUID.randomUUID();
+		MvcResult stream = openWithParticipant(UUID.randomUUID(), teacher);
+		AtomicBoolean ran = new AtomicBoolean();
+		afterSessionRead.set(() -> {
+			participants.clear();
+			sessionAbsent.set(true);
+			ran.set(true);
+		});
+
+		// when the delete commits right after a tick has read the running session, and a second tick passes
+		tick(stream);
+		tick(stream);
+
+		// then the stream gets exactly one ended and no participant-removed
+		awaitClosed(teacher, stream);
+		assertTrue(ran.get(), "no tick read the session");
+		assertEquals(1, named(stream, "ended").size(), written(stream).toString());
+		assertEquals(List.of(), named(stream, REMOVED));
 	}
 }
