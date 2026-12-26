@@ -173,6 +173,12 @@ class ItemController {
 		return ItemResponse.from(items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
+	// STUB: pass 2 writes the clear
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/answers-suggested")
+	void clearAnswersSuggested() {
+		throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED");
+	}
+
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(
