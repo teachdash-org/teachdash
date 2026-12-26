@@ -99,7 +99,7 @@ export function ImportRegionDraft({
             headingRef={heading}
           />
           {imageLine && already ? (
-            <Text noMargin>
+            <Text wrap noMargin>
               {t(already.key, already.values)}{' '}
               <TextLink to={itemPath(imageLine)} target="_blank">
                 {t('imports.region.open')}
