@@ -371,6 +371,23 @@ test('[web-content-items/R3-S3] On phones "Delete" is on the title line, "Up", "
   // "Move" follows "Down" on the same line
   expect(Math.abs(m.y - u.y)).toBeLessThan(1)
   expect(m.x - (w.x + w.width)).toBeCloseTo(4, 0)
+  // the line starts 8px before the column, so the label of "Up" is nearer that edge
+  const column = await box(
+    region.getByRole('textbox', { name: en.items.editor.titleLabel }),
+  )
+  expect(column.x - u.x).toBeCloseTo(8, 0)
+  // between the position line and these buttons stands the line of the badge, empty here: it
+  // is before "Delete" in the document, which is before the line of the buttons
+  const badge = await up.evaluate((el) => {
+    const line = el.parentElement!.previousElementSibling!
+      .previousElementSibling as HTMLElement
+    const rect = line.getBoundingClientRect()
+    return { text: line.textContent, top: rect.top, bottom: rect.bottom }
+  })
+  expect(badge.text).toBe('')
+  expect(badge.bottom - badge.top).toBeGreaterThan(0)
+  expect(badge.top).toBeGreaterThanOrEqual(p.y + p.height)
+  expect(u.y - badge.bottom).toBeCloseTo(4, 0)
 
   test.skip(browserName === 'webkit' && isMobile, SKIP_WEBKIT_PHONE)
   // the tab order is the back button, Delete, Up, Down, Move
@@ -2055,6 +2072,13 @@ test('[web-content-items/R8-S32] At 360x800 the footer stays directly above the 
     expect(s.x, where).toBeCloseTo(0, 0)
     expect(s.width, where).toBeCloseTo(360, 0)
   }
+  // with its divider across the whole footer: the footer's own border, no inset line
+  expect(
+    await footer.evaluate((el) => [
+      getComputedStyle(el).borderTopWidth,
+      getComputedStyle(el, '::before').content,
+    ]),
+  ).toEqual(['1px', 'none'])
 
   // and the note is on its own line above "Save" and "Discard", which share the width on the
   // column's edges

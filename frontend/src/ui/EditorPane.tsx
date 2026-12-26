@@ -21,6 +21,7 @@ import {
   type PayloadErrors,
 } from '../items/registry'
 import { Button } from './Button'
+import buttonStyles from './Button.module.css'
 import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
@@ -156,8 +157,9 @@ export type EditorActions = {
 // The head of the open item: the type icon, the heading and the position line, then the
 // word buttons in the visual order "Up", "Down", "Delete", "Move". They sit at the right on the
 // title's baseline when the column has room for the identity block's minimum, else they
-// wrap under it (EH1, EH2). On phones "Delete" is at the right of the title's first line and
-// "Up", "Down" and "Move" are on the line below, in that order in the DOM too (EV1, EV2).
+// wrap under it (EH1, EH2). On phones "Delete" is at the right of the title's first line, then
+// comes the line of the badge and below it "Up", "Down" and "Move", in that order in the DOM
+// too (EV1, EV2).
 function EditorHead({
   item,
   partTitle,
@@ -281,7 +283,7 @@ function EditorHead({
       {draft ? null : phone ? (
         <>
           {deleteButton}
-          <div className={styles.moves}>
+          <div className={`${styles.moves} ${buttonStyles.startEdge}`}>
             {upButton}
             {downButton}
             {moveToButton}
@@ -730,15 +732,15 @@ export function EditorPane({
     view.kind === 'item' ? view.item.id : undefined,
     heldFocusRef,
   )
-  const fieldClear = useKeepFieldClear(sectionRef, RELEASE_EVENTS, phone)
+  // A focused field is scrolled clear of the sticky footer. On phones any field of the view;
+  // from 64rem only one of the form column, as the preview scrolls itself (`revealInPreview`).
+  const fieldClear = useKeepFieldClear(sectionRef, RELEASE_EVENTS)
   return (
     <section
       ref={sectionRef}
       aria-label={t('items.editor.label')}
       className={phone ? styles.view : styles.pane}
-      onFocus={phone ? fieldClear.onFocus : undefined}
-      onPointerDown={phone ? fieldClear.onPointerDown : undefined}
-      onKeyDown={phone ? fieldClear.onKeyDown : undefined}
+      {...(phone ? fieldClear : {})}
     >
       {view.kind === 'prompt' ? (
         <p className={styles.muted}>{t('items.editor.empty')}</p>
@@ -781,7 +783,7 @@ export function EditorPane({
             {notice}
           </div>
           {entry ? (
-            <div className={styles.formColumn}>
+            <div className={styles.formColumn} {...(phone ? {} : fieldClear)}>
               <ItemForm
                 key={
                   view.formKey ??

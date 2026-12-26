@@ -543,7 +543,7 @@ test('[web-content-items/R8-S19] In the gone state the note reads "Unsaved chang
   expect(within(pane()).queryByText(en.items.editor.note.saved)).toBeNull()
 })
 
-test('[web-content-items/R10-S9] On the phone editor view a field that takes the focus is scrolled once, to the nearest edge; the pane from 64rem and a button leave the page alone', () => {
+test('[web-content-items/R10-S9] On the phone editor view a field that takes the focus is scrolled once, to the nearest edge; a button leaves the page alone', () => {
   const scroll = vi.fn()
   const original = Element.prototype.scrollIntoView
   Element.prototype.scrollIntoView = scroll
@@ -567,12 +567,6 @@ test('[web-content-items/R10-S9] On the phone editor view a field that takes the
         .getByRole('button', { name: en.items.editor.save })
         .focus(),
     )
-    expect(scroll).not.toHaveBeenCalled()
-
-    // and the pane from 64rem scrolls nothing for a field either
-    cleanup()
-    render(<EditorPane view={shown()} />)
-    act(() => within(pane()).getByRole('textbox', { name: /text/i }).focus())
     expect(scroll).not.toHaveBeenCalled()
   } finally {
     Element.prototype.scrollIntoView = original
@@ -700,6 +694,87 @@ test('[web-content-items/R10-S9] A field that takes the focus on a pointer press
     fireEvent.pointerDown(radios[0])
     fireEvent.pointerCancel(document.body)
     act(() => radios[0].focus())
+    expect(scroll).toHaveBeenCalledTimes(1)
+  } finally {
+    Element.prototype.scrollIntoView = original
+  }
+})
+
+test('[web-content-items/R8-S41] From 64rem a focused field of the form column is scrolled to the nearest edge: the text and the hint', () => {
+  const scroll = vi.fn()
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = scroll
+  try {
+    // given the pane from 64rem
+    render(<EditorPane view={shown()} />)
+    for (const name of [/^text/i, /hint for students/i]) {
+      const field = within(pane()).getByRole('textbox', { name })
+      scroll.mockClear()
+
+      // when the field takes the focus
+      act(() => field.focus())
+
+      // then it is scrolled once, to the nearest edge
+      expect(scroll).toHaveBeenCalledTimes(1)
+      expect(scroll.mock.contexts[0]).toBe(field)
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    }
+  } finally {
+    Element.prototype.scrollIntoView = original
+  }
+})
+
+test('[web-content-items/R8-S41] From 64rem a gap input in "How students see it" that takes the focus scrolls nothing', () => {
+  const scroll = vi.fn()
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = scroll
+  try {
+    // given the pane from 64rem with a gap-fill item
+    const gapFill = item({
+      type: 'gap-fill',
+      payload: {
+        segments: [
+          { type: 'text', text: 'My name ' },
+          { type: 'gap', answers: ['is'] },
+        ],
+      },
+    })
+    render(<EditorPane view={shown({ item: gapFill })} />)
+    const gap = within(pane()).getByRole('textbox', { name: 'Gap 1' })
+
+    // when the gap input of the preview takes the focus
+    act(() => gap.focus())
+
+    // then nothing is scrolled
+    expect(document.activeElement).toBe(gap)
+    expect(scroll).not.toHaveBeenCalled()
+  } finally {
+    Element.prototype.scrollIntoView = original
+  }
+})
+
+test('[web-content-items/R8-S41] From 64rem a pointer press on a field scrolls nothing when it takes the focus', () => {
+  const scroll = vi.fn()
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = scroll
+  try {
+    render(<EditorPane view={shown()} />)
+    const text = within(pane()).getByRole('textbox', { name: /^text/i })
+
+    // when the field takes the focus of a pointer press
+    fireEvent.pointerDown(text)
+    act(() => text.focus())
+
+    // then nothing is scrolled
+    expect(scroll).not.toHaveBeenCalled()
+
+    // and once the press is released outside the column, the next focus scrolls again
+    fireEvent.pointerUp(document.body)
+    act(() =>
+      within(pane())
+        .getByRole('textbox', { name: /hint for students/i })
+        .focus(),
+    )
     expect(scroll).toHaveBeenCalledTimes(1)
   } finally {
     Element.prototype.scrollIntoView = original
