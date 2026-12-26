@@ -1,0 +1,12 @@
+# CI job e2e-mail only, as a -f file after compose.yaml and docker-compose.ci.yml: the backend sends
+# real mail over SMTP to Mailpit (a service of docker-compose.dev.yml).
+services:
+  backend:
+    environment:
+      TEACHDASH_MAIL_DELIVERY: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM: smoke@localhost
+    depends_on:
+      mailpit:
+        condition: service_healthy
