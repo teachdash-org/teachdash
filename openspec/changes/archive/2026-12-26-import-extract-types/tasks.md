@@ -13,7 +13,7 @@ items as R7-S3 does. In the red run each fails at its THEN (today the extract an
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend: gap family
 
