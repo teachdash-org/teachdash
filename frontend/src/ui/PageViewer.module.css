@@ -16,7 +16,10 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   align-self: stretch;
+  gap: var(--space-button-gap);
 }
 
 .toolbar:empty {
@@ -25,6 +28,20 @@
 
 .area {
   max-width: 100%;
+}
+
+/* As high as the row, so a sticky child has room to stay in the window. */
+.aside {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-block);
+  min-width: 0;
+}
+
+/* A status region with nothing to say takes no gap of the column. */
+.aside > [role='status']:empty {
+  position: absolute;
 }
 
 /* A failed image's banner fills the column; the area of an image hugs it. */
@@ -39,5 +56,43 @@
 
   .withThumbnails {
     grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
+  }
+
+  /* The second column is as wide as an editor column where the page keeps room. */
+  .withAside {
+    grid-template-columns: minmax(0, 1fr) minmax(
+        0,
+        min(var(--editor-column-min), 40%)
+      );
+  }
+
+  .withThumbnails.withAside {
+    grid-template-columns:
+      var(--thumbnail-width) minmax(0, 1fr)
+      minmax(0, min(var(--editor-column-min), 40%));
+  }
+
+  /* A draft beside its page: two equal columns, the second a row, so a sticky pane in it keeps
+     its own height. The pane ends at the window's edge, as in the lesson builder. */
+  .viewer.split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+
+  /* Without a draft the column stays in view beside a tall page, so its messages and action
+     do; taller than the window it scrolls by itself. The padding is the room of a focus ring
+     inside the scrolling box. */
+  .viewer:not(.split) .aside {
+    position: sticky;
+    inset-block-start: var(--space-page);
+    align-self: start;
+    max-height: calc(100dvh - 2 * var(--space-page));
+    margin: calc(-1 * var(--space-adjacent));
+    padding: var(--space-adjacent);
+    overflow: hidden auto;
+  }
+
+  .split .aside {
+    flex-direction: row;
   }
 }

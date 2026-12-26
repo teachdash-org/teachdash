@@ -28,6 +28,7 @@ const BUSY_KEYS = [
   'vocabulary.import.submitting',
   'imports.delete.confirming',
   'live.end.confirming',
+  'imports.region.getting',
 ]
 
 const enLeaves = new Map(leaves(en))

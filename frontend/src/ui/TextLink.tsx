@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import styles from './TextLink.module.css'
 
@@ -7,6 +8,7 @@ export function TextLink({
   state,
   ariaLabel,
   onClick,
+  target,
   children,
   ref,
 }: {
@@ -16,10 +18,13 @@ export function TextLink({
   ariaLabel?: string
   // May `preventDefault` to take the click over (an unsaved-changes question).
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+  // A link that opens a new tab says so to assistive technology.
+  target?: '_blank'
   children: ReactNode
   // For a page that scrolls the link into view.
   ref?: Ref<HTMLAnchorElement>
 }) {
+  const { t } = useTranslation()
   return (
     <Link
       ref={ref}
@@ -28,8 +33,16 @@ export function TextLink({
       aria-label={ariaLabel}
       className={styles.link}
       onClick={onClick}
+      target={target}
+      rel={target ? 'noopener' : undefined}
     >
       {children}
+      {target ? (
+        <>
+          {' '}
+          <span className={styles.hidden}>{t('content.opensInNewTab')}</span>
+        </>
+      ) : null}
     </Link>
   )
 }

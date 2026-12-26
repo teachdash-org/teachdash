@@ -1380,7 +1380,14 @@ function LessonView({
   useLayoutEffect(() => {
     if (editorView.kind !== 'item') return
     const { item, partTitle, position, total, draftNumber } = editorView
-    lastShown.current = { item, partTitle, position, total, draftNumber }
+    lastShown.current = {
+      item,
+      // An item of this page always stands in a part.
+      partTitle: partTitle ?? '',
+      position,
+      total,
+      draftNumber,
+    }
   })
   // The unsaved state of the last draft shown for the item open, and the part it was found in:
   // a list answer that no longer holds the item shows no draft (the hook has no item then), so

@@ -75,7 +75,8 @@ export type EditorView =
   | ({
       kind: 'item'
       item: Item
-      partTitle: string
+      // A draft has none until its part is chosen: then its head has no position line.
+      partTitle?: string
       position: number
       total: number
       // The content language: the course's target language, else its instruction language
@@ -175,7 +176,7 @@ function EditorHead({
   badgeLine: boolean
   // The badge "Hidden from students" on that line.
   hidden: boolean
-  partTitle: string
+  partTitle?: string
   position: number
   total: number
   actions: EditorActions
@@ -262,15 +263,17 @@ function EditorHead({
           >
             {heading}
           </h2>
-          <p className={styles.position}>
-            {draft
-              ? t('items.editor.positionDraft', { part: partTitle })
-              : t('items.editor.position', {
-                  position,
-                  total,
-                  part: partTitle,
-                })}
-          </p>
+          {draft && partTitle === undefined ? null : (
+            <p className={styles.position}>
+              {draft
+                ? t('items.editor.positionDraft', { part: partTitle })
+                : t('items.editor.position', {
+                    position,
+                    total,
+                    part: partTitle,
+                  })}
+            </p>
+          )}
           {phone ? null : badge}
         </div>
       </div>
@@ -341,6 +344,8 @@ function ItemForm({
   actions,
   titleRef,
   isDraft,
+  lockWhileSaving,
+  bannerAction,
 }: {
   entry: AnyItemTypeEntry
   draft: EditorDraft
@@ -356,6 +361,8 @@ function ItemForm({
   phone: boolean
   actions: EditorActions
   titleRef?: Ref<HTMLInputElement>
+  lockWhileSaving?: boolean
+  bannerAction?: ReactNode
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -496,6 +503,8 @@ function ItemForm({
     >
       {t('items.editor.gone.close')}
     </Button>
+  ) : errors?.banner !== undefined ? (
+    bannerAction
   ) : !showConflict ? undefined : reloadFailed ? (
     <Button
       variant="secondary"
@@ -527,15 +536,8 @@ function ItemForm({
       </Button>
     </>
   )
-  return (
-    <form
-      ref={form}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!busy && !saving && !gone) sendSave(false, event.currentTarget)
-      }}
-    >
+  const fields = (
+    <>
       <TextInput
         label={t('items.editor.titleLabel')}
         value={draft.title}
@@ -559,6 +561,18 @@ function ItemForm({
           registerCheck={registerCheck}
         />
       </div>
+    </>
+  )
+  return (
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!busy && !saving && !gone) sendSave(false, event.currentTarget)
+      }}
+    >
+      {lockWhileSaving ? <div inert={saving}>{fields}</div> : fields}
       <EditorFooter
         unsaved={draft.unsaved}
         draft={isDraft}
@@ -675,6 +689,8 @@ export function EditorPane({
   titleRef,
   notice,
   heldFocusRef,
+  lockWhileSaving,
+  bannerAction,
 }: {
   view: EditorView
   actions?: EditorActions
@@ -687,6 +703,10 @@ export function EditorPane({
   notice?: ReactNode
   // Where the focused control waits while the pane is mounted anew (`useHeldFocus`).
   heldFocusRef?: RefObject<HeldFocus | undefined>
+  // The Title field and the type's Editor take no input while a Save runs.
+  lockWhileSaving?: boolean
+  // A way on under the banner of a failed Save.
+  bannerAction?: ReactNode
 }) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -774,6 +794,8 @@ export function EditorPane({
                 phone={phone}
                 actions={actions}
                 titleRef={titleRef}
+                lockWhileSaving={lockWhileSaving}
+                bannerAction={bannerAction}
               />
               {view.settings ? (
                 <ItemSettingsForm
