@@ -15,8 +15,8 @@ import com.teachdash.media.domain.MediaFile;
 import com.teachdash.media.domain.MediaService;
 
 /**
- * Saves a rectangle of an imported page as a library image of the teacher. Not transactional: no database connection is
- * held while the image is read, decoded and encoded.
+ * Saves a rectangle of an imported page as a library image of the teacher, and cuts the image of a block out of a page
+ * without storing it. Not transactional: no database connection is held while the image is read, decoded and encoded.
  */
 @Service
 public class ImportCropService {
@@ -61,9 +61,7 @@ public class ImportCropService {
 			return cropper.crop(() -> content, rect);
 		}
 		catch (ApiException e) {
-			if (ApiException.PAGE_UNREADABLE.equals(e.code())) {
-				log.info("Crop of page {} of import {} refused: {}", n, importId, e.code());
-			}
+			logUnreadable(importId, n, e);
 			throw e;
 		}
 		catch (IOException e) {
@@ -71,9 +69,25 @@ public class ImportCropService {
 		}
 	}
 
-	/** STUB (content-import R21): as {@link #cut(UUID, UUID, int, CropRect)}, both rectangles stacked. */
+	/**
+	 * As {@link #cut(UUID, UUID, int, CropRect)}, both rectangles stacked, {@code first} on top. The page is opened once
+	 * for each of them, and the cropper closes each stream.
+	 */
 	public byte[] cut(UUID teacherId, UUID importId, int n, CropRect first, CropRect second) {
-		throw new UnsupportedOperationException("STUB: stacked crop");
+		try {
+			return cropper.crop(
+					() -> sanitisedOnClose(imports.openPage(teacherId, importId, n).content()), first, second);
+		}
+		catch (ApiException e) {
+			logUnreadable(importId, n, e);
+			throw e;
+		}
+	}
+
+	private static void logUnreadable(UUID importId, int n, ApiException e) {
+		if (ApiException.PAGE_UNREADABLE.equals(e.code())) {
+			log.info("Crop of page {} of import {} refused: {}", n, importId, e.code());
+		}
 	}
 
 	/**

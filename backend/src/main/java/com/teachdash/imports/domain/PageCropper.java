@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
+import java.util.function.BiFunction;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -40,8 +41,9 @@ import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 
 /**
- * Cuts a rectangle out of a JPEG or PNG page and gives it as a JPEG with no metadata of the page. Only the rectangle is
- * decoded, and at most {@value #PARALLEL_CROPS} crops run at once, to bound the memory. EXIF orientation is ignored.
+ * Cuts a rectangle out of a JPEG or PNG page, or two stacked into one image, and gives a JPEG with no metadata of the
+ * page. Only the rectangles are decoded, one at a time, and at most {@value #PARALLEL_CROPS} crops run at once, to bound
+ * the memory. EXIF orientation is ignored.
  */
 @Component
 public class PageCropper {
@@ -93,12 +95,119 @@ public class PageCropper {
 		}
 	}
 
-	/** STUB (content-import R21): both rectangles of the page stacked into one JPEG, {@code first} on top. */
+	/**
+	 * Both rectangles of the page in one JPEG, {@code first} above {@code second}, left-aligned on white, within the
+	 * pixels of the largest single crop and with no side over twice the cap. {@code page} is opened once for each.
+	 * Refuses as {@link #crop(InputStreamSource, CropRect)} does, and then gives no image.
+	 */
 	public byte[] crop(InputStreamSource page, CropRect first, CropRect second) {
-		throw new UnsupportedOperationException("STUB: stacked crop");
+		// one permit for both parts, which are decoded one after the other
+		permits.acquireUninterruptibly();
+		try {
+			return encode(stacked(page, first, second));
+		}
+		finally {
+			permits.release();
+		}
 	}
 
 	private BufferedImage scaled(InputStreamSource page, CropRect rect) {
+		return read(page, (reader, warnings) -> {
+			Rectangle region = region(reader, rect);
+			int longSide = Math.max(region.width, region.height);
+			// The decoded long side stays at least the cap.
+			int subsampling = longSide > 2L * maxSide ? longSide / maxSide : 1;
+			return draw(decode(reader, region, subsampling, warnings), region.width, region.height);
+		});
+	}
+
+	private BufferedImage stacked(InputStreamSource page, CropRect first, CropRect second) {
+		Stack stack = read(page, (reader, warnings) -> {
+			// both regions first: one that is too small is refused before anything is decoded
+			Stack opened = Stack.of(region(reader, first), region(reader, second), maxSide);
+			opened.draw(decode(reader, opened.first(), opened.subsampling(), warnings), opened.first(), 0,
+					opened.firstHeight());
+			return opened;
+		});
+		// the first part is out of reach here, so only one is in memory
+		read(page, (reader, warnings) -> {
+			stack.draw(decode(reader, stack.second(), stack.subsampling(), warnings), stack.second(),
+					stack.firstHeight(), stack.canvas().getHeight() - stack.firstHeight());
+			return null;
+		});
+		return stack.canvas();
+	}
+
+	/** The two regions of a stacked crop, the white image they are drawn into and how they are decoded. */
+	private record Stack(
+			Rectangle first,
+			Rectangle second,
+			BufferedImage canvas,
+			int firstHeight,
+			int subsampling) {
+
+		/**
+		 * Both parts are scaled by one factor, the lowest of 1, {@code maxSide / sqrt(width * height)} and
+		 * {@code 2 * maxSide / longer side}. Whole numbers, and sides rounded down, so that neither limit is passed.
+		 */
+		static Stack of(Rectangle first, Rectangle second, int maxSide) {
+			int width = Math.max(first.width, second.width);
+			int height = first.height + second.height;
+			long longer = Math.max(width, height);
+			long shorter = Math.min(width, height);
+			long pixels = (long) width * height;
+			long cap = (long) maxSide * maxSide;
+			int canvasWidth = width;
+			int canvasHeight = height;
+			int subsampling = 1;
+			if (pixels > cap || longer > 2L * maxSide) {
+				if (longer >= 4 * shorter) {
+					// the longer side binds; the shorter keeps 2 pixels, one for each part
+					canvasWidth = (int) Math.max(2, width * 2L * maxSide / longer);
+					canvasHeight = (int) Math.max(2, height * 2L * maxSide / longer);
+					if (longer > 4L * maxSide) {
+						subsampling = (int) (longer / (2L * maxSide));
+					}
+				}
+				else {
+					// the pixel count binds
+					canvasWidth = (int) sqrt(cap * width / height);
+					canvasHeight = (int) sqrt(cap * height / width);
+					if (pixels > 4 * cap) {
+						subsampling = (int) sqrt(pixels / cap);
+					}
+				}
+			}
+			int firstHeight = (int) Math.round((double) first.height * canvasHeight / height);
+			firstHeight = Math.clamp(firstHeight, 1, canvasHeight - 1);
+			BufferedImage canvas = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_RGB);
+			Graphics2D graphics = canvas.createGraphics();
+			try {
+				graphics.setColor(Color.WHITE);
+				graphics.fillRect(0, 0, canvasWidth, canvasHeight);
+			}
+			finally {
+				graphics.dispose();
+			}
+			return new Stack(first, second, canvas, firstHeight, subsampling);
+		}
+
+		/** The whole part of the square root. */
+		private static long sqrt(long value) {
+			long root = (long) Math.sqrt((double) value);
+			return root * root > value ? root - 1 : root;
+		}
+
+		/** The decoded part at the left of its band, as wide as its share of the wider one. */
+		void draw(BufferedImage decoded, Rectangle region, int top, int height) {
+			int widest = Math.max(first.width, second.width);
+			int width = (int) Math.max(1, Math.round((double) region.width * canvas.getWidth() / widest));
+			paint(canvas, decoded, top, width, height);
+		}
+	}
+
+	/** What {@code work} makes of the page with a reader of it; a page without one is refused. */
+	private static <T> T read(InputStreamSource page, BiFunction<ImageReader, List<String>, T> work) {
 		try (InputStream in = page.getInputStream();
 				ImageInputStream stream = new MemoryCacheImageInputStream(in)) {
 			Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
@@ -111,9 +220,7 @@ public class PageCropper {
 				// Before the header is read: the decoder may give its only warning there.
 				reader.addIIOReadWarningListener((source, warning) -> warnings.add(warning));
 				reader.setInput(stream, true, true);
-				Rectangle region = region(reader, rect);
-				BufferedImage decoded = decode(reader, region, warnings);
-				return draw(decoded, region.width, region.height);
+				return work.apply(reader, warnings);
 			}
 			finally {
 				reader.removeAllIIOReadWarningListeners();
@@ -150,14 +257,11 @@ public class PageCropper {
 		return region;
 	}
 
-	private BufferedImage decode(ImageReader reader, Rectangle region, List<String> warnings) {
+	private static BufferedImage decode(ImageReader reader, Rectangle region, int subsampling, List<String> warnings) {
 		ImageReadParam param = reader.getDefaultReadParam();
 		param.setSourceRegion(region);
-		int longSide = Math.max(region.width, region.height);
-		if (longSide > 2L * maxSide) {
-			// The decoded long side stays at least the cap.
-			int factor = longSide / maxSide;
-			param.setSourceSubsampling(factor, factor, 0, 0);
+		if (subsampling > 1) {
+			param.setSourceSubsampling(subsampling, subsampling, 0, 0);
 		}
 		BufferedImage decoded;
 		try {
@@ -204,14 +308,25 @@ public class PageCropper {
 		try {
 			graphics.setColor(Color.WHITE);
 			graphics.fillRect(0, 0, width, height);
-			graphics.setRenderingHint(
-					RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-			graphics.drawImage(isGreyWithAlpha(decoded) ? greyOnWhite(decoded) : decoded, 0, 0, width, height, null);
 		}
 		finally {
 			graphics.dispose();
 		}
+		paint(image, decoded, 0, width, height);
 		return image;
+	}
+
+	/** The decoded pixels at the left edge of the image from {@code top} down, in the given size. */
+	private static void paint(BufferedImage image, BufferedImage decoded, int top, int width, int height) {
+		Graphics2D graphics = image.createGraphics();
+		try {
+			graphics.setRenderingHint(
+					RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			graphics.drawImage(isGreyWithAlpha(decoded) ? greyOnWhite(decoded) : decoded, 0, top, width, height, null);
+		}
+		finally {
+			graphics.dispose();
+		}
 	}
 
 	private int scaledSide(int side, int longSide) {

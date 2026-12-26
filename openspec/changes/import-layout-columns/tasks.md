@@ -20,8 +20,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 4. Stacked image (backend)
 
-- [ ] 4.1 `PageCropper` and `ImportCropService`: the stacked crop under one permit, capped as in design.md. Verify: R21-S8, S9 and the tests of `ImportCropHelperTest` pass
-- [ ] 4.2 `PageAnalyser` and `PageSaver`: the stacked image for the block call and for every image item of a continued block. Verify: R21-S1 to S3, S5 to S7, R12-S7, R15-S16 to S18 and `PageSaverTest` pass
+- [x] 4.1 `PageCropper` and `ImportCropService`: the stacked crop under one permit, capped as in design.md. Verify: R21-S8, S9 and the tests of `ImportCropHelperTest` pass
+- [x] 4.2 `PageAnalyser` and `PageSaver`: the stacked image for the block call and for every image item of a continued block. Verify: R21-S1 to S3, S5 to S7, R12-S7, R15-S16 to S18 and `PageSaverTest` pass
 
 ## 5. Prompt and `llmCheck` case (backend)
 

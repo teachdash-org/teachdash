@@ -198,7 +198,7 @@ public class PageAnalyser {
 
 	/** The block of a known type; a refusal that concerns the page and not this block goes on to the caller. */
 	private PageAnalysis.Block extracted(Target target, int index, LayoutParser.Block found) {
-		byte[] jpeg = crops.cut(target.teacherId(), target.importId(), target.page().n(), found.rect());
+		byte[] jpeg = image(target, found);
 		ItemExtractor extractor = extractors.find(found.type()).orElseThrow();
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
@@ -212,6 +212,14 @@ public class PageAnalyser {
 			}
 			throw e;
 		}
+	}
+
+	/** The pixels of the block: its rectangle, with where it goes on below. */
+	private byte[] image(Target target, LayoutParser.Block found) {
+		int n = target.page().n();
+		return found.continues() == null
+				? crops.cut(target.teacherId(), target.importId(), n, found.rect())
+				: crops.cut(target.teacherId(), target.importId(), n, found.rect(), found.continues());
 	}
 
 	private static PageAnalysis.Block failed(int index, LayoutParser.Block found, String code) {
