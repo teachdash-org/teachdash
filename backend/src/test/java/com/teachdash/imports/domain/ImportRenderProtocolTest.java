@@ -280,14 +280,18 @@ class ImportRenderProtocolTest {
 	}
 
 	@Test
+	@Timeout(value = 2, unit = TimeUnit.MINUTES)
 	@DisplayName("[content-import/R5-S4] A silent child is killed at the page limit or the run limit")
 	void aSilentChildIsKilledAtATimeLimit() {
-		// given a child that says nothing, once with a page limit of 1 s and once with a run limit of 1 s
+		// given a child that says nothing, once with a page limit of 1 s and once with a run limit of 1 s; the other
+		// limit of each is beyond the time this test may take, so only the limit under test can refuse the file
+		Duration second = Duration.ofSeconds(1);
+		Duration hour = Duration.ofHours(1);
+
+		// when each is rendered, then it is refused and no child is left
 		assertAll(
-				refusal("silent", TestRenderLimits.timeouts(Duration.ofSeconds(1), Duration.ofMinutes(5)),
-						"PDF_UNREADABLE"),
-				refusal("silent", TestRenderLimits.timeouts(Duration.ofSeconds(30), Duration.ofSeconds(1)),
-						"PDF_UNREADABLE"));
+				refusal("silent", TestRenderLimits.timeouts(second, hour), "PDF_UNREADABLE"),
+				refusal("silent", TestRenderLimits.timeouts(hour, second), "PDF_UNREADABLE"));
 	}
 
 	@Test
