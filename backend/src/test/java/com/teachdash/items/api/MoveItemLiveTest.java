@@ -172,6 +172,7 @@ class MoveItemLiveTest extends LiveDraftApiTest {
 				otherItems.stream()
 						.noneMatch(item -> item instanceof Event event && "state-changed".equals(event.name())),
 				otherItems.toString());
+		assertTrue(otherItems.stream().noneMatch(SseStream.Closed.class::isInstance), "the stream was closed");
 		// and the stored state is "Reading" with no item and the same updatedAt as before
 		Stored afterSecond = stored(session);
 		assertEquals(reading, afterSecond.partId());
