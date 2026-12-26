@@ -175,6 +175,36 @@ class ImportRendererTest {
 	}
 
 	@Test
+	@DisplayName("[content-import/R5-S1] A page tree that names a missing page object is unreadable")
+	void aMissingPageObjectIsRefused() throws IOException {
+		// given three reported pages, of which the second is an object the file does not hold
+		Path runDir = Files.createTempDirectory(temp, "run");
+		Path source = Files.write(runDir.resolve("source.pdf"), PdfFixtures.missingPageObject());
+		RecordingRenderListener rendered = new RecordingRenderListener();
+
+		// when it is rendered
+		RenderRefusedException refused = assertThrows(RenderRefusedException.class,
+				() -> renderer.render(source, runDir, TestRenderLimits.defaults(), rendered));
+
+		// then the file is refused before any page, so that none is drawn blank
+		assertEquals("PDF_UNREADABLE", refused.code());
+		assertEquals(List.of(), sizes(rendered));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S2] Pages in a branch without a type are counted and rendered")
+	void pagesInAnUntypedBranchAreRendered() throws IOException {
+		// given a limit of two pages and two pages in a branch that has kids and no type
+		byte[] pdf = PdfFixtures.untypedBranch();
+
+		// when it is rendered
+		RecordingRenderListener rendered = render(renderer, pdf, TestRenderLimits.pages(2));
+
+		// then both pages are there
+		assertEquals(List.of("1: 208x208", "2: 208x208"), sizes(rendered));
+	}
+
+	@Test
 	@DisplayName("[content-import/R5-S2] Pages past the limit that the tree does not report fail by the limit")
 	void unreportedPagesPastTheLimitFailByTheLimit() throws IOException {
 		// given a limit of two pages and three pages under a root that reports one

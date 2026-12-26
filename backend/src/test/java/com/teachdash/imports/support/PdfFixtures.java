@@ -358,6 +358,19 @@ public final class PdfFixtures {
 				"<</Parent 4 0 R/MediaBox[0 0 100 100]>>");
 	}
 
+	/** Three kids of a root that reports three, of which the second names an object the file does not hold. */
+	public static byte[] missingPageObject() {
+		String page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>";
+		return handWritten("<</Type/Pages/Kids[3 0 R 99 0 R 4 0 R]/Count 3>>", page, page);
+	}
+
+	/** Two blank pages of 100 by 100 pt, reported as two, in a branch that has no {@code /Type}. */
+	public static byte[] untypedBranch() {
+		String page = "<</Type/Page/Parent 3 0 R/MediaBox[0 0 100 100]>>";
+		return handWritten("<</Type/Pages/Kids[3 0 R]/Count 2>>", "<</Parent 2 0 R/Kids[4 0 R 5 0 R]/Count 2>>",
+				page, page);
+	}
+
 	/** A file of a catalog, object 1, and the given objects from number 2 on, the first of them the page tree root. */
 	private static byte[] handWritten(String... fromPageTreeRoot) {
 		List<String> objects = new ArrayList<>();
