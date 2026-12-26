@@ -4,7 +4,7 @@
 
 ### Requirement: R3 Password link
 
-Rows SHALL have a quiet "Password reset link" action; with `hasPassword` `false` it is "Send invite again" (R3-S9). A link SHALL show once, as text in a row after its student, with Copy, Close, a note; one link or notice (R6) shows; Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above the list. Its next link press, "Remove", "Change email", saved address, an add or a resend's link box clears it; above, any row's link press too (R3-S17, R3-S18).
+Rows SHALL have a quiet "Password reset link" action, named for the student, requesting a link once; with `hasPassword` `false`: "Send invite again" (R3-S9). A link SHALL show once, as text in a row after its student, with Copy, Close, a note; one link or notice (R6); Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above. Its next link press, "Remove", "Change email", saved address, an add or resend's link clears it; above, any link press (R3-S17, R3-S18).
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
