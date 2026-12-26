@@ -80,6 +80,13 @@ Decided by the orchestrator in an unattended run.
 - `LlmCheckTest` and `LlmCheckImages` change after the tests gate, as task 5.2 and design.md plan. They hold no scenario and are not part of the `test` task, so the tests gate is not requested again.
 - The limits of the stacked image at factors that give no whole numbers are proven by a temporary probe in the implementer's report and by reading (design.md, "Not seen by a test"), not by a committed test.
 
+### Archive phase
+
+Decided by the orchestrator in an unattended run.
+
+- `main` was merged before the archive, without a hand edit: #1308 changed the same Purpose line of `content-import` and added R33 at the end of the spec.
+- One follow-up issue: #1316, the teacher sees the text of an ignored continuation (F8).
+
 ### Research angles
 
 None agreed: the run is unattended and the orchestrator read the code (`clarify.md`), no researcher was needed.
