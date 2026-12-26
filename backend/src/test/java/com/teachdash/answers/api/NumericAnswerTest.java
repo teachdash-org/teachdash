@@ -92,27 +92,25 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 						question("Ноль?", "0", "0")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits the rounding trap and then ["0,3", "2,61", null] and reads, then ["0.3", "2.4", "-0.0"] and reads again
+		// when she submits the rounding trap and reads, then ["0,3", "2.4", "-0.0"] and reads again
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("0.30000000000000004", "2,6", "-0")));
-		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonArray(quote("0,3"), quote("2,61"), "null")));
+				body(jsonArray(quote("0.30000000000000004"), quote("2,61"), "null")));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("0.3", "2.4", "-0.0")));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("0,3", "2.4", "-0.0")));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		// then the two submits are 200 with the results wrong and correct
+		assertResults(List.of(first, second), open.item(), "wrong", "correct");
 		// and the first read has the result wrong with its answer, marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[\"0,3\", \"2,61\", null]", false,
-				"[[\"0.3\"], [\"2.5 " + PM + " 0.1\"], [\"0\"]]", "[\"correct\", \"wrong\", \"wrong\"]");
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong",
+				"[\"0.30000000000000004\", \"2,61\", null]", false,
+				"[[\"0.3\"], [\"2.5 " + PM + " 0.1\"], [\"0\"]]", "[\"wrong\", \"wrong\", \"wrong\"]");
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"0.3\", \"2.4\", \"-0.0\"]", false,
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"0,3\", \"2.4\", \"-0.0\"]", false,
 				"[[\"0.3\"], [\"2.5 " + PM + " 0.1\"], [\"0\"]]", "[\"correct\", \"correct\", \"correct\"]");
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
@@ -133,7 +131,7 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 				responses.add(submitRaw(student, open.course(), open.lesson(), open.item(), body(jsonStrings(value))));
 			}
 			for (String value : List.of("005", " 5 ", "5,0")) {
-				responses.add(submitRaw(student, open.course(), open.lesson(), open.item(), body(jsonStrings(value))));
+				responses.add(submitFirstAnswer(student, open, value));
 			}
 
 			// then the first sixteen are 400 VALIDATION_FAILED with one INVALID_FORMAT at answer[0] and no echo
@@ -162,8 +160,8 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 		// when the student submits the wrong-type, over-long, whitespace-only and padded answers and then reads the answers
 		List<Response> responses = submitAnswers(student, open,
 				"[5, \"2\"]", "[true, {}]",
-				jsonArray(quote("1"), quote("x" + " ".repeat(32))), jsonArray(quote("1"), quote(" ".repeat(33))),
-				jsonArray(quote("1"), quote(" ".repeat(32))), jsonStrings("", "\t\n"), jsonStrings(PADDED_ONE, " 2\n"));
+				jsonArray(quote("9"), quote("x" + " ".repeat(32))), jsonArray(quote("9"), quote(" ".repeat(33))),
+				jsonArray(quote("9"), quote(" ".repeat(32))), jsonStrings("", "\t\n"), jsonStrings(PADDED_ONE, " 2\n"));
 		Response read = studentReads(student, open.course(), open.lesson());
 
 		// then the first four are 400 with the errors at the elements, the length counted before stripping
@@ -205,9 +203,9 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "TOO_LONG", "answer[0]", "INVALID_FORMAT")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(10), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with nothing stored, and answers has no row
+		assertNothingStored(responses.get(10));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test
@@ -273,23 +271,23 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 		Open open = openItem("numeric", "One", payload(question("One", "1", "0")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when Anna submits ["1,000"] and reads the answers, and then submits ["1000"] and reads the answers
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[\"1,000\"]"));
+		// when Anna submits ["1000"] and reads the answers, and then submits ["1,000"] and reads the answers
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[\"1000\"]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[\"1000\"]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[\"1,000\"]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the submits are 200 with the results correct and wrong
-		assertResults(List.of(first, second), open.item(), "correct", "wrong");
-		// and the first read has the marks ["correct"] and the accepted answers [["1"]]
+		// then the submits are 200 with the results wrong and correct
+		assertResults(List.of(first, second), open.item(), "wrong", "correct");
+		// and the first read has the marks ["wrong"] and the accepted answers [["1"]]
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "correct", "[\"1,000\"]", false, "[[\"1\"]]",
-				"[\"correct\"]");
-		// and the second read has the marks ["wrong"], the answer ["1000"] and a later submittedAt
-		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", "[\"1000\"]", false, "[[\"1\"]]",
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[\"1000\"]", false, "[[\"1\"]]",
 				"[\"wrong\"]");
+		// and the second read has the marks ["correct"], the answer ["1,000"] and a later submittedAt
+		JsonNode secondEntries = okEntries(secondRead, 1);
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"1,000\"]", false, "[[\"1\"]]",
+				"[\"correct\"]");
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 }

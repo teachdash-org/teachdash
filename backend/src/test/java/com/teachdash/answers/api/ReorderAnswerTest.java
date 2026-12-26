@@ -74,12 +74,13 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 		String she = "[\"She\", \"reads\", \"books\"]";
 
 		// when Anna submits four answers, reading after each
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"like\", \"I\", \"green\", \"apples\"], " + she + "]"));
+		String swapped = "[\"like\", \"I\", \"green\", \"apples\"]";
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, " + she + "]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, " + she + "]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[" + swapped + ", null]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
+		testClock().advance(Duration.ofMinutes(1));
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, null]"));
 		Response thirdRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
@@ -88,17 +89,16 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the four submits are 200 with the results wrong, wrong, wrong and correct
 		assertResults(List.of(first, second, third, fourth), open.item(), "wrong", "wrong", "wrong", "correct");
-		// and the first read has the result wrong, its marks and accepted answers
+		// and the first read has the result wrong, the answer as sent, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong",
-				"[[\"like\", \"I\", \"green\", \"apples\"], " + she + "]", false, SENTENCES_ANSWER,
-				"[\"wrong\", \"correct\"]");
-		// and the second read has the answer as sent and its marks
-		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[null, " + she + "]", false,
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, " + she + "]", false,
 				SENTENCES_ANSWER, "[\"wrong\", \"correct\"]");
-		// and the third read has the answer [null, null] and its marks
-		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "wrong", "[null, null]", false,
-				SENTENCES_ANSWER, "[\"wrong\", \"wrong\"]");
+		// and the second read keeps the second entry and has its marks
+		JsonNode secondEntry = okEntries(secondRead, 1).get(0);
+		assertStudentChoiceEntry(secondEntry, open.item(), "wrong", "[" + swapped + ", " + she + "]", false,
+				SENTENCES_ANSWER, "[\"wrong\", \"correct\"]");
+		// and the third read is the same as the second, submittedAt included
+		assertEquals(secondEntry, okEntries(thirdRead, 1).get(0));
 		// and the fourth read has the result correct, its marks and a later submittedAt
 		JsonNode fourthEntries = okEntries(fourthRead, 1);
 		assertStudentChoiceEntry(fourthEntries.get(0), open.item(), "correct", SENTENCES_ANSWER, false,

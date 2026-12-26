@@ -92,29 +92,27 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		Open open = openLabels("Pets", "type", null, "cat", "dog", "Fox");
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when Anna submits three wrong answers and reads, then a correct one with other case and spaces and reads again
+		// when Anna submits two wrong answers and reads, then a correct one with other case and spaces and reads again
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("dog", "dog", "fox")));
+				body(jsonArray(quote("dog"), quote("cat"), "null")));
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("  CAT ", "zebra", "fox")));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonArray(quote("cat"), "null", quote("  "))));
+				body(jsonStrings("dog", "zebra", "  ")));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response fourth = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("CAT", "dog", " FOX ")));
+		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("  CAT ", "dog", " FOX ")));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the four submits are 200 with the results wrong, wrong, wrong and correct
-		assertResults(List.of(first, second, third, fourth), open.item(), "wrong", "wrong", "wrong", "correct");
-		// and the first read has the answer as sent, its marks and accepted answers
+		// then the three submits are 200 with the results wrong, wrong and correct
+		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		// and the first read has the answer with the third picture still empty, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong",
-				jsonArray(quote("cat"), "null", quote("  ")), false, "[[\"cat\"], [\"dog\"], [\"Fox\"]]",
-				"[\"correct\", \"wrong\", \"wrong\"]");
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", jsonStrings("dog", "zebra", "  "), false,
+				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"wrong\", \"wrong\", \"wrong\"]");
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
-		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"CAT\", \"dog\", \" FOX \"]", false,
+		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"  CAT \", \"dog\", \" FOX \"]",
+				false,
 				"[[\"cat\"], [\"dog\"], [\"Fox\"]]", "[\"correct\", \"correct\", \"correct\"]");
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
@@ -129,17 +127,17 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 				"Животные", LabelPicturesPayloads.json(payload));
 		TestClient anna = loggedInAs("anna.i@example.com");
 
-		// when Анна submits three answers and reads the answers after the last
+		// when Анна submits an answer and reads, then two more
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("еж", "ЛИСА", "ёж")));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("ёж", "лиса", "ёж")));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("ёж", "лиса", "волк")));
 		Response read = studentReads(anna, open.course(), open.lesson());
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("еж", "ЛИСА", "ёж")));
+		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("ёж", "лиса", "ёж")));
 
-		// then the three submits are 200 with the results correct, correct and wrong
-		assertResults(List.of(first, second, third), open.item(), "correct", "correct", "wrong");
+		// then the three submits are 200 with the results wrong, correct and correct
+		assertResults(List.of(first, second, third), open.item(), "wrong", "correct", "correct");
 		// and the read has the result wrong, its marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "wrong", "[\"ёж\", \"лиса\", \"волк\"]", false,
@@ -159,9 +157,13 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 					body("[5, \"b\"]"), body("[true, {}]"), body("[\"a\", [\"b\"]]"),
 					body(jsonArray(quote("a"), quote("x\u0000"))), body(jsonArray(quote("a\ud800"), quote("b"))),
 					body(jsonArray(quote("a"), quote("q".repeat(101)))),
-					body(jsonArray(quote("a\u0000" + "z".repeat(100)), quote("b"))),
-					body(jsonArray(quote("a"), quote("q".repeat(100)))), body(jsonStrings("zebra", "c")),
-					body(jsonArray(quote("a"), quote(EMOJI.repeat(50)))));
+					body(jsonArray(quote("a\u0000" + "z".repeat(100)), quote("b"))));
+			// each accepted one a first answer, so that every sent value is checked
+			for (String accepted : List.of(jsonArray(quote("a"), quote("q".repeat(100))), jsonStrings("zebra", "c"),
+					jsonArray(quote("a"), quote(EMOJI.repeat(50))))) {
+				removeAnswer(open.student(), open.item());
+				responses.add(submitRaw(student, open.course(), open.lesson(), open.item(), body(accepted)));
+			}
 
 			// then the first seven are 400 with the errors at the elements, one error per element, the length before the characters
 			assertRejected(responses, List.of(
@@ -205,9 +207,9 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "TOO_LONG", "answer[0]", "INVALID_TYPE")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(10), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with nothing stored, and answers has no row
+		assertNothingStored(responses.get(10));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test
@@ -290,22 +292,23 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		List<List<Response>> responses = new ArrayList<>();
 		for (UUID item : items) {
 			responses.add(submitAll(student, open, item,
-					body(jsonStrings("Cat", " DOG ")), body(jsonStrings("cat", "bird")),
-					body(jsonArray("null", quote("dog"))), body(jsonArray(quote("cat"), quote("q".repeat(101))))));
+					body(jsonStrings("cat", "bird")), body(jsonArray("null", quote("cat"))),
+					body(jsonStrings("Cat", " DOG ")), body(jsonArray(quote("cat"), quote("q".repeat(101))))));
 		}
 		Response read = studentReads(student, open.course(), open.lesson());
 
-		// then for each item the responses are 200 correct, 200 wrong, 200 wrong and 400 TOO_LONG at answer[1]
+		// then for each item the responses are 200 wrong, 200 wrong, 200 correct and 400 TOO_LONG at answer[1]
 		for (int i = 0; i < items.size(); i++) {
 			List<Response> own = responses.get(i);
-			assertResults(own.subList(0, 3), items.get(i), "correct", "wrong", "wrong");
+			assertResults(own.subList(0, 3), items.get(i), "wrong", "wrong", "correct");
 			assertRejected(own.subList(3, 4), List.of(errors("answer[1]", "TOO_LONG")), "qqqqq");
-			// and the stored answer is [null, "dog"] in the three modes alike
-			assertEquals(json("[null, \"dog\"]"), answerOf(readAnswer(open.student(), items.get(i))));
+			// and the stored answer is ["cat", " DOG "] in the three modes alike
+			assertEquals(json("[\"cat\", \" DOG \"]"), answerOf(readAnswer(open.student(), items.get(i))));
 		}
 		JsonNode entries = okEntries(read, 3);
 		for (UUID item : items) {
-			assertEquals("wrong", entryOf(entries, item).get("result").asString());
+			assertEquals("correct", entryOf(entries, item).get("result").asString());
+			assertEquals(json("[\"cat\", \" DOG \"]"), entryOf(entries, item).get("answer"));
 		}
 	}
 

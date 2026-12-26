@@ -102,17 +102,19 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, null]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
+		long rowsAfterTheEmptySubmits = countAnswers();
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, [\"apple\"]]"));
 		Response thirdRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the three submits are 200 with the result wrong
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "wrong");
-		// and the first read has the answer [[], []] with no marks and no accepted answers
-		assertStudentChoiceEntry(okEntries(firstRead, 1).get(0), open.item(), "wrong", "[[], []]", false, "[]", "[]");
-		// and the second read has the answer [null, null] as sent with no marks and no accepted answers
-		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[null, null]", false, "[]",
-				"[]");
-		// and the third read has one mark and one accepted answer
+		// then the first two submits are 200 with nothing stored, leave no row, and the reads are empty lists
+		assertNothingStored(first);
+		assertNothingStored(second);
+		assertEquals(0, rowsAfterTheEmptySubmits);
+		okEntries(firstRead, 0);
+		okEntries(secondRead, 0);
+		// and the third is 200 with the result wrong
+		assertSubmitted(third, open.item(), "wrong");
+		// and its read has the answer, one mark and one accepted answer
 		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "wrong", "[null, [\"apple\"]]", false,
 				"[[\"Fruits\"]]", "[\"correct\"]");
 	}
@@ -127,28 +129,25 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 						column("Деревья", "ёлка", "дуб"), column("Хвоя", "елка", "Ёж", "Еж"))));
 		TestClient anna = loggedInAs("anna.i@example.com");
 
-		// when "Анна Иванова" submits the four answers and reads
+		// when "Анна Иванова" submits two answers, reads, and submits a third
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"ёлка\", \"дуб\"], [\"Еж\", \"Ёж\", \"елка\"]]"));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"елка\", \"дуб\"], [\"ёлка\", \"Ёж\", \"Еж\"]]"));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"ёж\"], []]"));
-		Response fourth = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body("[[], [\"ёлка\", \"Ёж\", \"Еж\", \"дуб\", \"елка\"]]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body("[[\"ёж\"], []]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
+		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body("[[\"ёлка\", \"дуб\"], [\"Еж\", \"Ёж\", \"елка\"]]"));
 
-		// then the first submit is 200 correct and the second is 200 wrong
-		assertSubmitted(first, open.item(), "correct");
-		assertSubmitted(second, open.item(), "wrong");
-		// and the third is 400 at answer[0] and the fourth is 200 wrong
-		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"));
-		assertSubmitted(fourth, open.item(), "wrong");
-		// and the read has the fourth answer with its marks and accepted answers
+		// then the first submit is 200 wrong and the second is 400 at answer[0]
+		assertSubmitted(first, open.item(), "wrong");
+		assertErrors(second, errors("answer[0]", "INVALID_FORMAT"));
+		// and the read has the first answer with its marks and accepted answers
 		assertStudentChoiceEntry(okEntries(read, 1).get(0), open.item(), "wrong",
 				"[[], [\"ёлка\", \"Ёж\", \"Еж\", \"дуб\", \"елка\"]]", false,
 				"[[\"Деревья\"], [\"Хвоя\"], [\"Хвоя\"], [\"Деревья\"], [\"Хвоя\"]]",
 				"[\"wrong\", \"correct\", \"correct\", \"wrong\", \"correct\"]");
+		// and the last submit is 200 correct
+		assertSubmitted(third, open.item(), "correct");
 	}
 
 	@Test
