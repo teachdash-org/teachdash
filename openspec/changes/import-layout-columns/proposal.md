@@ -73,6 +73,13 @@ It adds to D6 and D7 (F1, F7) and overrides D3, D9 and D11 where they differ; th
 
 - The page of R21-S9 is a JPEG, not a PNG. The JDK reader gives no region at all of a cut PNG, so "the other two succeed" could not hold; the THEN is unchanged.
 
+### Code phase
+
+Decided by the orchestrator in an unattended run.
+
+- `LlmCheckTest` and `LlmCheckImages` change after the tests gate, as task 5.2 and design.md plan. They hold no scenario and are not part of the `test` task, so the tests gate is not requested again.
+- The limits of the stacked image at factors that give no whole numbers are proven by a temporary probe in the implementer's report and by reading (design.md, "Not seen by a test"), not by a committed test.
+
 ### Research angles
 
 None agreed: the run is unattended and the orchestrator read the code (`clarify.md`), no researcher was needed.
