@@ -4,7 +4,7 @@ import { listStudentResults, type StudentResult } from '../api/studentResults'
 import type { ReRead } from '../ui/useRowReview'
 
 const MAX_READS = 4
-// `apiRequest` never times out.
+// Shorter than the limit of `apiRequest`: these reads follow a lesson as it runs.
 const TIMEOUT_MS = 20_000
 
 // What the page shows of one participant's answers. No `answers` and not `failed`: the first

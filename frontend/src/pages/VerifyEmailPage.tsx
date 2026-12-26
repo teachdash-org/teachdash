@@ -17,13 +17,13 @@ import { Text } from '../ui/Text'
 import { Title } from '../ui/Title'
 import { SignInLink } from './SignInLink'
 
-// The answer to the confirmation. A failure keeps the problem code, so that the message
-// follows a language switch.
+// The answer to the confirmation. A failure keeps the problem code, and whether the time
+// limit of the request ended it, so that the message follows a language switch.
 type Outcome =
   | { kind: 'sending' }
   | { kind: 'dead' }
   | { kind: 'taken' }
-  | { kind: 'failed'; code: string | undefined }
+  | { kind: 'failed'; code: string | undefined; isTimeout: boolean }
 
 type VerifyEmail = ReturnType<typeof useAuth>['verifyEmail']
 
@@ -129,7 +129,11 @@ function VerifyEmailView({
         } else if (problem?.code === 'EMAIL_TAKEN') {
           setOutcome({ kind: 'taken' })
         } else {
-          setOutcome({ kind: 'failed', code: problem?.code })
+          setOutcome({
+            kind: 'failed',
+            code: problem?.code,
+            isTimeout: problem?.isTimeout ?? false,
+          })
         }
       },
     )
@@ -226,7 +230,11 @@ function VerifyEmailView({
       case 'failed':
         return (
           <ErrorWithRetry
-            message={messageForCode(outcome.code)}
+            message={
+              outcome.isTimeout
+                ? t('errors.timeout')
+                : messageForCode(outcome.code)
+            }
             onRetry={retry}
             retryVariant="secondary"
           />
