@@ -2,23 +2,23 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `translation/domain/RenderedText` with `static String of(CharSequence source)` as a
+- [x] 1.1 Add `translation/domain/RenderedText` with `static String of(CharSequence source)` as a
   `STUB` that returns the string unchanged; it is not wired into the service. Verify:
   `./gradlew compileTestJava` passes.
-- [ ] 1.2 Add `translation/api/TranslationRenderedWordsTest` with one HTTP test per scenario
+- [x] 1.2 Add `translation/api/TranslationRenderedWordsTest` with one HTTP test per scenario
   `translation/R1-S14` to `R1-S23` and `R1-S25` to `R1-S35`, each `@DisplayName` starting with its
   ID; refused words are seeded in the cache and the provider call count is checked. A test with
   several cases collects all case failures (`assertAll`), so one run shows exactly which cases a
   break turns red. Verify: S14-S18, S23 (at "unbreakable"), S25 (at the joined word), S26 and
   S31 (at "reading") fail on an assertion in the THEN step; S19-S22, S27-S30 and S32-S35 pass (negative and "stays accepted"
   cases, proven in 3.4).
-- [ ] 1.3 Add `translation/domain/RenderedTextTest` for `translation/R1-S24` with the counting
+- [x] 1.3 Add `translation/domain/RenderedTextTest` for `translation/R1-S24` with the counting
   `CharSequence` and the hostile patterns: rows of one and of two backticks, `$a `, `$$ `, `[`,
   `[](`, `[a](x "`, `![`, `<`, `*a `, `a* `, `_a `, `*a_ `, `&`, `&#`, `\`, `|`, `# ` lines,
   `- ` lines, `> ` lines, `<a `, `](`, table rows after a header and a delimiter row. No pattern
   holds three backticks or tildes anywhere, which would make the last paragraph literal. Verify:
   it fails on the missing "unbreakable".
-- [ ] 1.4 Change `TranslationSelectionTest.aContextThatIsNotInOneStringOfTheItemIsRefused` to the
+- [x] 1.4 Change `TranslationSelectionTest.aContextThatIsNotInOneStringOfTheItemIsRefused` to the
   new `translation/R1-S8`: the "café" and "unbreakable" refusals and the "un break able" case
   leave it (covered by S15, S14 and S19), the new items and cases enter. Verify: it passes with
   the stub (proven able to fail in 3.4).
@@ -108,6 +108,8 @@
   - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"); let `\` be an
     ordinary label character (red: S32 "cde" on `![a\](zq)`); let a label hold `<` and leave that
     `<` out of the search (red: S32 "cde" on `[<ab:](q)>`).
+  - Link form in a code span: skip code spans and formulas in the `](` search. Red: S32 "cde" on
+    the code span.
   - Control character: let a link address hold one. Red: S32 "ab".
   - Table indent: do not ask table lines for the same indent. Red: S28 "bcd" (after the list
     item).
