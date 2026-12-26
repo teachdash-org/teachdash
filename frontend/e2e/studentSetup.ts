@@ -206,6 +206,11 @@ export function lessonUrl(seed: Seeded, index = 0) {
   return `/student/courses/${seed.courseId}/lessons/${seed.lessons[index].id}`
 }
 
+// The student's frame reads the running live lesson at once and then every 15 s
+// (web-live-lesson R4): a list of the requests a page sends leaves that read out.
+export const isLivePoll = (url: string) =>
+  url.endsWith('/api/student/live-session')
+
 // The student's own requests for a lesson, as 'GET lesson', 'GET answers' and 'PUT answer',
 // in the order they are sent.
 export function traceCalls(page: Page) {

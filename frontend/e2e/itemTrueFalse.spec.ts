@@ -11,7 +11,12 @@ import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
-import { expectNoSideScroll, lessonUrl, seedStudent } from './studentSetup'
+import {
+  expectNoSideScroll,
+  lessonUrl,
+  seedStudent,
+  isLivePoll,
+} from './studentSetup'
 
 // The True or false item type (web-item-true-false R1 to R3) against the real backend: the
 // draft flow, the layout of a statement row, the keys of the radio groups, the limits the
@@ -1946,7 +1951,7 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(boxOf(views.nth(2), 0).locator('input')).toBeChecked()
       await settle(page)
       expect(
-        sent.map((request) => request.url()),
+        sent.map((request) => request.url()).filter((url) => !isLivePoll(url)),
         at,
       ).toEqual([])
     }
