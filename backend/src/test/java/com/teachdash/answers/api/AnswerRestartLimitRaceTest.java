@@ -89,13 +89,6 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 		return new HeldLock(dataSource, LOCK_ANSWER, student, item);
 	}
 
-	/** Holds the answers table so that no row of it can be inserted or deleted, while it can still be read. */
-	private HeldLock answersTable() throws SQLException {
-		HeldLock lock = new HeldLock(dataSource, "select 1");
-		lock.execute("lock table answers in share row exclusive mode");
-		return lock;
-	}
-
 	@Test
 	@DisplayName("[answers/R23-S7] A submit and a student restart of a limited item never lose the answer")
 	void aSubmitAndARestartOfALimitedItemNeverLoseTheAnswer() throws Exception {
@@ -120,10 +113,10 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 		try (HeldLock lock = answerRow(open.student(), storedLesson.item())) {
 			runs.add(submitHeld(lock, student, open, storedLesson, true, other));
 		}
-		try (HeldLock lock = answersTable()) {
+		try (HeldLock lock = HeldLock.answersTable(dataSource)) {
 			runs.add(submitHeld(lock, student, open, freshItem, false, other));
 		}
-		try (HeldLock lock = answersTable()) {
+		try (HeldLock lock = HeldLock.answersTable(dataSource)) {
 			runs.add(submitHeld(lock, student, open, freshLesson, true, other));
 		}
 

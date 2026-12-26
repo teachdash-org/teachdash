@@ -323,4 +323,42 @@ class LiveEventAnswerApiTest extends LiveEventApiTest {
 				.param("item", item)
 				.update();
 	}
+
+	@Test
+	@DisplayName("[live-lesson/R5-S8] A repeated submit is announced to nobody")
+	void aRepeatedSubmitIsAnnouncedToNobody() {
+		// given an active session of teacher A with "Anna", who has answered a gap-fill item, and open streams
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID item = gapFillItem(teacherA, english.lesson(), 1);
+		UUID session = activeSession(english, anna);
+		TestClient annaClient = loggedInAs("anna@example.com");
+		submitAnswer(annaClient, english.course(), english.lesson(), item, gapAnswer("went")).then().statusCode(200);
+		SseStream teacherStream = stream(loggedInAs("a@example.com"), teacherEvents(session));
+		SseStream annaStream = stream(annaClient, STUDENT_EVENTS);
+		teacherStream.awaitEvent("state");
+		annaStream.awaitEvent("state");
+
+		// when "Anna" submits the stored answer again
+		Response repeat = submitAnswer(annaClient, english.course(), english.lesson(), item, gapAnswer("went"));
+
+		// then it is 200 and no stream receives an event
+		repeat.then().statusCode(200);
+		assertOpenAndQuiet(teacherStream);
+		assertOpenAndQuiet(annaStream);
+
+		// when she submits a different answer
+		Response different = submitAnswer(annaClient, english.course(), english.lesson(), item, gapAnswer("go"));
+
+		// then it is 200 and each stream receives exactly one event for the item
+		different.then().statusCode(200);
+		assertSaved(teacherStream.awaitEvent(), anna, item);
+		Event updated = annaStream.awaitEvent();
+		assertEquals("answer-updated", updated.name());
+		assertEquals(Set.of("itemId"), keys(updated.json()));
+		assertEquals(item.toString(), updated.json().get("itemId").asString());
+		assertOpenAndQuiet(teacherStream);
+		assertOpenAndQuiet(annaStream);
+	}
 }

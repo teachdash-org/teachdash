@@ -90,13 +90,6 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 				student, item);
 	}
 
-	/** Holds the answers table so that no row of it can be inserted or updated, while it can still be read. */
-	private HeldLock answersTable() throws SQLException {
-		HeldLock lock = new HeldLock(dataSource, "select 1");
-		lock.execute("lock table answers in share row exclusive mode");
-		return lock;
-	}
-
 	private static Executable status(Response response, int status) {
 		return () -> assertEquals(status, response.statusCode(), response.asString());
 	}
@@ -142,7 +135,7 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 					"the first submit", () -> submit(student, open.course(), open.lesson(), open.item(), "one"),
 					"the second submit", () -> submit(other, open.course(), open.lesson(), open.item(), "two"));
 		}
-		try (HeldLock lock = answersTable()) {
+		try (HeldLock lock = HeldLock.answersTable(dataSource)) {
 			first = race(lock, false,
 					"the first submit", () -> submit(student, open.course(), open.lesson(), fresh, "one"),
 					"the second submit", () -> submit(other, open.course(), open.lesson(), fresh, "two"));
@@ -182,12 +175,12 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		Raced deleteThenSubmit;
 
 		// when the submit comes first behind the held table, then the change first behind the held item row
-		try (HeldLock lock = answersTable()) {
+		try (HeldLock lock = HeldLock.answersTable(dataSource)) {
 			submitThenPut = race(lock, false,
 					"the submit", () -> submit(student, open.course(), open.lesson(), putAfter, "cow"),
 					"the PUT", () -> teacher.put(attemptsPath(open, putAfter), limit));
 		}
-		try (HeldLock lock = answersTable()) {
+		try (HeldLock lock = HeldLock.answersTable(dataSource)) {
 			submitThenDelete = race(lock, false,
 					"the submit", () -> submit(student, open.course(), open.lesson(), deleteAfter, "cow"),
 					"the DELETE", () -> teacher.delete(attemptsPath(open, deleteAfter)));
