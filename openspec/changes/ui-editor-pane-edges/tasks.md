@@ -4,8 +4,8 @@ No e2e run, local or on GitHub. E2e specs are written and read once more before 
 
 ## 1. Reproduce and "before" shots (frontend, before any code change)
 
-- [ ] 1.1 Reproduce point 4 in the running app at 1280x800: Tab into an empty multi-line field partly under the footer and measure the field's bottom against the footer's top (or take the "before" shot 5). Verify: the numbers or the shot are in the report. If it does not happen: skip group 3 and task 4.4, say so, and take `R8-S41` out of the delta, proposal and design by a spec correction that the main agent approves again.
-- [ ] 1.2 Take the "before" shots of the shot list (1, 3, 4, 5). Verify: the files exist locally.
+- [x] 1.1 Reproduce point 4 in the running app at 1280x800: Tab into an empty multi-line field partly under the footer and measure the field's bottom against the footer's top (or take the "before" shot 5). Verify: the numbers or the shot are in the report. If it does not happen: skip group 3 and task 4.4, say so, and take `R8-S41` out of the delta, proposal and design by a spec correction that the main agent approves again.
+- [x] 1.2 Take the "before" shots of the shot list (1, 3, 4, 5). Verify: the files exist locally.
 
 ## 2. Head and footer edges (frontend)
 
