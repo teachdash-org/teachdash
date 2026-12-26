@@ -30,7 +30,7 @@ These existing tests are changed only after group 3 (D15): with its code, item-m
 
 ## 6. Build
 
-- [ ] 6.1 `scripts/full-build` is green (with the scenario coverage check).
+- [x] 6.1 `scripts/full-build` is green (with the scenario coverage check).
 
 ## 7. Workflow follow-up
 
