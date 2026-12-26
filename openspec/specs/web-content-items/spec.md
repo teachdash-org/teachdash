@@ -1617,6 +1617,12 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 - **THEN** nothing changes: the row of B stays, B stays selected with `?item` naming it, no banner is shown, nothing is announced and focus does not move
 - **AND** the next Save of B answers 404 and shows the state of R8-S19
 
+#### Scenario: web-content-items/R8-S40 Text typed after the 200 and before the screen updates is kept
+- **GIVEN** a theory item with the version 3 whose text "Hello" was changed to "Hello!", the `PATCH` held, and nothing typed while it is held
+- **WHEN** the `PATCH` answers 200 with the version 4 and the text "Hello!", and before the screen has updated for that answer the teacher types "?" at the end of the text, and in a second run "Hi" in the empty Title field
+- **THEN** the textarea holds "Hello!?" (in the second run "Hello!", with the Title field holding "Hi"), the note reads "Unsaved changes", the head reads "Theory" and the row shows the saved "Hello!"
+- **AND** the next press of "Save" sends one `PATCH` with `{"version": 4, "title": null, "payload": {"text": "Hello!?"}}` (in the second run `{"version": 4, "title": "Hi", "payload": {"text": "Hello!"}}`), so it meets no 409 `VERSION_CONFLICT` for the teacher's own Save
+
 ### Requirement: R14 Skip links from the item rows to the editor head
 
 From 64rem, while an item or a draft is selected and the editor pane shows its head (also when the item is gone), the lesson page SHALL offer two skip links "Go to the item editor", each visible only while focused: one before the part list, one right after the selected row. Activating a link moves focus to the editor head's title and changes nothing else. With no selection (as in select mode, web-homework R1), while the editor loads, when the item is not found and below 64rem there is none.
@@ -1834,6 +1840,12 @@ The first Save of a draft SHALL send one `POST` with the type, the payload and t
 - **WHEN** the teacher presses "Save"
 - **THEN** a danger banner with `role="alert"` reads "Something went wrong. Please try again." above the note and the buttons, the typed title and payload stay, the draft and `?item=new` stay, no row is added, and "Save" is enabled with its idle label and focus on it, as R16-S7 says
 - **AND** no gone state is shown and "Close item" does not appear, and the next press of "Save" removes the banner and sends the request again
+
+#### Scenario: web-content-items/R16-S14 Text typed after the 201 and before the screen updates is kept
+- **GIVEN** the draft of R16-S1 at 80rem and wider with the `POST` held, and the teacher typing "!" at the end of the Editor's input "Value" (typed "x") while it is held
+- **WHEN** the `POST` answers 201 with the item (the title "Intro", the version 1, the payload `{"value": "x"}`), and before the screen has updated for that answer the teacher types "?" at the end of "Value", and in a second run "s" at the end of the Title field
+- **THEN** the input holds "x!?" (in the second run "x!", with the Title field holding "Intros"), the note reads "Unsaved changes", and the row and the head show the saved item
+- **AND** the next press of "Save" sends one `PATCH` with `{"version": 1, "title": "Intro", "payload": {"value": "x!?"}}` (in the second run `{"version": 1, "title": "Intros", "payload": {"value": "x!"}}`)
 
 ### Requirement: R17 Discarding a draft and leaving it
 
