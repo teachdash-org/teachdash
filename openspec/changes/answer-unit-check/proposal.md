@@ -75,7 +75,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 - **T1** answers/R31-S29 named an answer and a result in `previous`. The row has neither: R21 keeps the review and the `submittedAt` of the overwritten answer, never the system's result. Only the wording of the THEN is corrected. (decided by the main agent on the engineer's delegation)
 - **T2** item-gap-fill-word-box/R3-S3 and item-label-pictures/R4-S3: the second and the third submit are first answers. Otherwise only the unit that was wrong before is checked in the second submit and nothing in the third, so most variants of case and "ё" are not checked. The results stay. (decided by the main agent on the engineer's delegation)
-- **T3** The same wording in answers/R4-S1, S7, S14, R5-S6, item-gap-fill-word-box/R3-S4, item-label-pictures/R4-S4 and item-numeric/R3-S3: each accepted submit is a first answer. Without it item-numeric/R3-S3 contradicts R31 (the first right value would stay), and in the others later variants would not be checked. The results stay. (decided by the main agent on the engineer's delegation)
+- **T3** The same wording in answers/R4-S1, S7, S14, R5-S6, item-gap-fill-word-box/R3-S4, item-label-pictures/R4-S4 and item-numeric/R3-S3: each accepted submit is a first answer. Without it item-numeric/R3-S3 contradicts R31 (the first right value would stay), and in the others, except answers/R5-S6, later variants would not be checked. In R5-S6 the restart only makes the wording the same. The results stay. (decided by the main agent on the engineer's delegation)
 
 ### Open pull requests (2026-12-26)
 
