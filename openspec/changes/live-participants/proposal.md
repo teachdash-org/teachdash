@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Asked of the engineer: nothing directly (unattended run; gates and questions are delegated to the main agent). D1 to D4 are the decisions of issue #1243, which counts as the engineer's words, and what research changed in them. D5 to D15 are decided by the main agent on the engineer's delegation.
+Asked of the engineer: nothing directly (unattended run; gates and questions are delegated to the main agent). D1 to D4 are the decisions of issue #1243, which counts as the engineer's words, and what research changed in them. D5 to D16 are decided by the main agent on the engineer's delegation.
 
 - D1. All of the "Scope", "Decisions", "Edge cases" and "Out of scope" sections of issue #1243.
 - D2. `live-lesson` R16 and R17 are ADDED. Nothing is MODIFIED unless research proves an existing requirement false after this change. Research found none.
@@ -17,8 +17,9 @@ Asked of the engineer: nothing directly (unattended run; gates and questions are
 - D11 (decided by the main agent on the engineer's delegation). A removed student gives the teacher no `presence-changed` false (as R10-S7 today). R17 says, as R10 does, that "nothing" statements elsewhere concern their own events.
 - D12 (decided by the main agent on the engineer's delegation). A teacher stream that closes on the tick (deactivated, logged out) gets no `participant-removed`; one whose session is ended, expired or deleted with its lesson gets only `ended` (R6-S1 and R6-S6 stay true).
 - D13 (decided by the main agent on the engineer's delegation). Removed and added again between two ticks: `participant-added` only, no `participant-removed`, and the student's old stream may stay open. A student may be in the first `state` and also be announced by `participant-added` when the add commits around the connect: allowed, the page treats it as the same student.
-- D14 (decided by the main agent on the engineer's delegation). Accepted risk: the draft sweep can drop an added student's first draft sent within milliseconds around the sweep; the next keystroke restores it. Routine.
+- D14 (decided by the main agent on the engineer's delegation). Accepted risk: the draft sweep can drop an added student's first draft sent within milliseconds around the sweep, and the listener's drop can take a draft sent between the commit of the add and that drop; in both cases the next keystroke restores it. Routine.
 - D15 (decided by the main agent on the engineer's delegation). No migration. An add never extends the session's time limit (`teachdash.live.max-duration`).
+- D16 (decided by the main agent on the engineer's delegation). One add may queue up to 30 `participant-added` plus the `draft-changed` of dropped drafts; if that passes the stream's queue limit, the stream closes and reconnects as today, and the page reads the current state. Accepted, no code. Routine.
 
 ### Research
 

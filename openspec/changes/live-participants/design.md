@@ -48,7 +48,7 @@ The listener also drops the held drafts of the added ids (`LiveDraftStore.remove
 
 ### participant-removed: the known set
 
-Each teacher stream has a set of student ids, read and written only by tasks on its own queue: filled from the participants of its first `state` in `sendFirstState`, extended by `participant-added`. When the set is not empty, `check` calls `findParticipantIds` first, before the user, HTTP session and session checks, and carries the result in `Keep`. In the `Keep` branch, outside the check permit, the stream gets `participant-removed` for each known id not in the result, and drops it from the set.
+Each teacher stream has a set of student ids, read and written only by tasks on its own queue: filled from the participants of its first `state` in `sendFirstState`, extended by `participant-added`. When the set is not empty, `check` calls `findParticipantIds` first, before the user, HTTP session and session checks, and carries the result in `Keep`. In the `Keep` branch, outside the check permit, the stream gets `participant-removed` for each known id not in the result, and drops it from the set. A later `participant-added` puts it back, so each removal is told once, the next one of the same student too.
 
 No false removal is possible. An add queued before the tick task has committed, so the read sees it. An add queued after the tick task is not yet in the set. An add committed before the registration is in the first `state`; one committed after it is queued behind `sendFirstState`.
 
@@ -66,15 +66,16 @@ Nothing to add. The same tick closes the removed student's stream (R6), and the 
 
 ### Testing
 
-- R16: a new API test class on `LiveEventApiTest`. Ordered races use `HeldRace.behind` with `HeldLock`, which also asserts no 500: hold the teacher's `users` row for two parallel adds and for add against lesson close; hold the `live_sessions` row for add against end, both orders (the end takes no teacher lock).
-- R17: a new API test class for removals through the real endpoints; a heartbeat of 1 hour with `hub.tickNow()` where ticks must be controlled (R16-S13, R17-S3, R17-S4; as `LiveDraftDropApiTest`; a second `tickNow` is skipped for a stream whose first still runs, so wait for the effect of one before the next).
+- R16: a new API test class on `LiveEventApiTest`, on the test-profile heartbeat with `assertOpenAndQuiet`; R16-S13 needs no tick and goes to a class with a 1 h heartbeat and a `readFor` quiet window. Ordered races use `HeldRace.behind` with `HeldLock`, which also asserts no 500: hold the teacher's `users` row for two parallel adds and for add against lesson close; hold the `live_sessions` row for add against end, both orders (the end takes no teacher lock).
+- R17: a new API test class for removals through the real endpoints (R17-S1, S2, S6), on the test-profile heartbeat with `assertOpenAndQuiet`; R17-S6 waits for each event, so it drives no tick by hand. R17-S3 and S4 go to the 1 h heartbeat class with `hub.tickNow()` and a `readFor` quiet window, as `LiveDraftDropApiTest` (`assertOpenAndQuiet` waits for heartbeats; a second `tickNow` is skipped for a stream whose first still runs, so wait for the effect of one before the next). In R17-S3 the lesson of teacher B's student is closed before the logout with no tick in between, so each of A to D has a removal that a closing stream must not tell.
 - R17-S5: a hub test with a mocked repository, as `InProcessLiveEventHubStateTest`: `participantsAdded` from the `afterRegistration` seam for the connect race, and a latch in `findParticipantIds` for the tick race.
 - D8: `LiveEventClosingApiTest` R6-S5 asserts that the teacher stream has no event after the removal. It changes to exactly one `participant-removed` with the id of "Борис" and no other event but `ping`; this is not weaker than the scenario, whose THEN stays true.
-- A "no event" window uses `assertOpenAndQuiet`, which tolerates `ping`.
+- A "no event" window tolerates `ping`, with `assertOpenAndQuiet` and with `readFor` alike.
 
 ## Risks / Trade-offs
 
 - [The draft sweep reads participants, then removes: an added student's first draft sent in between is dropped] -> accepted (D14); the next keystroke restores it. The same holds for a draft sent between the commit of the add and the listener's drop.
 - [A student removed and added again between two ticks keeps the old stream open] -> harmless, the student is a participant (D13).
 - [A removal shows only on the next tick] -> by the issue, within two heartbeats.
+- [One add can queue up to 30 `participant-added` plus the `draft-changed` of dropped drafts; a teacher stream that already has 64 tasks queued at a new one is dropped (queue cleared, stream closed)] -> accepted (D16); it reconnects as today and the page reads the current state. No code.
 - [Merge with #1305] -> it modifies R5, R14 and R15 only; no requirement of this change overlaps.

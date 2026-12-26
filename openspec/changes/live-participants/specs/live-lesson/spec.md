@@ -32,7 +32,7 @@
 
 #### Scenario: live-lesson/R16-S6 A malformed body is rejected as at the start
 - **GIVEN** an active session of teacher A with "Anna", a student "Борис" with the lesson open, and a teacher stream
-- **WHEN** teacher A sends: no body; `null`; `{}`; `studentIds` null, empty, a string, the id of "Борис" twice in two spellings, with a null element, with an empty object element, and 31 distinct unknown ids; and the top-level values `[]`, `"x"` and `5`
+- **WHEN** teacher A sends: no body; `null`; `{}`; `studentIds` null, empty, a string, the id of "Борис" twice in two spellings, the id of "Борис" followed by a null element, the id of "Борис" followed by an empty object, and 31 distinct unknown ids; and the top-level values `[]`, `"x"` and `5`
 - **THEN** each is 400: `REQUIRED` at `studentIds` for the first five, `INVALID_TYPE` at `studentIds` for the string, `INVALID_FORMAT` at `studentIds` for the duplicate and the null element, `INVALID_TYPE` at `studentIds[1]` for the object element, `TOO_LONG` at `studentIds` for the 31 ids, all with code `VALIDATION_FAILED`; the three top-level values give `MALFORMED_REQUEST` with no `errors`, as `live-lesson` R1 does; nobody is added and no event is sent
 
 #### Scenario: live-lesson/R16-S7 A foreign or unknown student gives one identical 404
@@ -71,7 +71,7 @@
 - **THEN** the response is 200, the stream receives `participant-added` for "Борис" only and one `draft-changed` with the ids of "Борис" and the item and no other `draft-changed`, the draft read of "Борис" is `[]`, and the draft of "Anna" is unchanged
 
 ### Requirement: R17 The teacher's streams learn of a participant who is gone
-On each heartbeat tick, a teacher stream of a running session SHALL get `participant-removed` `{studentId}` once for each student it knows, from its first `state` or a `participant-added`, who is no longer a participant, whatever removed them. Student streams never get it, and a stream that the tick closes gets none. "Nothing", "no event" and "no further event" elsewhere, in this capability or another, concern their own events.
+On each heartbeat tick, a teacher stream of a running session SHALL get `participant-removed` `{studentId}`, once per removal, for each student it knows, from its first `state` or a `participant-added`, who is no longer a participant, whatever removed them. Student streams never get it, and a stream that the tick closes gets none. "Nothing", "no event" and "no further event" elsewhere, in this capability or another, concern their own events.
 
 #### Scenario: live-lesson/R17-S1 Every kind of removal is told to every teacher stream
 - **GIVEN** an active session of teacher A with "Anna", "Борис", "Вера" and "Глеб", two teacher streams, a stream of "Anna", and a teacher B with an active session and a stream
@@ -85,7 +85,7 @@ On each heartbeat tick, a teacher stream of a running session SHALL get `partici
 
 #### Scenario: live-lesson/R17-S3 A stream the tick closes gets no participant-removed
 - **GIVEN** teachers A, B, C and D, each with an active session with a student and an open teacher stream, and a teacher E in the same state as a control
-- **WHEN** teacher A is deactivated, teacher B logs out, the lesson of teacher C's session is deleted, the session of teacher D, started earlier than the others, passes `teachdash.live.max-duration` with its student's lesson closed, and the lesson of teacher E's session is closed for the student
+- **WHEN** teacher A is deactivated, the lesson of teacher B's student is closed and teacher B then logs out, the lesson of teacher C's session is deleted, the session of teacher D, started earlier than the others, passes `teachdash.live.max-duration` with its student's lesson closed, and the lesson of teacher E's session is closed for the student
 - **THEN** the streams of A and B are closed with no further event, those of C and D receive only `ended` and are closed, none of the four receives `participant-removed`, and E's stream stays open and receives one
 
 #### Scenario: live-lesson/R17-S4 Removed and added again between two ticks gives no participant-removed
@@ -97,3 +97,8 @@ On each heartbeat tick, a teacher stream of a running session SHALL get `partici
 - **GIVEN** a running session, a teacher stream, a student "X" who is added while the stream connects, after it is registered and before its first `state` is read, and a student "Y" who is added while a heartbeat tick of that stream is reading the participants
 - **WHEN** further heartbeat ticks pass, and then "X" is removed from the session
 - **THEN** no `participant-removed` names "X" or "Y" before the removal; "X" is named by the first `state`, by a `participant-added`, or both; and after the removal the stream receives exactly one `participant-removed`, for "X"
+
+#### Scenario: live-lesson/R17-S6 A student removed again after being added again is told again
+- **GIVEN** an active session of teacher A with "Anna" and "Борис", and a teacher stream
+- **WHEN** teacher A closes the lesson for "Борис", after the stream's `participant-removed` opens it again and adds him, and after the `participant-added` closes it once more
+- **THEN** the stream receives `participant-removed`, `participant-added` and a second `participant-removed`, each for "Борис", and no further one on later ticks
