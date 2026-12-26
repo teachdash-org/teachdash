@@ -4,7 +4,7 @@ import { ErrorWithRetry } from './ErrorWithRetry'
 import styles from './PageImage.module.css'
 
 // One stored page. The box is exactly the drawn image, so an overlay (`children`) is placed
-// in fractions of it. Key it by the page: a new element starts loading again.
+// in fractions of it, and only once the image is there. Key it by the page: a new element starts loading again.
 export function PageImage({
   src,
   width,
@@ -45,13 +45,15 @@ export function PageImage({
         width={width}
         height={height}
         alt={alt}
+        // Under an overlay the browser's own image drag would take the pointer.
+        draggable={children ? false : undefined}
         onLoad={() => setState('loaded')}
         onError={() => setState('failed')}
       />
       {state === 'loading' ? (
         <span className={styles.loading}>{t('ui.loading')}</span>
       ) : null}
-      {children}
+      {state === 'loaded' ? children : null}
     </div>
   )
 }

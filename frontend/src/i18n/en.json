@@ -726,6 +726,17 @@
       "pagesSoFar_one": "{{count, number}}\u00a0page so far",
       "pagesSoFar_other": "{{count, number}}\u00a0pages so far"
     },
+    "region": {
+      "start": "Select exercise",
+      "done": "Done",
+      "surface": "Selection on page {{page}}",
+      "help": "Drag a rectangle or tap two opposite corners. Keyboard: arrows move, Shift and arrows resize, Enter goes on, Escape cancels.",
+      "secondCorner": "Now tap the opposite corner.",
+      "position": "Left {{x}}%, top {{y}}%, width {{width}}%, height {{height}}%",
+      "cleared": "Selection removed.",
+      "tooSmall": "The region is too small. Make each side at least 32 pixels of the page.",
+      "pageTooSmall": "This page is too small to select from."
+    },
     "failure": {
       "PDF_ENCRYPTED": "This PDF is protected with a password. Upload a copy without one.",
       "PDF_UNREADABLE": "This PDF could not be read. Save it again and upload it.",

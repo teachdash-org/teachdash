@@ -4,9 +4,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 1. Geometry, overlay and the mode (frontend/)
 
-- [ ] 1.1 `ui/regionGeometry.ts` with the functions of `design.md`, including the round trip through the server's formula, and `resizeByStep` that stops at the page's edge and never shrinks a side under 32. Vitest (`ui/regionGeometry.test.ts`, the cases of the table, titles with [web-import/R4-S2] or [web-import/R4-S4])
-- [ ] 1.2 `ui/RegionSelect`: drag, two corners, keys, announcements, read-only form. Enter calls the page on keyup. Vitest (`ui/RegionSelect.test.tsx`): [web-import/R4-S2], [web-import/R4-S3], [web-import/R4-S4] (the Enter step proven on the callback)
-- [ ] 1.3 "Select exercise"/"Done" in `ImportPage`, `PageImage` children only when loaded, `PageViewer`'s setup column and tab stop, page keys off in the mode, too-small messages, the strings of the mode in `en.json` and `ru.json`. Vitest (`pages/ImportPage.test.tsx`, changed, no assertion dropped): [web-import/R3-S13]; the other viewer tests pass unchanged
+- [x] 1.1 `ui/regionGeometry.ts` with the functions of `design.md`, including the round trip through the server's formula, and `resizeByStep` that stops at the page's edge and never shrinks a side under 32. Vitest (`ui/regionGeometry.test.ts`, the cases of the table, titles with [web-import/R4-S2] or [web-import/R4-S4])
+- [x] 1.2 `ui/RegionSelect`: drag, two corners, keys, announcements, read-only form. Enter calls the page on keyup. Vitest (`ui/RegionSelect.test.tsx`): [web-import/R4-S2], [web-import/R4-S3], [web-import/R4-S4] (the Enter step proven on the callback)
+- [x] 1.3 "Select exercise"/"Done" in `ImportPage`, `PageImage` children only when loaded, `PageViewer`'s setup column and tab stop, page keys off in the mode, too-small messages, the strings of the mode in `en.json` and `ru.json`. Vitest (`pages/ImportPage.test.tsx`, changed, no assertion dropped): [web-import/R3-S13]; the other viewer tests pass unchanged
 
 ## 2. Type, course and the request (frontend/)
 

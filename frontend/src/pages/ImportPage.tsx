@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +17,9 @@ import {
 import { ApiError } from '../api/client'
 import { getImport, pageImageUrl, type ImportDetail } from '../api/imports'
 import { BackLink } from '../ui/BackLink'
+import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { FieldError } from '../ui/FieldError'
 import { formatLongDate } from '../ui/formatLongDate'
 import { PAGE_PATTERN } from '../ui/listQuery'
 import { LiveStatus } from '../ui/LiveStatus'
@@ -26,6 +29,8 @@ import { PageImage } from '../ui/PageImage'
 import { Pager } from '../ui/Pager'
 import { PageThumbnails } from '../ui/PageThumbnails'
 import { PageViewer } from '../ui/PageViewer'
+import { tooSmall, type Rect } from '../ui/regionGeometry'
+import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
@@ -63,12 +68,19 @@ function Viewer({ id }: { id: string }) {
   // Where focus goes when the control that had it is gone.
   const [focusAfter, setFocusAfter] = useState<{ to: 'heading' | 'area' }>()
   const [announcement, setAnnouncement] = useState('')
+  // The mode that selects a region, and the region on the shown page, in its stored pixels.
+  const [selecting, setSelecting] = useState(false)
+  const [region, setRegion] = useState<Rect | null>(null)
+  const pageTooSmallId = useId()
+  const helpId = useId()
+  const regionErrorId = useId()
 
   const content = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
+  const modeButton = useRef<HTMLButtonElement>(null)
   // The pager button that may have to hand its focus on after a page change.
   const handOff = useRef<PagerButton>(undefined)
   const left = useRef(new AbortController())
@@ -177,6 +189,7 @@ function Viewer({ id }: { id: string }) {
         : active === nextButton.current
           ? 'next'
           : undefined)
+    setRegion(null)
     writePage(page)
     setAnnouncement(t('imports.viewer.pageOf', { page, pages: count }))
   }
@@ -194,8 +207,14 @@ function Viewer({ id }: { id: string }) {
     if (active === pressed || active === document.body) other?.focus()
   }, [current, count])
 
+  function stopSelecting() {
+    setSelecting(false)
+    setRegion(null)
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (
+      selecting ||
       count < 2 ||
       (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
       event.altKey ||
@@ -214,6 +233,18 @@ function Viewer({ id }: { id: string }) {
   const label = t('imports.viewer.pageOf', { page: current, pages: count })
   const failure = FAILURES.find((code) => code === detail?.failureCode)
   const src = (n: number) => pageImageUrl(id, n)
+  const pageTooSmall = shown !== undefined && tooSmall(shown)
+  const regionTooSmall = region !== null && tooSmall(region)
+
+  function toggleSelecting() {
+    if (!selecting) {
+      setSelecting(true)
+      return
+    }
+    stopSelecting()
+    // The button is disabled on a page that is too small, and focus must not be lost.
+    if (pageTooSmall) area.current?.focus()
+  }
 
   return (
     <Page layout="full">
@@ -297,16 +328,50 @@ function Viewer({ id }: { id: string }) {
             ) : undefined
           }
           toolbar={
-            count > 1 ? (
-              <Pager
-                page={current}
-                pages={count}
-                previousRef={previousButton}
-                nextRef={nextButton}
-                onPrevious={() => select(current - 1, 'previous')}
-                onNext={() => select(current + 1, 'next')}
-              />
-            ) : null
+            <>
+              {count > 1 ? (
+                <Pager
+                  page={current}
+                  pages={count}
+                  previousRef={previousButton}
+                  nextRef={nextButton}
+                  onPrevious={() => select(current - 1, 'previous')}
+                  onNext={() => select(current + 1, 'next')}
+                />
+              ) : null}
+              <Button
+                ref={modeButton}
+                variant="secondary"
+                disabled={!selecting && pageTooSmall}
+                ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
+                reserveLabel={t(
+                  selecting ? 'imports.region.start' : 'imports.region.done',
+                )}
+                onClick={toggleSelecting}
+              >
+                {t(selecting ? 'imports.region.done' : 'imports.region.start')}
+              </Button>
+              {pageTooSmall ? (
+                <div id={pageTooSmallId}>
+                  <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
+                </div>
+              ) : null}
+            </>
+          }
+          noTabStop={selecting}
+          aside={
+            selecting ? (
+              <>
+                {regionTooSmall ? (
+                  <FieldError id={regionErrorId}>
+                    {t('imports.region.tooSmall')}
+                  </FieldError>
+                ) : null}
+                <RegionHelp id={helpId}>
+                  <Text>{t('imports.region.help')}</Text>
+                </RegionHelp>
+              </>
+            ) : undefined
           }
         >
           <PageImage
@@ -317,7 +382,24 @@ function Viewer({ id }: { id: string }) {
             alt={label}
             onRetry={() => void retry('area')}
             retrying={retrying}
-          />
+          >
+            {selecting && !pageTooSmall ? (
+              <RegionSelect
+                page={current}
+                size={shown}
+                region={region}
+                onChange={setRegion}
+                onAnnounce={setAnnouncement}
+                onLeave={() => {
+                  stopSelecting()
+                  modeButton.current?.focus()
+                }}
+                describedBy={
+                  regionTooSmall ? `${helpId} ${regionErrorId}` : helpId
+                }
+              />
+            ) : null}
+          </PageImage>
         </PageViewer>
       ) : null}
       <LiveStatus message={announcement} />
