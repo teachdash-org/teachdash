@@ -74,7 +74,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 
 #### Scenario: web-translate/R4-S12 Where Tab stays native
 - **GIVEN** a selection in item text with "Translate" shown
-- **WHEN** Tab is pressed with focus in a control that does not contain the marked text (a link, an input, the radio of the option), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
+- **WHEN** Tab is pressed with focus in a control that does not contain all the selected words (a link, an input, the radio of the option), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
 - **THEN** the key keeps its native behaviour: it is not suppressed and the app does not move focus
 - **AND** the same with no button shown (nothing selected, or hidden by Escape) and focus on the page or a container of the text
 - **AND** with the panel open and focus on the page or a container of the text, the rule of R4-S3 for such a focus does not apply; Tab inside the dialog stays as R4-S5 says

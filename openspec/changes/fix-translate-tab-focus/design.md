@@ -29,7 +29,7 @@ The branch runs only when all of these hold.
 
 The test is on the selected words, not on the marked element or the button's host: a container of the words can stand inside the mark, as the scroll region of a `Content` table or code block does (`role="group" tabindex="0"`), and a mouse drag there leaves focus on it.
 
-Two decisions of fix round 1: (1) test the words, with `mark.isConnected`; (2) a focused element that itself contains all the selected words, a link included, counts as a container of the text (R4-S3), with no special case for links. R4-S12 speaks only of a control that does not contain the marked text.
+Two decisions of fix round 1: (1) test the words, with `mark.isConnected`; (2) a focused element that itself contains all the selected words, a link included, counts as a container of the text (R4-S3), with no special case for links. R4-S12 speaks only of a control that does not contain all the selected words.
 
 Then: `button.focus({ preventScroll: true, focusVisible: true })` first, and `preventDefault()` only if `document.activeElement` is now the button. A focus that fails (the button is inert behind a modal dialog) must not swallow the Tab.
 
