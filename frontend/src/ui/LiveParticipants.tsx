@@ -35,15 +35,24 @@ export function LiveParticipants({
           items={participants.map(({ studentId, name, connected }) => ({
             key: studentId,
             name,
-            state:
-              connected === null ? null : (
-                <StatusBadge
-                  tone={connected ? 'success' : 'neutral'}
-                  icon={connected ? 'right' : 'clock'}
-                >
-                  {t(connected ? 'live.connected' : 'live.notConnected')}
-                </StatusBadge>
-              ),
+            state: (
+              <span className={styles.mark}>
+                {/* The room of the widest badge, with no text in the page. */}
+                <span className={styles.room} aria-hidden="true">
+                  <StatusBadge tone="neutral" icon="clock">
+                    <span data-room={t('live.notConnected')} />
+                  </StatusBadge>
+                </span>
+                {connected === null ? null : (
+                  <StatusBadge
+                    tone={connected ? 'success' : 'neutral'}
+                    icon={connected ? 'right' : 'clock'}
+                  >
+                    {t(connected ? 'live.connected' : 'live.notConnected')}
+                  </StatusBadge>
+                )}
+              </span>
+            ),
           }))}
         />
       )}

@@ -7,7 +7,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import {
+  MemoryRouter,
+  type NavigateFunction,
+  useLocation,
+  useNavigate,
+} from 'react-router'
+import { useEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { onCaughtError } from '../caughtError'
@@ -16,6 +22,7 @@ import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
 import { waitForFocus } from '../test-focus'
 import { setWide } from '../test-viewport'
+import liveHeadStyles from '../ui/LiveHead.module.css'
 import liveStatusStyles from '../ui/LiveStatus.module.css'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
@@ -170,8 +177,15 @@ function calls(path: string) {
   )
 }
 
+// As the browser's Back and Forward do: a change of address from outside the page.
+let navigateTo: NavigateFunction
+
 function Where() {
   const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    navigateTo = navigate
+  }, [navigate])
   return <p data-testid="where">{location.pathname}</p>
 }
 
@@ -202,6 +216,17 @@ const rows = () =>
 const statuses = () =>
   screen.getAllByRole('status').map((status) => status.textContent)
 const connectedLine = () => screen.queryByText(/^Connected: /)?.textContent
+// The empty line that keeps the count's place until the first `state`.
+const countRoom = () => document.querySelector(`.${liveHeadStyles.pending}`)
+// Per row, the label whose size the row keeps free for its mark.
+const markRooms = () =>
+  within(panel())
+    .getAllByRole('listitem')
+    .map((row) =>
+      row
+        .querySelector('[aria-hidden="true"] [data-room]')
+        ?.getAttribute('data-room'),
+    )
 
 const stream = () => FakeEventSource.instances.at(-1)!
 
@@ -308,6 +333,20 @@ test('[web-live-lesson/R2-S2] Before the first state there are names and no mark
   expect(connectedLine()).toBeUndefined()
   expect(statuses()).toEqual(['', ''])
   expect(screen.queryByRole('alert')).toBeNull()
+
+  // The count and the marks have their room already, with no text in it.
+  expect(countRoom()?.textContent).toBe('')
+  expect(countRoom()?.getAttribute('aria-hidden')).toBe('true')
+  expect(markRooms()).toEqual(['Not connected', 'Not connected'])
+
+  // A change before the first state gives no mark.
+  change({ studentId: 'a', connected: true })
+  expect(rows()[0]).toEqual(['Анна Петрова', ''])
+  expect(connectedLine()).toBeUndefined()
+
+  emitState([['a', true]])
+  expect(countRoom()).toBeNull()
+  expect(markRooms()).toEqual(['Not connected'])
 })
 
 test('[web-live-lesson/R2-S3] A presence change updates the mark and the count only', async () => {
@@ -347,6 +386,11 @@ test('[web-live-lesson/R2-S4] A later state replaces the marks and the list', as
   expect(rows()).toHaveLength(2)
 
   emitState([['a', true]])
+  expect(rows()).toEqual([['Анна Петрова', 'Connected']])
+  expect(connectedLine()).toBe('Connected: 1 of 1')
+
+  // A late change for someone the last state did not name brings nobody back.
+  change({ studentId: 'b', connected: true })
   expect(rows()).toEqual([['Анна Петрова', 'Connected']])
   expect(connectedLine()).toBe('Connected: 1 of 1')
 
@@ -407,6 +451,58 @@ test('[web-live-lesson/R2-S5] The second read is answered like the first: ended 
   }
 })
 
+test('[web-live-lesson/R2-S5] A second read answered 404 closes the confirmation and focuses the heading', async () => {
+  for (const confirm of [true, false]) {
+    let reads = 0
+    backend({
+      [paths.session]: () =>
+        ++reads === 1 ? Response.json(session()) : missing(),
+    })
+    const view = await running()
+    const opener = endButton()!
+    opener.focus()
+    if (confirm) {
+      fireEvent.click(opener)
+      expect(document.activeElement).toBe(keepButton())
+    }
+
+    emitState([['a', true]], 's2')
+    await screen.findByText(en.live.notFound)
+
+    expect(dialog()).toBeNull()
+    await waitForFocus(title)
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R2-S1] Another session id is another page', async () => {
+  const second = '/api/teacher/live-sessions/s2/events'
+  backend({
+    'teacher/live-sessions/s2': () => Response.json(session({ id: 's2' })),
+  })
+  await running(CONNECTED)
+  emitEnded()
+  expect(screen.getByText(en.live.ended)).toBeTruthy()
+
+  act(() => void navigateTo('/teacher/live/s2'))
+
+  await waitFor(() =>
+    expect(FakeEventSource.instances.map((each) => each.url)).toEqual([
+      `/api/${SESSION}/events`,
+      second,
+    ]),
+  )
+  expect(screen.queryByText(en.live.ended)).toBeNull()
+  expect(endButton()).not.toBeNull()
+  expect(connectedLine()).toBeUndefined()
+  expect(rows()).toEqual([
+    ['Анна Петрова', ''],
+    ['Борис Ёлкин', ''],
+  ])
+})
+
 test('[web-live-lesson/R2-S6] A live lesson with no participants', async () => {
   backend({
     [paths.session]: () => Response.json(session({ participants: [] })),
@@ -436,17 +532,20 @@ test('[web-live-lesson/R2-S7] A lesson that is loading and then has no parts', a
   expect(within(main()).getByText('Loading…')).toBeTruthy()
   expect(rows()).toHaveLength(2)
   expect(endButton()).not.toBeNull()
+  expect(screen.queryByText(en.live.localOnly)).toBeNull()
 
   await held.release()
   await h1(TITLE)
   expect(screen.getByText('This lesson has no content yet.')).toBeTruthy()
   expect(within(main()).queryByText('Loading…')).toBeNull()
+  expect(screen.queryByText(en.live.localOnly)).toBeNull()
 })
 
 test('[web-live-lesson/R2-S7] A lesson answering 404 keeps the back link "Back: Lesson"', async () => {
   backend({ [paths.lessons]: missing })
   open()
   await screen.findByText(en.parts.lessonNotFound)
+  expect(screen.queryByText(en.live.localOnly)).toBeNull()
   expect(screen.getByRole('link', { name: 'Back: Lesson' })).toBeTruthy()
   expect(title().textContent).toBe('Live lesson')
 })
@@ -482,6 +581,7 @@ test('[web-live-lesson/R2-S9] A lesson that fails to load keeps the page usable 
   })
   open()
   expect(await screen.findByText(en.parts.loadFailed)).toBeTruthy()
+  expect(screen.queryByText(en.live.localOnly)).toBeNull()
   await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
   emitState([
     ['a', true],
@@ -496,6 +596,7 @@ test('[web-live-lesson/R2-S9] A lesson that fails to load keeps the page usable 
   await screen.findByText('читал')
   await waitForFocus(title)
   expect(screen.queryByText(en.parts.loadFailed)).toBeNull()
+  expect(screen.getByText(en.live.localOnly)).toBeTruthy()
 })
 
 test('[web-live-lesson/R2-S9] A lesson answering 404 says it was not found', async () => {
@@ -549,6 +650,7 @@ test('[web-live-lesson/R2-S11] An unknown live lesson', async () => {
 
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toBe('This live lesson could not be found.')
+  expect(countRoom()).toBeNull()
   expect(title().textContent).toBe('Live lesson')
   expect(
     screen.getByRole('link', { name: 'Go to courses' }).getAttribute('href'),
@@ -573,8 +675,10 @@ test('[web-live-lesson/R2-S12] A pending and a failed session read, and a failed
 
   await h1('Live lesson')
   expect(screen.getByText('Loading…')).toBeTruthy()
+  expect(countRoom()).toBeNull()
   await first.release()
   const alert = await screen.findByRole('alert')
+  expect(countRoom()).toBeNull()
   expect(alert.textContent).toBe('The live lesson could not be loaded.')
   expect(FakeEventSource.instances).toHaveLength(0)
 
@@ -656,6 +760,7 @@ test('[web-live-lesson/R2-S13] An ended live lesson on load', async () => {
   expect(screen.queryByRole('region', { name: 'Students' })).toBeNull()
   expect(screen.queryByText(en.live.localOnly)).toBeNull()
   expect(connectedLine()).toBeUndefined()
+  expect(countRoom()).toBeNull()
   expect(endButton()).toBeNull()
   expect(screen.queryByRole('link', { name: /^Back/ })).toBeNull()
   await act(async () => {})
@@ -899,9 +1004,20 @@ test('[web-live-lesson/R3-S5] A failed end and its retry', async () => {
 })
 
 test('[web-live-lesson/R3-S6] Ended from another tab', async () => {
-  backend()
+  backend({
+    [paths.items('p1')]: () =>
+      Response.json([
+        item('i1', 'theory', null, { text: 'Я **читал** книгу.' }),
+        item('i2', 'gap-fill', null, {
+          segments: [
+            { type: 'text', text: 'Я ' },
+            { type: 'gap', acceptedAnswers: ['читал'] },
+          ],
+        }),
+      ]),
+  })
   await running(CONNECTED)
-  const control = screen.getByRole('link', { name: `Back: ${TITLE}` })
+  const control = screen.getByRole('textbox')
   control.focus()
   expect(document.activeElement).toBe(control)
   const region = screen.getAllByRole('status')[0]

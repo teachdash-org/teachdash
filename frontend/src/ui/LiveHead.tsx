@@ -23,7 +23,8 @@ export function LiveHead({
   // Announced only, never seen; '' for none.
   announcement: string
   started?: string
-  connected?: string
+  // null while it is not known yet: its line is kept empty.
+  connected?: string | null
   // Shown under the lines.
   action?: ReactNode
   ref?: Ref<HTMLDivElement>
@@ -40,7 +41,11 @@ export function LiveHead({
         <div className={styles.body}>
           <div className={styles.lines}>
             <Text noMargin>{started}</Text>
-            {connected === undefined ? null : <Text noMargin>{connected}</Text>}
+            {connected === undefined ? null : connected === null ? (
+              <div className={styles.pending} aria-hidden="true" />
+            ) : (
+              <Text noMargin>{connected}</Text>
+            )}
           </div>
           {action ? <div className={styles.action}>{action}</div> : null}
         </div>

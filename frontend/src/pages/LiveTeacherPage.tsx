@@ -54,8 +54,9 @@ function Live({ sessionId }: { sessionId: string }) {
   const [ended, setEnded] = useState(false)
   // Who is connected, from the stream only; null until its first `state`.
   const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
-  // A retry has taken the "Try again" button away.
-  const [retried, setRetried] = useState(false)
+  // Counts the answers that may have removed the focused element: a retry has taken the
+  // "Try again" button away, a second read that says 404 the whole running page.
+  const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
   const ownEnd = useRef(false)
@@ -78,7 +79,7 @@ function Live({ sessionId }: { sessionId: string }) {
         if (stale()) return
         if (error instanceof ApiError && error.status === 404) {
           setRead({ status: 'notFound' })
-          if (kind === 'retry') setRetried(true)
+          if (kind !== 'first') setRefocus((count) => count + 1)
         } else if (kind !== 'again') {
           setRead({ status: 'failed', retrying: false })
         }
@@ -92,7 +93,7 @@ function Live({ sessionId }: { sessionId: string }) {
       } else {
         setEnded(true)
       }
-      if (kind === 'retry') setRetried(true)
+      if (kind === 'retry') setRefocus((count) => count + 1)
     },
     [sessionId],
   )
@@ -107,8 +108,8 @@ function Live({ sessionId }: { sessionId: string }) {
   }, [load])
 
   useLayoutEffect(() => {
-    if (retried && focusUnmoved(null)) title.current?.focus()
-  }, [retried])
+    if (refocus && focusUnmoved(null)) title.current?.focus()
+  }, [refocus])
 
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
@@ -200,7 +201,9 @@ function Live({ sessionId }: { sessionId: string }) {
   function lessonArea() {
     return (
       <>
-        <Text>{t('live.localOnly')}</Text>
+        {preview.page === 'ready' && preview.parts.length > 0 ? (
+          <Text>{t('live.localOnly')}</Text>
+        ) : null}
         {preview.page === 'loading' ? (
           <Text>{t('ui.loading')}</Text>
         ) : preview.page === 'failed' ? (
@@ -270,14 +273,17 @@ function Live({ sessionId }: { sessionId: string }) {
                 }).format(new Date(session.startedAt)),
               })
             }
+            // null keeps the line's room until the first `state`.
             connected={
-              running && marks !== null
-                ? t('live.connectedCount', {
-                    connected: participants.filter((each) => each.connected)
-                      .length,
-                    count: participants.length,
-                  })
-                : undefined
+              !running
+                ? undefined
+                : marks === null
+                  ? null
+                  : t('live.connectedCount', {
+                      connected: participants.filter((each) => each.connected)
+                        .length,
+                      count: participants.length,
+                    })
             }
             action={
               running ? (
@@ -320,7 +326,7 @@ function Live({ sessionId }: { sessionId: string }) {
         lessonArea()
       )}
       {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
-      {ending && !ended ? (
+      {ending && running ? (
         <ConfirmCloseDialog
           title={t('live.end.title')}
           body={t('live.end.body')}
