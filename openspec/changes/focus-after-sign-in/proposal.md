@@ -25,6 +25,9 @@ After a successful login or set-password the target page replaces the history en
 - D8, decided by the main agent on the engineer's delegation. Shots. Choice: one crop, the `/teacher` h1 after a sign-in with Enter at 1280x800; the rest by test or live check. Reason: the focus ring is the only visible effect. Undo: drop the crop.
 - D9, decided by the main agent on the engineer's delegation. Tests. Choice: R36-S20 in `frontend/src/frame.test.tsx` is rewritten with the changed THEN, which the engineer allowed (answer 1). No other existing test is expected to change. Undo: restore the old test together with the delta.
 
+- D10, decided by the main agent on the engineer's delegation. The reload check of task 1.1. Options: a remount through `initialEntries`, or a new `BrowserRouter` on the same history entry. Choice: the second, and the task line is reworded. Reason: the session-end path and the link token are read from `window.location`; it still fails when the request is kept in history state. Undo: none needed.
+- D11, decided by the main agent on the engineer's delegation. `frame.test.tsx` mocks `api/liveSessions` itself: as the setup file does, but the not-found run of R36-S20 sends the real request, because it needs its 401. Undo: drop that run and the mock.
+
 ### Spec critique, round 1
 
 Decided by the main agent on the engineer's delegation.
