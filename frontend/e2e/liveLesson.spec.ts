@@ -8,6 +8,7 @@ import {
 } from '@playwright/test'
 import { ACCEPT } from '../src/api/headers'
 import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
   createTeacherAndLoginInUi,
   csrfHeaders,
@@ -19,15 +20,18 @@ import { post } from './itemSetup'
 import {
   expectNoSideScroll,
   greetings,
+  putTextAnswer,
   resultBlock,
   seedStudent,
   teacherReview,
   type Seeded,
+  type SeedLesson,
 } from './studentSetup'
 
-// The teacher's live page (web-live-lesson R2, R3), the start from the lesson page (R1) and
-// the student's live page (R5) where the real application or a real layout is needed. The
-// rest is in LiveTeacherPage.test.tsx, StartLiveDialog.test.tsx and StudentLivePage.test.tsx.
+// The teacher's live page (web-live-lesson R2, R3, R7, R9), the start from the lesson page
+// (R1) and the student's live page (R5) where the real application or a real layout is
+// needed. The rest is in LiveTeacherPage.test.tsx, LiveTeacherAnswers.test.tsx,
+// StartLiveDialog.test.tsx and StudentLivePage.test.tsx.
 
 const copy = {
   students: 'Students',
@@ -727,4 +731,197 @@ test('[web-live-lesson/R4-S28] A student joins from Home on the real application
 
   await expect(join).toHaveCount(0, { timeout: 30_000 })
   await expect(bar).toHaveCount(0)
+})
+
+// A lesson of one free-text item, for the answers of the teacher's live page.
+const diary = (title: string): SeedLesson => ({
+  title: 'Past tense',
+  open: true,
+  parts: [
+    {
+      title: 'Warm-up',
+      items: [
+        {
+          type: 'free-text',
+          title,
+          payload: {
+            prompt: 'Describe your day.',
+            minLength: 5,
+            maxLength: 500,
+          },
+        },
+      ],
+    },
+  ],
+})
+
+// A text of the app with its values, as the page words it.
+const filled = (template: string, values: Record<string, string | number>) =>
+  Object.entries(values).reduce(
+    // `{{n, number}}` as well as `{{name}}`.
+    (text, [key, value]) =>
+      text.replace(new RegExp(`{{${key}(, number)?}}`), String(value)),
+    template,
+  )
+
+test('[web-live-lesson/R7-S10] counters and answers on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+  openTeacher,
+}) => {
+  test.slow()
+  const studentName = 'Константинопольская'.repeat(4)
+  const title = 'Мой день'
+  const seed = await seedStudent(page, playwright, baseURL, [diary(title)], {
+    studentName,
+  })
+  await putTextAnswer(
+    page,
+    seed,
+    seed.lessons[0].itemIds[0],
+    'Я гулял в парке и читал книгу.',
+  )
+  const sessionId = await startLive(seed)
+
+  const teacher = await openTeacher(seed)
+  await teacher.setViewportSize({ width: 360, height: 740 })
+  await teacher.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+  await teacher.goto(`/teacher/live/${sessionId}`)
+  await expect(teacher.locator('html')).toHaveAttribute('lang', 'ru')
+  await expect(
+    teacher.getByRole('heading', { name: 'Warm-up', exact: true }),
+  ).toBeVisible()
+
+  const answered = filled(ru.live.answers.answered, { answered: 1, count: 1 })
+  const row = teacher
+    .getByRole('region', { name: ru.courseStudents.title, exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: studentName })
+  const counts = [
+    row.getByText(answered, { exact: true }),
+    row.getByText(ru.live.answers.correct, { exact: true }),
+    row.getByText(ru.live.answers.wrong, { exact: true }),
+    row.getByText(ru.live.answers.toCheck, { exact: true }),
+  ]
+  const open = row.getByRole('button', {
+    name: filled(ru.live.answers.openFor, { name: studentName }),
+    exact: true,
+  })
+  for (const locator of [...counts, open]) await expectInWindow(locator)
+  await expectNoSideScroll(teacher, 'the list at 360')
+
+  await open.click()
+  const detail = teacher.getByRole('region', {
+    name: studentName,
+    exact: true,
+  })
+  await expect(detail.getByText(answered, { exact: true })).toBeVisible()
+  const add = detail.getByRole('button', {
+    name: filled(ru.lessonResults.review.addCommentFor, { title }),
+    exact: true,
+  })
+  await expectInWindow(add)
+  await expectNoSideScroll(teacher, "the student's answers at 360")
+
+  await add.click()
+  const field = detail.getByRole('textbox', {
+    name: filled(ru.lessonResults.review.commentFor, { title }),
+    exact: true,
+  })
+  await expectInWindow(field)
+  for (const template of [
+    ru.lessonResults.review.saveFor,
+    ru.lessonResults.review.cancelFor,
+  ]) {
+    await expectInWindow(
+      detail.getByRole('button', {
+        name: filled(template, { title }),
+        exact: true,
+      }),
+    )
+  }
+  await expectNoSideScroll(teacher, 'the comment editor at 360')
+})
+
+test('[web-live-lesson/R9-S16] an answer comes and is marked on the real application', async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+  openTeacher,
+}) => {
+  test.slow()
+  const title = 'My day'
+  const seed = await seedStudent(page, playwright, baseURL, [diary(title)])
+  const sessionId = await startLive(seed)
+
+  const teacher = await openTeacher(seed)
+  await teacher.goto(`/teacher/live/${sessionId}`)
+
+  // The item's counter and the student's row word their counts the same way.
+  const counter = teacher
+    .getByText(filled(en.live.answers.item, { n: 1 }), { exact: true })
+    .locator('..')
+  const row = panelOf(teacher)
+    .getByRole('listitem')
+    .filter({ hasText: seed.studentName })
+  const answered = (count: number) =>
+    filled(en.live.answers.answered, { answered: count, count: 1 })
+  // The first reads follow the `state`, so the stream is open from here on.
+  await expect(counter.getByText(answered(0), { exact: true })).toBeVisible()
+  await expect(row.getByText(answered(0), { exact: true })).toBeVisible()
+
+  await putTextAnswer(
+    page,
+    seed,
+    seed.lessons[0].itemIds[0],
+    'I walked in the park.',
+  )
+
+  await expect(counter.getByText(answered(1), { exact: true })).toBeVisible()
+  await expect(
+    row.getByRole('listitem').filter({ hasText: /^To check 1$/ }),
+  ).toHaveCount(1)
+
+  const open = row.getByRole('button', {
+    name: filled(en.live.answers.openFor, { name: seed.studentName }),
+    exact: true,
+  })
+  await open.focus()
+  await expect(open).toBeFocused()
+  await teacher.keyboard.press('Enter')
+
+  const detail = teacher.getByRole('region', {
+    name: seed.studentName,
+    exact: true,
+  })
+  await expect(
+    detail.getByRole('heading', { level: 2, name: seed.studentName }),
+  ).toBeFocused()
+  const mark = detail.getByRole('button', {
+    name: filled(en.lessonResults.review.markCorrectFor, { title }),
+    exact: true,
+  })
+  await mark.focus()
+  await expect(mark).toBeFocused()
+  await teacher.keyboard.press('Enter')
+  // The read after the verdict is applied.
+  await expect(
+    detail.getByRole('listitem').filter({ hasText: /^Correct 1$/ }),
+  ).toHaveCount(1)
+
+  const back = detail.getByRole('button', {
+    name: en.live.answers.back,
+    exact: true,
+  })
+  await back.focus()
+  await expect(back).toBeFocused()
+  await teacher.keyboard.press('Enter')
+
+  await expect(
+    row.getByRole('listitem').filter({ hasText: /^Correct 1$/ }),
+  ).toHaveCount(1)
+  await expect(open).toBeFocused()
 })
