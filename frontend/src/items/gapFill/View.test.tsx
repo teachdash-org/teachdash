@@ -406,7 +406,7 @@ test('[web-content-items/R11-S3] A confirmed Discard and another item clear the 
   expect(gapInput(2).value).toBe('')
 })
 
-test('[web-content-items/R11-S5] The order is the Title field, the text area, Save, Discard, then the inputs; Escape and Enter in an input do nothing', async () => {
+test('[web-content-items/R11-S5] The order is the Title field, the text area, the checkbox, Save, Discard, then the inputs; Escape and Enter in an input do nothing', async () => {
   // given the item of R11-S1 in the editor
   await openSaved(dogs)
   await waitFor(() => expect(gapInputs()).toHaveLength(2))
@@ -433,12 +433,13 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
       return el.getAttribute('aria-label')
     }
     if (el.tagName === 'BUTTON') return el.textContent
-    // the head's checkbox (web-content-items R23) stands before the Title field
+    // the head's checkbox (web-content-items R23) stands before the Title field, the one of R30
+    // after the text area
     if (el.getAttribute('type') === 'checkbox') return 'checkbox'
     return el.tagName === 'INPUT' ? 'title' : el.tagName
   })
-  // then it is: Title, the text area, Save, Discard, the number of attempts, the hint and its
-  // button, then Gap 1, Gap 2 (no positive tabindex)
+  // then it is: Title, the text area, the checkbox, Save, Discard, the number of attempts, the
+  // hint and its button, then Gap 1, Gap 2 (no positive tabindex)
   const start = order.indexOf('title')
   expect(order.slice(start)).toEqual([
     'title',
