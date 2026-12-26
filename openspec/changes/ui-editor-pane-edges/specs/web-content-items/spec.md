@@ -492,9 +492,9 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 - **THEN** the textarea holds "Hello!?" (in the second run "Hello!", with the Title field holding "Hi"), the note reads "Unsaved changes", the head reads "Theory" and the row shows the saved "Hello!"
 - **AND** the next press of "Save" sends one `PATCH` with `{"version": 4, "title": null, "payload": {"text": "Hello!?"}}` (in the second run `{"version": 4, "title": "Hi", "payload": {"text": "Hello!"}}`), so it meets no 409 `VERSION_CONFLICT` for the teacher's own Save
 
-#### Scenario: web-content-items/R8-S41 From 64rem a field focused by keyboard is wholly above the footer
-- **GIVEN** at 1280x800 an item of a registered type with an empty multi-line field in the form column that fits in the area of the pane above the sticky footer, the pane scrolled so that the field is partly under the footer
+#### Scenario: web-content-items/R8-S41 From 64rem a field focused by keyboard is not covered by the footer
+- **GIVEN** at 1280x800 an item of a registered type with an empty multi-line field in the form column that fits in the area of the pane above the sticky footer, a footer of one row with no banner, the pane scrolled so that the field is partly under the footer
 - **WHEN** the teacher moves focus into the field by keyboard
-- **THEN** the pane scrolls to the nearest edge, so that the whole field ends at or above the footer's top edge
-- **AND** the same holds from 64rem for every field of the form column that fits in that area
-- **AND** a pointer press on a field makes no such scroll, and neither does focus on a control in "How students see it"
+- **THEN** the pane scrolls to the nearest edge, so that the whole field is visible, not covered by the footer; a field of the item form ends at or above the footer's top edge
+- **AND** with the same footer, every field of the form column that fits in that area is likewise wholly visible, not covered by the footer
+- **AND** a pointer press on the field itself makes no such scroll, and neither does focus on a field in "How students see it", such as a gap input of a gap-fill item

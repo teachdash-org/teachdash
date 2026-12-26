@@ -11,7 +11,16 @@ All decided by the main agent on the engineer's delegation (issue #1054).
 5. MODIFIED R3 and R8 of `web-content-items`, copied from main as it is now; new scenario `R8-S41`; no new requirement. Existing scenarios keep their numbers. Changed THENs (`R3-S2`, `R3-S3`, the divider in `R8-S32`) are what the issue asks for and are named in "Decisions to check".
 6. No token, radius, shadow or dependency change. The `design-code.md` texts of the research go to "Decisions to check" word for word; nobody edits `.agents/design/`.
 7. E2e specs that assert the old look (`items.spec.ts` `R3-S2`, `R3-S27`, `R8-S32`; `itemsPhone.spec.ts` `R3-S3`) are updated, not run. The change of `EditorPane.test.tsx:546` follows from point 4.
-8. Shots: the shot list of the research (1280x800, light, `en`).
+8. Shots: the shot list of the research (1280x800, light, `en`), extended by shot 6 (item 14).
+
+Critique round 1, decided by the main agent on the engineer's delegation:
+
+9. F1: `R8-S41` asks "wholly visible, not covered by the footer"; "ends at or above the footer's top" only for fields of the item form.
+10. F2: `R8-S41` holds for a footer of one row with no banner; reserving the banner's height is out of scope.
+11. F3: the preview check uses a gap input in the preview of a gap-fill item.
+12. F4: only a pointer press on the field itself is excluded; script focus after a button press and a click on a label scroll too, as on phones today.
+13. F5: shots use a theory item saved with text, then cleared and not saved; shot 5 is a full screen, so there are 3.
+14. F6: new crop, shot 6 (after only): the footer with the banner of a failed Save.
 
 ## Research
 
@@ -26,7 +35,7 @@ In the item editor the wrapped head buttons, the footer divider and a focused em
 - From 64rem a wrapped head button group starts with its label on the column's left edge; a head on one line does not move. On phones the "Up", "Down", "Move" line moves toward the edge.
 - `R3-S3` names the badge line that the head already has; two code comments are corrected.
 - From 64rem the footer divider and the divider of the attempts and hint form are as wide as the form column. The footer's surface keeps its width; below 64rem nothing changes.
-- From 64rem a field of the form column that takes keyboard focus is scrolled wholly above the footer.
+- From 64rem a field of the form column that takes focus is scrolled clear of a one-row footer with no banner. Only a pointer press on the field itself is excluded.
 
 ## Capabilities
 
@@ -44,6 +53,7 @@ None.
 - The footer divider below 64rem.
 - Focus inside "How students see it" (`revealInPreview` handles it).
 - A field taller than the pane.
+- Reserving the height of the footer's banner or of a footer of two rows (the reserve is as on `main`).
 - Edits of `.agents/design/`, the dark theme.
 
 ## Impact
