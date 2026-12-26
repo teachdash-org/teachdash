@@ -490,7 +490,7 @@ class AnswerUnitTest extends AnswerUnitApiTest {
 		JsonNode placed = ok(placedResponse);
 		assertEquals(List.of(Set.of("cat", "apple", "dog"), Set.of()), columnsAfterPlacing);
 		assertUnit(placed, "cat", "correct", 1, null, true, List.of("Animals"));
-		assertUnit(placed, "apple", "wrong", 1, null, false, List.of("Animals"));
+		assertUnit(placed, "apple", "wrong", 1, null, false, List.of("Fruits"));
 		assertUnit(placed, "dog", "correct", 1, null, true, List.of("Animals"));
 		assertUnit(placed, "pear", null, 0, null, false, List.of("Fruits"));
 		// and the empty submit changes nothing
