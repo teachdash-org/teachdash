@@ -19,6 +19,17 @@
   text-wrap: balance;
 }
 
+/* A block under a level 3 heading: a smaller heading of its own. */
+.level4 > .heading {
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+}
+
+/* The first one stands close under that heading, whose own space is then the gap. */
+.level3 + .level4 {
+  margin-top: 0;
+}
+
 /* A heading a link scrolls to: clear of the window's edge. */
 .anchor {
   scroll-margin-block: var(--space-group);

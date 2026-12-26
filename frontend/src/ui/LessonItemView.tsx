@@ -29,6 +29,8 @@ type Props = {
   // The answer frame of an answerable type (the student page). Without it, or for a type
   // with no `AnswerResult`, the bare `View` is mounted with no `onAnswer`.
   frame?: (entry: AnyItemTypeEntry) => ReactNode
+  // As `LessonItem` takes it: outside the item's boundary and its translation.
+  extra?: ReactNode
 }
 
 function Body({
@@ -58,6 +60,7 @@ export function LessonItemView({
   lang,
   source,
   frame,
+  extra,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -66,7 +69,11 @@ export function LessonItemView({
   const unsupported = <Text>{t('studentLesson.unsupported')}</Text>
   return (
     <TranslateMarkContext value={offered}>
-      <LessonItem title={title} translateItem={offered ? itemId : undefined}>
+      <LessonItem
+        title={title}
+        translateItem={offered ? itemId : undefined}
+        extra={extra}
+      >
         {entry ? (
           <ItemBoundary
             resetKeys={[

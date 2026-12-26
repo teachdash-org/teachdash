@@ -22,6 +22,8 @@ type Common = {
   itemId?: string
   // The item's place in a numbered list, before the heading.
   number?: number
+  // The heading's level, as `Section` takes it.
+  level?: 2 | 3 | 4
   // The language of a teacher-written title; the number and a catalogue name carry none.
   titleLang?: string
   // Lines about the item, under the heading and before the answer.
@@ -97,6 +99,7 @@ export function AnswerResultItem({
   teacherOnly,
   unanswered,
   number,
+  level,
   titleLang,
   lead,
   badge,
@@ -114,6 +117,7 @@ export function AnswerResultItem({
         </>
       }
       id={itemId ? answerAnchor(itemId) : undefined}
+      level={level}
     >
       <div className={styles.body}>
         {lead}

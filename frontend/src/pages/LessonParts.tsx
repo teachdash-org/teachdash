@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Item } from '../api/items'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { LessonItemView } from '../ui/LessonItemView'
 import { Section } from '../ui/Section'
@@ -11,6 +13,7 @@ export function LessonParts({
   lang,
   headingRef,
   onRetryPart,
+  itemExtra,
 }: {
   parts: PreviewPart[]
   // The course language; with no course it is '' and the content has no `lang` of its own.
@@ -18,6 +21,8 @@ export function LessonParts({
   // Each part's `h2`, for the page that moves focus to it.
   headingRef: (partId: string, element: HTMLHeadingElement | null) => void
   onRetryPart: (partId: string) => void
+  // A block of the page's own under an item's title.
+  itemExtra?: (item: Item, partId: string) => ReactNode
 }) {
   const { t } = useTranslation()
 
@@ -53,6 +58,7 @@ export function LessonParts({
               title={item.title === '' ? null : item.title}
               lang={lang}
               source={{ payload: item.payload }}
+              extra={itemExtra?.(item, part.id)}
             />
           ))
         )}
