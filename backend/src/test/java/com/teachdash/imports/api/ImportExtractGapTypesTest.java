@@ -562,12 +562,16 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		String allEqual = boxed(List.of("nest", "hive"), text("A "), word("hive"), text(" or a "), word("nest"));
 		String curlyWord = boxed(List.of("don't"), text("I "), word("don\u2019t"));
 		String curlyOption = pieces(text("I "), choice("don't", List.of("don\u2019t", "don't")));
+		// words that differ only in case, an outer space or the apostrophe are not equal
+		List<String> alike = List.of("den", "den ", "won\u2019t", "won't");
+		String nearRepeats = boxed(alike, text("A "), word("Den"));
 
 		// when
 		String items = itemsPath(a, a.course());
 		Draft none = posted(a, items, a.course(), WORD_BOX, allEqual);
 		Draft box = posted(a, items, a.course(), WORD_BOX, curlyWord);
 		Draft dropdown = posted(a, items, a.course(), DROPDOWN, curlyOption);
+		Draft kept = posted(a, items, a.course(), WORD_BOX, nearRepeats);
 
 		// then
 		assertAll(
@@ -578,7 +582,10 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 						"segments", List.of(textSegment("I "), wordSegment("don\u2019t")),
 						"extraWords", List.of("don't"))), box, "word box"),
 				() -> assertEquals(saved(DROPDOWN, "page", Map.of("segments", List.of(
-						textSegment("I "), choiceSegment(1, "don\u2019t", "don't")))), dropdown, "dropdown"));
+						textSegment("I "), choiceSegment(1, "don\u2019t", "don't")))), dropdown, "dropdown"),
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of(
+						"segments", List.of(textSegment("A "), wordSegment("Den")),
+						"extraWords", alike)), kept, "near repeats"));
 	}
 
 	@Test
@@ -640,6 +647,10 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 	private static final Pattern OUTCOME_LINE = Pattern
 			.compile("Extraction: import [0-9a-f-]{36} page \\d+ type [\\w-]+ outcome [A-Z_]+");
 
+	private static final String TEACHER_EMAIL = "a@example.com";
+
+	private static final Pattern UUID_TEXT = Pattern.compile("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+
 	private static final Pattern TYPE_NAMED = Pattern.compile("(?<![\\w-])gap-fill(-word-box)?(?![\\w-])");
 
 	private static String line(ILoggingEvent event) {
@@ -676,6 +687,9 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		assertEquals(Level.INFO, lines.get(0).getLevel(), line);
 		assertTrue(Pattern.compile("(?<![\\w-])" + type + "(?![\\w-])").matcher(line).find(), line);
 		assertTrue(Pattern.compile("(?<![\\w.-])" + number + "(?![\\w-]|\\.\\d)").matcher(line).find(), line);
+		// only the type and the number: no id of the teacher, course or import, and no email
+		assertFalse(UUID_TEXT.matcher(line).find(), line);
+		assertFalse(line.contains(TEACHER_EMAIL), line);
 	}
 
 	private static void assertNoCutLine(Logged logged, String outcome) {
@@ -687,7 +701,7 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 	@DisplayName("[content-import/R22-S8] A cut draft logs its type and count once, and no content")
 	void aCutDraftLogsItsTypeAndCountOnceAndNoContent() {
 		// given teacher A with an import and a course, and marked strings in all answers and words
-		Scene a = scene("a@example.com");
+		Scene a = scene(TEACHER_EMAIL);
 		String mark = "zqmark";
 		Function<Integer, Object[]> marked = count -> IntStream.rangeClosed(1, count)
 				.mapToObj(i -> mark + i)
