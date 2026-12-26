@@ -3,7 +3,7 @@
 ## 1. Failing tests
 
 - [ ] 1.1 Tests for student-enrolment/R19-S13 to R19-S18 as in design.md, "How the scenarios are tested", one per
-  scenario; no stub and no migration. Verify that the test sources compile and each test fails at its THEN step (a call
+  scenario (R19-S18 in both mail modes, a new teacher per mode); no stub and no migration. Verify that the test sources compile and each test fails at its THEN step (a call
   that should be 429 is not).
 - [ ] 1.2 Verify with `scripts/check-scenario-coverage.sh` that every scenario has a test.
 

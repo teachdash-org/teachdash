@@ -64,5 +64,6 @@ revert.
 API tests in `enrolment/api` with `@TestPropertySource` setting `teachdash.rate-limit.teacher-lookup.max=2`, as the
 existing R19 tests do. Data is created by fixtures or the implemented endpoints. R19-S15 uses a short lookup window and
 the test `Clock`, as R19-S9. R19-S14 captures the log output. R19-S18 uses a `@MockitoSpyBean` on `UserRepository`
-that returns no account for the taken address from `findByEmailIgnoreCase`, so the unique index refuses at the store.
-Each scenario ends in a call that the current code answers without a 429, so each test is red in pass 1.
+that returns no account for the taken address from `findByEmailIgnoreCase`, so the unique index refuses at the store. It
+runs in `response` mode and in `smtp` mode, with a new teacher per mode; the default mail budget is enough.
+Each scenario expects a lookup 429 that the current code does not give, so each test is red in pass 1.

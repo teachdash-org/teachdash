@@ -24,6 +24,8 @@ The run is unattended: the engineer delegated all questions and gates to the mai
    case is `response` mode; (ii) a free address stays learnable through a successful correction (hiding it needs a
    pending-address flow and a migration: out of scope); (iii) once the budget is spent the teacher's adds and
    corrections get 429 for up to an hour while the UI banner says "a few minutes" (no UI change here).
+5. (decided by the main agent on the engineer's delegation) Spec-critic round 1: F1-F4 accepted and fixed; F5 (the
+   public join still answers `EMAIL_TAKEN`) not covered, named in "Out of Scope".
 
 ## Research
 
@@ -47,6 +49,8 @@ correction, and no existing test is expected to break.
 - Hiding the answer: a successful correction still shows that an address is free (Clarifications 4 ii).
 - A counter shared across instances or kept over a restart.
 - Frontend: the 429 banner text does not change (Clarifications 4 iii).
+- The public join (student-enrolment R9) still answers `EMAIL_TAKEN`, limited only per client IP (R11): known, not
+  covered here (Clarifications 5).
 
 ## Capabilities
 
