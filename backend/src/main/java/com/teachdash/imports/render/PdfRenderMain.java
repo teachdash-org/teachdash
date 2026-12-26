@@ -10,6 +10,11 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 
 import javax.imageio.IIOImage;
@@ -19,6 +24,10 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.FileImageOutputStream;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -123,6 +132,14 @@ public final class PdfRenderMain {
 			if (count > maxPages) {
 				throw new Refused(TOO_MANY_PAGES);
 			}
+			// the reported count is the file's own word; pages it leaves out must not be lost silently
+			int found = pagesInTree(document.getPages().getCOSObject(), maxPages);
+			if (found > maxPages) {
+				throw new Refused(TOO_MANY_PAGES);
+			}
+			if (found != count) {
+				throw new Refused(UNREADABLE);
+			}
 			float[] scales = new float[count];
 			for (int i = 0; i < count; i++) {
 				scales[i] = scale(document.getPage(i), dpi, maxSide, maxPixels);
@@ -153,6 +170,38 @@ public final class PdfRenderMain {
 			}
 			throw e;
 		}
+	}
+
+	/**
+	 * The pages the tree under the root really holds, counted up to one past the limit. A node counts as PDFBox's
+	 * page lookup counts it: with kids it is a branch, else a dictionary or a null is a page. Each branch is entered
+	 * once, so a cycle ends.
+	 */
+	private static int pagesInTree(COSDictionary root, int maxPages) {
+		Set<COSDictionary> entered = Collections.newSetFromMap(new IdentityHashMap<>());
+		Deque<COSDictionary> branches = new ArrayDeque<>();
+		branches.push(root);
+		entered.add(root);
+		int pages = 0;
+		while (!branches.isEmpty() && pages <= maxPages) {
+			COSArray kids = branches.pop().getCOSArray(COSName.KIDS);
+			for (int i = 0; kids != null && i < kids.size() && pages <= maxPages; i++) {
+				COSBase kid = kids.getObject(i);
+				if (kid instanceof COSDictionary node && isBranch(node)) {
+					if (entered.add(node)) {
+						branches.push(node);
+					}
+				}
+				else if (kid == null || kid instanceof COSDictionary) {
+					pages++;
+				}
+			}
+		}
+		return pages;
+	}
+
+	private static boolean isBranch(COSDictionary node) {
+		return COSName.PAGES.equals(node.getCOSName(COSName.TYPE)) || node.containsKey(COSName.KIDS);
 	}
 
 	/** Pixels per point: the dpi, lowered so that the long side and the pixel count stay within their limits. */

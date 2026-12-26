@@ -17,7 +17,6 @@ public record ImportFile(
 
 	public static final String PROCESSING = "processing";
 	public static final String READY = "ready";
-	public static final String FAILED = "failed";
 
 	/** Only a ready import has pages to show. */
 	public boolean ready() {
