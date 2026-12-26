@@ -26,7 +26,8 @@ export function ResultRows({
   )
 }
 
-// The mark is an icon and a hidden word, never colour alone. `rightAnswer` is for a wrong
+// The mark is an icon and a hidden word, never colour alone; a row without `mark` (nobody
+// marked the unit) keeps the empty slot, so its text stays aligned. `rightAnswer` is for a wrong
 // unit; without `sent` the label stands alone. `media` (a thumbnail) is drawn as its own line
 // between the label and the sent value, `--thumbnail-width` wide and never wider than the
 // column; a row without it is drawn as it always was.
@@ -37,7 +38,7 @@ export function ResultRow({
   rightAnswer,
   media,
 }: {
-  mark: 'correct' | 'wrong'
+  mark?: 'correct' | 'wrong'
   label: ReactNode
   sent?: ReactNode
   rightAnswer?: ReactNode
@@ -48,15 +49,21 @@ export function ResultRow({
   const right = mark === 'correct'
   return (
     <li className={styles.row}>
-      <span
-        className={`${styles.mark} ${right ? styles.rightMark : styles.wrongMark}`}
-      >
-        {right ? <RightIcon size="small" /> : <WrongIcon size="small" />}
-      </span>
-      <div className={styles.body}>
-        <span className={styles.visuallyHidden}>
-          {t(`studentLesson.result.${mark}`)}
+      {mark === undefined ? (
+        <span className={styles.mark} />
+      ) : (
+        <span
+          className={`${styles.mark} ${right ? styles.rightMark : styles.wrongMark}`}
+        >
+          {right ? <RightIcon size="small" /> : <WrongIcon size="small" />}
         </span>
+      )}
+      <div className={styles.body}>
+        {mark !== undefined && (
+          <span className={styles.visuallyHidden}>
+            {t(`studentLesson.result.${mark}`)}
+          </span>
+        )}
         {layout === 'line' ? (
           <>
             <span className={styles.label}>{label}</span>

@@ -113,8 +113,8 @@ type EntryCommon<P, C, A> = {
     content: C,
   ) => Readonly<Record<number, readonly string[]>> | undefined
   // The teacher checks the answer, not the backend at once: the submit button reads "Send",
-  // not "Check".
-  teacherChecked?: true
+  // not "Check". A function where it depends on the item: it takes the student's content.
+  teacherChecked?: true | ((content: C) => boolean)
   // The payload as the draft holds and compares it, so that an optional flag a stored item
   // lacks is no change. It returns the same object each time it is given the same object.
   normalisePayload?: (payload: P) => P

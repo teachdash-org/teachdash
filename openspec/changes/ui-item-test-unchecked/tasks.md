@@ -14,10 +14,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 2. Student button and teacher rows
 
-- [ ] 2.1 `teacherChecked` as `true` or a function of the content (`items/registry.ts`, `ui/AnswerFrame.tsx`, the test entry). Tests (Vitest over `LessonItemView` and the homework page, `items/test/UncheckedAnswer.test.tsx`): web-item-test/R7-S12, its live lesson run in `pages/StudentLivePage.test.tsx` (that file's harness), and the component run of web-item-test/R7-S13 over the student lesson page, in `UncheckedAnswer.test.tsx`.
-- [ ] 2.2 Unmarked rows in `TestAnswerResult`; `mark` optional in `ui/ResultRows.tsx` and its CSS. Tests (Vitest, `items/test/UncheckedResult.test.tsx`): web-item-test/R7-S14 (component half), R7-S15, R7-S16.
-- [ ] 2.3 Search `frontend/src` and `frontend/e2e` for older tests and texts of the button label and of the teacher rows (`teacherChecked`, "Result per question") and update what changed; `web-student-content` R4-S1, R4-S14 and R5-S4 tests keep passing unchanged.
-- [ ] 2.4 Run the touched Vitest files and `scripts/frontend-files` on the changed files.
+- [x] 2.1 `teacherChecked` as `true` or a function of the content (`items/registry.ts`, `ui/AnswerFrame.tsx`, the test entry). Tests (Vitest over `LessonItemView` and the homework page, `items/test/UncheckedAnswer.test.tsx`): web-item-test/R7-S12, its live lesson run in `pages/StudentLivePage.test.tsx` (that file's harness), and the component run of web-item-test/R7-S13 over the student lesson page, in `UncheckedAnswer.test.tsx`.
+- [x] 2.2 Unmarked rows in `TestAnswerResult`; `mark` optional in `ui/ResultRows.tsx` (its CSS: not needed, the fixed-width mark slot already keeps the text aligned when empty). Tests (Vitest, `items/test/UncheckedResult.test.tsx`): web-item-test/R7-S14 (component half), R7-S15, R7-S16.
+- [x] 2.3 Search `frontend/src` and `frontend/e2e` for older tests and texts of the button label and of the teacher rows (`teacherChecked`, "Result per question") and update what changed (updates not needed: the grep found only checked-item rows and teacher-checked types, which behave as before); `web-student-content` R4-S1, R4-S14 and R5-S4 tests keep passing unchanged.
+- [x] 2.4 Run the touched Vitest files and `scripts/frontend-files` on the changed files.
 
 ## 3. e2e specs, final shots, live check
 

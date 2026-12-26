@@ -30,6 +30,8 @@ import { carry, keyOf } from './identity'
 // text, its kind and its options' texts, and no sign of which option is right (web-item-test
 // R3-S4).
 export type TestContent = {
+  // The teacher checks the answers: the item has no right answers (web-item-test R7).
+  unchecked?: boolean
   questions: { text: string; multiple: boolean; options: { text: string }[] }[]
 }
 
@@ -448,9 +450,10 @@ function joinList(texts: string[], lang: string, uiLang: string): string {
   }
 }
 
-// The per-question result of a test answer (web-item-test R6): a row for each question whatever
-// the result is. Marks, right answers or an answer that do not line up with the content render
-// nothing, so the page shows the item result alone.
+// The per-question result of a test answer (web-item-test R6, R7): a row for each question
+// whatever the result is, unmarked when marks and right answers are both null (the teacher
+// checks the answer). Otherwise marks, right answers or an answer that do not line up with the
+// content render nothing, so the page shows the item result alone.
 function TestAnswerResult({
   content,
   answer,
@@ -460,10 +463,14 @@ function TestAnswerResult({
 }: AnswerResultProps<TestContent, TestAnswer>) {
   const { t, i18n } = useTranslation()
   const questions = questionsOf(content)
+  const marked =
+    isMarkList(marks, questions.length) &&
+    isAcceptedList(acceptedAnswers, questions.length)
+      ? { marks, accepted: acceptedAnswers }
+      : null
   if (
     questions.length === 0 ||
-    !isMarkList(marks, questions.length) ||
-    !isAcceptedList(acceptedAnswers, questions.length) ||
+    !(marked || (marks === null && acceptedAnswers === null)) ||
     !Array.isArray(answer) ||
     answer.length !== questions.length
   ) {
@@ -475,21 +482,29 @@ function TestAnswerResult({
   const joined = (texts: string[]) => joinList(texts, lang, i18n.language)
   const text = (value: string) => <PlainText text={value} lang={own} />
   return (
-    <ResultRows label={t('items.test.result.perQuestion')} layout="stacked">
-      {marks.map((mark, at) => {
-        const options = questions[at].options
+    <ResultRows
+      label={t(
+        marked
+          ? 'items.test.result.perQuestion'
+          : 'items.test.result.perQuestionAnswers',
+      )}
+      layout="stacked"
+    >
+      {questions.map((question, at) => {
+        const mark = marked?.marks[at]
+        const options = question.options
         const given: unknown[] = Array.isArray(answer[at]) ? answer[at] : []
         const picks = [
           ...new Set(
             given.filter((v): v is number => chosen(v, options.length)),
           ),
         ].sort((a, b) => a - b)
-        const accepted = acceptedAnswers[at]
+        const accepted = marked?.accepted[at]
         return (
           <ResultRow
             key={at}
             mark={mark}
-            label={text(questions[at].text)}
+            label={text(question.text)}
             sent={
               picks.length === 0
                 ? t('items.test.result.noAnswer')
@@ -499,7 +514,8 @@ function TestAnswerResult({
                   )
             }
             rightAnswer={
-              mark === 'correct' ? undefined : accepted.length === 0 ? (
+              mark !== 'wrong' || !accepted ? undefined : accepted.length ===
+                0 ? (
                 <p>{t('items.test.result.rightAnswerNone')}</p>
               ) : (
                 <p>
@@ -558,6 +574,7 @@ export const testEntry: ItemTypeEntry<TestPayload, TestContent, TestAnswer> = {
   normalisePayload,
   attemptsApply: (payload) => payload?.unchecked !== true,
   outlineText,
+  teacherChecked: (content) => content?.unchecked === true,
   Editor: TestEditor,
   project,
   View: TestView,
