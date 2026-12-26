@@ -29,9 +29,9 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 
 ## 4. Tables and endpoints (backend)
 
-- [ ] 4.1 Draft repository, POST, GET, list, DELETE, the settle step and the new codes (design
+- [x] 4.1 Draft repository, POST, GET, list, DELETE, the settle step and the new codes (design
   D-3, D-5, D-10); verify `R14-S1` to `S10` (S1 up to its queued read) and `R16-S6` pass
-- [ ] 4.2 Prove the tests of 4.1 able to fail, one break each, named in the report
+- [x] 4.2 Prove the tests of 4.1 able to fail, one break each, named in the report
 
 ## 5. Job (backend)
 
