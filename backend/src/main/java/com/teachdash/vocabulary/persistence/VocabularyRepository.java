@@ -43,7 +43,8 @@ public class VocabularyRepository {
 			e.id, e.text, e.translation, e.context, e.source_language, e.translation_language,
 			    c.id as course_id, c.title as course_title, l.id as lesson_id, l.title as lesson_title,
 			    case when l.id is not null and (:teacherId::uuid is not null
-			        or not exists (select 1 from items h where h.id = e.item_id and h.teacher_only))
+			        or not exists (select 1 from items h join parts hp on hp.id = h.part_id
+			            where h.id = e.item_id and (h.teacher_only or hp.hidden)))
 			        then e.item_id end as item_id, e.added_by, e.created_at, e.updated_at
 			""";
 
@@ -187,13 +188,13 @@ public class VocabularyRepository {
 				.list();
 	}
 
-	/** A teacher-only item is not found; the flag is tested by the locking select. */
+	/** A teacher-only item or one of a hidden part is not found; the flags are tested by the locking select. */
 	public boolean itemInLesson(UUID itemId, UUID lessonId) {
 		return jdbc.sql("""
 				select 1
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only
+				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only and not p.hidden
 				for key share of i
 				""")
 				.param("itemId", itemId)

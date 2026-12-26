@@ -146,7 +146,7 @@ public class HomeworkRepository {
 
 	public Optional<CourseItem> findCourseItem(UUID courseId, UUID itemId) {
 		return jdbc.sql("""
-				select i.id, l.id as lesson_id, i.type, i.teacher_only
+				select i.id, l.id as lesson_id, i.type, i.teacher_only or p.hidden as teacher_only
 				from items i
 				join parts p on p.id = i.part_id
 				join lessons l on l.id = p.lesson_id
@@ -508,9 +508,11 @@ public class HomeworkRepository {
 				select h.id, h.course_id, c.title as course_title, h.title, h.due_date, h.status, h.created_at,
 				       (select count(*) from homework_items hi
 				         join items i on i.id = hi.item_id and not i.teacher_only
+				         join parts p on p.id = i.part_id and not p.hidden
 				         where hi.homework_id = h.id) as item_count,
 				       (select count(*) from homework_items hi
 				         join items i on i.id = hi.item_id and not i.teacher_only
+				         join parts p on p.id = i.part_id and not p.hidden
 				         join answers an on an.item_id = hi.item_id and an.student_id = h.student_id
 				         where hi.homework_id = h.id) as answered_count
 				from homework h
@@ -562,7 +564,7 @@ public class HomeworkRepository {
 	}
 
 	/**
-	 * The items of a homework in position order, without teacher-only ones; available when the lesson is open for the
+	 * The items of a homework in position order, without teacher-only ones and those of hidden parts; available when the lesson is open for the
 	 * homework's student.
 	 */
 	public List<StudentHomeworkItemRow> findStudentItems(UUID homeworkId) {
@@ -576,7 +578,7 @@ public class HomeworkRepository {
 				join items i on i.id = hi.item_id
 				join parts p on p.id = i.part_id
 				join lessons l on l.id = p.lesson_id
-				where h.id = :homeworkId and not i.teacher_only
+				where h.id = :homeworkId and not i.teacher_only and not p.hidden
 				order by hi.position, i.id
 				""")
 				.param("homeworkId", homeworkId)
