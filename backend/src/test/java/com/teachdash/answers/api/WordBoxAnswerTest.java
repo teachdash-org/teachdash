@@ -125,8 +125,11 @@ class WordBoxAnswerTest extends ChoiceAnswersApiTest {
 		Response first = submitRaw(ru, russian.course(), russian.lesson(), russian.item(),
 				body(jsonStrings("сосна", "лис", "2,5")));
 		Response read = studentReads(ru, russian.course(), russian.lesson());
+		// each a first answer, so that its variants are checked
+		removeAnswer(russian.student(), russian.item());
 		Response second = submitRaw(ru, russian.course(), russian.lesson(), russian.item(),
 				body(jsonStrings("елка", "лис", "2,5")));
+		removeAnswer(russian.student(), russian.item());
 		Response third = submitRaw(ru, russian.course(), russian.lesson(), russian.item(),
 				body(jsonStrings("ёлка", "ЛИС", "2.5")));
 		Response comma = submitRaw(en, english.course(), english.lesson(), english.item(), body(jsonStrings("2,5")));

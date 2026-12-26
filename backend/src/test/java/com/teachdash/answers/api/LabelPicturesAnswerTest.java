@@ -129,8 +129,11 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("ёж", "лиса", "волк")));
 		Response read = studentReads(anna, open.course(), open.lesson());
+		// each a first answer, so that its variants are checked
+		removeAnswer(open.student(), open.item());
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("еж", "ЛИСА", "ёж")));
+		removeAnswer(open.student(), open.item());
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("ёж", "лиса", "ёж")));
 
