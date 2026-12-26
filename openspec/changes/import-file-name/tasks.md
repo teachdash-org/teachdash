@@ -36,15 +36,15 @@ break. No test only proves that V55 ran.
 
 ## 3. Backend implementation
 
-- [ ] 3.1 `ImportFileName.clean` as design "One pure function"; verify R33-S17 passes.
-- [ ] 3.2 `ImportService.upload` calls it for both paths; `ImportFileRepository` reads and writes `file_name`;
+- [x] 3.1 `ImportFileName.clean` as design "One pure function"; verify R33-S17 passes.
+- [x] 3.2 `ImportService.upload` calls it for both paths; `ImportFileRepository` reads and writes `file_name`;
       `ImportFile.toString` leaves it out; verify `./gradlew compileJava` passes.
-- [ ] 3.3 `server.tomcat.max-part-header-size=8KB` in `application.properties`, with its comment; verify
+- [x] 3.3 `server.tomcat.max-part-header-size=8KB` in `application.properties`, with its comment; verify
       `./gradlew compileJava` passes. PR #1301 (another lane) adds one line to the same file: add only this property,
       and `git merge-tree --write-tree HEAD origin/main` before the code gate (4.2).
-- [ ] 3.4 `ImportSummaryResponse`, `ImportDetailResponse` and `ImportController` give `fileName`; verify R33-S1 to
+- [x] 3.4 `ImportSummaryResponse`, `ImportDetailResponse` and `ImportController` give `fileName`; verify R33-S1 to
       S16 and S18, R1-S1, R1-S6, R2-S1, R2-S3, R2-S7, R4-S1, R4-S8 and R5-S18 pass.
-- [ ] 3.5 Break each cleaning step (escapes, last separator, removal, NFC, trim, cut with extension, invisible to
+- [x] 3.5 Break each cleaning step (escapes, last separator, removal, NFC, trim, cut with extension, invisible to
       null), the column write and the header property, one break per failure where possible; see the matching test
       fail, restore. Then every row of `.agents/reports/import-file-name/pass2-breaks.md` not yet seen red, first the
       "nothing stored", temp-file and no-`errors` claims of S12 and S13. The report names every break and failure.
