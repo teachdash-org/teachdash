@@ -19,7 +19,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 2.6 Search `frontend/e2e` for a request held longer than 30 s (`e2e/hold.ts` users, `page.route` handlers that wait, long timeouts) and `frontend/src` for other older tests and texts that expect a request to wait for ever; update them, or record that there are none. `pages/LessonPageSettings.test.tsx` (web-content-items/R25-S31) stays as it is. No e2e run. Result (read, not run): no e2e spec holds an API request past 30 s; no other text expects a request to wait for ever. Older Vitest helpers that wrap the mock's own `Response` (`LiveTeacherPage`, `StudentLivePage`, `translate` tests) break and are not changed here: outside D9 and D14.
 - [x] 2.7 The five older tests of D14 in `pages/LessonPage.test.tsx` and `pages/pages.test.tsx`: only the way they observe the answer changes, every other assertion stays. Check the older tests that read `bodyUsed` of a mock's response (`pages/StudentLivePage.test.tsx`, `pages/StartLiveDialog.test.tsx`): `apiRequest` now sets it before the caller has the data, so where it stood for "the page has read the answer" the test waits for the caller's own read.
 - [ ] 2.8 The `backend` helpers of D15 in `pages/StudentLivePage.test.tsx`, `pages/translate.test.tsx` and `pages/LiveTeacherPage.test.tsx`; then the breaks of the same kind that the full build finds, helper only.
-- [ ] 2.9 `pages/ItemDialogs.test.tsx` [web-content-structure/R14-S1]: the signal check of D16, found by the full build.
+- [ ] 2.9 `pages/ItemDialogs.test.tsx` [web-content-structure/R14-S1]: the signal check and the wait of D16, found by the full build.
 
 ## 3. After the last slice
 
