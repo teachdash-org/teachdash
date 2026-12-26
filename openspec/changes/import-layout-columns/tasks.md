@@ -25,8 +25,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 5. Prompt and `llmCheck` case (backend)
 
-- [ ] 5.1 The layout prompt asks for `continues`. Verify: R21-S11, R21-S10 and R11-S2 pass
-- [ ] 5.2 `LlmCheckTest`: remove the two marks of #1220, give the continued page tall parts and add the case of the Russian page with column bands, two blocks per column in the first band, as in design.md. Verify: `./gradlew compileTestJava spotlessCheck` passes
+- [x] 5.1 The layout prompt asks for `continues`. Verify: R21-S11, R21-S10 and R11-S2 pass
+- [x] 5.2 `LlmCheckTest`: remove the two marks of #1220, give the continued page tall parts and add the case of the Russian page with column bands, two blocks per column in the first band, as in design.md. Verify: `./gradlew compileTestJava spotlessCheck` passes
 
 ## 6. Checks
 

@@ -275,8 +275,10 @@ public class PageAnalyser {
 				The block types:
 				%s
 				A block of none of these types gets the type "unknown".
-				Answer with the shape {"blocks": [{"type": "...", "rect": {"x": 0.1, "y": 0.1, "width": 0.8, \
-				"height": 0.2}}]}
+				Answer with the shape {"blocks": [{"type": "...", "rect": {"x": 0.1, "y": 0.6, "width": 0.4, \
+				"height": 0.3}, "continues": {"x": 0.5, "y": 0.1, "width": 0.4, "height": 0.2}}]}
+				"continues" is optional and says where a block goes on: use it only for one exercise or text that goes on \
+				in another column of the same page, and never list the continuation as a block of its own.
 				"x", "y", "width" and "height" are fractions from 0 to 1 of the page, not pixels.
 				""".formatted(types);
 	}
