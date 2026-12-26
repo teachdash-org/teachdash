@@ -20,7 +20,8 @@ it is out of scope and unchanged.
 **Limits** (a split word there is refused, as today): nested lists indented 4 or more or mixing
 bullets and numbers, a list or heading inside a quote, setext headings, a table right under a
 paragraph line, everything after a code block inside a list or a quote, blocks with a reference
-link, with a link address holding brackets, or with `<tag>`-like text.
+link, with a link address holding brackets, or with `<tag>`-like text; blocks whose link label or
+alt text holds a backtick or `$`, and groups with a line that starts with `[` and has no `]`.
 
 ## Decisions
 
@@ -79,8 +80,10 @@ list item, a thematic break, a fence or `$$`; *plain* means starting with none.
   elsewhere it is an ordinary character.
 
 **3. A group is copied unchanged** when it holds a tab in a line's indent, a line whose text
-starts with `$$`, a line whose text starts like a reference definition (`[...]:`), or a line made
-only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a
+starts with `$$`, a line whose text starts like a reference definition (`[...]:`), a line that
+starts with `[` (at most 3 spaces before it) and has no `]` (a definition label over two lines,
+which the page hides), or a line
+made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a
 delimiter row that is not the second line of a table).
 
 **4. Fences.** A line that starts at column 0 with three or more backticks or tildes, with no
@@ -100,16 +103,16 @@ the rest of the string literal, to its end.
   zero or an invalid code point gives U+FFFD, supplementary code points kept);
 - `*` and `_` runs are recorded as delimiters with CommonMark's flanking rules;
 - links and images, a closed list: `[label](address)`, `[label](address "title")` and the same
-  with `!` before it. The label holds no bracket. The address is not empty and holds no white
-  space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start
+  with `!` before it. The label (or alt text) holds no bracket, backtick or `$` (on the page a code
+  span or formula wins over the link). The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start
   with `http://` or `https://` (any case) holds no `&` either (an entity could spell the scheme).
   The title is in double quotes, on the same line, without `"` or backslash. A link gives its
   label, plus one space when the address starts with `http://` or `https://`; an image gives its
   alt text with no space. Label and alt text are reduced on their own. Address and title are
   dropped.
 
-A block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address
-autolink is copied WHOLE, because the page may hide part of it. Where the page adds no space after
+A block that holds any other `](` (a label with a backtick or `$` included), a `][`, or a `<` before a letter or a
+digit that is no address autolink is copied WHOLE, because the page may hide part of it. Where the page adds no space after
 a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds
 it: this can only refuse.
 
@@ -170,6 +173,8 @@ returned, so hidden solutions, gap answers and a hidden script are in neither.
 | a fence inside a quote | R1-S31 | the rest is literal |
 | a block with an unlisted link form | R1-S32 | the whole block is copied |
 | a reference definition's address and title | R1-S33 | not shown |
+| a link label holding a backtick or `$` | R1-S32 | code or a formula wins over the link |
+| a definition whose label spans two lines | R1-S33 | not shown |
 | a link title as a word of the rendered form | R1-S34 | not shown |
 
 The model, the cache key and the prompt get the request's selection and context only, never a

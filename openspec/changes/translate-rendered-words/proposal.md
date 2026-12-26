@@ -11,6 +11,7 @@ D1-D8 are decided by the main agent on the engineer's delegation, except D1, whi
 issue. D9-D18 are decided by the change-orchestrator in the clarify phase on the engineer's
 delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 exact. D19-D26 are
 decided by the change-orchestrator after spec-critic round 1; D19 replaces the block rule of D12.
+D27-D29 answer the questions of the fix round (main agent, on the engineer's delegation).
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -99,6 +100,9 @@ decided by the change-orchestrator after spec-critic round 1; D19 replaces the b
 - D24 (F9) An absent or null Markdown field is skipped; a voice item without `text` and an audio item without `script` answer a word they lack with 400, not 500.
 - D25 Price of D19 and D20, named as limits in the design (today's refusal for a split word in these places): nested lists indented 4 or more or mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right under a paragraph line, everything after a code block inside a list or a quote, blocks with a reference link, with a link address holding brackets, or with `<tag>`-like text.
 - D26 With D19 and D20 there is no bracket stack and no retried link search: a link form that fails ends the work on its block. D15's bound and test stay.
+- D27 (answers Q1 of spec-writer-2; decided by the main agent on the engineer's delegation) A link label or an image alt text that holds a backtick or `$` is a link form outside the closed list of D20: the whole block is copied unchanged.
+- D28 (answers Q2 of spec-writer-2; same) A group with a line that starts with `[` (at most 3 spaces before it) and has no `]` on that line is copied unchanged, so a reference definition with a label over two lines never enters the second form.
+- D29 The two additions of spec-writer-2 stay: a table's lines are indented at most 3 spaces; `\r\n` and `\r` are line breaks. Both only refuse more.
 
 ## Why
 
@@ -123,7 +127,9 @@ Out of scope:
 - A split word stays refused, as today, in the places of D25: nested lists indented 4 or more or
   mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right
   under a paragraph line, everything after a code block inside a list or a quote, blocks with a
-  reference link, with a link address holding brackets, or with `<tag>`-like text.
+  reference link, with a link address holding brackets, or with `<tag>`-like text; also (D27, D28)
+  blocks whose link label or alt text holds a backtick or `$`, and groups with a line that starts
+  with `[` and has no `]`.
 
 ## Capabilities
 

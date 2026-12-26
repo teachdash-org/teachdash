@@ -173,15 +173,16 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
 
 #### Scenario: translation/R1-S32 A block with a link form outside the list is not reduced
-- **GIVEN** an open theory item holding "un*break*able [home](<https://zqaddress.example>)"
-- **WHEN** a student sends "unbreakable" as selection and context
-- **THEN** the answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored
+- **GIVEN** open theory items holding "un*break*able [home](<https://zqaddress.example>)" and "un[a`b](/x)c`d"
+- **WHEN** a student sends, each as selection and context: "unbreakable" and "bc"
+- **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored; a link label or alt text with a backtick or `$` makes such a `](`
 
 #### Scenario: translation/R1-S33 A reference definition adds no words
-- **GIVEN** an open theory item holding "See [this][r].", a blank line and "[r]: https://x.example/zq*ad*dress \"un*break*able\""
-- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable"
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; and "See this.\n\n[r\ns]: /zq*se*cond"
+- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable" on the first item, "zqsecond" on the second
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
+- **AND** in general a group with a line that starts with `[` and has no `]` on it is matched only as stored
 
 #### Scenario: translation/R1-S34 A link title is not part of the rendered form
 - **GIVEN** an open theory item holding "un*break*able [home](/a \"zqtitle\")"

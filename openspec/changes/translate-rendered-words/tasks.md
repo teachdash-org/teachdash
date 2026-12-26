@@ -87,8 +87,13 @@
   - List fence: treat a fence after a list marker as a fence that the next column-0 fence line
     closes. Red: S30; S31 has no list marker.
   - Quote fence: the same for a fence after `>`. Red: S31; S30 has no `>`.
-  - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32.
-  - Definition: drop the reference definition rule. Red: S33.
+  - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32 "unbreakable".
+  - Definition: drop the reference definition rule. Red: S33 "zqaddress" and "unbreakable"; the
+    second item's definition has no `[...]:` line.
+  - Two-line label: drop the rule for a `[` line without `]`. Red: S33 "zqsecond"; the first
+    item's label is on one line.
+  - Label: treat a label with a backtick or `$` as a listed link form. Red: S32 "bc"; S32's
+    other item has a plain label.
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
   - Optional field: render `script` and `text` without the null check. Red: S35 (500).
 - [ ] 3.4 Run `scripts/full-build` once and `scripts/check-scenario-coverage.sh`. Verify: both
