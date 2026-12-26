@@ -73,6 +73,8 @@ After spec-critic round 1, all "decided by the main agent on the engineer's dele
   and no follow-up issue is filed for the check. The three import cases keep their marks (#1220, #1228).
 - D27 (pass 2) Two approved tests get more to check, nothing less: R2-S12 also a tag with a U+00A0 before its name, R2-S13
   also a selection of two tags. The general sentences of both scenarios already say it, so the spec does not change.
+- D28 (code gate, F1) R2-S13 also checks a tag with a punctuation mark: no word is left, so the words of the selection go
+  into the block. The code is right today; no test failed when "no word" became "blank". The spec does not change.
 
 Research angles: none were needed (the code is small and was read for the clarify phase).
 
