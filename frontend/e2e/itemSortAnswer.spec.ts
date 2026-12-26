@@ -85,7 +85,7 @@ async function seed(
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const fill = (template: string, key: string, value: string) =>
-  template.replace(`{{${key}}}`, value)
+  template.replace(`{{${key}}}`, () => value)
 
 const form = (page: Page, item = 0) => page.locator('form').nth(item)
 const bank = (page: Page, lang: Lang = 'en', item = 0) =>

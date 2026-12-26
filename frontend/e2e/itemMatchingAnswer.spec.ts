@@ -151,7 +151,10 @@ const leftItem = (page: Page, text: string, lang: Lang = 'en', item = 0) =>
 const entryOf = (button: Locator) => button.locator('xpath=..')
 const starts = (word: string) => new RegExp(`^${escape(word)}`)
 const rightLine = (lang: Lang, answer: string) =>
-  copy(lang).items.matching.result.rightAnswer.replace('{{answer}}', answer)
+  copy(lang).items.matching.result.rightAnswer.replace(
+    '{{answer}}',
+    () => answer,
+  )
 
 // The same student's lesson on the teacher's results page, where the rows stay.
 async function openTeacherResults(page: Page, seeded: Seeded, lang: Lang) {
@@ -1082,7 +1085,7 @@ for (const lang of ['en', 'ru'] as const) {
     const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
     const match = (text: string) =>
-      t.items.matching.result.yourMatch.replace('{{match}}', text)
+      t.items.matching.result.yourMatch.replace('{{match}}', () => text)
     const right = (text: string) => rightLine(lang, text)
     await expect(rows.nth(0)).toHaveText(
       new RegExp(`^${ok}\\s*apple\\s*${match('яблоко')}$`),
@@ -1802,10 +1805,16 @@ for (const width of [360, 320]) {
       }
       await expect(rows.nth(2)).toContainText(LONG_LEFT)
       await expect(rows.nth(3)).toContainText(
-        t.items.matching.result.yourMatch.replace('{{match}}', LONG_RIGHT),
+        t.items.matching.result.yourMatch.replace(
+          '{{match}}',
+          () => LONG_RIGHT,
+        ),
       )
       await expect(rows.nth(4)).toContainText(
-        t.items.matching.result.rightAnswer.replace('{{answer}}', LONG_RIGHT),
+        t.items.matching.result.rightAnswer.replace(
+          '{{answer}}',
+          () => LONG_RIGHT,
+        ),
       )
 
       await expectNoSideScroll(page, `results ${width} ${lang}`)

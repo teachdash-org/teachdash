@@ -96,7 +96,7 @@ const sendButtons = (page: Page) =>
 
 const { correct, wrong } = en.studentLesson.result
 const wrongPair = (answer: string) =>
-  `${wrong} ${en.items.matching.result.rightAnswer.replace('{{answer}}', answer)}`
+  `${wrong} ${en.items.matching.result.rightAnswer.replace('{{answer}}', () => answer)}`
 // What the left items of the matching say after `answers`, in the left order.
 const storedMarks = [correct, wrongPair('собака'), wrongPair('дом')]
 

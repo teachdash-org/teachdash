@@ -336,7 +336,7 @@ test.each([
     await ready()
     const { correct, wrong } = copy.studentLesson.result
     const right = (text: string) =>
-      copy.items.matching.result.rightAnswer.replace('{{answer}}', text)
+      copy.items.matching.result.rightAnswer.replace('{{answer}}', () => text)
     expect(marked()).toEqual([
       `apple: ${correct}`,
       `dog: ${wrong} ${right('собака')}`,
@@ -464,6 +464,45 @@ test('[web-item-matching/R6-S3] A changed pair loses its mark, a restored one ge
   expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   // the same result word is written again
   expect(frameStatus()).toBe('Not correct')
+})
+
+test('[web-item-matching/R6-S3] A mark that comes and goes remounts no button and keeps focus', () => {
+  const viewOf = (
+    answer: (string | null)[],
+    checked?: MarkedViewProps<MatchingContent, (string | null)[]>['checked'],
+  ) => (
+    <View
+      content={three}
+      lang="en"
+      answer={answer}
+      onAnswer={vi.fn()}
+      checked={checked}
+    />
+  )
+  const checked = checkedData as NonNullable<
+    MarkedViewProps<MatchingContent, (string | null)[]>['checked']
+  >
+  const view = render(viewOf(checkedData.answer))
+  const house = item('house')
+  house.focus()
+  const sameFocused = () => {
+    expect(item('house')).toBe(house)
+    expect(document.activeElement).toBe(house)
+  }
+
+  view.rerender(viewOf(checkedData.answer, checked))
+  expect(marked()).toHaveLength(3)
+  sameFocused()
+
+  // "house" is unpaired: its mark goes
+  view.rerender(viewOf(['яблоко', 'дом', null], checked))
+  expect(marked()).toHaveLength(2)
+  sameFocused()
+
+  // and paired again: its mark is back
+  view.rerender(viewOf(checkedData.answer, checked))
+  expect(marked()).toHaveLength(3)
+  sameFocused()
 })
 
 test.each([
@@ -770,7 +809,7 @@ test.each([
     await ready()
     const { correct, wrong } = copy.studentLesson.result
     const right = (text: string) =>
-      copy.items.matching.result.rightAnswer.replace('{{answer}}', text)
+      copy.items.matching.result.rightAnswer.replace('{{answer}}', () => text)
     const pairName = (text: string, number: string) =>
       `${text}${copy.items.matching.view.pairSuffix.replace('{{number}}', number)}`
     const [apple, dog, house] = (

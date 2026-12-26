@@ -122,7 +122,10 @@ const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
 const rowsOf = (page: Page, lang: Lang = 'en') =>
   page.getByRole('list', { name: copy(lang).items.reorder.result.perExercise })
 const rightLine = (lang: Lang, answer: string) =>
-  copy(lang).items.reorder.result.rightAnswer.replace('{{answer}}', answer)
+  copy(lang).items.reorder.result.rightAnswer.replace(
+    '{{answer}}',
+    () => answer,
+  )
 const wrongWith = (lang: Lang, answer: string) =>
   `${copy(lang).studentLesson.result.wrong} ${rightLine(lang, answer)}`
 
@@ -1370,14 +1373,12 @@ for (const width of [360, 320]) {
           t.items.reorder.view.exercise.replace('{{number}}', String(at + 1)),
         )
         await expect(row).toContainText(
-          t.items.reorder.result.yourAnswer.replace(
-            '{{answer}}',
+          t.items.reorder.result.yourAnswer.replace('{{answer}}', () =>
             [...units].reverse().join(' '),
           ),
         )
         await expect(row).toContainText(
-          t.items.reorder.result.rightAnswer.replace(
-            '{{answer}}',
+          t.items.reorder.result.rightAnswer.replace('{{answer}}', () =>
             units.join(' '),
           ),
         )

@@ -159,7 +159,8 @@
 }
 
 /* The words of a column stand at the top of their line and keep their own height, so the right
-   answer under one stretches no neighbour. Always, so nothing moves at a check. */
+   answer under one stretches no neighbour. Always, not only when checked. A marked word is
+   wider by its icon, so at a check it can go to the next line. */
 .columnWords {
   align-items: flex-start;
 }

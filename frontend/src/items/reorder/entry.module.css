@@ -98,7 +98,8 @@
 
 /* A checked box (web-item-reorder R6): the strong status border, the subtle fill and the icon at
    its end, beside the line and never on a line of its own. The padding is reduced as above, so
-   neither the units nor the height of the box change. The unit buttons keep their own look. */
+   the text inset stays; no width is kept for the icon before a check, so at a check a unit can
+   go to the next line and the box get a row taller. The unit buttons keep their own look. */
 .box.correct,
 .box.wrong {
   flex-direction: row;

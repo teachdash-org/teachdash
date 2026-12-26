@@ -538,7 +538,7 @@ const placedOn = (
 ) =>
   form(page, at).getByRole('button', {
     name: view(lang)
-      .placedFor.replace('{{label}}', text)
+      .placedFor.replace('{{label}}', () => text)
       .replace('{{number}}', String(number)),
     exact: true,
   })

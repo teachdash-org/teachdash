@@ -255,7 +255,7 @@ const wordsOf = (copy: typeof en | typeof ru) => ({
   ok: copy.studentLesson.result.correct,
   bad: copy.studentLesson.result.wrong,
   right: (answer: string) =>
-    copy.items.sort.result.rightAnswer.replace('{{answer}}', answer),
+    copy.items.sort.result.rightAnswer.replace('{{answer}}', () => answer),
 })
 const one = (extra: Record<string, unknown> = {}) => ({
   [`${LESSON}/answers`]: answers(stored(extra)),
