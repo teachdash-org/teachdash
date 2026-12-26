@@ -97,11 +97,6 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		return lock;
 	}
 
-	private void used(UUID student, UUID item, int attempts) {
-		createAnswer(student, item, "wrong", "[\"dog\"]");
-		setAttempts(student, item, attempts);
-	}
-
 	private static Executable status(Response response, int status) {
 		return () -> assertEquals(status, response.statusCode(), response.asString());
 	}
@@ -230,10 +225,6 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 				waited(deleteThenSubmit),
 				() -> assertEquals(1, storedMaxAttempts(putAfter)),
 				() -> assertNull(storedMaxAttempts(deleteAfter)));
-	}
-
-	private static String attemptsPath(Open open, UUID item) {
-		return itemUrl(open.course(), open.lesson(), open.part(), item) + "/attempts";
 	}
 
 	@Test

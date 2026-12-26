@@ -29,47 +29,6 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 
 	private static final int MAX_BODY = 64 * 1024;
 
-	/** A further gap-fill item in its own open lesson of the course of the fixture. */
-	private record Placed(
-			UUID lesson,
-			UUID part,
-			UUID item) {
-	}
-
-	private Placed openLesson(Open open, String title, int position) {
-		UUID lesson = createLesson(open.teacher(), open.course(), title, position);
-		createAccess(open.course(), open.student(), lesson);
-		UUID part = createPart(open.teacher(), lesson, title + " part", 1);
-		return new Placed(lesson, part, createGapFillItem(open.teacher(), part, title, 1, 1, gap("cat")));
-	}
-
-	private static String attemptsPath(Open open, UUID item) {
-		return itemUrl(open.course(), open.lesson(), open.part(), item) + "/attempts";
-	}
-
-	private static String resetItemPath(Open open, UUID lesson, UUID item) {
-		return "/api/teacher/courses/" + open.course() + "/students/" + open.student() + "/lessons/" + lesson
-				+ "/items/" + item + "/answer";
-	}
-
-	private static String resetLessonPath(Open open, UUID lesson) {
-		return "/api/teacher/courses/" + open.course() + "/students/" + open.student() + "/lessons/" + lesson
-				+ "/answers";
-	}
-
-	/** Stores a wrong answer of the student with the given counter. */
-	private void used(UUID student, UUID item, int attempts) {
-		createAnswer(student, item, "wrong", "[\"dog\"]");
-		setAttempts(student, item, attempts);
-	}
-
-	/** Every answer row as the database gives it, all columns. */
-	private List<String> answerRows() {
-		return jdbc.sql("select row_to_json(a)::text from answers a order by student_id, item_id")
-				.query(String.class)
-				.list();
-	}
-
 	private List<String> answerRowsOf(UUID student) {
 		return jdbc.sql("select row_to_json(a)::text from answers a where student_id = :student order by item_id")
 				.param("student", student)
@@ -193,7 +152,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		closeLesson(open.course(), open.student(), closed.lesson());
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
-		List<String> rows = answerRows();
+		List<String> rows = wholeAnswerRows();
 		String valid = answerBody("cat");
 		String tooLarge = valid + " ".repeat(MAX_BODY + 1 - valid.getBytes(StandardCharsets.UTF_8).length);
 
@@ -215,7 +174,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 				refused(teacherOnly, 404, "NOT_FOUND"),
 				refused(shut, 404, "NOT_FOUND"),
 				refused(byTeacher, 403, "FORBIDDEN"),
-				() -> assertEquals(rows, answerRows()));
+				() -> assertEquals(rows, wholeAnswerRows()));
 	}
 
 	@Test
@@ -361,9 +320,9 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		redone.add(submit(student, open.course(), open.lesson(), two, "два"));
 		int oneCount = storedAttempts(open.student(), one);
 		int twoCount = storedAttempts(open.student(), two);
-		List<String> beforeRestart = answerRows();
+		List<String> beforeRestart = wholeAnswerRows();
 		Response restart = student.delete(answerPath(open.course(), open.lesson(), one));
-		List<String> afterRestart = answerRows();
+		List<String> afterRestart = wholeAnswerRows();
 		Response again = submit(student, open.course(), open.lesson(), one, "мимо");
 		int againCount = storedAttempts(open.student(), one);
 		Response andAgain = submit(student, open.course(), open.lesson(), one, "мимо");
@@ -444,7 +403,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 			setItemState(theirs, item, "redo");
 		}
 		TestClient student = loggedInAs("anna@example.com");
-		List<String> rows = answerRows();
+		List<String> rows = wholeAnswerRows();
 
 		// when the student submits to each
 		List<Response> responses = items.stream()
@@ -458,7 +417,7 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 				noAttemptsLeft(responses.get(2)),
 				noAttemptsLeft(responses.get(3)),
 				refused(responses.get(4), 409, "HOMEWORK_LOCKED"),
-				() -> assertEquals(rows, answerRows()));
+				() -> assertEquals(rows, wholeAnswerRows()));
 	}
 
 	private UUID homework(Open open, String status, Instant createdAt, UUID item, String state) {
