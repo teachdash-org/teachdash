@@ -298,10 +298,20 @@ test('[web-student-content/R4-S25] Enter sends nothing while the button is hidde
   await expect(live).toHaveText('')
   expect(await resultBlock(form(page)).innerHTML()).toBe(block)
 
-  // after an edit Enter sends one PUT; it is also the only one, so the first Enter sent none
+  // after an edit Enter sends one PUT; it is also the only one, so the first Enter sent none.
+  // The right gap keeps its answer on the server: the result stays right, the typed text differs.
   await input(page).fill('gone')
+  const reread = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/answers'),
+  )
   await page.keyboard.press('Enter')
-  await expect(word(page, en.studentLesson.result.wrong)).toBeVisible()
+  await reread
+  await expect(check(page)).toBeEnabled()
+  await expect(correct(page)).toBeVisible()
+  await expect(previous(page)).toBeVisible()
+  await expect(word(page, en.studentLesson.result.wrong)).toHaveCount(0)
   expect(bodies).toEqual([{ answer: ['gone'] }])
 })
 
