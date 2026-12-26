@@ -1,0 +1,242 @@
+# Design
+
+## Context
+
+See proposal.md. Paths are relative to `frontend/src/`.
+
+- `useLiveStream` (`api/useLiveStream.ts`) owns the stream: retries, the session read after the browser gives up, `lost` after 8 s, keep-alive. It returns `status` and `announcement`, tells no cause for `ended`, a null url resets it to `connecting`, and a `state` of another session after the first one ends it.
+- Student routes: `GET /api/student/live-session` answers 200 `{id, courseId, lessonId, lessonTitle, teacherName, startedAt}` or 204; `.../events` sends `state {sessionId, lessonId, endedAt, partId, itemId, presence: {teacherConnected}}`, `presence-changed {teacherConnected}`, `answer-updated {itemId}`, `ended`, and `state-changed` (#507). Lesson, answers and the answer `PUT` are those of the lesson page. Answers carry no version, so reads are ordered on the client.
+- `StudentLessonPage` holds the load (lesson and answers together), the retries, the 404 re-checks, the course lookup and the parts render. Its load bumps `generation`, which remounts every item and drops typed text.
+- `ui/AnswerFrame` keeps the typed value, the baseline and the shown result in itself; a new `stored` prop replaces only what is shown. It has `readOnly`, `hideLockLine`, `onUnsavedChange`, `onSaved`, `onStoredChange`. Nothing is autosaved.
+
+## Goals / Non-Goals
+
+**Goals:** one student page with one stream and one region per text, which #507 extends with handlers and optional props.
+
+**Non-Goals:** see proposal "Out of scope". No Flyway migration, no new dependency, no new or changed token. Same origin only (constitution §10). The frontend logs nothing; names and answers are not written to logs; the backend checks access (constitution §3, §5, §8). Lesson content carries the course's `lang` (constitution §9).
+
+## Decisions
+
+### Components
+
+| Piece | What it does |
+|---|---|
+| `pages/useStudentLesson.ts` | Moved out of `StudentLessonPage`: the loaded state, load, retry, reload, report, probe, recheck, not-available, course lookup; new quiet `refreshAnswers`. It takes null ids and loads nothing, so the live page can call it before the session read. The name `StudentLessonView` is taken by `api/studentLessons.ts`. |
+| `pages/StudentLessonParts.tsx` | Moved out: the item render, the sections and `TranslateProvider`. Props: `courseId, lessonId, parts, answers, held, generation, lang, translation, readOnly, onReload, recheck, probe, onNotFound, onStoredChange, onSaved, onUnsavedChange`. `readOnly` sets the frame's `readOnly` and `hideLockLine`. |
+| `pages/StudentLivePage.tsx` | The route page: session read and its states, the one `useLiveStream` call, presence, ended latch, re-reads, announcements, focus. |
+| `ui/LiveHead.tsx` | Unchanged: notices and both regions; `connected` carries the teacher line (null keeps its room), `action` the "Go to the lesson" link. Rendered in every state. |
+| `api/liveSessions.ts` | Adds `StudentLiveSession` (no participants) and `getStudentLiveSession(signal?)`: built field by field, never by spreading the body, shape check, 204 gives null. |
+| `App.tsx` | `/student/live` inside `AppFrame`, `RequireRole role="STUDENT"`. |
+
+The lesson page keeps what is its own: titles from the navigation state, the lesson restart button and dialog, and its copy. Its behaviour does not change; its tests pass unedited.
+
+### Session and stream
+
+- The stream url is `student/live-session/events` while a session is read and the page has not ended, else null; the session url is `student/live-session`.
+- The page holds `ended` itself and latches `status === 'ended'` into it, so the null url cannot bring the running page back.
+- A first `state` whose `sessionId` differs from the read one: the session is read again, the lesson and its state are keyed by the new id, and the presence of that `state` is shown with it. A later other session is ended by the hook.
+- Presence is one boolean from `presence.teacherConnected` and `presence-changed`. `presence.participants` is never read.
+
+### Ending and read-only
+
+- Every cause sets the same flag: the hook's `ended`, a 404 of a re-read, and a 404 of the lesson in a frame's `recheck` or `probe`. The live page's not-found path of the shared hook keeps the loaded lesson and sets the flag instead; only the first load's 404 shows "not available" (S9).
+- While ended the parts get `readOnly`. The lesson is not remounted, so typed values stay.
+- "Unsent" is the set of items reported by `onUnsavedChange`; the notice adds the sentence while it is not empty, so it goes when a send in flight succeeds.
+- Focus: a layout effect on the change to ended focuses the `h1` when the focused element is now disabled, has left the page, or is `<body>`; else nothing.
+
+### Re-reads (S10)
+
+1. Triggers: every `state` (it covers first connect and restore), every `answer-updated`, window focus, the tab becoming visible.
+2. One `useDebouncedCallback` of 300 ms; a `reading` and an `again` flag; an own 10 s abort, as `apiRequest` never times out.
+3. A write counter, bumped by `onSaved` and `onStoredChange`: a read started under an older value is dropped and scheduled again.
+4. Apply: replace `answers`, clear `reported`, keep `generation`. A 404 ends; any other failure changes nothing. Stale and unmounted answers are ignored.
+5. Exception: after a failed first answers read, a good read bumps `generation`, or the held fields would stay empty under a result. Nothing can be typed there before.
+6. The page's answers must also hold what an item stored itself since the last page read (the frame's own re-read is fed into the page's map), so that a later read without the entry removes the result (R6-S14).
+
+### Announcements and regions
+
+- One `StatusMessage tone="neutral"` (in `LiveHead`): the ended text (with the unsent sentence) when ended, else the lost text while `lost`, else nothing.
+- One `LiveStatus` beside it: the hook's text or the latest review text; `''` while lost or ended. The review text is cleared when a re-read is scheduled, so the same text is spoken again.
+- After a re-read that follows `answer-updated`: for the same item and the same `submittedAt`, a changed non-null `checkedAt` or `commentedAt` gives `live.reviewed`; an entry gone that this tab did not remove gives `studentLesson.restart.item.done`. An own send changes `submittedAt`, so it is never said by the page.
+- Items keep their own regions, which speak only after the student's own presses.
+
+### Alternatives rejected
+
+- `GET .../presence`: a second source that can overwrite a newer event (S4).
+- Calling the page's `reload()` on `answer-updated`: the own "Check" echoes back, every item remounts and a half-typed answer is emptied.
+- Re-reading the lesson on restore: new content can refit typed values.
+- One lesson component with a `mode` prop: two pages' states in one, harder for #507.
+- A leave guard for unsent answers at the end: the lesson page has none; easiest to add later.
+
+## Proof by layer
+
+- Vitest, `pages/StudentLivePage.test.tsx` through `App` in a `MemoryRouter`, `FakeEventSource` from `test-eventsource.ts`, stubbed `fetch`, fake timers: every scenario of R5 except S15, every scenario of R6, and `web-translate/R1-S26`.
+- Vitest, `api/liveSessions.test.ts`: the student read (R5-S4, with 204 and a wrong shape).
+- E2e, one test in `e2e/liveLesson.spec.ts`: R5-S15, on all 3 projects, waiting for each state; it sets the 360 px width itself. It runs first on `main`.
+- The unchanged lesson page: its existing tests, unedited.
+
+## Risks / Trade-offs
+
+- [Read-only is UI only: the answer `PUT` still works after the end, from the lesson page or by request] -> accepted (S6).
+- [A teacher's "correct" removes the "Send" that has focus: focus drops to `<body>`] -> known limit (S16); a fix edits `AnswerFrame`, which #1141 changes.
+- [The frame's "Reload", on the student's own press, remounts the lesson as on the lesson page] -> known limit (S16).
+- [A block inserted above the focused field may move it in Safari] -> known limit (S16); live check.
+- [Two tabs, or a send from the lesson page: the field keeps the older value and shows "Result of your previous answer" over the newer result] -> deliberate: what is in a field is never re-seeded.
+- [While the lesson is read-only, the locked line of an item in sent homework is hidden too] -> accepted.
+- [Content edited during the session] -> shows after a reload (S10).
+- [Until PR 2 the page is reachable by url only, and a student on the ended or none state hears of no new lesson until a reload] -> accepted (S1).
+
+## Open Questions
+
+Not covered by the decisions; to be decided before the slice that needs it (task 3.1 or 3.2):
+
+- An "Answer this item again?" dialog that is open when the live lesson ends: the frame hides its button, but the open dialog stays and its confirm still removes the answer, and `AnswerFrame` is not to be edited (S16).
+- Whether window focus and a return to the tab still re-read the answers once the page has ended (S10 names no exception; the stream is closed).
+- What the page shows when the second session read of a foreign first `state` (S13) answers 204 or fails.
+
+## Migration Plan
+
+Frontend only; deploy and roll back with the image. No data change.
+
+## Decisions to check
+
+Engineer must look:
+
+- The split into two PRs, and "Closes #505" of the PR template: #505 is reopened after the merge (S1).
+- No presence request (S4).
+- The "no live lesson" state (S5).
+- The lesson content is not re-read (S10).
+- Read-only is UI only, while the answer request still works on the lesson page (S6).
+- Unsent text handling: shown, a sentence, no leave guard (S7).
+- The poll of PR 2 keeps an idle login alive.
+
+Routine: every other decision of proposal.md "Clarifications".
+
+## UI design
+
+### Screens touched
+
+- New: the student's live page, `/student/live`.
+- The student lesson page: its load and parts render move to shared code; no visible change.
+
+### Layout (desktop and 360 px)
+
+`Page layout="lesson"`, the text column `--reading-width`, `LiveHead` in `PageIntro`, no side panel.
+
+```
+1280                                        360
+| rail | Back: <course>               |     | < <course>                 |
+|      | <Lesson title>        (h1)   |     |   <Lesson title>           |
+|      | [lost / ended banner]        |     | [lost / ended banner]      |
+|      | Started: ...                 |     | Started: ...               |
+|      | Teacher connected            |     | Teacher connected          |
+|      | (ended: Go to the lesson)    |     | <parts and items>          |
+|      | <part heading>               |     | ------------------------   |
+|      | <items>                      |     | tab bar                    |
+```
+
+Back is the course. The `h1` is `lessonTitle` of the session read, "Live lesson" until then. No lesson restart button. No rail item is current.
+
+### States per screen
+
+| State | Shown | Focus / announce |
+|---|---|---|
+| Loading session or lesson | `h1` "Live lesson" then the title; `ui.loading` | frame's `h1` focus on navigation; none |
+| Session read failed | `live.loadFailed` + Try again (secondary) | success: `h1` if focus unmoved |
+| None (204) | `live.none`, link to `/student` | none |
+| Before the first `state` | lesson, the teacher line's room kept | none |
+| Running | `live.started`, teacher line | presence not announced |
+| Lost | neutral notice `liveStream.lost`; nothing disabled; last presence | once; no focus move |
+| Restored | notice gone; `liveStream.restored` hidden | once |
+| Ended | notice `live.ended` (+ `live.unsent`), lesson read-only, link `live.toLesson`; no teacher line, no back link | visible status; `h1` if the focused control went or is disabled, or focus is on body |
+| Lesson 404 at first load | `studentLesson.notFound` + `toCourse` | none |
+| Lesson / answers read failed | `studentLesson.loadFailed` / `answersFailed` + Try again; held fields disabled | as the lesson page |
+| No parts / empty part | `studentLesson.empty` / `partEmpty` | none |
+| Sending an answer | as the lesson page: busy button, disabled item | as the frame |
+| Success | the frame's result block in place below its input; no highlight, no motion | review: announced once |
+| 401 | the login page | as the app |
+
+### Copy (i18n keys and text)
+
+New keys inside the `live` section of `en.json` and `ru.json`; no key is moved or reordered.
+
+| Key | en | ru |
+|---|---|---|
+| `live.none` | There is no live lesson now. | Сейчас нет онлайн-урока. |
+| `live.teacherConnected` | Teacher connected | Учитель в сети |
+| `live.teacherNotConnected` | Teacher not connected | Учитель не в сети |
+| `live.unsent` | Some answers were not sent. To send them, open the lesson and enter them again. | Часть ответов не отправлена. Чтобы отправить их, откройте урок и введите ответы заново. |
+| `live.reviewed` | Your teacher reviewed an answer. | Учитель проверил ответ. |
+
+In `ru` a one-letter word is followed by U+00A0. Reused: `live.title`, `live.started`, `live.loadFailed`, `live.ended`, `live.toLesson`, `liveStream.lost`, `liveStream.restored`, `studentLessons.toHome`, `studentLesson.*`, `lessons.pageTitleFallback`, `ui.loading`, `ui.tryAgain`.
+
+### A11y (focus order, keyboard, aria)
+
+- Order: back link, the lesson's controls, or the "Go to the lesson" link when ended. Every action is a native button or link; no new shortcut.
+- Focus: see "Ending and read-only"; after a successful session retry to the `h1` unless the person moved it. Lost, restored, review and presence move no focus.
+- Regions: see "Announcements and regions". Each text stands in one region. Errors are `role="alert"` through `ErrorWithRetry` and `StatusMessage tone="danger"`.
+- Lesson content carries the course's `lang`.
+
+### Components and tokens
+
+Reused as they are: `ui/AnswerFrame`, `ui/LessonItemView`, `ui/Section`, `ui/TranslateProvider`, `items/wordlist/actions`, `ui/LiveHead`, `ui/TitleBar`, `ui/BackLink`, `Page layout="lesson"`, `ErrorWithRetry`, `TextLink`, `Text`, `translationFor`. New, without styles of their own: `pages/StudentLivePage`, `pages/StudentLessonParts`, `pages/useStudentLesson`. New tokens, radius, shadow, icon: none.
+
+### Visual plan
+
+Common: `Page layout="lesson"`, text column `--reading-width`, `LiveHead` in `PageIntro`; no side panel; no new token, radius, shadow or icon. Density as the lesson page.
+
+- **Running, 1280:** primary h1 and lesson items; secondary `LiveHead` lines ("Started: …", teacher line, muted-weight plain `Text`); tertiary back link "Back: <course>".
+- **Running, 360:** title bar with back button and course parent line, head lines, parts; answer buttons full width as on the lesson page; tab bar clearance from the frame.
+- **Before first `state`:** teacher line's room kept, nothing moves when it arrives.
+- **Loading:** h1 "Live lesson" or the title, `ui.loading`.
+- **Read failures:** `ErrorWithRetry` secondary under the head.
+- **None:** h1 "Live lesson", one text, one `TextLink`; no banner.
+- **Lost:** neutral banner under h1; page unchanged, buttons enabled. **Restored:** banner gone.
+- **Ended:** neutral banner (ended, plus unsent sentence), "Started" line, "Go to the lesson" link under the head; lesson disabled at `--opacity-disabled`, results and comments stay readable; no back link, teacher line removed.
+- **Verdict arriving:** the frame's result block appears in place below its input; no highlight, no motion.
+- **Left out by name:** nothing.
+
+### Live-check items
+
+Student account, `/student/live` (teacher in a second browser), local stack.
+
+- 360 px, `ru`: head, lost and ended banners wrap, no side scroll, tab bar covers no focused field (phone; not shot).
+- iOS Safari: type in a lower item while the teacher comments an upper one; does the field move (scroll anchoring).
+- Ended while typing with the phone keyboard open: where focus and scroll land (real device).
+- Backend restart: one lost notice, one restore, verdict set meanwhile appears (needs live stack).
+- Teacher closes the lesson for this student, and in a second run deletes the lesson (two accounts).
+- Two student tabs: send in one, the other shows the result and keeps its typed text.
+- Screen reader: lost, restored, review line and ended spoken once each.
+- Translate a word on the live page: panel at 360 and 1280 (no paid provider: the local stack has no real translation; record the request only).
+- Voice recording and photo upload running at `ended` (needs a device).
+- `en` 360 px: ready page with a long lesson title.
+
+### Design rules in play
+
+Valid for this change only; on a conflict `design-code.md` wins.
+
+- `design-code.md#Direction`: "A calm working tool"; "Status is never colour alone: success, neutral and danger always carry an icon and a word."
+- `design-code.md#Components/Lesson and homework (student)`: "The text column is `--reading-width`, centred in a white reading area, `--text-reading` on `--line-height-reading`".
+- `design-code.md#Components/Banner`: "Error banners are `role="alert"`; success and neutral banners are `role="status"`." "A banner fills its column or container".
+- `design-code.md#States`: "Loading ... Page loading is the text "Loading…""; "Disabled: see Space and shape"; "Empty: text that says what is missing and, where there is one, a `src/ui/` action"; "Error: ... A form-level error is a banner."
+- `design-code.md#Space and shape`: "Disabled = `--opacity-disabled`, `cursor: not-allowed` and the native `disabled` attribute"; "Buttons never touch fields, cards or each other".
+- `design-code.md#Layout and screens`: "At 360 every page fits without horizontal scroll"; "Russian runs 20 to 40 percent longer: layouts absorb it with wrapping ..., not by truncating."
+- `design-code.md#Accessibility`: "When the pressed control disappears, focus moves to a named target, never to `<body>`"; "nothing is restored when the person moved focus to another control during the request"; "a view change focuses the new view's heading"; "Content blocks in a lesson carry the course's `lang`"; "Every sticky or fixed bottom bar ... reserves its height ... with `scroll-padding-bottom`".
+- `design-code.md#Components/Rail and phone tab bar`: "at most one role item is current".
+- `design-code.md#Copy and languages`: "neutral, sentence case, second person, no apologies"; "formal «вы» in lower case"; "`…` for the ellipsis"; "a one-letter word is followed by a non-breaking space"; "session = «сеанс»" (login session; the live lesson is «онлайн-урок»); "Always write ё".
+- `project-rules.md#Base rules`: "pages ... import no CSS and set no `className`: they use `src/ui/` components."; C10 "A message says what happened and how to fix it."; C14 "Empty states are text plus a `src/ui/` action."
+- `accessibility.md#Live regions (4.1.3)`: "Use live regions to announce dynamic content changes without moving focus."
+- `checklist.md#Forms`: "Warn before navigation with unsaved changes (`beforeunload` or router guard)" (departed from: D1 option a; the student lesson page has no guard either).
+- `critique-rubric.md#9. Help users recognise, diagnose and recover from errors`: "the user's input kept."
+- Code rules: `ui/StatusMessage.tsx` "render the element always and pass no children for "no message""; `ui/LiveStatus.tsx` "has to be in the page before its text changes"; hook design "One hook call per page"; "neutral, not `alert`; no focus move".
+
+### Shot list
+
+1280x800 unless said. No "before": the page is new; the lesson page must look unchanged (existing tests).
+
+1. Full, `en`: running page, teacher connected, one item with a verdict and comment (main screen).
+2. Full, `ru`: ended with one unsent typed answer (read-only look and the longest text).
+3. Full, `en`: no live lesson.
+4. Crop, `en`: head with the lost banner.
+5. Crop, `en`: failed session read with "Try again".
+6. Crop, 360 px, `ru`: ended head (extra to the desktop-only rule, because the brief asks and it is the longest copy at the narrowest width; drop if not wanted).

@@ -1,0 +1,39 @@
+# Tasks
+
+Frontend only: no "Failing tests" section and no tests gate. This is PR 1 of 2 of #505: the banner and poll (R4) and the existing tests they change come in PR 2 `ui-live-student-banner`, and #505 stays open until PR 2 is merged.
+
+Each Vitest or Playwright test title starts with its `[<scenario ID>]`. A slice runs only its own tests and `scripts/frontend-files <check|format|test>` on its changed files. No agent runs e2e. Every new test is proven able to fail: break the code it covers, see it fail for that reason, restore, and name the break in the report. No existing test is edited, only added to. Keep out of `ui/AnswerFrame.tsx`, `api/studentLessons.ts`, `ui/RestartDialog.tsx` and `pages/StudentLessonPage.test.tsx` (PR #1141). `web-live-lesson` and `web-translate` are already in `FRONTEND_CAPABILITIES`. Scenario IDs `R5-S*` and `R6-S*` are of `web-live-lesson`. Paths are under `frontend/src/` unless said; see design.md "Decisions" and "UI design".
+
+## 1. Extraction, no behaviour change
+
+- [ ] 1.1 Move the load, retry, reload, report, probe, recheck, not-available and course lookup of `pages/StudentLessonPage.tsx` into `pages/useStudentLesson.ts` (it takes null ids and loads nothing), and the item render, sections and `TranslateProvider` into `pages/StudentLessonParts.tsx`. Proven by these tests passing with no edit: `pages/StudentLessonPage.test.tsx`, `pages/translate.test.tsx`, `items/*/StudentPage.test.tsx` (and `e2e/studentLesson.spec.ts`, `e2e/studentVerdict.spec.ts`, `e2e/translate.spec.ts`, which run on `main`).
+
+## 2. The live page (R5)
+
+- [ ] 2.1 Add `StudentLiveSession` and `getStudentLiveSession` to `api/liveSessions.ts` (field by field, shape check, 204 null); add to `api/liveSessions.test.ts`: the path, 204, a wrong shape rejected, no `participants` in the result (R5-S4).
+- [ ] 2.2 Add the keys `live.none`, `live.teacherConnected`, `live.teacherNotConnected`, `live.unsent`, `live.reviewed` to `i18n/en.json` and `i18n/ru.json` (design.md "Copy"); verify that the i18n parity tests and `copyRules.test.ts` pass unedited.
+- [ ] 2.3 Add the route in `App.tsx` and `pages/StudentLivePage.tsx` with the session read states, the stream, presence, the lesson through `useStudentLesson` and `StudentLessonParts`, and the re-read of a foreign session before adoption; verify with `pages/StudentLivePage.test.tsx`: R5-S1 to R5-S14.
+
+## 3. Connection, end and re-reads (R6)
+
+- [ ] 3.1 Add the lost and restored regions, the latched ended state with read-only lesson, the unsent sentence, the 404 paths (the shared hook keeps the loaded lesson) and the focus rule in `pages/StudentLivePage.tsx` and `pages/useStudentLesson.ts`; verify in `pages/StudentLivePage.test.tsx` with `FakeEventSource` and fake timers: R6-S1 to R6-S8. The tests of 1.1 still pass unedited.
+- [ ] 3.2 Add the re-reads (`refreshAnswers`, debounce, one at a time, 10 s abort, older read dropped, frame's own re-read fed into the page's answers, remount only after a failed first read) and the review and reset announcements; verify in the same file: R6-S9 to R6-S17.
+
+## 4. Translate on the live page
+
+- [ ] 4.1 Verify `[web-translate/R1-S26]` in `pages/StudentLivePage.test.tsx`: the `courseId` and `lessonId` of the session read and the `itemId` of the item, in the translate and the add request.
+
+## 5. E2e and verification
+
+- [ ] 5.1 Add one test `[web-live-lesson/R5-S15]` to `frontend/e2e/liveLesson.spec.ts`; the tests in that file stay unedited. Own users (`seedStudent` with a free-text item, as a verdict on an auto-checked item is refused), start with the `startLive` fixture, `/student/live` by url, wait for "Teacher not connected", send, `teacherReview`, end through the API, set 360 px and check no side scroll. Read it once more: it waits for the state it reads, depends on no macOS font or focus and works on all 3 projects (rules 7 and 11 of the run). It is not run; the first run is on `main`.
+- [ ] 5.2 Take the final shots of design.md "Shot list", after the stack build has exited successfully.
+- [ ] 5.3 Put the live-check block (design.md "Live-check items") in the PR.
+- [ ] 5.4 Compare the scenarios with what was built (spec corrections in one commit) and check that R5-S1..S15, R6-S1..S17 and `web-translate/R1-S26` each have a test.
+- [ ] 5.5 Run `scripts/full-build` once, before the code gate request; green, the scenario coverage check included.
+- [ ] 5.6 Put the "Decisions to check" block (design.md) in the PR, saying it is PR 1 of 2: the main agent reopens #505 after the merge, although the PR template writes "Closes #505".
+
+## Workflow follow-up
+
+- Code review and visual review, then the code gate.
+- Archive in the same PR: sync the deltas and update the Purpose of `web-live-lesson` (it now also gives the student a page of a running live lesson); then mark the PR ready for the final code owner review.
+- After the merge the main agent reopens #505 for PR 2 (`ui-live-student-banner`).
