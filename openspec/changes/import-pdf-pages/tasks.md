@@ -77,11 +77,11 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 ## 8. Proofs and verification
 
-- [ ] 8.1 In the built image, through a real upload: a text PDF, a JBIG2 page and a JPEG 2000
+- [x] 8.1 In the built image, through a real upload: a text PDF, a JBIG2 page and a JPEG 2000
   page, and a text page in Russian (all generated) end `ready` and are not blank; record it in the PR block "Proofs"
-- [ ] 8.2 A generated 40-page scan (invented text as images) through the built image: record
+- [x] 8.2 A generated 40-page scan (invented text as images) through the built image: record
   time, peak memory of the container and the RAM of the machine in the PR block "Proofs"
-- [ ] 8.3 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
+- [x] 8.3 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
   code gate
 
 ## Workflow follow-up
