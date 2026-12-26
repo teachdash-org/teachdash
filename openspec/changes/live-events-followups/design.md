@@ -104,7 +104,8 @@ override holds 12 h. A `TEACHDASH_LIVE_MAX_DURATION` on the server would overrid
   calls it once more, releases the second latch, publishes a `marker` event and counts every
   `content-changed` up to the marker: exactly two. No sleeps. Both latches are released in `finally`.
 - R19-S5 reads each stream until the draft run is finished and a heartbeat passed with no further
-  `content-changed`, and reads the lesson only then.
+  `content-changed`, and reads the lesson only then. The read is the teacher's: an imported part
+  starts hidden (#1295).
 - R19-S11 has a class of its own, `live/api/LiveContentChangedExpiredApiTest`, with
   `teachdash.live.heartbeat=1h`, so no tick closes the expired streams; absence is read over a fixed
   quiet window, after the rename at T plus 3 h 59 min has shown that events arrive.

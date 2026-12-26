@@ -79,6 +79,9 @@ Code phase, decided by the main agent on the engineer's delegation:
   extra code that part 2 removes again. Showing a part (one or all) sends nothing until part 2.
 - `HiddenPartLiveStateApiTest` (#1295) changes for that: its scenario R7-S18 says "no `state-changed`",
   the test allowed no event at all. It now expects exactly the `content-changed` of each hide.
+- The test of R19-S5 reads the lesson as the teacher, no longer as the student: since #1295 an imported
+  page starts as a hidden part, so the student's read has no parts. The scenario names no reader and
+  stays as approved; the same part title and item types are asserted.
 - Approved tests changed after pass 2, no assertion lost: the `events` helper of
   `InProcessLiveEventHubStateTest` and `InProcessLiveEventHubReconnectStateTest` skips `ping`. A tick
   in the middle of a test was an invisible comment before and is a named event now, so the full build
