@@ -424,9 +424,9 @@ class ItemAttemptsTest extends AnswersApiTest {
 		responses.put("course", teacher.post(items(tree.course(), lesson2, lessonPart) + "/" + item + "/move",
 				target(course2.course(), course2.lesson(), course2.part())));
 		Response added = teacher.post(tree.items(),
-				Map.of("type", "gap-fill", "payload", gapFillPayload(gap("cat")), "maxAttempts", 3));
+				Map.of("type", "gap-fill", "payload", gapFillPayload(gap("cat")), "maxAttempts", 7));
 
-		// then every response for the item shows 3, and the add is 201 with no limit
+		// then every response for the item shows 3, and the add is 201 with the default 3, not the 7 of the body
 		List<Executable> checks = new ArrayList<>();
 		responses.forEach((name, response) -> checks.add(() -> {
 			assertEquals(200, response.statusCode(), name + " " + response.asString());
@@ -436,8 +436,8 @@ class ItemAttemptsTest extends AnswersApiTest {
 		checks.add(() -> assertNull(storedMaxAttempts(neighbour)));
 		checks.add(() -> {
 			added.then().statusCode(201).body("$", hasKey("maxAttempts"));
-			assertNull(added.<Integer>path("maxAttempts"));
-			assertNull(storedMaxAttempts(UUID.fromString(added.path("id"))));
+			assertEquals(Integer.valueOf(3), added.<Integer>path("maxAttempts"), added.asString());
+			assertEquals(3, storedMaxAttempts(UUID.fromString(added.path("id"))));
 		});
 		assertTrue(countItems(course2.part()) == 1, "the item reached the other course");
 		assertAll(checks);

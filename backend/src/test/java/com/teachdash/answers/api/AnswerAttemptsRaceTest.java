@@ -239,11 +239,10 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 	@Test
 	@DisplayName("[answers/R19-S11] A submit and a restart at once are ordered")
 	void aSubmitAndARestartAtOnceAreOrdered() throws Exception {
-		// given an item with a used-up limit of 1, and one with a limit of 3 and 1 attempt
+		// given an item with a used-up limit of 1, and one with no limit and 1 attempt
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID second = createGapFillItem(open.teacher(), open.part(), "Second", 2, 1, gap("cat"));
 		setMaxAttempts(open.item(), 1);
-		setMaxAttempts(second, 3);
 		used(open.student(), open.item(), 1);
 		used(open.student(), second, 1);
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");

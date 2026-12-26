@@ -90,10 +90,10 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		annaStream.awaitEvent("state");
 		List<String> rows = answerRows();
 
-		// when the student submits ["кот"], and then ["пёс"]
+		// when the student submits ["кот"], and then ["кит"]
 		List<Response> responses = List.of(
 				submitAnswer(student, russian, item, "{\"answer\": [\"кот\"]}"),
-				submitAnswer(student, russian, item, "{\"answer\": [\"пёс\"]}"));
+				submitAnswer(student, russian, item, "{\"answer\": [\"кит\"]}"));
 
 		// then both are refused, the row is unchanged and no stream receives an event
 		List<Executable> checks = new ArrayList<>();
