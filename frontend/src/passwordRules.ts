@@ -6,7 +6,8 @@ export type PasswordProblem =
 
 // The length rule alone, for a password that is not empty.
 function lengthProblem(password: string): PasswordProblem | undefined {
-  if (password.length < MIN_LENGTH) {
+  // Code points, as the server counts them (`accounts` R28), not UTF-16 units.
+  if ([...password].length < MIN_LENGTH) {
     return 'password.tooShort'
   }
   if (new TextEncoder().encode(password).length > MAX_BYTES) {
