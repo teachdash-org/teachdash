@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import com.teachdash.common.ApiException;
 import com.teachdash.imports.domain.CropRect;
 import com.teachdash.imports.domain.ImportService;
+import com.teachdash.imports.domain.extract.ContentFreeException;
 import com.teachdash.imports.domain.extract.PageAnalyser;
 import com.teachdash.imports.domain.extract.PageAnalysis;
 import com.teachdash.imports.persistence.ImportDraftRepository;
@@ -60,10 +61,11 @@ class ImportDraftHandler implements JobHandler {
 		catch (RuntimeException e) {
 			// the message may quote the content, so only the class name and the trace go on. The job keeps the
 			// wrapper's class only, so the real one is logged here
-			log.warn("Page draft: draft {} failed with {}", ctx.payload().path("draftId").asString(""),
-					e.getClass().getSimpleName());
-			IllegalStateException failure = new IllegalStateException(
-					"Page draft failed: " + e.getClass().getSimpleName());
+			String name = e instanceof ContentFreeException replaced
+					? replaced.originalName()
+					: e.getClass().getSimpleName();
+			log.warn("Page draft: draft {} failed with {}", ctx.payload().path("draftId").asString(""), name);
+			IllegalStateException failure = new IllegalStateException("Page draft failed: " + name);
 			failure.setStackTrace(e.getStackTrace());
 			throw failure;
 		}

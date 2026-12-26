@@ -91,10 +91,7 @@ class RegionExtractor {
 	 * go on.
 	 */
 	static IllegalStateException withoutContent(RuntimeException failure) {
-		IllegalStateException replaced = new IllegalStateException(
-				"Extraction failed: " + failure.getClass().getName());
-		replaced.setStackTrace(failure.getStackTrace());
-		return replaced;
+		return new ContentFreeException(failure);
 	}
 
 	private String systemText(Course course) {

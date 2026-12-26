@@ -155,7 +155,8 @@ P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P 
   on the engineer's delegation)
 - P18: tests added after the tests gate, no existing test changed: one for each lock of design
   D-5, one for each unique index, the run checks of the page start, an import, lesson or teacher
-  that goes at each step, and the log lines of the job and of settle. They are no scenarios.
+  that goes at each step, the callback of the crops, settle's skip of a draft whose import it did
+  not lock, and the log lines of the job and of settle. They are no scenarios.
   (decided by the main agent on the engineer's delegation)
 - P19: an unexpected exception of a run goes to `jobs` without its message; one WARN line names
   the draft id and the exception class. (decided by the main agent on the engineer's delegation)
@@ -204,7 +205,7 @@ and media limits, and measuring the analysis on real pages (#438).
 ## Impact
 
 - `backend/`: `imports` (endpoints, draft service, page saver, job handler, repository),
-  `common/ApiException`, `application.properties`, `V52__import_drafts.sql`.
+  `application.properties`, `V52__import_drafts.sql`.
 - `docs/deployment.md`: the two job limits.
 - Cost: up to 31 logical provider calls per page, 40 pages per draft, against the teacher's daily
   token limit; a page tried twice can spend them twice.

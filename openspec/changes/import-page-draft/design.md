@@ -120,7 +120,7 @@ This holds for every page fail (outage, stop code, `TEACHER_INACTIVE`, `LESSON_D
 ### D-5 Transactions and locks
 
 Lock order in every one: **user row, import row (`for share`), course, lesson, part, draft
-rows**. A transaction that needs two imports locks their rows in id order, after the user row.
+rows** (page save takes the part later, see below). A transaction that needs two imports locks their rows in id order, after the user row.
 Every writer of draft rows takes the user lock first, so draft state read under it does not
 change; `ImportService.delete`, which takes no user lock, waits at the import row. The user lock
 also comes first because the insert of a row with a foreign key to `users` waits behind it.
@@ -128,11 +128,14 @@ also comes first because the insert of a row with a foreign key to `users` waits
 | Transaction | Locks | Does |
 | --- | --- | --- |
 | POST | user, import, course, lesson | checks in the order of P7, `DRAFT_RUNNING`, `PAGE_ALREADY_DRAFTED`; enqueues; inserts draft and pages |
-| page start | user, import, draft | gone import or draft, a `done` or `failed` draft, another `job_id` or `job_attempt >= attempt()`: return. Cancelled: a `running` page to `pending`, released, `job_attempt` cleared; return. Teacher inactive, course or lesson gone or not the teacher's, lesson with 20 parts: page fail. Attempt 3 or more: page fail `IMPORT_DRAFT_FAILED` for this page only. Else page and draft `running`, store `attempt()` |
-| page save | user, import, course, lesson, part, draft | fence; teacher, lesson and part count again; D-7; page row; next job or `done` |
-| page fail | user, import, draft | fence (from page start: its checks); this page, or all unfinished ones, `failed` with the code; next job, `done` or `failed`. Cancelled draft: the running page only, no job, the status stays |
+| page start | user, import, course, lesson, draft | gone import or draft, a `done` or `failed` draft, another `job_id` or `job_attempt >= attempt()`: return. Cancelled: a `running` page to `pending`, released, `job_attempt` cleared; return. Teacher inactive, course or lesson gone or not the teacher's, lesson with 20 parts: page fail. Attempt 3 or more: page fail `IMPORT_DRAFT_FAILED` for this page only. Else page and draft `running`, store `attempt()` |
+| page save | user, import, course, lesson, draft, then the new part | fence; teacher, lesson and part count again; D-7; page row; next job or `done` |
+| page fail | user, import, for a "not found" course and lesson, draft | fence (from page start: its checks); this page, or all unfinished ones, `failed` with the code; next job, `done` or `failed`. Cancelled draft: the running page only, no job, the status stays |
 | cancel | user, import, draft | `queued` or `running`: `cancelled`, pending pages released. Else nothing |
 | settle | user, imports in id order, drafts | repeats the dead test; then as in P1, clearing `job_attempt` with a cancelled draft's release |
+
+Page save locks the draft row before the part it creates. This is safe: the part is new in that
+transaction, so nobody else can hold it.
 
 **Fence.** A run writes, and goes on calling the provider, only while its draft exists and is not
 `done` or `failed`, `job_id` and `job_attempt` are the run's, and its page is `running`. Page save,
