@@ -212,7 +212,7 @@ On a running live page a following student SHALL be moved to the teacher's part 
 - **GIVEN** following is off, `i2` is highlighted and "Go to the teacher's place" has focus
 - **WHEN** `ended` arrives
 - **THEN** the bar, the checkbox, the button and the highlight are gone, nothing is reserved at the bottom and focus is on the `h1`
-- **AND** nothing scrolls, and a later event brings none of them back
+- **AND** the follow logic scrolls nothing, and a later event brings none of them back
 
 #### Scenario: web-live-lesson/R11-S13 A lost connection
 - **GIVEN** `i2` is highlighted and the page shows "Connection lost. Reconnecting…"
