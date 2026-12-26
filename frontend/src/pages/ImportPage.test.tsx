@@ -440,10 +440,10 @@ describe('the thumbnail column', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(callback: () => void) {
-          resized = callback
+        constructor(private callback: () => void) {}
+        observe() {
+          resized = this.callback
         }
-        observe() {}
         disconnect() {}
       },
     )
