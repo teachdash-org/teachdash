@@ -18,7 +18,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## 2. Verification
 
-- [ ] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included.
+- [x] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included. Result on 637617a8b: the scenario coverage check and every other group passed; Vitest had 1 failure of 8350, `items/voice-recording/Review.test.tsx` R3-S2, outside this change, green when run alone and recorded on #1144. The build was not run again; `ci-ok` on the head is the proof.
 
 ## Workflow follow-up
 
