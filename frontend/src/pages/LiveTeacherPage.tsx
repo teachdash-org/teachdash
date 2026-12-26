@@ -20,11 +20,13 @@ import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { FollowActions, FollowHead } from '../ui/FollowActions'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { LiveHead } from '../ui/LiveHead'
 import { LiveItemTools } from '../ui/LiveItemTools'
 import { LiveParticipants } from '../ui/LiveParticipants'
+import { LiveStatus } from '../ui/LiveStatus'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
@@ -35,6 +37,7 @@ import { countAnswers, numberItems } from './liveAnswerCounts'
 import { LiveStudentAnswers } from './LiveStudentAnswers'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
+import { useLiveFollow } from './useLiveFollow'
 import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
 export function LiveTeacherPage() {
@@ -144,6 +147,12 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const follow = useLiveFollow({
+    sessionId,
+    ended,
+    onEnded: () => setEnded(true),
+    title,
+  })
   const preview = useLessonPreview(
     lesson?.courseId ?? null,
     lesson?.lessonId ?? '',
@@ -226,6 +235,7 @@ function Live({ sessionId }: { sessionId: string }) {
           void load('again')
           return
         }
+        follow.apply(data)
         answers.start()
         const participants = data.presence.participants ?? []
         setMarks(
@@ -237,6 +247,7 @@ function Live({ sessionId }: { sessionId: string }) {
           ),
         )
       },
+      'state-changed': follow.apply,
       'answer-saved': ({ studentId, itemId }) => {
         // Emptied first, so that the same text is read again.
         setAnswerNews('')
@@ -395,6 +406,20 @@ function Live({ sessionId }: { sessionId: string }) {
               else headings.current.delete(partId)
             }}
             onRetryPart={(partId) => void preview.retryPart(partId)}
+            currentPartId={follow.shown?.partId}
+            currentItemId={follow.shown?.itemId}
+            partExtra={(partId) => (
+              <FollowActions
+                {...follow.partRow(preview.parts, partId)}
+                onPress={follow.press}
+              />
+            )}
+            itemBefore={(item, partId) => (
+              <FollowActions
+                {...follow.itemRow(preview.parts, partId, item.id)}
+                onPress={follow.press}
+              />
+            )}
             itemExtra={(item) => {
               const count = counts?.items.get(item.id)
               return count ? (
@@ -465,15 +490,22 @@ function Live({ sessionId }: { sessionId: string }) {
             }
             action={
               running ? (
-                <Button
-                  variant="secondary"
-                  onClick={(event) => setEnding(event.currentTarget)}
+                <FollowHead
+                  {...follow.head}
+                  clearElement={follow.clearElement}
+                  onPress={follow.press}
                 >
-                  {t('live.end.action')}
-                </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={(event) => setEnding(event.currentTarget)}
+                  >
+                    {t('live.end.action')}
+                  </Button>
+                </FollowHead>
               ) : undefined
             }
           />
+          <LiveStatus message={running ? follow.announcement : ''} />
         </>
       }
       panel={read.status === 'ready' ? sidePanel() : undefined}

@@ -49,6 +49,25 @@
   margin-bottom: var(--space-block);
 }
 
+/* With a bottom bar in it: a control scrolled to on focus stops short of the bars, with room
+   for its focus ring. Keep the list in step with `CONTROLS` of `keepFieldClear.ts` and
+   `HomeworkLayout.module.css`. */
+.lesson:has([data-bottom-bar])
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    audio[controls],
+    video,
+    iframe,
+    [tabindex]:not([tabindex='-1'])
+  ) {
+  scroll-margin-block: var(--space-adjacent);
+}
+
 .form {
   inline-size: min(var(--form-width), 100% - 2 * var(--space-group));
   margin: 0 auto;

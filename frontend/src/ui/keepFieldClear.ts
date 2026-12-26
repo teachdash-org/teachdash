@@ -33,8 +33,8 @@ function isField(target: EventTarget) {
   )
 }
 
-// Keep in step with the `scroll-margin-block` rules of `HomeworkLayout.module.css` and
-// `AppFrame.module.css`.
+// Keep in step with the `scroll-margin-block` rules of `HomeworkLayout.module.css`,
+// `Page.module.css` and `AppFrame.module.css`.
 const CONTROLS =
   'a[href], button, input, select, textarea, summary, audio[controls], video, iframe, [tabindex]:not([tabindex="-1"])'
 

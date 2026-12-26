@@ -3,7 +3,9 @@ import {
   endLiveSession,
   getCurrentLiveSession,
   getLiveSession,
+  getLiveState,
   getStudentLiveSession,
+  putLiveState,
   startLiveSession,
 } from './liveSessions'
 
@@ -217,3 +219,42 @@ test.each<[string, unknown]>([
     )
   },
 )
+
+test('[web-live-lesson/R10-S2] putLiveState sends both keys and takes the 204', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  const { signal } = new AbortController()
+
+  await putLiveState('s 1', { partId: 'p1', itemId: null }, signal)
+
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions/s%201/state')
+  expect(init.method).toBe('PUT')
+  expect(init.body).toBe('{"partId":"p1","itemId":null}')
+  expect(init.signal).toBe(signal)
+})
+
+test('[web-live-lesson/R10-S22] getLiveState reads both ids and passes the signal', async () => {
+  answer({ partId: 'p1', itemId: null, updatedAt: '2026-03-02T09:00:00Z' })
+  const { signal } = new AbortController()
+
+  expect(await getLiveState('s1', signal)).toEqual({
+    partId: 'p1',
+    itemId: null,
+  })
+
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions/s1/state')
+  expect(init.method).toBe('GET')
+  expect(init.signal).toBe(signal)
+})
+
+test.each<[string, unknown]>([
+  ['a body that is null', null],
+  ['no partId', { itemId: null }],
+  ['no itemId', { partId: 'p1' }],
+  ['an id that is no id', { partId: {}, itemId: null }],
+])('[web-live-lesson/R10-S8] getLiveState rejects %s', async (_, body) => {
+  answer(body)
+
+  await expect(getLiveState('s1')).rejects.toThrow()
+})

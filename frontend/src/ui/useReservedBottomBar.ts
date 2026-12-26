@@ -5,7 +5,7 @@ import { useIsWide } from './useIsWide'
 export const BOTTOM_BAR_ATTRIBUTE = 'data-bottom-bar'
 
 // The sum of all shown bars, plus the tab bar's below 64rem.
-function reserveBottomBars(wide: boolean) {
+export function reserveBottomBars(wide: boolean) {
   const bars = [
     ...document.querySelectorAll<HTMLElement>(`[${BOTTOM_BAR_ATTRIBUTE}]`),
   ]

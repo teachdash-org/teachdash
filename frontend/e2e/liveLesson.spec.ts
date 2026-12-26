@@ -29,9 +29,10 @@ import {
 } from './studentSetup'
 
 // The teacher's live page (web-live-lesson R2, R3, R7, R9), the start from the lesson page
-// (R1) and the student's live page (R5) where the real application or a real layout is
-// needed. The rest is in LiveTeacherPage.test.tsx, LiveTeacherAnswers.test.tsx,
-// StartLiveDialog.test.tsx and StudentLivePage.test.tsx.
+// (R1), the student's live page (R5) and following (R10, R11) where the real application or
+// a real layout is needed. The rest is in LiveTeacherPage.test.tsx,
+// LiveTeacherAnswers.test.tsx, LiveTeacherFollow.test.tsx, StartLiveDialog.test.tsx,
+// StudentLivePage.test.tsx and StudentLiveFollow.test.tsx.
 
 const copy = {
   students: 'Students',
@@ -924,4 +925,231 @@ test('[web-live-lesson/R9-S16] an answer comes and is marked on the real applica
     row.getByRole('listitem').filter({ hasText: /^Correct 1$/ }),
   ).toHaveCount(1)
   await expect(open).toBeFocused()
+})
+
+// Two free-text items, the second far below the first: the first prompt is many lines.
+const twoAnswers = (partTitle: string, titles: [string, string]) => ({
+  title: 'Past tense',
+  open: true,
+  parts: [
+    {
+      title: partTitle,
+      items: titles.map((title, index) => ({
+        type: 'free-text',
+        title,
+        payload: {
+          prompt: index === 0 ? 'Describe your day.\n\n'.repeat(40) : 'Write.',
+          minLength: 5,
+          maxLength: 500,
+        },
+      })),
+    },
+  ],
+})
+
+test('[web-live-lesson/R11-S19] following on the real application', async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+  openTeacher,
+}) => {
+  test.slow()
+  const seed = await seedStudent(page, playwright, baseURL, [
+    twoAnswers('Warm-up', ['Your day', 'Your evening']),
+  ])
+  const sessionId = await startLive(seed)
+  const teacher = await openTeacher(seed)
+  await teacher.goto(`/teacher/live/${sessionId}`)
+  await expectLessonShown(teacher, 'Warm-up')
+  // A `goto` while the course list loads cancels the request, and WebKit reports that.
+  await expect(
+    page.getByRole('link', { name: seed.courseTitle, exact: true }),
+  ).toBeVisible()
+  await page.goto('/student/live')
+  await expectLessonShown(page, 'Warm-up')
+  await expect(
+    page.getByText(en.live.teacherConnected, { exact: true }),
+  ).toBeVisible()
+  const title = page.getByRole('heading', { name: 'Your evening', exact: true })
+  await expect(title).not.toBeInViewport()
+
+  await teacher
+    .getByRole('button', {
+      name: en.live.follow.focusFor.replace('{{item}}', 'Your evening'),
+      exact: true,
+    })
+    .click()
+
+  await expect(title).toBeInViewport()
+  const marked = page.getByRole('group', { name: 'Your evening', exact: true })
+  await expect(
+    marked.getByText(en.live.follow.teacherHere, { exact: true }),
+  ).toBeInViewport()
+  const focused = teacher.getByText(en.live.follow.focused, { exact: true })
+  await expect(focused).toBeVisible()
+
+  await teacher
+    .getByRole('button', { name: en.live.follow.clear, exact: true })
+    .click()
+
+  await expect(focused).toHaveCount(0)
+  await expect(
+    teacher.getByText(en.live.follow.currentPart, { exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByText(en.live.follow.teacherHere, { exact: true }),
+  ).toHaveCount(0)
+  await expect(page.locator('main [aria-current]')).toHaveCount(0)
+})
+
+test("[web-live-lesson/R10-S19] the teacher's controls on a phone", async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+  openTeacher,
+}) => {
+  test.slow()
+  const partTitle = 'Разминка'.repeat(12)
+  const itemTitle = 'Длинный'.repeat(14)
+  const seed = await seedStudent(page, playwright, baseURL, [
+    twoAnswers(partTitle, [itemTitle, 'Your evening']),
+  ])
+  const sessionId = await startLive(seed)
+  const teacher = await openTeacher(seed)
+  await teacher.setViewportSize({ width: 360, height: 740 })
+  await teacher.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+  await teacher.goto(`/teacher/live/${sessionId}`)
+  await expect(
+    teacher.getByRole('heading', { name: partTitle, exact: true }),
+  ).toBeVisible()
+
+  const focus = teacher.getByRole('button', {
+    name: ru.live.follow.focusFor.replace('{{item}}', itemTitle),
+    exact: true,
+  })
+  await focus.click()
+
+  const badges = [ru.live.follow.focused, ru.live.follow.currentPart]
+  for (const words of badges) {
+    await expectInWindow(teacher.getByText(words, { exact: true }))
+  }
+  await expectInWindow(focus)
+  await expectInWindow(
+    teacher.getByRole('button', {
+      name: ru.live.follow.bringFor.replace('{{part}}', partTitle),
+      exact: true,
+    }),
+  )
+  await expectInWindow(
+    teacher.getByRole('button', { name: ru.live.follow.clear, exact: true }),
+  )
+  await expectInWindow(
+    teacher.getByRole('button', { name: ru.live.end.action, exact: true }),
+  )
+  await expectNoSideScroll(teacher, "the teacher's live page at 360")
+})
+
+test("[web-live-lesson/R11-S16] the student's follow bar on a phone", async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+}) => {
+  test.slow()
+  const seed = await seedStudent(page, playwright, baseURL, [
+    twoAnswers('Warm-up', ['Your day', 'Your evening']),
+  ])
+  const sessionId = await startLive(seed)
+  const teacher = await loginContext(
+    playwright,
+    baseURL,
+    seed.teacher.email,
+    seed.teacher.password,
+  )
+  const parts = await teacher.get(
+    `/api/teacher/courses/${seed.courseId}/lessons/${seed.lessons[0].id}/parts`,
+    { headers: { Accept: ACCEPT } },
+  )
+  expect(parts.status(), 'reading the parts').toBe(200)
+  const [{ id: partId }] = (await parts.json()) as { id: string }[]
+  const moveTo = async (itemId: string) => {
+    const response = await teacher.put(
+      `/api/teacher/live-sessions/${sessionId}/state`,
+      { headers: await csrfHeaders(teacher), data: { partId, itemId } },
+    )
+    expect(response.status(), "moving the teacher's place").toBe(204)
+  }
+  const [first, second] = seed.lessons[0].itemIds
+  await moveTo(second)
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  await expect(
+    page.getByRole('link', { name: seed.courseTitle, exact: true }),
+  ).toBeVisible()
+  await page.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+  await page.goto('/student/live')
+
+  const bar = page.locator('[data-bottom-bar]')
+  const checkbox = page.getByRole('checkbox', {
+    name: ru.live.follow.following,
+    exact: true,
+  })
+  const title = page.getByRole('heading', { name: 'Your evening', exact: true })
+  const tabBar = page.getByRole('navigation', { name: ru.rail.label })
+  await expect(title).toBeInViewport()
+  await checkbox.uncheck()
+  await moveTo(first)
+  const go = page.getByRole('button', {
+    name: ru.live.follow.goToTeacher,
+    exact: true,
+  })
+  await expect(go).toBeVisible()
+
+  // A lesson longer than the window: the bar is at its bottom, on the tab bar. From the top,
+  // as `uncheck` may have scrolled to the end, where a bar that is not sticky stands too.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(async () => {
+    const box = (await bar.boundingBox())!
+    expect(box.y + box.height).toBeCloseTo((await tabBar.boundingBox())!.y, 0)
+  }).toPass()
+  await expectInWindow(checkbox)
+  await expectInWindow(go)
+  await expectNoSideScroll(page, "the student's live page at 360")
+
+  // A field under the bar is scrolled clear of it when it takes focus.
+  const answer = page
+    .getByRole('textbox', {
+      name: ru.items.freeText.view.answerLabel,
+      exact: true,
+    })
+    .last()
+  await answer.evaluate((element) =>
+    window.scrollBy(
+      0,
+      element.getBoundingClientRect().bottom - window.innerHeight,
+    ),
+  )
+  await answer.focus()
+  await expect(async () => {
+    const field = (await answer.boundingBox())!
+    expect(field.y + field.height).toBeLessThanOrEqual(
+      (await bar.boundingBox())!.y,
+    )
+  }).toPass()
+
+  // And so is the place the page is moved to.
+  await checkbox.check()
+  await expect(async () => {
+    const heading = (await page
+      .getByRole('group')
+      .getByRole('heading', { name: 'Your day', exact: true })
+      .boundingBox())!
+    expect(heading.y).toBeGreaterThanOrEqual(0)
+    expect(heading.y + heading.height).toBeLessThanOrEqual(
+      (await bar.boundingBox())!.y,
+    )
+  }).toPass()
+  await teacher.dispose()
 })

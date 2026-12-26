@@ -30,6 +30,7 @@ const BUSY_KEYS = [
   'live.end.confirming',
   'live.start.starting',
   'live.start.opening',
+  'live.follow.sending',
   'imports.region.getting',
   'imports.pages.submitting',
   'imports.pages.stopping',

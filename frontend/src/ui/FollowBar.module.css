@@ -1,0 +1,59 @@
+/* Sticky at the bottom of the text column, a little wider than it, as the homework bar. The
+   negative end margin takes the page's bottom padding. */
+.bar {
+  position: sticky;
+  inset-block-end: var(--live-bar-height);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline) var(--space-button-gap);
+  min-block-size: calc(var(--action-bar-height) + var(--border-width));
+  box-sizing: border-box;
+  margin-block: var(--space-section) calc(-1 * var(--space-block));
+  margin-inline: calc(-1 * var(--space-group));
+  padding: var(--space-group);
+  background: var(--color-surface);
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+/* Takes the free room of one row, so the button stays at its end; on its own line the button
+   takes the whole width. The checkbox itself is as wide as its words. */
+.follow {
+  display: flex;
+  flex: 999 1 auto;
+  min-inline-size: 0;
+}
+
+.go {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.go > * {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Below 64rem: directly above the tab bar. */
+@media (max-width: 63.999rem) {
+  .bar {
+    inset-block-end: calc(
+      var(--tabbar-occupied-height) + var(--live-bar-height)
+    );
+  }
+}
+
+@media (min-width: 40rem) {
+  .bar {
+    margin-block-end: calc(-1 * var(--space-page));
+  }
+}
+
+/* A very small window: at the end of the page, not over it. */
+@media (width < 40rem) and (max-height: 30rem) {
+  .bar {
+    position: static;
+  }
+}

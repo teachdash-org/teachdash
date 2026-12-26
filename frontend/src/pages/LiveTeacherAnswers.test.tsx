@@ -1828,6 +1828,56 @@ test('[web-live-lesson/R3-S15] The end keeps an answers panel with unsent text',
   }
 })
 
+test('[web-live-lesson/R10-S10] A follow write with the answers panel open, the last one finding the session over', async () => {
+  let writes = 0
+  backend({
+    [answersOf('a')]: json(FULL),
+    [`${SESSION}/state`]: () =>
+      ++writes < 3
+        ? noContent()
+        : new Response(JSON.stringify({ code: 'LIVE_SESSION_ENDED' }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          }),
+  })
+  await running()
+  const field = await draftOf()
+
+  // Following works beside the open panel and asks nothing about the typed text.
+  await pressButton('Focus: Мой день')
+  await pressButton('Clear')
+  expect(writes).toBe(2)
+  expect(discardDialog()).toBeNull()
+  expect(field.disabled).toBe(false)
+  expect(field.value).toBe('Черновик')
+
+  field.focus()
+  await pressButton('Bring students here: Разминка')
+
+  expect(screen.getByText(ENDED)).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Focus:/ })).toBeNull()
+  expect(screen.getByRole('textbox', { name: 'Comment: Мой день' })).toBe(field)
+  expect(field.value).toBe('Черновик')
+  expect(document.activeElement).toBe(field)
+})
+
+test('[web-live-lesson/R10-S1] An untitled item is named by the number its block shows', async () => {
+  backend({
+    [items('p1')]: json([
+      theory,
+      trueFalse('ih', 'Скрытое', { teacherOnly: true }),
+      gapFill('i2', ''),
+    ]),
+  })
+  await running()
+
+  await waitFor(() => expect(screen.getByText('Item 2')).toBeTruthy())
+  expect(
+    screen.getByRole('button', { name: 'Focus: Разминка, item 2' }),
+  ).toBeTruthy()
+})
+
 test('[web-live-lesson/R3-S16] Closing the kept panel', async () => {
   const toLesson = () => screen.getByRole('link', { name: 'Go to the lesson' })
   for (const control of [backButton, toLesson]) {

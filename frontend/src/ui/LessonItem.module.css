@@ -10,3 +10,8 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
+/* A block a page scrolls to: clear of the window's edge. */
+.anchor {
+  scroll-margin-block: var(--space-group);
+}
