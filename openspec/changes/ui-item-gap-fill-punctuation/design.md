@@ -134,7 +134,7 @@ A11y: name "Ignore punctuation" / «Не учитывать знаки преп�
 - Editor route, saved unticked item: tick, "Save", reload; then edit the text and "Save": the box stays ticked. Untick and tick: "Saved". Not a shot: real backend behaviour.
 - Editor route, saved item, a wide window with the pane at 50rem or more (two columns): the block stays in the form column. Not a shot: other width.
 - `/teacher/imports/<importId>`, the teacher who owns the import, a region drafted as gap fill: the checkbox is there and the created item keeps it. Not a shot: needs an import job.
-- `/student/courses/<course>/lessons/<lesson>`, a student assigned to the course with the lesson opened for them, the item saved ticked: nothing new to see; an answer without commas is correct. Not a shot: no UI change.
+- `/student/courses/<course>/lessons/<lesson>`, a student assigned to the course with the lesson opened for them, the item saved ticked: nothing new to see; where the accepted answer has punctuation, e.g. the gap `[well, yes]`, the answer "well yes" is correct. Not a shot: no UI change.
 
 ### Design rules in play
 
