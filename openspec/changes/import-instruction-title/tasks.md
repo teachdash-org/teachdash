@@ -1,0 +1,40 @@
+# Tasks
+
+## 1. Failing tests
+
+Backend scenarios only, one test per scenario, the scenario ID in the title. Constitution §2 "Red (pass 1)"; every new or changed test is proven able to fail.
+
+- [ ] 1.1 Stubs, as in design.md "Old callers keep compiling": `ItemExtractor.asksInstruction()`, the `title` component (null) of `ExtractionAnswer`, `PageAnalysis.Block` and `ExtractResponse` with the shorter constructors. Verify: `./gradlew compileTestJava` passes
+- [ ] 1.2 Tests of content-import/R23-S1 to S7 (new `ImportExtractTitleTest`), the test support with `instruction`. Verify: each fails at its THEN step, or is named as a guard that passes today (S4, S7)
+- [ ] 1.3 Tests of content-import/R23-S8 and S9 (logs and string forms). Verify: each fails at its THEN step, or is named as a guard
+- [ ] 1.4 Tests of content-import/R11-S12 and R15-S19. Verify: each fails at its THEN step
+- [ ] 1.5 Change the existing tests of R6-S1, R11-S1 and R15-S1 as in design.md "Existing tests that change". Verify: R6-S1 and R15-S1 fail on the title; R11-S1 passes before and after
+
+## 2. Test review
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Title of a region draft (backend)
+
+- [ ] 3.1 The title rule and `ExtractionAnswerParser` (with `OptionalTitle`, `LlmCheckPages` updated), the envelope and instruction rule of `RegionExtractor`, the response of `ImportExtractionController`. Verify: R23-S1 to S8, R6-S1 and the tests of R7, R9 and R10 pass
+
+## 4. Title of a drafted page and the layout prompt (backend)
+
+- [ ] 4.1 `PageAnalyser` carries the title into the block, `PageSaver` passes it to `ItemService.create`. Verify: R23-S9, R11-S1, R15-S1, R15-S19 and `PageSaverTest` pass
+- [ ] 4.2 The layout prompt: task line and passage. Verify: R11-S12, R11-S2 and R21-S11 pass
+
+## 5. `llmCheck` cases (backend)
+
+- [ ] 5.1 The pages and rules of design.md "llmCheck" in `LlmCheckImages` and `LlmCheckTest`, the accepted texts written before a model answer is seen. Verify: `./gradlew compileTestJava spotlessCheck` passes
+
+## 6. Checks
+
+- [ ] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs", name a case that got worse and say whether the passage was lost
+- [ ] 6.2 Run `scripts/full-build` once, before the first code gate request
+
+## Workflow follow-up
+
+- Look for an open PR that modifies a `content-import` requirement before each gate.
+- Code review gate.
+- Archive in the same PR; add to the Purpose of `content-import`: "A drafted exercise keeps the task line printed with it as the item's title, and a reading passage printed with the task is asked for as a theory block of its own."
+- Mark the PR ready for the final code owner review.
