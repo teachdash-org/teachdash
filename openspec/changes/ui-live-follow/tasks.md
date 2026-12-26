@@ -29,7 +29,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 ## 5. Verification
 
 - [x] 5.1 Compare the scenarios with what was built (spec corrections in one commit) and check that each of R10-S1..S23, R11-S1..S22 and R12-S1..S9 has a test.
-- [ ] 5.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included.
+- [x] 5.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included.
 
 ## Workflow follow-up
 
