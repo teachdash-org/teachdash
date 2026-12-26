@@ -97,6 +97,23 @@ For students only, `/student/live` SHALL show the running live lesson: its title
 - **WHEN** the teacher ends the session
 - **THEN** "The live lesson has ended.", a disabled answer field and "Go to the lesson" are shown, and at 360 CSS px wide the page does not scroll sideways
 
+#### Scenario: web-live-lesson/R5-S16 No session after a foreign first state
+- **GIVEN** the page has read the session `s1` and the lesson `l1`, and no `state` has arrived
+- **WHEN** the first `state` carries `sessionId` `s2` and the second session read answers 204
+- **THEN** "The live lesson has ended." is shown with the lesson `l1` read-only, and the stream is closed
+- **AND** in a second run with the lesson read still pending, the page shows "There is no live lesson now." and "Go to Home", with the stream closed
+
+#### Scenario: web-live-lesson/R5-S17 A failed second session read
+- **GIVEN** the lesson `l1` is shown, the student has typed into `i2`, and no `state` has arrived
+- **WHEN** the first `state` carries `sessionId` `s2` and the second session read answers 500
+- **THEN** the lesson `l1` stays with the typed text, and "The live lesson could not be loaded." with "Try again" stands above it
+- **AND** a "Try again" that answers `s2` with the lesson `l2` shows `l2` in place of `l1`, the typed text gone
+
+#### Scenario: web-live-lesson/R5-S18 A word of a word list is added to the dictionary
+- **GIVEN** the lesson `l1` also has a word list item `i3`
+- **WHEN** the student presses "Add" on one of its words
+- **THEN** one `POST /api/student/courses/c1/lessons/l1/items/i3/vocabulary` is sent with that word
+
 ### Requirement: R6 The student's live page reports its connection, keeps the lesson at the end and takes in answer changes
 
 The page SHALL announce a lost and a restored connection once each and stay usable while lost. When the live lesson ends, for any cause, it SHALL keep the loaded lesson read-only, say that it ended and whether answers were not sent, and SHALL NOT redirect. While running it SHALL re-read the answers on stream events, window focus and return to the tab, keeping what is typed, and announce a teacher's review or reset once; the student's own change is not announced.
@@ -118,7 +135,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **GIVEN** a running page with a checked and commented answer in `i1`, nothing unsent, and focus on the field of `i2`
 - **WHEN** the stream sends `ended`
 - **THEN** a status region shows "The live lesson has ended.", the stream is closed and focus is on the `h1`
-- **AND** the lesson stays with its answer, result and comment; its fields and answer buttons are disabled; there is no "Answer again", no "This item is in homework you sent" and no second sentence in the notice
+- **AND** the lesson stays with its answer, result and comment; its fields are disabled and no answer button is shown; there is no "Answer again", no "This item is in homework you sent" and no second sentence in the notice
 - **AND** the "Started: " line and a link "Go to the lesson" to `/student/courses/c1/lessons/l1` are shown, the teacher line and the back link are gone, and the address stays `/student/live`
 
 #### Scenario: web-live-lesson/R6-S4 Every other cause gives the same ended state
@@ -131,7 +148,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 #### Scenario: web-live-lesson/R6-S5 Unsent answers at the end
 - **GIVEN** the student typed «Я читал» into `i2` and has not sent it
 - **WHEN** the live lesson ends
-- **THEN** the disabled field still shows «Я читал», and the notice reads "The live lesson has ended." and "Some answers were not sent. To send them, open the lesson and enter them again."
+- **THEN** the disabled field still shows «Я читал», and the notice reads "The live lesson has ended." and "Some answers were not sent. They stay on this page until you leave it. If the lesson is still open to you, you can send them from the lesson page."
 - **AND** pressing "Go to the lesson" opens the lesson page with no question asked
 
 #### Scenario: web-live-lesson/R6-S6 A send in flight when the lesson ends
@@ -176,11 +193,12 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **THEN** the verdict of `i1` is shown, and the field of `i2` is the same element, still with «Вечером я», the focus and the caret in place
 
 #### Scenario: web-live-lesson/R6-S13 A teacher's review is announced once
-- **GIVEN** an answer of `i1` sent on this page and waiting for the teacher
+- **GIVEN** an answer of `i1` sent on this page and waiting for the teacher, after the connection was lost and restored
 - **WHEN** `answer-updated` arrives and the read holds the same `submittedAt` with `checkedAt` set and `result` `correct`
 - **THEN** "Correct" is shown, and "Your teacher reviewed an answer." stands once in the page's visually hidden status region
 - **AND** an `answer-updated` whose read is unchanged announces nothing, and a later one with a new comment (`commentedAt` set) announces the text again
-- **AND** a review first seen by a read that a `state` started is shown and not announced
+- **AND** after a later window focus and its unchanged read, "Connection restored." is not in the status region again
+- **AND** a review first seen by a read that a `state` started, with no `answer-updated` since the last applied read, is shown and not announced; with one since then it is announced
 
 #### Scenario: web-live-lesson/R6-S14 The teacher resets an answer
 - **GIVEN** an answer of `i1` sent on this page, with its result shown, and new unsent text typed into the field
@@ -201,4 +219,49 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 #### Scenario: web-live-lesson/R6-S17 The connection, the end and the review in Russian
 - **GIVEN** the UI is in Russian
 - **WHEN** the connection is lost and restored, a teacher's review arrives, an answer is reset, and the lesson ends with unsent text
-- **THEN** the page reads in turn «Соединение потеряно. Переподключение…», «Соединение восстановлено.», «Учитель проверил ответ.», «Ответ удалён. Вы можете ответить снова.», and at the end «Онлайн-урок завершён.», «Часть ответов не отправлена. Чтобы отправить их, откройте урок и введите ответы заново.» and «Перейти к уроку»
+- **THEN** the page reads in turn «Соединение потеряно. Переподключение…», «Соединение восстановлено.», «Учитель проверил ответ.», «Ответ удалён. Вы можете ответить снова.», and at the end «Онлайн-урок завершён.», «Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Если урок ещё открыт для вас, ответы можно отправить на странице урока.» and «Перейти к уроку»
+
+#### Scenario: web-live-lesson/R6-S18 A restart dialog when the lesson ends or is closed
+- **GIVEN** a running page with an answered `i1` and its "Answer this item again?" dialog open
+- **WHEN** the stream sends `ended`
+- **THEN** the dialog stays and focus stays in it, and a confirm whose `DELETE` answers 204 leaves `i1` read-only and empty
+- **AND** in a second run where the `DELETE` and the lesson read after it answer 404, the dialog shows "The answer could not be removed. Try again." and "Cancel" closes it
+- **AND** the same two 404s on a running page also give the ended state, with the loaded lesson
+
+#### Scenario: web-live-lesson/R6-S19 Nothing is re-read after the end
+- **GIVEN** in separate runs a re-read of the answers waiting for its 300 ms, and one pending
+- **WHEN** `ended` arrives, then the window gets focus and the tab becomes visible
+- **THEN** no further read of the answers is sent, and the answer of the pending one is not applied
+
+#### Scenario: web-live-lesson/R6-S20 The student's removal seen before it answers
+- **GIVEN** a running page with an answered `i1`, and the `DELETE` of its "Answer again" pending
+- **WHEN** `answer-updated` arrives, its re-read answers without `i1`, and then the `DELETE` answers 204
+- **THEN** the page's own status region gets no text, and the item announces the removal as on the lesson page
+
+#### Scenario: web-live-lesson/R6-S21 A reload the student asked for
+- **GIVEN** a running page with unsent text in `i2`, where a "Send" of `i1` answered 400 and `i1` offers "Reload"
+- **WHEN** the student presses "Reload" and the lesson read answers 500
+- **THEN** the loaded lesson stays with the typed text, and "The lesson could not be loaded." with "Try again" stands above it
+- **AND** a successful "Try again" shows the lesson anew, as the lesson page does, with focus on the `h1`
+- **AND** in a second run where the reload answers 404, the ended state is shown with the loaded lesson
+- **AND** in a third run, a restart whose reload fails shows "The answer could not be removed. Try again." in its dialog
+
+#### Scenario: web-live-lesson/R6-S22 Re-reads and loads
+- **GIVEN** the first read of the lesson is pending
+- **WHEN** a `state` and an `answer-updated` arrive, and then the lesson and its answers answer
+- **THEN** one more read of the answers is sent after that
+- **AND** a re-read sent before a "Reload" or a "Try again" is not applied when it answers after that load started
+
+#### Scenario: web-live-lesson/R6-S23 The end before the lesson has loaded
+- **GIVEN** the session is read, and the lesson read is pending
+- **WHEN** `ended` arrives, and the lesson and its answers then answer 200
+- **THEN** the lesson is shown read-only under "The live lesson has ended.", with "Go to the lesson"
+- **AND** in a second run where they answer 404, the notice stays with no "This lesson is not available. It may be closed or removed." and no "Go to the lesson"
+- **AND** in a third run where the lesson read answers 500, "The lesson could not be loaded." has "Try again", and a successful press shows the lesson read-only
+
+#### Scenario: web-live-lesson/R6-S24 A re-read takes away the focused control
+- **GIVEN** a running page with an answer of `i1` and focus on its "Answer again"
+- **WHEN** `answer-updated` arrives and the read holds no entry for `i1`
+- **THEN** focus is on the `h1`, and the page has not scrolled
+- **AND** the same holds for focus on "Send" of an item that the read sets "correct" or locked by sent homework, and on the "Try again" of a failed first answers read
+- **AND** focus on a field that stays is not moved

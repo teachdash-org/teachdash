@@ -4,7 +4,7 @@
 
 ### Requirement: R1 A selection in item text offers a Translate button and a press sends one request
 
-On the student lesson, homework and live lesson pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language other than the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}`; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items, or partly in unmarked text, offers nothing.
+On the student lesson, live and homework pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language not the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}` to the translate endpoint; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items, or partly in unmarked text, offers nothing.
 
 #### Scenario: web-translate/R1-S1 A selection sends nothing and one press sends one request
 - **GIVEN** a student with native language `ru` on an open lesson of an `en` target course with a theory item "I like green apples."

@@ -29,7 +29,7 @@ Unattended run.
 - **S4.** Presence comes from the stream only (first `state` and `presence-changed`), no `GET .../presence` (departs from the issue; one ordered source, as on the teacher page). Text "Teacher connected" / "Teacher not connected", not announced.
 - **S5.** No session (204 on load): "There is no live lesson now." and a link to Home (departs from the issue: a 204 has no course id, and after a fresh load the page cannot know that a lesson ended). The page does not poll here; PR 2 decides whether the banner's poll runs in this state.
 - **S6.** One ended state for every cause (`ended` event, session read, foreign session, access closed, lesson deleted, 404 of a re-read or of a send's re-check). Notice "The live lesson has ended."; the loaded lesson stays, read-only; link "Go to the lesson"; no redirect; the teacher line goes. Latched by the page, the stream is closed. The page never says why (the hook gives no cause).
-- **S7.** Unsent at the end: typed values stay visible in the disabled fields and the notice adds "Some answers were not sent. To send them, open the lesson and enter them again." No leave guard. A send in flight at the end finishes: a success shows its result and the sentence goes when nothing is unsaved; a failure keeps it.
+- **S7.** Unsent at the end: typed values stay visible in the disabled fields and the notice adds "Some answers were not sent. They stay on this page until you leave it. If the lesson is still open to you, you can send them from the lesson page." No leave guard. A send in flight at the end finishes: a success shows its result and the sentence goes when nothing is unsaved; a failure keeps it.
 - **S8.** Focus at the end: to the `h1` when focus was on a control that became disabled or went away, or on `<body>`; else not moved.
 - **S9.** A 404 while the page is live never replaces the loaded lesson with "not available". Only a 404 of the first lesson load shows the lesson page's "not available" text with the link to the course.
 - **S10.** The answers are re-read on every `state`, every `answer-updated`, window focus and return to the tab; one debounce of 300 ms for all, one read at a time, a trigger during a read runs one more after it, aborted after 10 s, a failure silent. A read that started before the student's own send or restart was stored is dropped and repeated. Applied in place: no remount, no typed value, pick, caret or focus changes. The lesson content is not re-read (departs from the issue: new content could refit typed values). If the first answers read failed, a later good read opens the fields by a remount.
@@ -40,9 +40,29 @@ Unattended run.
 - **S15.** `StudentLiveSession` without participants, built field by field; of `presence` only `teacherConnected` is kept.
 - **S16.** Keep out of files of PR #1141: `AnswerFrame.tsx`, `studentLessons.ts`, `RestartDialog.tsx`, `StudentLessonPage.test.tsx`. Known limits, logged and not fixed (design.md "Risks").
 - **S17.** Words in `en` and `ru` as in the UI research: "Teacher connected" / «Учитель в сети», «Учитель не в сети».
-- **S18.** E2e: one test in `frontend/e2e/liveLesson.spec.ts`: own users, start through the API, `/student/live` by url, send, teacher verdict and comment without a reload, teacher ends, read-only. PR 2 adds the banner and "Join".
+- **S18.** E2e: one test in `frontend/e2e/liveLesson.spec.ts`: own users, start through the API, `/student/live` by url, send by keyboard, teacher verdict and comment without a reload, teacher ends, read-only. PR 2 adds the banner and "Join".
 - **S19.** Shot list: the 6 shots of the research, the 360 px one included.
 - **S20.** Existing tests changed by the poll on student pages belong to PR 2 and are listed there. This PR changes no existing test except additions.
+- **S21.** An open "Answer this item again?" dialog stays open when the lesson ends; its confirm works as on the lesson page and the item then shows read-only and empty; focus is not moved while it is in the dialog. A 404 of the live page's lesson check latches the end and answers "failed" to the caller, also when already ended, so the dialog shows "The answer could not be removed. Try again." and can be cancelled. A send answered 404 still ends the page.
+- **S22.** After the end nothing is re-read: a waiting or running re-read is dropped, focus and tab return start none.
+- **S23.** A foreign first `state`: the second session read answering 204 gives the ended state when a lesson is loaded, else the "no live lesson" state. A failed one keeps the loaded lesson with the session read error and "Try again" above it. A successful one replaces the old lesson, typed text included (logged limit).
+
+### Decisions on the spec critique (in the unattended run)
+
+- **F1.** At the end the fields are disabled and no answer button is shown.
+- **F2.** See S21.
+- **F3.** The unsent sentence of S7, true also for a closed or deleted lesson and a locked or used-up item.
+- **F4.** One page message, set by whichever source changed last, with no fallback to an older text.
+- **F5.** Optional props of `StudentLessonParts`, used by the live page only, report the frame's own re-read and an own removal from its start.
+- **F6.** A reload by the person's own press ("Reload" of a frame or of a word list, a restart's reload) that succeeds remounts the lesson as on the lesson page (logged limit); a failed one keeps the loaded lesson with the typed values and shows the load error with "Try again" above it; a 404 ends the page.
+- **F7.** A trigger during a load runs one re-read after it; a load or a retry drops re-reads started before it. When the end comes before the lesson has loaded, the load finishes and the lesson shows read-only; a 404 of it leaves the ended notice alone, without the "not available" text and the lesson link; a failed one keeps its "Try again".
+- **F8.** After a re-read is applied, when focus was in the page's content and fell to `<body>` because its control went, the `h1` is focused without scrolling. A restart dialog closed after the end stays a logged limit.
+- **F9.** A scenario for "Add" of a word list on the live page. No delta of `web-item-wordlist`.
+- **F10.** A review is announced when any `answer-updated` came since the last applied re-read, whatever started the read.
+- **F11.** See S23.
+- **F12.** `web-translate` R1 keeps "to the translate endpoint"; two wordings are shortened for the 500 character limit (design.md).
+- **F13.** The ended notice is one status text; when the unsent sentence goes, the shorter text is read again.
+- **F14.** The e2e task names the keyboard send and both waits.
 
 ### Research angles
 
