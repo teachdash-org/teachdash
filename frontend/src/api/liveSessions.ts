@@ -1,7 +1,7 @@
 import { apiRequest } from './client'
 import { toId } from './toId'
 
-// The teacher's live session (web-live-lesson R2, R3).
+// The teacher's live session (web-live-lesson R1, R2, R3, R15).
 
 export type LiveParticipant = { studentId: string; name: string }
 
@@ -40,11 +40,7 @@ function readParticipant(raw: unknown): LiveParticipant {
 }
 
 // A body of another shape throws, so it is never read as a running or an ended session.
-export async function getLiveSession(
-  sessionId: string,
-  signal?: AbortSignal,
-): Promise<LiveSession> {
-  const response = await apiRequest(session(sessionId), { signal })
+async function readSession(response: Response): Promise<LiveSession> {
   const body = (await response.json()) as unknown
   const raw = isRecord(body) ? body : {}
   const { startedAt, endedAt, participants } = raw
@@ -69,6 +65,35 @@ export async function getLiveSession(
     endedAt,
     participants: participants.map(readParticipant),
   }
+}
+
+export async function getLiveSession(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<LiveSession> {
+  return readSession(await apiRequest(session(sessionId), { signal }))
+}
+
+// 201 with the new session.
+export async function startLiveSession(
+  courseId: string,
+  lessonId: string,
+  studentIds: string[],
+): Promise<LiveSession> {
+  return readSession(
+    await apiRequest('teacher/live-sessions', {
+      method: 'POST',
+      body: { courseId, lessonId, studentIds },
+    }),
+  )
+}
+
+// The teacher's running session; 204 with no body when there is none.
+export async function getCurrentLiveSession(
+  signal?: AbortSignal,
+): Promise<LiveSession | null> {
+  const response = await apiRequest('teacher/live-sessions/current', { signal })
+  return response.status === 204 ? null : readSession(response)
 }
 
 // Answers 204 with no body, also for a session that has already ended.

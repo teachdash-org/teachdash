@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { endLiveSession, getLiveSession } from './liveSessions'
+import {
+  endLiveSession,
+  getCurrentLiveSession,
+  getLiveSession,
+  startLiveSession,
+} from './liveSessions'
 
 const fetchMock = vi.fn()
 
@@ -88,4 +93,59 @@ test('endLiveSession posts to the end path and takes a 204 with no body', async 
   expect(url).toBe('/api/teacher/live-sessions/s%201/end')
   expect(init.method).toBe('POST')
   expect(json).not.toHaveBeenCalled()
+})
+
+test('startLiveSession posts the course, the lesson and the students and gives the session', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(SESSION, { status: 201 }))
+
+  expect(await startLiveSession('c1', 'l1', ['u1', 'u2'])).toEqual(SESSION)
+
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions')
+  expect(init.method).toBe('POST')
+  expect(JSON.parse(init.body as string)).toEqual({
+    courseId: 'c1',
+    lessonId: 'l1',
+    studentIds: ['u1', 'u2'],
+  })
+})
+
+test('startLiveSession rejects a body of another shape', async () => {
+  answer({ ...SESSION, id: undefined })
+
+  await expect(startLiveSession('c1', 'l1', ['u1'])).rejects.toThrow(
+    new Error('Response is not a live session'),
+  )
+})
+
+test('getCurrentLiveSession reads the running session and passes the signal', async () => {
+  answer(SESSION)
+  const { signal } = new AbortController()
+
+  expect(await getCurrentLiveSession(signal)).toEqual(SESSION)
+
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions/current')
+  expect(init.method).toBe('GET')
+  expect(init.signal).toBe(signal)
+})
+
+test('getCurrentLiveSession gives null for a 204 without reading a body', async () => {
+  const response = new Response(null, { status: 204 })
+  const json = vi.spyOn(response, 'json')
+  fetchMock.mockResolvedValueOnce(response)
+
+  await expect(getCurrentLiveSession()).resolves.toBeNull()
+
+  expect(json).not.toHaveBeenCalled()
+})
+
+test('getCurrentLiveSession rejects a body of another shape', async () => {
+  answer({ ...SESSION, participants: undefined })
+
+  await expect(getCurrentLiveSession()).rejects.toThrow(
+    new Error('Response is not a live session'),
+  )
 })

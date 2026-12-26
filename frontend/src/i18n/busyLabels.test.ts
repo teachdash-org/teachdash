@@ -28,6 +28,8 @@ const BUSY_KEYS = [
   'vocabulary.import.submitting',
   'imports.delete.confirming',
   'live.end.confirming',
+  'live.start.starting',
+  'live.start.opening',
   'imports.region.getting',
 ]
 

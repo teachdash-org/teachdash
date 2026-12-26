@@ -6,9 +6,9 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 
 ## 1. Shared pieces
 
-- [ ] 1.1 Add `startLiveSession` and `getCurrentLiveSession` to `src/api/liveSessions.ts`, sharing the shape check (design.md "Components"); verify in `src/api/liveSessions.test.ts`: path, method and body; 204 gives null with no body read; a wrong shape is rejected.
-- [ ] 1.2 Give `src/pages/usePolling.ts` the options `{ intervalMs, now }`; verify with cases added to the existing `src/pages/usePolling.test.tsx` (its tests stay unchanged), with fake timers: the defaults (first read after 3 s, none on `focus`), `now` (at mount, on focus, not while hidden, one at a time), the interval after each answer.
-- [ ] 1.3 Add the keys of design.md "Copy" to `en.json` and `ru.json` inside `live`; add `live.start.starting` and `live.start.opening` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
+- [x] 1.1 Add `startLiveSession` and `getCurrentLiveSession` to `src/api/liveSessions.ts`, sharing the shape check (design.md "Components"); verify in `src/api/liveSessions.test.ts`: path, method and body; 204 gives null with no body read; a wrong shape is rejected.
+- [x] 1.2 Give `src/pages/usePolling.ts` the options `{ intervalMs, now }`; verify with cases added to the existing `src/pages/usePolling.test.tsx` (its tests stay unchanged), with fake timers: the defaults (first read after 3 s, none on `focus`), `now` (at mount, on focus, not while hidden, one at a time), the interval after each answer.
+- [x] 1.3 Add the keys of design.md "Copy" to `en.json` and `ru.json` inside `live`; add `live.start.starting` and `live.start.opening` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
 
 ## 2. The banner on `/teacher` (R15)
 
