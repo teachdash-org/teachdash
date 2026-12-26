@@ -40,6 +40,13 @@ const bannerKey = {
 // Save wording of a page that does not speak of the lesson; the default is `studentLesson.*`.
 export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
 
+// A field with nothing in it: no value, blank text, or only blank parts.
+function isBlankValue(value: unknown): boolean {
+  if (value === undefined || value === null) return true
+  if (typeof value === 'string') return value.trim() === ''
+  return typeof value === 'object' && Object.values(value).every(isBlankValue)
+}
+
 // The form of an answerable item: the entry's controlled `View`, one submit button (none while
 // the answer is right) and the result block of the stored answer (web-student-content R4, R5;
 // design.md decisions 4 to 6). The page wraps it in the item boundary, so a throwing `View`
@@ -163,26 +170,57 @@ export function AnswerFrame({
   const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
   // Bumped by a restart: the `View` starts from its empty value.
   const [viewKey, setViewKey] = useState(0)
+  // The answers a read found gone: a `View` that holds files drops theirs.
+  const [removed, setRemoved] = useState<readonly unknown[]>()
   const [lockFocus, setLockFocus] = useState(0)
   // A 400 with unit errors is waiting for its first invalid input to be drawn.
   const unitFocus = useRef(false)
 
-  // A new read of the page replaces what the frame shows; the typed value stays. One that
-  // has the saved answer's full result ends the "details could not be loaded" state.
+  // Whether a stored entry is an answer of the current item with this value.
+  const holds = (answer: StoredAnswer | undefined, value: unknown) =>
+    answer !== undefined &&
+    answer.itemChanged !== true &&
+    sameAnswer(entry, value, answer.answer)
+
+  // The server holds no answer of this item any more: nothing counts as saved, so what is
+  // left in the field is unsent.
+  function forget() {
+    setRemoved([seenStored?.answer, shown?.answer, partial?.answer, baseline])
+    setPartial(null)
+    setConflict(false)
+    setBaseline(undefined)
+  }
+
+  // A new read of the page decides again what the frame shows and whether it is locked; the
+  // typed value stays. One that has the saved answer's full result ends the "details could
+  // not be loaded" state.
   if (stored !== seenStored) {
     setSeenStored(stored)
     setShown(stored)
-    if (
-      partial?.submittedAt &&
-      stored?.submittedAt &&
-      Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
-    ) {
-      setPartial(null)
-      setDetailsRead((count) => count + 1)
+    setConflict(false)
+    if (stored === undefined) {
+      forget()
+    } else {
+      if (
+        partial?.submittedAt &&
+        stored.submittedAt &&
+        Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
+      ) {
+        setPartial(null)
+        setDetailsRead((count) => count + 1)
+      }
+      // The send that seemed to fail did store the answer.
+      if (banner === 'sendFailed' && holds(stored, value)) setBanner(null)
     }
   }
-  // The answer is gone, so its result goes too, also when the re-read fails after this word.
-  if (partial && partial.submittedAt === removedSave) setPartial(null)
+  // The same for a saved answer that the page never held, also when the re-read fails after
+  // this word.
+  if (partial && partial.submittedAt === removedSave) forget()
+  // What `stored` is when a request that started earlier ends.
+  const storedNow = useRef(stored)
+  useLayoutEffect(() => {
+    storedNow.current = stored
+  })
 
   const report = useCallback((next: unknown) => {
     setValue(next)
@@ -196,8 +234,11 @@ export function AnswerFrame({
   // `sameAnswer` equals nothing to a pending take, so it is always unsaved: its body is the
   // empty one, and it would be dropped without a word. A value that equals the shown stored
   // answer is saved too: the response of its save may have been lost.
+  // An empty field beside no saved answer holds nothing to lose.
   const unsaved =
-    !sameAnswer(entry, value, baseline) && (checked === null || edited)
+    !sameAnswer(entry, value, baseline) &&
+    (checked === null || edited) &&
+    !(baseline === undefined && isBlankValue(value))
 
   // The window opens at a mount, a restart and a new read, unless the student has a change
   // to keep. The `View`'s effects run before the frame's own effect, which closes it in the
@@ -343,7 +384,11 @@ export function AnswerFrame({
       onStoredChange?.(itemId, 'locked')
     } else if (status === 413) {
       setBanner('tooLarge')
-    } else {
+    } else if (
+      // A read that came while the request ran may show the answer stored all the same.
+      storedNow.current === stored ||
+      !holds(storedNow.current, value)
+    ) {
       setBanner('sendFailed')
     }
   }
@@ -453,6 +498,7 @@ export function AnswerFrame({
     setPartial(null)
     setBanner(null)
     setUnitErrors(undefined)
+    setRemoved(undefined)
     setValue(undefined)
     setBaseline(undefined)
     setViewKey((count) => count + 1)
@@ -486,6 +532,8 @@ export function AnswerFrame({
         onAnswer={report}
         disabled={busy || held || locked}
         errors={unitErrors}
+        // Only a `View` with files reads it (`RemovedProps`).
+        {...{ removed }}
         checked={
           entry.marksInView && !partial && shown?.itemChanged !== true
             ? shown

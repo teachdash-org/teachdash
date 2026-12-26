@@ -15,7 +15,7 @@ import { StatusMessage } from '../../ui/StatusMessage'
 import { Translatable } from '../../ui/Translatable'
 import { formatBytes } from '../../media/formatBytes'
 import { isBlank } from '../isBlank'
-import type { ViewProps } from '../registry'
+import type { RemovedProps, ViewProps } from '../registry'
 import type { VoiceRecordingAnswer } from './check'
 import { clock, durationWords, pickFormat, type Format } from './format'
 import { MAX_LIMIT, MIN_LIMIT } from './limits'
@@ -40,7 +40,8 @@ export function VoiceRecordingView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>) {
+  removed,
+}: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer> & RemovedProps) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
   if (isBlank(prompt) && onAnswer === undefined) {
@@ -101,6 +102,7 @@ export function VoiceRecordingView({
           onAnswer={onAnswer}
           disabled={disabled}
           errors={errors}
+          removed={removed}
         />
       )}
     </div>
@@ -178,19 +180,23 @@ function Recorder({
   onAnswer,
   disabled,
   errors,
+  removed,
 }: {
   limit: number
   answer: VoiceRecordingAnswer | undefined
   onAnswer: (value: VoiceRecordingAnswer) => void
   disabled: boolean | undefined
   errors: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>['errors']
+  removed: readonly unknown[] | undefined
 }) {
   const { t, i18n } = useTranslation()
   const [format] = useState<Format | null>(pickFormat)
   // What the page showed on mount (the note under "Record") and what the View reports when it
   // comes back to ready: a confirmed "Record again" clears the second, never the first.
-  const [stored] = useState(() => storedOf(answer))
+  const [stored, setStored] = useState(() => storedOf(answer))
   const reportable = useRef(stored)
+  // The id of the file of this mount's last finished upload.
+  const attachedId = useRef<string>(undefined)
   const {
     state,
     announcement,
@@ -200,12 +206,16 @@ function Recorder({
     use,
     cancelUpload,
     discard,
+    drop,
   } = useRecorder({
     format,
     limit: seconds,
     onPending: () => onAnswer({ pending: true }),
     onRest: () => onAnswer(reportable.current),
-    onAttached: (mediaId) => onAnswer({ mediaId }),
+    onAttached: (mediaId) => {
+      attachedId.current = mediaId
+      onAnswer({ mediaId })
+    },
     onDiscard: () => {
       reportable.current = null
       onAnswer(null)
@@ -253,6 +263,36 @@ function Recorder({
   const acted = () => {
     if (!seen.acted) setMark({ ...seen, acted: true })
   }
+
+  // The server deleted these files: the stored one and an attached take of theirs go, and
+  // the field is empty. A take that is not one of them stays.
+  useEffect(() => {
+    if (removed === undefined) return
+    const ids = new Set(
+      removed.map((one) => (one as VoiceRecordingAnswer | undefined)?.mediaId),
+    )
+    ids.delete(undefined)
+    const lost = ids.has(reportable.current?.mediaId)
+    if (lost) {
+      reportable.current = null
+      setStored(null)
+    }
+    if (state.upload.tag === 'attached') {
+      if (!ids.has(attachedId.current)) return
+      reportable.current = null
+      setStored(null)
+      setOpener(null)
+      drop(rootRef.current?.contains(document.activeElement) === true)
+      onAnswer?.(null)
+    } else if (
+      lost &&
+      !['asking', 'recording', 'review'].includes(state.phase)
+    ) {
+      onAnswer?.(null)
+    }
+    // Only newly removed answers, never a change of the recorder.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [removed])
 
   // The focus target of the last transition; never `<body>`.
   useEffect(() => {

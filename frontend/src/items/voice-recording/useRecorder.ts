@@ -72,6 +72,7 @@ type Action =
   | { type: 'uploadFailed'; failure: UploadFailure }
   | { type: 'uploadCancelled' }
   | { type: 'discard' }
+  | { type: 'drop'; focus: boolean }
 
 function moveFocus(
   state: RecorderState,
@@ -141,6 +142,16 @@ function reduce(state: RecorderState, action: Action): RecorderState {
         },
         'record',
       )
+    case 'drop': {
+      const ready: RecorderState = {
+        ...state,
+        phase: 'ready',
+        take: null,
+        note: null,
+        upload: { tag: 'idle' },
+      }
+      return action.focus ? moveFocus(ready, 'record') : ready
+    }
   }
 }
 
@@ -564,18 +575,32 @@ export function useRecorder({
     dispatch({ type: 'uploadCancelled' })
   }, [])
 
-  // A confirmed "Record again": the blob URL is revoked, a running upload aborted, and the
-  // recorder is ready again with nothing started.
-  const discard = useCallback(() => {
+  // Ends the take: the blob URL is revoked and a running upload aborted.
+  const releaseTake = useCallback(() => {
     uploadRef.current?.abort()
     uploadRef.current = null
     const take = takeRef.current
     if (take) URL.revokeObjectURL(take.url)
     takeRef.current = null
     runRef.current = null
+  }, [])
+
+  // A confirmed "Record again": the recorder is ready again with nothing started.
+  const discard = useCallback(() => {
+    releaseTake()
     dispatch({ type: 'discard' })
     live.current.onDiscard()
-  }, [])
+  }, [releaseTake])
+
+  // The take's file was deleted on the server: as a discard, with focus moved only when the
+  // caller says the student is in the recorder.
+  const drop = useCallback(
+    (focus: boolean) => {
+      releaseTake()
+      dispatch({ type: 'drop', focus })
+    },
+    [releaseTake],
+  )
 
   return {
     state,
@@ -586,5 +611,6 @@ export function useRecorder({
     use,
     cancelUpload,
     discard,
+    drop,
   }
 }
