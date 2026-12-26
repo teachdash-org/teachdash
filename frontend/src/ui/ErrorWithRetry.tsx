@@ -1,6 +1,7 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
+import { ButtonRow } from './ButtonRow'
 import styles from './ErrorWithRetry.module.css'
 import { StatusMessage } from './StatusMessage'
 
@@ -16,6 +17,7 @@ export function ErrorWithRetry({
   invalid,
   describedBy,
   spaced,
+  secondAction,
 }: {
   message: string
   onRetry: () => void
@@ -37,37 +39,49 @@ export function ErrorWithRetry({
   describedBy?: string
   // Content follows in the same column: the box keeps a block's distance from it.
   spaced?: boolean
+  // A second button, in one row with the retry.
+  secondAction?: ReactNode
 }) {
   const { t } = useTranslation()
+  const retry = (
+    <Button
+      ref={retryRef}
+      ariaLabel={retryName}
+      disabled={disabled}
+      ariaInvalid={invalid}
+      ariaDescribedBy={describedBy}
+      {...(retryVariant === 'secondary'
+        ? { variant: 'secondary' as const, ariaDisabled: busy }
+        : { variant: 'primary' as const })}
+      // Safari takes focus off a button the mouse presses: a pending one keeps it.
+      onMouseDown={(event) => {
+        if (busy) event.preventDefault()
+      }}
+      onClick={(event) => {
+        if (busy) return
+        // Safari leaves focus on <body> (or a dialog frame) after a mouse press: take it,
+        // so the retry starts from the button. Focus on another control stays there.
+        const active = document.activeElement
+        if (!active || active.contains(event.currentTarget)) {
+          event.currentTarget.focus()
+        }
+        onRetry()
+      }}
+    >
+      {retryLabel ?? t('ui.tryAgain')}
+    </Button>
+  )
   return (
     <div className={spaced ? `${styles.box} ${styles.spaced}` : styles.box}>
       <StatusMessage tone="danger">{message}</StatusMessage>
-      <Button
-        ref={retryRef}
-        ariaLabel={retryName}
-        disabled={disabled}
-        ariaInvalid={invalid}
-        ariaDescribedBy={describedBy}
-        {...(retryVariant === 'secondary'
-          ? { variant: 'secondary' as const, ariaDisabled: busy }
-          : { variant: 'primary' as const })}
-        // Safari takes focus off a button the mouse presses: a pending one keeps it.
-        onMouseDown={(event) => {
-          if (busy) event.preventDefault()
-        }}
-        onClick={(event) => {
-          if (busy) return
-          // Safari leaves focus on <body> (or a dialog frame) after a mouse press: take it,
-          // so the retry starts from the button. Focus on another control stays there.
-          const active = document.activeElement
-          if (!active || active.contains(event.currentTarget)) {
-            event.currentTarget.focus()
-          }
-          onRetry()
-        }}
-      >
-        {retryLabel ?? t('ui.tryAgain')}
-      </Button>
+      {secondAction ? (
+        <ButtonRow flush>
+          {retry}
+          {secondAction}
+        </ButtonRow>
+      ) : (
+        retry
+      )}
     </div>
   )
 }

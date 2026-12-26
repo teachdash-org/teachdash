@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { listLessons, type ListedLesson } from '../api/lessons'
 import { listParts, type Part } from '../api/parts'
@@ -14,7 +14,12 @@ export type PlaceList<T> = {
 export type Appeared = 'lesson' | 'part' | undefined
 
 // Which lists a read after a 404 answered with something to choose from.
-type Found = { lessons: boolean; parts: boolean; lessonGone?: boolean }
+type Found = {
+  lessons: boolean
+  parts: boolean
+  lessonGone?: boolean
+  courseGone?: boolean
+}
 
 type Choice = { courseId: string; lessonId: string; partId: string }
 type Wanted = { lessonId?: string | null; partId?: string | null }
@@ -35,6 +40,11 @@ export function useDraftPlace(
   address: Wanted,
   // The course of the draft turned out to be gone.
   onCourseGone: (courseId: string) => void,
+  // What a read found gone in the course, as a test of a lesson and part.
+  onGone?: (
+    courseId: string,
+    isGone: (place: { lessonId: string; partId: string }) => boolean,
+  ) => void,
 ) {
   const [choice, setChoice] = useState<Choice>()
   const [lessons, setLessons] = useState<PlaceList<ListedLesson>>(LOADING)
@@ -47,6 +57,15 @@ export function useDraftPlace(
   const partsSeq = useRef(0)
   // The read after a 404 failed: "Try again" reads the same way, choosing nothing.
   const unread = useRef(false)
+
+  // A list that answers after the page is left is stale: nothing is read after it.
+  useEffect(
+    () => () => {
+      lessonsSeq.current++
+      partsSeq.current++
+    },
+    [],
+  )
 
   function keep(next: Choice) {
     chosen.current = next
@@ -85,6 +104,7 @@ export function useDraftPlace(
     setLessons({ status: 'ready', items: [] })
     setGone('course')
     onCourseGone(courseId)
+    onGone?.(courseId, () => true)
   }
 
   async function loadLessons(
@@ -141,7 +161,7 @@ export function useDraftPlace(
       if (stale()) return
       if (isNotFound(failure)) {
         courseGone(courseId)
-        return
+        return { lessons: false, parts: false, courseGone: true }
       }
       unread.current = true
       setLessons(FAILED)
@@ -149,6 +169,10 @@ export function useDraftPlace(
     }
     if (stale()) return
     setLessons({ status: 'ready', items: lessonList })
+    onGone?.(
+      courseId,
+      (place) => !lessonList.some((lesson) => lesson.id === place.lessonId),
+    )
     if (!lessonList.some((lesson) => lesson.id === lessonId)) {
       keep({ courseId, lessonId: '', partId: '' })
       setParts(LOADING)
@@ -170,6 +194,12 @@ export function useDraftPlace(
     }
     if (stale()) return
     setParts({ status: 'ready', items: partList })
+    onGone?.(
+      courseId,
+      (place) =>
+        place.lessonId === lessonId &&
+        !partList.some((part) => part.id === place.partId),
+    )
     if (!partList.some((part) => part.id === partId)) {
       keep({ courseId, lessonId, partId: '' })
     }

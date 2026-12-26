@@ -40,7 +40,7 @@ export function ImportRegionPickers({
   lessonRef: RefObject<HTMLSelectElement | null>
   partRef: RefObject<HTMLSelectElement | null>
   // Takes the focus when a second read leaves neither a select nor a button.
-  headingRef: RefObject<HTMLHeadingElement | null>
+  headingRef: RefObject<HTMLElement | null>
 }) {
   const { t } = useTranslation()
   const { lessons, parts, lessonId, partId } = place

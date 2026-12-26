@@ -268,6 +268,22 @@ export async function extractDraft(
   return toDraft(await response.json())
 }
 
+// Saves the region as a file of the teacher's library and answers its id.
+export async function cropRegion(
+  id: string,
+  page: number,
+  rect: FractionRect,
+): Promise<string> {
+  const response = await apiRequest(
+    `${IMPORTS}/${encodeURIComponent(id)}/pages/${page}/crop`,
+    { method: 'POST', body: { rect } },
+  )
+  const body = (await response.json()) as Body
+  const mediaId = toId(body?.id)
+  if (mediaId === undefined) throw new Error('Response is not a file')
+  return mediaId
+}
+
 export async function deleteImport(id: string): Promise<void> {
   await apiRequest(`${IMPORTS}/${encodeURIComponent(id)}`, {
     method: 'DELETE',

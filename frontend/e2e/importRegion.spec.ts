@@ -1,6 +1,7 @@
 import {
   expect,
   test,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
 } from '@playwright/test'
@@ -282,4 +283,106 @@ test('[web-import/R6-S11] The draft fits beside and below the page', async ({
       .poll(() => sideScroll(page), { message: at })
       .toBeLessThanOrEqual(0)
   }
+})
+
+test('[web-import/R11-S11] The form and the checkbox fit the window', async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  // given the UI in ru at the project's width, and a long lesson and part title
+  const lessons = await teacherWithCourse(page, playwright, baseURL, 'Анна')
+  const lesson = await post(page, lessons, {
+    title:
+      'Приветствия, знакомство и подробный рассказ о своей семье и о друзьях из разных стран',
+  })
+  await post(page, `${lessons}/${lesson.id}/parts`, {
+    title:
+      'Разминка перед разговором о путешествиях, увлечениях и планах на следующие выходные',
+  })
+  await chooseLanguage(page, 'ru')
+  await mockImport(
+    page,
+    { width: 800, height: 600 },
+    'Мы придумали этот текст сами.',
+  )
+  const main = await startMode(page, ru)
+  const surface = surfaceOf(page, ru)
+  const box = await stableBox(surface)
+  for (const [across, down] of [
+    [0.2, 0.2],
+    [0.6, 0.5],
+  ]) {
+    const position = { x: box.width * across, y: box.height * down }
+    if (isMobile) await surface.tap({ position })
+    else await surface.click({ position })
+  }
+  await expect(surface.locator('[data-handle]')).toHaveCount(8)
+  const press = (button: Locator) => (isMobile ? button.tap() : button.click())
+  const part = main.getByRole('combobox', { name: ru.items.moveTo.part })
+  const tabBar = page.getByRole('navigation', { name: ru.rail.label })
+  const expectWithinWidth = async (target: Locator) => {
+    const { x, width } = await stableBox(target)
+    expect(x).toBeGreaterThanOrEqual(-0.5)
+    expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width + 0.5)
+  }
+  const expectAboveTabBar = async (button: Locator) => {
+    const bar = await stableBox(tabBar)
+    const { y, height } = await stableBox(button)
+    expect(y + height).toBeLessThanOrEqual(bar.y + 0.5)
+  }
+
+  // when the image form is opened with the region
+  await press(
+    main.getByRole('button', {
+      name: ru.imports.region.image.asImage,
+      exact: true,
+    }),
+  )
+  const saveImage = main.getByRole('button', {
+    name: ru.imports.region.image.save,
+    exact: true,
+  })
+  await expect(saveImage).toBeVisible()
+  await expect(part).not.toHaveValue('')
+
+  // then there is no horizontal scroll and "Save image" is within the window's width
+  await expect.poll(() => sideScroll(page)).toBeLessThanOrEqual(0)
+  await expectWithinWidth(saveImage)
+  // and on a phone, at the end of the page, it stands above the tab bar
+  if (isMobile) {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    )
+    await expectAboveTabBar(saveImage)
+  }
+
+  // and when a draft is opened
+  await press(
+    main.getByRole('button', {
+      name: ru.imports.region.cancel,
+      exact: true,
+    }),
+  )
+  await press(
+    main.getByRole('button', { name: ru.imports.region.get, exact: true }),
+  )
+  const also = page
+    .locator('label')
+    .filter({ hasText: ru.imports.region.image.also })
+  await expect(also).toBeVisible()
+  await expect(part).not.toHaveValue('')
+
+  // then there is no horizontal scroll and the checkbox with its label is within the width
+  await expect.poll(() => sideScroll(page)).toBeLessThanOrEqual(0)
+  await expectWithinWidth(also.getByRole('checkbox'))
+  await expectWithinWidth(also)
+  // and on a phone "Save" of the draft stands above the tab bar
+  const save = main.getByRole('button', {
+    name: ru.items.editor.save,
+    exact: true,
+  })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  if (isMobile) await expectAboveTabBar(save)
 })

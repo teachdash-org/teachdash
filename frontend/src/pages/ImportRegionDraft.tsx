@@ -1,10 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Choice } from '../ui/Choice'
+import { ChoiceHint } from '../ui/ChoiceGroup'
 import { DraftNotice } from '../ui/DraftNotice'
 import { EditorPane } from '../ui/EditorPane'
 import { StatusMessage } from '../ui/StatusMessage'
+import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { ImportRegionPickers } from './ImportRegionPickers'
+import { alreadySaved, itemPath, messageValues } from './regionMessages'
 import type { RegionDraft, RegionDraftState } from './useRegionDraft'
 
 // The draft of a region in the editor of its type, with its lesson and part under the head.
@@ -20,8 +24,10 @@ export function ImportRegionDraft({
   phone: boolean
   onDiscard: (opener: HTMLButtonElement) => void
 }) {
-  const { t } = useTranslation()
-  const { place, saving, maybeAt } = state
+  const { t, i18n } = useTranslation()
+  const { place, saving, maybeAt, imageLine } = state
+  const hintId = useId()
+  const already = imageLine && alreadySaved(imageLine)
   const heading = useRef<HTMLHeadingElement>(null)
 
   // A draft that opens takes the focus, its editor at the top of the window.
@@ -35,6 +41,10 @@ export function ImportRegionDraft({
       phone={phone}
       headingRef={heading}
       lockWhileSaving
+      bannerValues={
+        state.imageBanner &&
+        messageValues(state.imageBanner, i18n.resolvedLanguage)
+      }
       view={{
         kind: 'item',
         // What the editor shows of an item that no request has created yet.
@@ -92,6 +102,32 @@ export function ImportRegionDraft({
             partRef={state.partSelect}
             headingRef={heading}
           />
+          {imageLine && already ? (
+            <Text wrap noMargin>
+              {t(already.key, already.values)}{' '}
+              <TextLink to={itemPath(imageLine)} target="_blank">
+                {t('imports.region.open')}
+              </TextLink>
+            </Text>
+          ) : (
+            // The hint stands directly under its checkbox.
+            <div>
+              <Choice
+                type="checkbox"
+                checked={draft.alsoImage}
+                onChange={state.setAlsoImage}
+                describedBy={draft.answersPrinted ? hintId : undefined}
+                disabled={saving}
+              >
+                {t('imports.region.image.also')}
+              </Choice>
+              {draft.answersPrinted ? (
+                <ChoiceHint id={hintId}>
+                  {t('imports.region.image.answersPrinted')}
+                </ChoiceHint>
+              ) : null}
+            </div>
+          )}
           {draft.suggested ? (
             <StatusMessage tone="neutral">
               {t('imports.region.suggested')}

@@ -776,6 +776,33 @@
         "network": "The connection was lost. Try again.",
         "UNKNOWN_TYPE": "This type is no longer available. Choose another.",
         "notReady": "This file is not ready yet. Try again in a moment."
+      },
+      "image": {
+        "asImage": "Save as image",
+        "instead": "Save the region as an image instead",
+        "save": "Save image",
+        "saved": "Image saved.",
+        "also": "Also save the region as an image above this exercise",
+        "bothSaved": "The image and the exercise are saved.",
+        "already": "The image is saved in the part “{{part}}”.",
+        "needsTwo": "“{{part}}” has one free place, and the image and the exercise need two. Choose another part, delete an item or clear the checkbox.",
+        "errors": {
+          "quota": "Your library is full: the limit is {{limit}}. Delete items with files you do not need; the space is freed later, not at once.",
+          "busy": "Other images are still being saved. Try again in half a minute.",
+          "unreadable": "This page cannot be read, so the image cannot be saved. Upload the file again.",
+          "draftUnreadable": "This page cannot be read, so the image cannot be saved. Clear the checkbox to save the exercise alone.",
+          "gone": "This file is no longer available. Clear the checkbox to save the exercise without the image.",
+          "generic": "The image could not be saved. Try again."
+        },
+        "maybeSaved": "The image may have been saved. Save again: the lesson is checked first.",
+        "closedMaybeSaved": "The image may have been saved. Check the lesson.",
+        "closedFailed": "The image could not be saved.",
+        "discardImageBody": "The image is not saved and the caption will be lost.",
+        "discardAfter": "The draft is not saved and will be lost. The image stays in the part.",
+        "savingBothBody": "The image and the exercise are being saved and may already be in the lesson.",
+        "answersPrinted": "The answers are printed in this region: students will see them in the image.",
+        "captionNotAdded": "The image is already saved in the part “{{part}}”. This caption was not added: open the item to change it.",
+        "discardCaptionBody": "The caption is not saved and will be lost."
       }
     },
     "failure": {

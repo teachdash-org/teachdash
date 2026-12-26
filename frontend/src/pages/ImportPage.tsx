@@ -40,14 +40,18 @@ import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
-import { explainFailure } from './extractionFailure'
+import { explainFailure, offersImage } from './extractionFailure'
 import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
+import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
+import { alreadySaved, closedFailure, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
+import { useRegionImage } from './useRegionImage'
+import { useRegionImageForm } from './useRegionImageForm'
 import { useRegionLeave } from './useRegionLeave'
 import { useRegionLists } from './useRegionLists'
 
@@ -93,7 +97,9 @@ function Viewer({ id }: { id: string }) {
     to: 'heading' | 'area' | 'surface'
   }>()
   // What the request gives focus to once it is there.
-  const [focusOn, setFocusOn] = useState<{ to: 'get' | 'cancel' | 'alert' }>()
+  const [focusOn, setFocusOn] = useState<{
+    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course' | 'surface'
+  }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
   const [selecting, setSelecting] = useState(false)
@@ -105,7 +111,9 @@ function Viewer({ id }: { id: string }) {
   const [courseLost, setCourseLost] = useState(false)
   const [missing, setMissing] = useState(NOTHING_MISSING)
   const reads = useRegionLists(selecting)
+  const image = useRegionImage(id)
   const regionDraft = useRegionDraft({
+    image,
     address: {
       lessonId: searchParams.get('lessonId'),
       partId: searchParams.get('partId'),
@@ -114,15 +122,33 @@ function Viewer({ id }: { id: string }) {
       reads.dropCourse(courseId)
       forgetCourse()
     },
+    onImageLine: (line) => {
+      const message = line && alreadySaved(line)
+      setAnnouncement(message ? t(message.key, message.values) : '')
+    },
     onSaved: () => {
       setRegion(null)
       setFocusAfter({ to: 'surface' })
     },
   })
   const { draft, saving } = regionDraft
+  const imageForm = useRegionImageForm({
+    image,
+    place: regionDraft.place,
+    onSaved: () => {
+      setRegion(null)
+      setFocusAfter({ to: 'surface' })
+    },
+  })
+  const imageSaving = (image.running || imageForm.reading) && !draft
   const { guard, dialog, askDiscard } = useRegionLeave({
     open: draft !== undefined,
     saving,
+    imageCaption: imageForm.open && imageForm.caption.trim() !== '',
+    imageSaving,
+    imageSaved: Object.keys(image.saved).length > 0,
+    draftImageSaved: regionDraft.imageLine !== undefined,
+    savingBoth: regionDraft.savingImage,
     onDiscard: () => {
       regionDraft.discard()
       setAnnouncement('')
@@ -136,6 +162,7 @@ function Viewer({ id }: { id: string }) {
   const typeSelect = useRef<HTMLSelectElement>(null)
   const courseSelect = useRef<HTMLSelectElement>(null)
   const getButton = useRef<HTMLButtonElement>(null)
+  const asImageButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const alert = useRef<HTMLDivElement>(null)
 
@@ -221,11 +248,20 @@ function Viewer({ id }: { id: string }) {
     }
   }, [focusAfter])
 
+  const { courseSelect: imageCourseSelect } = imageForm
   useEffect(() => {
     if (!focusOn) return
-    const target = { get: getButton, cancel: cancelButton, alert }[focusOn.to]
+    const target = {
+      get: getButton,
+      cancel: cancelButton,
+      alert,
+      asImage: asImageButton,
+      course: imageCourseSelect,
+      // There is no selection until the page image has loaded.
+      surface: surface.current ? surface : area,
+    }[focusOn.to]
     target.current?.focus()
-  }, [focusOn])
+  }, [focusOn, imageCourseSelect])
 
   const pages = !gone && detail?.status === 'ready' ? detail.pages : []
   const count = pages.length
@@ -242,7 +278,8 @@ function Viewer({ id }: { id: string }) {
     setRegionPage(current)
     setRegion(null)
     setMissing(NOTHING_MISSING)
-    regionDraft.clearSaved()
+    clearSaved()
+    imageForm.clearMessages()
   }
 
   const writePage = useCallback(
@@ -265,7 +302,8 @@ function Viewer({ id }: { id: string }) {
   }, [wrong, writePage])
 
   function select(page: number, pressed?: PagerButton) {
-    if (requesting || page < 1 || page > count || page === current) return
+    if (requesting || imageSaving) return
+    if (page < 1 || page > count || page === current) return
     const active = document.activeElement
     handOff.current =
       pressed ??
@@ -291,27 +329,35 @@ function Viewer({ id }: { id: string }) {
     if (active === pressed || active === document.body) other?.focus()
   }, [current, count])
 
+  // What the last save said.
+  function clearSaved() {
+    regionDraft.clearSaved()
+    imageForm.clearSaved()
+  }
+
   function forgetCourse() {
     setPickedCourse('')
     setCourseLost(true)
   }
 
-  // `keepSaved` for an item saved under a draft whose import is gone: it is still to be said.
+  // `keepSaved` for a save that ends as the import turns gone or not ready: still to be said.
   function stopSelecting({ keepSaved = false } = {}) {
     setSelecting(false)
     setRegion(null)
     setMissing(NOTHING_MISSING)
     extraction.reset()
-    if (!keepSaved) regionDraft.clearSaved()
+    imageForm.close()
+    if (!keepSaved) clearSaved()
   }
 
   // A file that is gone or not ready ends the mode: the viewer says why.
-  if (
-    selecting &&
-    !draft &&
-    (gone || (detail !== undefined && detail.status !== 'ready'))
-  ) {
-    stopSelecting({ keepSaved: gone })
+  const unavailable =
+    gone || (detail !== undefined && detail.status !== 'ready')
+  // The form that says why an image save failed closes with the mode.
+  const closedAlert =
+    unavailable && imageForm.alert ? closedFailure(imageForm.alert) : undefined
+  if (selecting && !draft && unavailable) {
+    stopSelecting({ keepSaved: true })
     setFocusAfter({ to: 'heading' })
   }
 
@@ -345,10 +391,13 @@ function Viewer({ id }: { id: string }) {
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
-  const savedMessage = regionDraft.saved ? (
+  const savedDraft = regionDraft.saved
+  const savedItem = imageForm.saved ?? savedDraft
+  const savedMessage = savedItem ? (
     <>
-      {t('imports.region.saved')}{' '}
-      <TextLink to={regionDraft.saved}>{t('imports.region.open')}</TextLink>
+      {t(savedItem.key, savedItem.values)}{' '}
+      {!imageForm.saved && savedDraft?.then ? `${t(savedDraft.then)} ` : null}
+      <TextLink to={savedItem.to}>{t('imports.region.open')}</TextLink>
     </>
   ) : undefined
   const toList = (event: MouseEvent<HTMLAnchorElement>) =>
@@ -376,9 +425,14 @@ function Viewer({ id }: { id: string }) {
   const courseId = listed(pickedCourse) ?? byDefault
   const failure = extraction.failure
   const refused = failure?.code === 'region'
+  const regionRefused = refused || imageForm.regionRefused
+  const imageOffered =
+    failure !== null && offersImage(failure) && courses.length > 0
   const describedBy = [
     helpId,
-    regionTooSmall || missing.region || refused ? regionErrorId : undefined,
+    regionTooSmall || missing.region || regionRefused
+      ? regionErrorId
+      : undefined,
   ]
     .filter(Boolean)
     .join(' ')
@@ -387,8 +441,17 @@ function Viewer({ id }: { id: string }) {
     if (refused) extraction.reset()
     setRegion(rect)
     if (rect) setMissing((before) => ({ ...before, region: false }))
-    regionDraft.clearSaved()
+    clearSaved()
+    imageForm.clearRegionMessages()
   }
+
+  // The held picture goes with its region. A file found gone keeps it: its page number
+  // falls back to 1, which is not a change of the page.
+  const { keepOnly } = image
+  useEffect(() => {
+    if (gone || !shown) return
+    keepOnly(region && { page: current, rect: toFractions(region, shown) })
+  }, [gone, current, shown, region, keepOnly])
 
   function getDraft() {
     setMissing({ region: !region, type: !type, course: !courseId })
@@ -400,23 +463,35 @@ function Viewer({ id }: { id: string }) {
       courseSelect.current?.focus()
     } else {
       setAnnouncement('')
-      regionDraft.clearSaved()
+      clearSaved()
       const course = courses.find((entry) => entry.id === courseId)!
+      const crop = { page: current, rect: toFractions(region, shown) }
       void extraction.start(
         id,
-        { courseId, rect: toFractions(region, shown), type },
+        { courseId, rect: crop.rect, type },
         {
           onDraft: (extracted) => {
-            regionDraft.open(extracted, {
-              id: course.id,
-              title: course.title,
-              lang: course.targetLanguage ?? course.instructionLanguage,
-            })
-            const ready = t('imports.region.ready')
+            regionDraft.open(
+              extracted,
+              {
+                id: course.id,
+                title: course.title,
+                lang: course.targetLanguage ?? course.instructionLanguage,
+              },
+              crop,
+            )
+            const line = image.saved[course.id]
+            const already = line && alreadySaved(line)
             setAnnouncement(
-              extracted.answerSource === 'suggested'
-                ? `${ready} ${t('imports.region.suggested')}`
-                : ready,
+              [
+                t('imports.region.ready'),
+                extracted.answerSource === 'suggested'
+                  ? t('imports.region.suggested')
+                  : undefined,
+                already ? t(already.key, already.values) : undefined,
+              ]
+                .filter(Boolean)
+                .join(' '),
             )
           },
           explain: (error, signal) =>
@@ -451,6 +526,51 @@ function Viewer({ id }: { id: string }) {
     }
   }
 
+  // Whether the region can be sent; else the image says why and takes the focus.
+  function usableRegion() {
+    setMissing({ ...NOTHING_MISSING, region: !region })
+    if (region && !tooSmall(region)) return true
+    ;(surface.current ?? area.current)?.focus()
+    return false
+  }
+
+  function openImageForm() {
+    if (!usableRegion()) return
+    extraction.reset()
+    imageForm.show(courses.find((course) => course.id === courseId))
+    setFocusOn({ to: 'course' })
+  }
+
+  function saveImage() {
+    if (image.busy() || imageForm.busy()) return
+    if (!usableRegion() || !shown || !region) return
+    regionDraft.clearSaved()
+    void imageForm.save(
+      { page: current, rect: toFractions(region, shown) },
+      courseId,
+      {
+        readImport: () => readImportAgain(left.current.signal),
+        onRegionRefused: (unmoved) => {
+          if (unmoved) setFocusOn({ to: 'surface' })
+          // The message by the image has no live role of its own.
+          else setAnnouncement(t('imports.region.tooSmall'))
+        },
+      },
+    )
+  }
+
+  function closeImageForm() {
+    imageForm.close()
+    // With no course left there is no "Save as image" to go back to.
+    setFocusOn({ to: courses.length > 0 ? 'asImage' : 'surface' })
+  }
+
+  function chooseCourse(next: string) {
+    setPickedCourse(next)
+    setCourseLost(false)
+    setMissing((before) => ({ ...before, course: false }))
+  }
+
   function cancelDraft() {
     extraction.cancel()
     setAnnouncement(t('imports.region.canceled'))
@@ -463,6 +583,7 @@ function Viewer({ id }: { id: string }) {
 
   function toggleSelecting() {
     if (!selecting) {
+      clearSaved()
       setSelecting(true)
       return
     }
@@ -504,9 +625,28 @@ function Viewer({ id }: { id: string }) {
         reserveCount={!detail && !gone && !failed}
       />
       <PageContent ref={content}>
-        {/* A save can end after the import is gone; always in the page, so it is announced. */}
+        {/* A save can end after the import is gone or not ready; always in the page, so it is
+            announced. */}
         <StatusMessage tone="success">
-          {gone ? savedMessage : undefined}
+          {unavailable ? savedMessage : undefined}
+        </StatusMessage>
+        <StatusMessage tone="danger">
+          {closedAlert
+            ? t(
+                closedAlert.key,
+                messageValues(closedAlert, i18n.resolvedLanguage),
+              )
+            : undefined}
+        </StatusMessage>
+        <StatusMessage tone="neutral">
+          {unavailable && imageForm.note ? (
+            <>
+              {t(imageForm.note.key, imageForm.note.values)}{' '}
+              <TextLink to={imageForm.note.to} target="_blank">
+                {t('imports.region.open')}
+              </TextLink>
+            </>
+          ) : undefined}
         </StatusMessage>
         {gone ? (
           <>
@@ -578,7 +718,9 @@ function Viewer({ id }: { id: string }) {
                 <Button
                   ref={modeButton}
                   variant="secondary"
-                  disabled={selecting ? requesting : pageTooSmall}
+                  disabled={
+                    selecting ? requesting || imageSaving : pageTooSmall
+                  }
                   ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
                   reserveLabel={t(
                     selecting ? 'imports.region.start' : 'imports.region.done',
@@ -626,11 +768,7 @@ function Viewer({ id }: { id: string }) {
                       typeRef={typeSelect}
                       courses={courses}
                       courseId={courseId}
-                      onCourse={(next) => {
-                        setPickedCourse(next)
-                        setCourseLost(false)
-                        setMissing((before) => ({ ...before, course: false }))
-                      }}
+                      onCourse={chooseCourse}
                       courseMissing={missing.course}
                       courseRef={courseSelect}
                       requesting={requesting}
@@ -639,6 +777,7 @@ function Viewer({ id }: { id: string }) {
                           <ImportRegionFailure
                             failure={failure}
                             onRetry={getDraft}
+                            onImage={imageOffered ? openImageForm : undefined}
                             list={list}
                             onList={toList}
                             ref={alert}
@@ -649,10 +788,33 @@ function Viewer({ id }: { id: string }) {
                       getRef={getButton}
                       onCancel={cancelDraft}
                       cancelRef={cancelButton}
+                      onAsImage={openImageForm}
+                      asImageRef={asImageButton}
+                      asImageDisabled={requesting || imageSaving}
+                      imageOffered={imageOffered}
+                      imageForm={
+                        imageForm.open ? (
+                          <ImportRegionImageForm
+                            form={imageForm}
+                            place={regionDraft.place}
+                            courses={courses}
+                            courseId={courseId}
+                            onCourse={(next) => {
+                              chooseCourse(next)
+                              imageForm.chooseCourse(
+                                courses.find((course) => course.id === next),
+                              )
+                            }}
+                            saving={imageSaving}
+                            onSave={saveImage}
+                            onCancel={closeImageForm}
+                          />
+                        ) : null
+                      }
                     />
                   </Fragment>,
                   <Fragment key="help">
-                    {missing.region || regionTooSmall || refused ? (
+                    {missing.region || regionTooSmall || regionRefused ? (
                       <FieldError id={regionErrorId}>
                         {t(
                           missing.region
@@ -686,11 +848,13 @@ function Viewer({ id }: { id: string }) {
                   size={shown}
                   ref={surface}
                   region={region}
-                  readOnly={requesting || draft !== undefined}
+                  readOnly={requesting || imageSaving || draft !== undefined}
                   onChange={changeRegion}
-                  onStart={regionDraft.clearSaved}
+                  onStart={clearSaved}
                   onAnnounce={setAnnouncement}
-                  onEnter={() => getButton.current?.focus()}
+                  onEnter={() => {
+                    if (!imageForm.open) getButton.current?.focus()
+                  }}
                   onLeave={() => {
                     stopSelecting()
                     modeButton.current?.focus()
