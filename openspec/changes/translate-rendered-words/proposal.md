@@ -101,8 +101,9 @@ D27-D29 answer the questions of the fix round (main agent, on the engineer's del
 - D25 Price of D19 and D20, named as limits in the design (today's refusal for a split word in these places): nested lists indented 4 or more or mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right under a paragraph line, everything after a code block inside a list or a quote, blocks with a reference link, with a link address holding brackets, or with `<tag>`-like text.
 - D26 With D19 and D20 there is no bracket stack and no retried link search: a link form that fails ends the work on its block. D15's bound and test stay.
 - D27 (answers Q1 of spec-writer-2; decided by the main agent on the engineer's delegation) A link label or an image alt text that holds a backtick or `$` is a link form outside the closed list of D20: the whole block is copied unchanged.
-- D28 (answers Q2 of spec-writer-2; same) A group with a line that starts with `[` (at most 3 spaces before it) and has no `]` on that line is copied unchanged, so a reference definition with a label over two lines never enters the second form.
+- D28 (its wording is replaced by D30) (answers Q2 of spec-writer-2; same) A group with a line that starts with `[` (at most 3 spaces before it) and has no `]` on that line is copied unchanged, so a reference definition with a label over two lines never enters the second form.
 - D29 The two additions of spec-writer-2 stay: a table's lines are indented at most 3 spaces; `\r\n` and `\r` are line breaks. Both only refuse more.
+- D30 (answers Q3 of spec-writer-2; replaces the wording of D28) The rule of D28 looks at the text of the line after its indent, `>` marks and list markers, and only an unescaped `]` counts. The same reading of the line start holds for the `[...]:` rule.
 
 ## Why
 
@@ -128,8 +129,8 @@ Out of scope:
   mixing bullets and numbers, a list or heading inside a quote, setext headings, a table right
   under a paragraph line, everything after a code block inside a list or a quote, blocks with a
   reference link, with a link address holding brackets, or with `<tag>`-like text; also (D27, D28)
-  blocks whose link label or alt text holds a backtick or `$`, and groups with a line that starts
-  with `[` and has no `]`.
+  blocks whose link label or alt text holds a backtick or `$`, and groups with a line whose text
+  starts with `[` and has no unescaped `]` (D30).
 
 ## Capabilities
 

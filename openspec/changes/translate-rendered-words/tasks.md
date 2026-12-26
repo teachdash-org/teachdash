@@ -88,10 +88,15 @@
     closes. Red: S30; S31 has no list marker.
   - Quote fence: the same for a fence after `>`. Red: S31; S30 has no `>`.
   - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32 "unbreakable".
-  - Definition: drop the reference definition rule. Red: S33 "zqaddress" and "unbreakable"; the
-    second item's definition has no `[...]:` line.
-  - Two-line label: drop the rule for a `[` line without `]`. Red: S33 "zqsecond"; the first
-    item's label is on one line.
+  - Definition: drop the reference definition rule. Red: S33 "zqaddress", "unbreakable" and
+    "zqquoted"; the other items have no `[...]:` line.
+  - Definition line start: read the `[...]:` rule only after the indent. Red: S33 "zqquoted";
+    the first item's definition has no marker.
+  - Two-line label: drop the rule for a `[` line without `]`. Red: S33 "zqsecond", "zqthird",
+    "zqfourth" and "zqfifth"; the other items have a one-line label.
+  - Label line start: read that rule only after the indent. Red: S33 "zqthird" and "zqfourth";
+    "zqsecond" and "zqfifth" have no `>` or list marker.
+  - Escaped bracket: let an escaped `]` count. Red: S33 "zqfifth"; no other label holds `\]`.
   - Label: treat a label with a backtick or `$` as a listed link form. Red: S32 "bc"; S32's
     other item has a plain label.
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.

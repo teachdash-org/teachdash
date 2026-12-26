@@ -179,10 +179,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored; a link label or alt text with a backtick or `$` makes such a `](`
 
 #### Scenario: translation/R1-S33 A reference definition adds no words
-- **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; and "See this.\n\n[r\ns]: /zq*se*cond"
-- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable" on the first item, "zqsecond" on the second
+- **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; "See this.\n\n[r\ns]: /zq*se*cond"; "See this.\n\n> [q]: /zq*qu*oted"; "See this.\n\n> [r\n> s]: /zq*th*ird"; "See this.\n\n- [r\n  s]: /zq*fo*urth"; and "See this.\n\n[r\]\ns]: /zq*fi*fth"
+- **WHEN** a student sends, each as selection and context: "zqaddress" and "unbreakable" on the first item, and on the others, in order, "zqsecond", "zqquoted", "zqthird", "zqfourth" and "zqfifth"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a group with a line that starts with `[` and has no `]` on it is matched only as stored
+- **AND** in general a group is matched only as stored when a line, read after its indent, `>` marks and list markers, starts like `[...]:`, or starts with `[` and has no unescaped `]`
 
 #### Scenario: translation/R1-S34 A link title is not part of the rendered form
 - **GIVEN** an open theory item holding "un*break*able [home](/a \"zqtitle\")"

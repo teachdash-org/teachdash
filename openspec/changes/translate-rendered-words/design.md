@@ -21,7 +21,7 @@ it is out of scope and unchanged.
 bullets and numbers, a list or heading inside a quote, setext headings, a table right under a
 paragraph line, everything after a code block inside a list or a quote, blocks with a reference
 link, with a link address holding brackets, or with `<tag>`-like text; blocks whose link label or
-alt text holds a backtick or `$`, and groups with a line that starts with `[` and has no `]`.
+alt text holds a backtick or `$`, and groups with a line whose text starts with `[` and has no unescaped `]`.
 
 ## Decisions
 
@@ -80,11 +80,12 @@ list item, a thematic break, a fence or `$$`; *plain* means starting with none.
   elsewhere it is an ordinary character.
 
 **3. A group is copied unchanged** when it holds a tab in a line's indent, a line whose text
-starts with `$$`, a line whose text starts like a reference definition (`[...]:`), a line that
-starts with `[` (at most 3 spaces before it) and has no `]` (a definition label over two lines,
-which the page hides), or a line
-made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a
-delimiter row that is not the second line of a table).
+starts with `$$`, a line whose text starts like a reference definition (`[...]:`, the first
+unescaped `]` followed by `:`), a line whose text starts with `[` and has no unescaped `]` (a
+definition label over two lines, which the page hides), or a line made only of `=`, `-`, `*`,
+`_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a delimiter row that is not
+the second line of a table). Both `[` rules read the line's text, so also inside a quote or a
+list item.
 
 **4. Fences.** A line that starts at column 0 with three or more backticks or tildes, with no
 backtick in the rest of a backtick line and no `$$` line before it in its group, opens a fence.
@@ -174,7 +175,8 @@ returned, so hidden solutions, gap answers and a hidden script are in neither.
 | a block with an unlisted link form | R1-S32 | the whole block is copied |
 | a reference definition's address and title | R1-S33 | not shown |
 | a link label holding a backtick or `$` | R1-S32 | code or a formula wins over the link |
-| a definition whose label spans two lines | R1-S33 | not shown |
+| a definition whose label spans two lines, also in a quote, a list item or with `\]` | R1-S33 | not shown |
+| a definition inside a quote | R1-S33 | not shown |
 | a link title as a word of the rendered form | R1-S34 | not shown |
 
 The model, the cache key and the prompt get the request's selection and context only, never a
