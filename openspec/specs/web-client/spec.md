@@ -1411,8 +1411,8 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** the student chooses "Log out"
 - **THEN** the menu closes and focus is on the Profile button while the request runs, not on `<body>`
 - **AND** when the request succeeds, and also when it returns 401 `UNAUTHENTICATED`, the login page is shown with focus on its h1, and the signed-in navigation and menu are gone
-- **AND** a login page opened for any other reason, such as a session that ended elsewhere, does not move focus to the h1
-- **AND** after the h1 was focused, returning to `/login` later in the same session does not focus it again
+- **AND** a login page shown by a session end, such as a session that ended elsewhere, or by a redirect does not move focus to the h1 (web-auth R17), apart from a successful startup retry (web-auth R2-S7), and except that after a Log out that ended while the person was on a public page, the first login page shown focuses its h1, also when a redirect shows it
+- **AND** a later return to `/login` in the same session follows web-auth R17, and the Log out focus itself is not repeated on a later login page shown by a redirect or a session end
 
 #### Scenario: web-client/R36-S11 A failed Log out shows an error and keeps the person in place
 - **GIVEN** a logged-in teacher in separate runs on phone and desktop whose logout request fails with a network error or a 500
