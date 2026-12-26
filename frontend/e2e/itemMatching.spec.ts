@@ -828,9 +828,9 @@ const limitCases = [
     side: 'left',
   },
   {
-    name: 'a right of 101 Cyrillic letters',
+    name: 'a right of 501 Cyrillic letters',
     pairs: [
-      ['a', 'я'.repeat(101)],
+      ['a', 'я'.repeat(501)],
       ['b', 'y'],
     ],
     errors: [{ field: 'payload.pairs[0].right', code: 'TOO_LONG' }],

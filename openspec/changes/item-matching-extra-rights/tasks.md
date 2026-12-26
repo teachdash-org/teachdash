@@ -26,7 +26,7 @@ These existing tests are changed only after group 3 (D15): with its code, item-m
 
 ## 5. Frontend e2e number
 
-- [ ] 5.1 In `frontend/e2e/itemMatching.spec.ts`, web-item-matching/R2-S6, third filling: 101 letters become 501 and the case name says 501; no other change (a search of `frontend/e2e` and `frontend/src` found no other test of the old right limit against the real backend). Do not run e2e; check the file with `scripts/frontend-files`.
+- [x] 5.1 In `frontend/e2e/itemMatching.spec.ts`, web-item-matching/R2-S6, third filling: 101 letters become 501 and the case name says 501; no other change (a search of `frontend/e2e` and `frontend/src` found no other test of the old right limit against the real backend). Do not run e2e; check the file with `scripts/frontend-files`.
 
 ## 6. Build
 
