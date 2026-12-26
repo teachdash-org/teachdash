@@ -1,0 +1,41 @@
+# Tasks
+
+Read design.md first. A slice runs only the tests it wrote or changed. Every new or changed backend test is proven able to fail: break the covered code, see it fail for the right reason, restore, name the break in the report; a test that already passes in pass 1 is proven so in pass 2. No test only proves that the migration ran. `#1295` edits the same files: keep edits there minimal.
+
+A changed test keeps its assertions except where a decision (E, D, O in proposal.md) changes the expected value; where only the set-up breaks (the same item answered again), restart the item or remove the row between the submits.
+
+## 1. Failing tests
+
+- [ ] 1.1 Migration `V54__answer_unit_attempts.sql` (design.md "Storage") and compiling stubs marked `STUB`; tests answers/R31-S1 to S12. Changed with them: answers/R4 and R5 first-answer scenarios in `GapFillNormalisationTest` (its `submitAll` helper removes the row between submits, D5/E4), `GapFillLocaleConfigTest`, `GapFillShippedConfigTest` and `GapFillCheckTest.oneWrongGap...` where they answer one item twice; R4-S2 and R4-S9 (O4). Verify: they compile and fail
+- [ ] 1.2 Submit and merge: answers/R31-S13 to S23, R32-S4; changed item scenarios in `DropdownAnswerTest` (R3-S2, S4), `TrueFalseAnswerTest` (R3-S2, S4), `TestItemAnswerTest` (R4-S2, S3, S4, S6; D1, O4), `MatchingAnswerTest` (R3-S2, S3; E4). Verify: as 1.1
+- [ ] 1.3 Remaining item scenarios: `WordBoxAnswerTest` (R3-S2, S3, S5), `LabelPicturesAnswerTest` (R4-S2, S3, S5, S8), `NumericAnswerTest` (R3-S2, S4, S5, S8), `ReorderAnswerTest` (R4-S2), `SortAnswerTest` (R3-S3, S4; O4, stored order of marks) (E4, O4, O6). Verify: as 1.1
+- [ ] 1.4 Old rows and redo: answers/R31-S24 to S30 and S35, R32-S2; the rows are written by the test without `unit_attempts`. Changed: R19-S7, R24-S4 (D9, O5), R24-S5 (D5), R20-S1 to S2 in `AnswerRevealTest`, R21-S3 in `AnswerPreviousReviewApiTest` (D9). Verify: as 1.1
+- [ ] 1.5 Attempts, repeats and races: answers/R31-S31 to S34 with `support.HeldLock` and `support.Parallel`; changed `AnswerAttemptsTest` (R19-S1 to S5, S8, S13, S14; E1, E2, O3), `AnswerAttemptsRaceTest` (R19-S9, S10), `AnswerAttemptsLiveTest` (R19-S2; O3), `AnswerRepeatTest` (R24-S1 to S3, S8, S9, S13; E4, D6). Verify: as 1.1
+- [ ] 1.6 Reads and counts: answers/R32-S1 and S3; changed response property sets (R2-S1, R8-S1, R8-S5, R9-S1, homework/R7-S1) in `SubmitAnswerTest`, the helpers of `answers/support`, `UncheckedTestAnswerTest`, the homework read tests; R1-S2, R1-S8, R2-S8, R2-S16, R8-S7 (E4, O4), homework/R7-S8 in `HomeworkReviewReadApiTest`, `StudentAnswersTest`, live-lesson/R5-S8. Verify: as 1.1
+
+## 2. Test review
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Backend
+
+- [ ] 3.1 `ItemType`: `Unit`, `units`, `merge`, the default methods and the types that override them; matching "used once" moved out of `validateAnswer` (design.md "ItemType"). Verify: the per-type tests that need no storage pass
+- [ ] 3.2 Storage and submit: `AnswerRepository` (conflict lock, select, update, the upsert of items not checked automatically) and `AnswerService` as in design.md "Submit". Verify: the tests of 1.1 to 1.5 pass except for reads added in 3.3
+- [ ] 3.3 Reads: `units` and `complete` on the submit response and the entries, the redo set query, hiding per unit (design.md "Reads"). Verify: the read tests of 1.4 and 1.6 pass
+- [ ] 3.4 Counts: `complete` in `countByLesson`, both `GroupResultsRepository` queries and `findStudentList`. Verify: answers/R32-S1, S2 pass
+- [ ] 3.5 Prove the tests and the branches that already passed in pass 1; name each break in the report. Verify: the report lists them
+
+## 4. E2E specs (frontend/)
+
+- [ ] 4.1 Adapt, with no check weaker and no e2e run, each read once more: `studentLesson.spec.ts` (R4-S4 all-empty send), `answerButton.spec.ts` (R4-S25), `itemMatchingAnswer.spec.ts` (R6-S3), `itemLabelPicturesAnswer.spec.ts` (R5-S2, R5-S7, R6-S7; web-item-label-pictures R5-S2 and R6-S7 changed, O8); check that `itemTestAnswer.spec.ts` (R5-S3, R5-S10) still holds. Verify: `scripts/frontend-files check` on the changed files
+
+## 5. Integration
+
+- [ ] 5.1 `scripts/full-build` is green; `scripts/check-scenario-coverage.sh` passes; the five data checks of design.md are read again against the code
+
+## Workflow follow-up
+
+- Code review gate.
+- Archive in the same PR; update the Purpose of each capability whose scope grew (`answers`: checks and attempts per unit, completeness).
+- Before the merge compare the migration number with origin/main again.
+- Mark the PR ready for the final code owner review.

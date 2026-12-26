@@ -1,0 +1,46 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: R4 A student answers a test item with the selected option indexes per question and is checked per question
+The type `test` SHALL be answerable, and auto-checked unless unchecked (R5), through answers R2 with `{answer: [[int]|null]}`: per question the 0-based indexes selected, `[]` or `null` if none. Unless unchecked, `null` (accepted) is `wrong`, and a question is `correct` iff the selected set equals its `correct` options. An index is a JSON integer in `int` range, else `INVALID_TYPE`; out of range, a repeat, or two without `multiple` true is `INVALID_FORMAT`. One error per question (R2-S9).
+
+#### Scenario: item-test/R4-S1 A fully correct answer is correct in any index order, and the student reads its marks and accepted answers
+- **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with a lesson open for her holding the test item "Quiz" with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread"), "Capital of France?" (no `multiple`; "Paris" correct, "Rome", "Oslo") and "What do you think?" (no correct option; "Yes", "No")
+- **WHEN** Anna submits `{"answer": [[1, 0], [0], []]}` and then reads the answers of the lesson
+- **THEN** the submit is 200 with exactly the properties `itemId`, `result` and `submittedAt` and the result "correct"; the read has one entry with exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers` and `marks`: the result `correct`, the answer [[1, 0], [0], []], `itemChanged` false, `marks` ["correct", "correct", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"], []]
+
+#### Scenario: item-test/R4-S2 A missing, an extra or a wrong option makes the question wrong, in Russian, and a resubmit is checked again
+- **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding the test item "Лес" with the questions "Кто живёт в лесу?" (`multiple` true; "ёж" correct, "лиса" correct, "стол") and "Что растёт?" (no `multiple`; "дом", "ёлка" correct)
+- **WHEN** "Анна Иванова" submits `{"answer": [[0], [0]]}`, `{"answer": [[0, 1, 2], [0]]}` and `{"answer": [[0, 1], [0]]}` and reads the answers, then submits `{"answer": [[1, 0], [1]]}` and reads again
+- **THEN** the four submits are 200 with the results `wrong`, `wrong`, `wrong` and `correct`; the first read has one entry with the result `wrong`, the answer [[0, 1], [0]], `marks` ["correct", "wrong"] and `acceptedAnswers` [["ёж", "лиса"], ["ёлка"]]; the second read has the result `correct`, `marks` ["correct", "correct"] and a later `submittedAt`
+
+#### Scenario: item-test/R4-S3 An unanswered question is wrong, as a null element and as an empty list
+- **GIVEN** a logged-in student with an open lesson holding a test item with two questions, each with option 0 correct and option 1 wrong
+- **WHEN** the student submits `{"answer": [null, [0]]}` and reads the answers, then submits `{"answer": [[], [0]]}` and reads again, then submits `{"answer": [[0], [0]]}`
+- **THEN** all three responses are 200 with the results `wrong`, `wrong` and `correct`; the first read has the answer [null, [0]] and `marks` ["wrong", "correct"], the second the answer [null, [0]] still (`[]` is empty where a question has a right option) and `marks` ["wrong", "correct"]
+
+#### Scenario: item-test/R4-S4 A question with no correct option is correct exactly when nothing is selected
+- **GIVEN** a logged-in student with an open lesson holding a test item with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread") and "What do you think?" (no correct option; "Yes", "No")
+- **WHEN** the student submits `{"answer": [[0, 1], [1]]}`, `{"answer": [[0, 1], null]}` and `{"answer": [[0, 1], []]}`, reading the answers after each
+- **THEN** the responses are 200 with the results `wrong`, `wrong` and `correct`, and the three reads have `marks` ["correct", "wrong"], ["correct", "wrong"] and ["correct", "correct"] and `acceptedAnswers` [["apple", "pear"], []] each
+
+#### Scenario: item-test/R4-S5 An index out of range, a repeat and several indexes without `multiple` are refused at the question
+- **GIVEN** a logged-in student with an open lesson holding a test item with the questions "Q1" (`multiple` true, 3 options), "Q2" (no `multiple`, 3 options) and "Q3" (`multiple` false, 2 options)
+- **WHEN** the student submits `{"answer": [[3], [0], [0]]}`, `{"answer": [[-1], [0], [0]]}`, `{"answer": [[0, 0], [0], [0]]}`, `{"answer": [[0], [0, 1], [0]]}`, `{"answer": [[0], [0], [0, 1]]}`, `{"answer": [[3], [0, 1], [2]]}`, `{"answer": [[0, 0, 9], [0], [0]]}`, `{"answer": [[3], [0]]}` and `{"answer": [[0, 2], [2], [1]]}`
+- **THEN** the first three responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer[0]", code: "INVALID_FORMAT"}]`, the fourth `[{field: "answer[1]", code: "INVALID_FORMAT"}]`, the fifth `[{field: "answer[2]", code: "INVALID_FORMAT"}]`, the sixth `[{field: "answer[0]", code: "INVALID_FORMAT"}, {field: "answer[1]", code: "INVALID_FORMAT"}, {field: "answer[2]", code: "INVALID_FORMAT"}]`, the seventh `[{field: "answer[0]", code: "INVALID_FORMAT"}]` (a repeat and an index out of range in one question are one error), the eighth `[{field: "answer", code: "TOO_SHORT"}, {field: "answer[0]", code: "INVALID_FORMAT"}]`, none echoes a sent value, the ninth is 200 (two indexes with `multiple` true), and `answers` has only the row of the last submit
+
+#### Scenario: item-test/R4-S6 A wrong length, a non-list and an element of the wrong type are refused, and null elements are accepted
+- **GIVEN** a logged-in student with an open lesson holding a test item with two questions of two options each
+- **WHEN** the student submits `{"answer": [[0]]}`, `{"answer": [[0], [0], [0]]}`, `{"answer": []}`, `{"answer": "ab"}`, `{"answer": null}`, `{}`, an empty body and the JSON `null`, then `{"answer": [0, [0]]}`, `{"answer": ["a", [0]]}`, `{"answer": [[0], {}]}`, `{"answer": [["0"], [0]]}`, `{"answer": [[0], [null]]}`, `{"answer": [["a", 0], [0]]}`, `{"answer": [[1.0], [0]]}`, `{"answer": [[0], [1.5]]}`, `{"answer": [[2147483648], [0]]}` and `{"answer": [[0], "x", [0]]}`, and then `{"answer": [null, null]}`
+- **THEN** the first eight responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "TOO_LONG"}]`, `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "INVALID_TYPE"}]` and `[{field: "answer", code: "REQUIRED"}]` for the last four; the next ten are 400 with `[{field: "answer[0]", code: "INVALID_TYPE"}]` for the first, second, fourth, sixth, seventh and ninth and `[{field: "answer[1]", code: "INVALID_TYPE"}]` for the third, fifth and eighth (a non-integer number such as `1.0`, `1.5` or `2147483648`, and a type error with a repeat, are one `INVALID_TYPE` at the question), and `[{field: "answer", code: "TOO_LONG"}, {field: "answer[1]", code: "INVALID_TYPE"}]` for the tenth; the last is 200 with `result` null and leaves no row (`answers` R32)
+
+#### Scenario: item-test/R4-S7 The teacher reads the marks and the accepted answers of the item as answered, after an edit
+- **GIVEN** teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, and a lesson open for her holding the test item "Quiz" with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread") and "Capital of France?" ("Paris" correct, "Rome"), answered by Anna with `{"answer": [[0], [0]]}`; teacher A then edits the item to version 2 with the first question's "bread" correct and a third question
+- **WHEN** teacher A reads Anna's answers of the lesson and Anna reads her own
+- **THEN** both responses are 200 with one entry each; the teacher's entry has exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks` and `item`; in both the result is `wrong`, `itemChanged` true, `marks` ["wrong", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"]] (two questions, from the snapshot, not the edit); the teacher's `item` has the type "test" and the payload as answered
+
+#### Scenario: item-test/R4-S8 A student answers only a test item of a lesson open for them, and only their own teacher's
+- **GIVEN** teacher A with the student "Anna" assigned to the course "English B1" with the lesson "Greetings" open for her and the lesson "Food" closed for her, each with a test item, and teacher B with the student "Борис" assigned to the course "Грамматика" with a lesson open for him holding a test item
+- **WHEN** Anna submits a valid answer to the item of "Food", to B's item with B's course and lesson ids, and to the item of "Greetings"; "Борис" submits to A's item with A's ids; and teacher A submits to the item of "Greetings"
+- **THEN** the first two and the fourth responses are 404 `NOT_FOUND` with no `errors` property and equal bodies, the third is 200, the fifth is 403 `FORBIDDEN`, and `answers` has only Anna's row for the item of "Greetings"
