@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R14 A repeated practice answer is counted once
-R6's `requestId` is optional or null: 8-4-4-4-12 hex digits. Another string: 400 `INVALID_FORMAT` on it; another JSON type: `INVALID_TYPE`. A counted answer with it SHALL have its result kept per entry and key (case ignored), the newest 10. A repeat with the same `mode` and `answer` SHALL get that 200 result, `no-store`, changing nothing, even where `CHOOSE` would now be 409; with others: 409 `REQUEST_ID_REUSED`. A rejected call keeps nothing.
+R6's `requestId` is optional or null: 8-4-4-4-12 hex digits. Another string: 400 `INVALID_FORMAT` on it; another JSON type: `INVALID_TYPE`. A counted answer with it SHALL keep, per entry and key (case ignored), only its result and a hash of `mode` and `answer`, not the answer; the newest 10. A repeat with the same `mode` and `answer` SHALL get that 200 result, `no-store`, changing nothing, even where `CHOOSE` would now be 409; with others: 409 `REQUEST_ID_REUSED`. A rejected call keeps nothing.
 
 #### Scenario: vocabulary/R14-S1 A repeat gets the first result and writes nothing
 - **GIVEN** a student with native language `ru` and the never practised `en` to `ru` entry "apple" / "яблоко", an `en` to `ru` entry "pear" / "груша" with `streak` 2, and a student with native language `en` and a never practised `ru` to `en` entry "Ёлка" / "fir tree"
@@ -31,8 +31,8 @@ R6's `requestId` is optional or null: 8-4-4-4-12 hex digits. Another string: 400
 
 #### Scenario: vocabulary/R14-S5 Only the hyphenated hex form is a key
 - **GIVEN** a student with a never practised entry, and an unknown entry id
-- **WHEN** the student posts an otherwise valid body to both ids with `requestId` "", "abc", "1-1-1-1-1", 32 hex digits without hyphens, a key in braces, a key with a trailing space and a key with the letter "g"; then with 5, `true`, `["x"]` and `{}`
-- **THEN** every response is 400 `VALIDATION_FAILED` with `Cache-Control` containing `no-store` and exactly one error on `requestId`: `INVALID_FORMAT` for the seven strings, `INVALID_TYPE` for the other four; no body contains "abc" or "1-1-1-1-1", and the entry has no state
+- **WHEN** the student posts an otherwise valid body to both ids with `requestId` "", "xyz-secret", "1-1-1-1-1", 32 hex digits without hyphens, a key in braces, a key with a trailing space and a key with the letter "g"; then with 5, `true`, `["x"]` and `{}`
+- **THEN** every response is 400 `VALIDATION_FAILED` with `Cache-Control` containing `no-store` and exactly one error on `requestId`: `INVALID_FORMAT` for the seven strings, `INVALID_TYPE` for the other four; no body contains "xyz-secret" or "1-1-1-1-1", and the entry has no state
 - **AND** a right answer with `requestId` "00000000-0000-0000-0000-000000000000", posted twice, is 200 with `streak` 1 both times
 
 #### Scenario: vocabulary/R14-S6 A rejected call leaves its key free
@@ -86,7 +86,7 @@ R6's `requestId` is optional or null: 8-4-4-4-12 hex digits. Another string: 400
 ## MODIFIED Requirements
 
 ### Requirement: R6 A student checks a trainer answer
-A student SHALL check `POST /api/student/vocabulary/{id}/practice` `{mode, answer, requestId?}` (`CHOOSE` or `TYPE`; 1-500): `TYPE` against `text`, `CHOOSE` against `translation`, normalised as gap-fill for the entry's pair. 200 `{correct, expected, streak, learned}`, `Cache-Control: no-store`. Right adds 1 to the streak, up to 3. Wrong resets. Only this state and R14's results are stored. Not an own entry: 404. `CHOOSE` with under 4 different translations in the pair: 409 `NOT_ENOUGH_ENTRIES`.
+A student SHALL check `POST /api/student/vocabulary/{id}/practice` `{mode, answer, requestId?}` (`CHOOSE` or `TYPE`; 1-500): `TYPE` against `text`, `CHOOSE` against `translation`, normalised as gap-fill for the entry's pair. 200 `{correct, expected, streak, learned}`, `no-store`. Right adds 1 to the streak, up to 3 (learned). Wrong resets. Only this state and what R14 keeps are stored. Not an own entry: 404. `CHOOSE` with under 4 different translations in the pair: 409 `NOT_ENOUGH_ENTRIES`.
 
 #### Scenario: vocabulary/R6-S1 A right and a wrong answer in both modes have the exact body
 - **GIVEN** a student with native language `ru` and the `en` to `ru` entries "apple" / "яблоко", "pear" / "груша", "plum" / "слива" and "fig" / "инжир", and a second student with native language `en` and the `ru` to `en` entries "Ёлка" / "fir tree", "Дом" / "house", "Кот" / "cat" and "Мёд" / "honey", none practised
