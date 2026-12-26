@@ -23,21 +23,33 @@
 
 - `api/liveSessions.ts` gets the add (`POST .../participants`, the answer read by the session's shape check) and the presence read (`GET .../presence`, `{participants: [{studentId, name, connected}], teacherConnected}`, with a shape check).
 - 404 of the add: the page's session read (`checkSession`, 404 or `endedAt` sets the ended state), else the list re-read with the "changed" banner. Not `load('again')`, whose 404 gives the not-found state while web-live-lesson R3-S9 shows ended for a deleted lesson. A session read that fails otherwise counts as not ended.
-- A 404 of a list read in this dialog never calls the start dialog's `onGone` behaviour (the lesson page's not-found): it goes through the same session read. A 404 of "Open the lesson" re-reads the list, as in the start dialog.
-- 400 `TOO_LONG`: the session read, whose participants and names are applied to the page as the add's 200 is, then the limit text with the places that leaves; with none left the dialog is in its no-place state. A failed session read leaves the places as the page knows them.
+- A 404 of a list read in this dialog never calls the start dialog's `onGone` behaviour (the lesson page's not-found): it goes through the same session read, and while the session runs the list is read at most once more by itself (A29). On the first read that second read brings no banner; a second 404 gives "could not be loaded" with "Try again". The re-read after the add's 404 is that one re-read. The bound holds for every later list 404. A 404 of "Open the lesson" re-reads the list, as in the start dialog.
+- 400 `TOO_LONG`: the session read, applied to the page as the table under "The page follows the events" says, so its participants become members (A20), then the limit text with the places that leaves, the hint hidden (A27); with none left the dialog is in its no-place state. A failed session read leaves the places as the page knows them.
+- No place left with ticks present (A26): every box is disabled, the ticks stay shown, the text is `live.add.full`, no limit text stands and "Cancel" is alone; when a place is free again the boxes are enabled with the kept ticks. The limit text never says 0.
 - The reads inside the pending dialog are aborted after 10 s, as in the start dialog; the `POST` and the `PUT` keep the client's 30 s limit.
 
 ### The page follows the events
 
 - `participant-added` and `participant-removed` join `LiveEvents` and `EVENT_NAMES` in `api/useLiveStream.ts`.
 - `participant-removed`: delete the id from `marks`. That is the path of a newer `state`: row, counts and answers go; an open panel closes with "{name} is no longer in this live lesson." or stays with unsent text; a focused row moves focus to the heading "Students".
-- `participant-added`: put the id into `marks` with an unknown flag at once (else a following `presence-changed` is lost), then ask for a presence read. One read returns everybody: at most one in flight plus one trailing, so 30 events give two reads; 10 s abort.
-- Triggers of the presence read: the event, a `state` that names a member with no name, and a restore (through that `state`). It is asked for from the triggers, not derived from "a member has no name": a removed student the tick has not yet told of would loop it. A failed read is repeated after 2, 5, 10, then every 30 s while a member has no name (A14).
-- A presence answer supplies names, and flags only where the flag is still unknown. It never adds or removes membership, so it cannot undo a later `participant-removed`, `state` or `presence-changed`. After the session ended it is ignored; a 404 of it runs `checkSession`.
-- The 200 of the add merges its names and puts the submitted ids into `marks` (when `marks` exists), except ids removed since the send. The later events are then no-ops apart from one presence read. Rows are keyed by id, so there is one row per student, in the server's name order.
+- `participant-added`: put an id that is absent from `marks` into it with an unknown flag at once (else a following `presence-changed` is lost); one already there keeps its flag. Then ask for a presence read. One read returns everybody: at most one in flight plus one trailing, so 30 events give two reads; 10 s abort.
+- Triggers of the presence read: the event, a `state` that names a member with no name, and a restore (through that `state`). It is asked for from the triggers, not derived from "a member has no name": a removed student the tick has not yet told of would loop it. A failed read is repeated after 2, 5, 10, then every 30 s while a member lacks a name or a mark (A14, A24). A successful read asked for after a student was named that does not contain them ends the asking for them: they are gone, and the removal follows. A waiting repeat is dropped when the session ends and when the page is left.
+- One rule for every source of membership; a member is an id in `marks` (before the first `state`, in the session list):
+
+| Source | Adds members | Removes members | Names | Flags |
+|---|---|---|---|---|
+| `participant-added` | its id, if absent | none | none (asks for the presence read) | unknown for an id it adds; a present one keeps its flag |
+| `participant-removed` | none | its id | none | go with the id |
+| `state` | every id it names | every id it does not name | none (a member with no name asks for the presence read) | its own |
+| 200 of the add | the submitted ids that are absent, except ids removed since the send; none when a `state` was received after the send (A28) | none | merges all its participants' | unknown for an id it adds; a present one keeps its flag |
+| session read after `TOO_LONG` | its participants that are absent, except ids removed since it started; none when a `state` was received after the add's send (A28) | none | merges all its participants' | as the 200 |
+| presence read | none | none | supplies them | only where still unknown |
+
+- So a presence answer cannot undo a later `participant-removed`, `state` or `presence-changed`, and a late 200 cannot restore a removed student: after a newer `state` the stream tells additions and removals itself. After the session ended a presence answer is ignored; a 404 of it runs `checkSession`.
+- After the 200 the later events are no-ops apart from one presence read. Rows are keyed by id, so there is one row per student, in the server's name order.
 - A session read that started before the latest merge of names resolves late and would drop an added student's name (report 2, R-a). Such a read does not take those names away. The slice does it either by dropping the names of a read older than the last merge or by asking for the presence read after applying one; in the second case a presence 404's own session read must not start the next presence read at once. R18-S11 proves it.
 - Answers need no new code: once a row is named, the store of #506 reads that student (four at a time); a removed student's entry is dropped (kept while their panel is open); added again, they are read afresh.
-- `live.add.done` uses the page's answer region (`answerNews`), emptied first so the same text is read again; its count is the number of students sent.
+- `live.add.done` uses the page's answer region (`answerNews`); its count is the number of students sent. The region is emptied when the dialog opens (A25), not in the handler that writes the text: React batches the two, and a second "Students added: 1." would change no DOM.
 
 ### #1223 and #1248
 
@@ -60,7 +72,7 @@ No new dependency, token, radius or shadow. No Flyway migration.
 - [The extraction changes the start dialog] → its tests stay unchanged; the slice that extracts runs them first.
 - [30 adds with drafts can exceed a teacher stream's queue of 64 tasks] → the stream reconnects; `state` and the 200 cover it.
 - [All item counts go blank until every new student's first read ends] → accepted (A12).
-- [A presence read that keeps failing leaves an added student unlisted with no word] → accepted (A14, EML).
+- [A presence read that keeps failing leaves an added student unlisted, or a listed one with no mark, with no word] → accepted (A14, EML).
 
 ## Open Questions
 
@@ -97,20 +109,21 @@ participants panel                dialog, 1280                        360
 | Loading | "Loading…", "Cancel" enabled, "Add" disabled |
 | Load failed | banner `live.start.loadFailed`; "Try again" in the place of "Add" |
 | List | nothing ticked; no hint unless the students to add exceed the places |
+| A list read answers 404 | session read; running: one more read, no banner on the first read; second 404: as Load failed |
 | Everyone in | `live.add.everyone`, "Cancel" only |
 | Course without students | `live.start.noStudents`, "Go to the course", "Cancel" only |
 | Only closed left | list, boxes disabled, "Open the lesson"; "Add" then `choose`, focus on the first "Open the lesson" |
-| No place left | list, every box disabled, `live.add.full` as the hint, "Open the lesson", "Cancel" only |
+| No place left | list, every box disabled, ticks kept shown, `live.add.full` as the hint, no limit text, "Open the lesson", "Cancel" only; a freed place enables the boxes |
 | Nothing ticked | field error `choose`, focus on the first enabled box |
-| More ticks than places | field error `live.add.limit`, nothing sent |
+| More ticks than places | field error `live.add.limit`, the hint hidden, nothing sent |
 | Opening | that button "Opening…", other row buttons, "Cancel", close, "Add" disabled |
 | Opening failed / 404 | banner above the foot, focus on the pressed button / list re-read, `live.add.changed` |
 | Adding | every control disabled, "Adding…", same width; Escape and a second Escape do nothing |
 | 200 (success) | dialog gone, focus on "Add students", announcement |
 | 409 ended | dialog gone, ended state, focus on the `h1` |
-| 409 `LESSON_NOT_OPEN`, 404 | (404: session read first) list re-read, `live.add.changed`, focus on "Add"; re-read fails: "Try again" |
-| 400 `TOO_LONG` | session read, limit text in the banner, ticks kept |
-| 403, network, 5xx, timeout | `errorMessage` banner, ticks kept, focus on "Add" |
+| 409 `LESSON_NOT_OPEN`, 404 | (404: session read first) list re-read, `live.add.changed`, focus on "Add" ("Cancel" when there is none); re-read fails: "Try again" |
+| 400 `TOO_LONG` | session read, its participants listed, limit text in the banner, the hint hidden, ticks kept; none left: as No place left |
+| 403, network, 5xx, timeout | `errorMessage` banner, ticks kept, focus on "Add" ("Cancel" when there is none) |
 | 401 | the app's own session handling |
 | Cancel, close, Escape | no request, focus on "Add students" |
 | Session ends elsewhere | dialog unmounts, focus on the `h1`, a late answer ignored |
@@ -141,7 +154,7 @@ In `ru`, U+00A0 follows a one-letter word («и добавьте», «В онл�
 - The button is a native button before the list in the panel's tab order.
 - Dialog order: close, then per row the checkbox and, when closed, "Open the lesson", then "Cancel", then "Add". First focus "Cancel" (departure A8).
 - The list is the fieldset of `StudentPickList` named "Students"; errors are alerts; the success text is in the page's existing status region, which is in the page before its text changes.
-- Focus never falls to `<body>`: a focused row or box that leaves or becomes disabled sends it to "Cancel"; after success and after closing, to the button; when the page stops running, to the `h1`; a removed participant's focused row, to the heading "Students". Nothing is restored when the person moved focus elsewhere during a request.
+- Focus never falls to `<body>`: in the dialog a focused row or box that becomes disabled, and any focused control that is removed (a row, "Add"), sends it to "Cancel"; after success and after closing, to the button; when the page stops running, to the `h1`; a removed participant's focused row on the page, to the heading "Students". Nothing is restored when the person moved focus elsewhere during a request.
 
 ### Components and tokens
 
@@ -164,10 +177,10 @@ Valid for both widths. No new token, radius, shadow or icon; reused `plus`, `--s
 - **Dialog, list:** `--dialog-width`, centred; title "Add students" (`--text-large`), close; legend "Students" (600); muted `--text-small` hint when needed; rows as the start dialog (30dvh scroll); foot "Cancel" secondary, "Add" primary. Primary of the screen: "Add".
 - **Dialog, loading / load failed:** muted "Loading…", disabled "Add" / danger banner, "Try again" in its place.
 - **Dialog, everyone in / no students:** muted text (link for the second), "Cancel" only.
-- **Dialog, no places:** list with every box disabled, the `full` line as the hint, "Cancel" only.
-- **Dialog, nothing ticked / too many:** `FieldError` under the list.
+- **Dialog, no places:** list with every box disabled, any ticks still shown, the `full` line as the hint, "Cancel" only.
+- **Dialog, nothing ticked / too many:** `FieldError` under the list; with the limit text there is no hint.
 - **Dialog, opening / adding:** busy label at unchanged width, the rest at `--opacity-disabled`.
-- **Dialog, banners:** danger banner above the foot.
+- **Dialog, banners:** danger banner above the foot; with the limit text in it there is no hint.
 - **Density:** as the start dialog and the course screen's Students section.
 
 For the events:
@@ -183,7 +196,7 @@ No new visual element, token or layout from the events; angle 1's plan holds. Wi
 
 Teacher account, `/teacher/live/<id>` (the items for events follow).
 
-- `ru` and `en`, 360 px: button and panel with 0 and 30 long Cyrillic names; dialog with closed rows, foot stacked, no horizontal scroll (phone, locale: not shot).
+- `ru` and `en`, 360 px: button and panel with 0 and 30 long Cyrillic names; dialog with closed rows, foot stacked, no horizontal scroll (shots 17 and 18 show the 360 px layout in `en`; `ru`, 0 and 30 names and a real phone are checked here).
 - `ru`, 1280: dialog hint, banners and foot wrap cleanly (locale).
 - Width 1023/1024 and `main` 59rem: the button stays with the heading when the panel moves below the text (intermediate widths).
 - Keyboard, Safari too: panel, "Add students", Enter, Tab rows, Escape back to the button; after "Add" the focus is on it (focus not in shots; Safari).
@@ -230,13 +243,21 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 ### Shot list
 
-Desktop 1280x800, `en`, states forced with stubs.
+Desktop 1280x800 unless a line says 360 px, `en`, states forced with stubs.
 
 1. Full: running page with participants and the new button.
-2. Full: the dialog with open and closed candidates, one long Cyrillic name (also the only-closed look).
+2. Full: the dialog with open and closed candidates, one long Cyrillic name (the list with no hint).
 3. Full: running page with no participants, button and empty text.
+- 17. Full, 360 px: running page, the panel under the lesson with the button and a long Cyrillic name.
+- 18. Full, 360 px: the dialog with open and closed candidates, the foot stacked.
 - Before: crop of the panel head (heading and first row).
-- Crops: 4 loading; 5 load failed; 6 everyone in; 7 no students with link; 8 fewer places than candidates, at the limit ticked (hint, disabled boxes); 9 no places left; 10 nothing ticked error; 11 a row "Opening…"; 12 "Adding…"; 13 list-changed banner; 14 request error banner; 15 panel with 30 names, button at the top (scroll).
-- no shot: 409 ended, session gone (the existing ended state; tests of R17); success focus and announcement (tests, live check); answers panel, ended, not found (unchanged).
-- More than 3-5: each crop is a distinct look of the new dialog, as in the start dialog's list.
-No addition to angle 1's list. no shot: added row loading, removal, frozen dialog (R18 and R17 tests, live check; the looks are those of shots 1, 12 and R7-S3/R9-S11).
+- Crops: 4 loading; 5 load failed; 6 everyone in; 7 no students with link; 8 fewer places than candidates, at the limit ticked (hint, disabled boxes); 9 no places left, nothing ticked; 10 nothing ticked error; 11 a row "Opening…"; 12 "Adding…"; 13 list-changed banner; 14 request error banner; 15 panel with 30 names, button at the top (scroll); 16 panel with 1 participant; 19 more ticks than places, the field error with the hint hidden; 20 an added row, loaded; 21 the `TOO_LONG` banner with the hint hidden; 22 no places left with kept ticks.
+- no shot: only closed students left (the rows of 2 with no open one).
+- no shot: opening failed (the banner of 14); a 404 of an opening, a 409 `LESSON_NOT_OPEN` or a 404 of the add (the banner of 13).
+- no shot: a list read's 404, twice (the look of 5); its one re-read (the look of 4).
+- no shot: success focus and announcement (tests, live check); 401 (the app's own session handling).
+- no shot: cancel, close, Escape (no new look).
+- no shot: 409 ended, session ended elsewhere or gone (the existing ended state; tests of R17).
+- no shot: answers panel, ended, not found (no button, unchanged).
+- no shot: added row with reads pending (the look of web-live-lesson R7-S3); removed row (the list without it, as 1 or 3); open answers panel (unchanged R9 looks); dialog frozen while adding (the look of 12).
+- More than 3-5 crops: each is a distinct look of the new dialog or panel, as in the start dialog's list.

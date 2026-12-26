@@ -12,14 +12,14 @@ Frontend only: no "Failing tests" section and no tests gate. Each slice writes i
 
 ## 2. The page follows the events (R18, R2)
 
-- [ ] 2.1 In `src/pages/LiveTeacherPage.tsx` handle `participant-removed`, `participant-added` with the presence read (one in flight plus one trailing, 10 s abort, repeats after 2, 5, 10, then 30 s), the `state` trigger, and the rules for older answers (design.md "The page follows the events"); verify R2-S18, R18-S1 to R18-S8, R18-S12 and R18-S13 (the "Add students" assertion of R18-S6 is added in 3.3) in a new `src/pages/LiveTeacherParticipants.test.tsx`.
-- [ ] 2.2 Give the page the one function that applies an add's answer (names, member ids, not an id removed since the send) and keep older session reads from taking those names away; it is proven by R18-S9 to R18-S11 in 3.3, which need the dialog.
+- [ ] 2.1 In `src/pages/LiveTeacherPage.tsx` handle `participant-removed`, `participant-added` with the presence read (one in flight plus one trailing, 10 s abort, repeats after 2, 5, 10, then 30 s), the `state` trigger, and the rules for older answers (design.md "The page follows the events"); verify R2-S18, R18-S1 to R18-S8 and R18-S12 to R18-S14 (the "Add students" assertion of R18-S6 is added in 3.3) in a new `src/pages/LiveTeacherParticipants.test.tsx`.
+- [ ] 2.2 Give the page the one function that applies an add's answer and the session read after `TOO_LONG` (the table of design.md "The page follows the events") and keep older session reads from taking those names away; it is proven by R17-S17 in 3.2 and R18-S9 to R18-S11 in 3.3, which need the dialog.
 - [ ] 2.3 Verify `LiveTeacherPage.test.tsx`, `LiveTeacherAnswers.test.tsx` and `LiveTeacherFollow.test.tsx` pass unchanged (`R7-S6`: design.md "Tests").
 
 ## 3. The button and the dialog (R17)
 
 - [ ] 3.1 Add the `live.add` keys of design.md "Copy" to `en.json` and `ru.json`, and `live.add.adding` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
-- [ ] 3.2 Add the button to `src/ui/LiveParticipants.tsx` and `src/pages/LiveAddStudentsDialog.tsx`, its state in `LiveTeacherPage`; verify R17-S1 to R17-S21 in a new `src/pages/LiveAddStudentsDialog.test.tsx`.
+- [ ] 3.2 Add the button to `src/ui/LiveParticipants.tsx` and `src/pages/LiveAddStudentsDialog.tsx`, its state in `LiveTeacherPage`; verify R17-S1 to R17-S23 in a new `src/pages/LiveAddStudentsDialog.test.tsx`.
 - [ ] 3.3 Verify R18-S9 to R18-S11 (the add's answer, its events and an older session read) and the button assertion of R18-S6 in `LiveTeacherParticipants.test.tsx`, and the start dialog's tests again, unchanged.
 - [ ] 3.4 Search `frontend/e2e` and `frontend/src` for older tests and texts of the participants panel and update them; read `e2e/liveLesson.spec.ts` and change it only if the button or the presence read breaks one of its tests (written, not run; each changed test read once more: it waits for the state it reads, uses no macOS font or focus behaviour, works on all 3 projects).
 

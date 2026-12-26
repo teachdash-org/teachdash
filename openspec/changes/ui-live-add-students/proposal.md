@@ -8,7 +8,7 @@ Depends on #1243 and #506, both merged.
 
 ## Clarifications
 
-Unattended run. D1-D6 come from the issue and the run's rules; A1-A19 were each decided by the main agent on the engineer's delegation. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
+Unattended run. D1-D6 come from the issue and the run's rules; A1-A29 were each decided on the engineer's delegation, as each entry says. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
 
 ### Decisions (given)
 
@@ -34,7 +34,7 @@ Unattended run. D1-D6 come from the issue and the run's rules; A1-A19 were each 
 - **A11.** Decided by the main agent on the engineer's delegation. `live.add.adding` is added to `BUSY_KEYS` of `i18n/busyLabels.test.ts`: one line in an existing test, not a weakening; a logged test change. Reason: every busy label is listed there. Undo: remove the line.
 - **A12.** Decided by the main agent on the engineer's delegation. Item counters stay blank until the added students' first reads end, as web-live-lesson R7-S3. Reason: no new rule, and a student not loaded is not unanswered. Undo: count only loaded students, with a new line for the rest.
 - **A13.** Decided by the main agent on the engineer's delegation. While "Adding…" the dialog's list is frozen as at the press; events apply to the dialog when the request ends. Reason: a busy control keeps its layout (D5). Undo: derive the list live during the request too.
-- **A14 (EML).** Decided by the main agent on the engineer's delegation. A failed presence read is retried silently after 2, 5, 10 and 30 s while an id has no name; no row until it succeeds, no new strings. It departs from design-code `#Components/Dialog` and critique-rubric `#1` (a failed load shows a retry). Reason: it adds a row to a working list, the own add has its names from the 200, and a retry line for a background read would be new UI for a rare case. If the `frontend-spec-critic` rates it medium or higher, the fix round switches to a line "The list could not be updated." with "Try again" without asking. Undo: that same switch.
+- **A14 (EML).** Decided by the main agent on the engineer's delegation. A failed presence read is retried silently after 2, 5, 10 and 30 s while a member lacks a name or a mark (A24); no row until a name is known, no new strings. It departs from design-code `#Components/Dialog` and critique-rubric `#1` (a failed load shows a retry). Reason: it adds a row to a working list, the own add has its names from the 200, and a retry line for a background read would be new UI for a rare case. If the `frontend-spec-critic` rates it medium or higher, the fix round switches to a line "The list could not be updated." with "Try again" without asking. Undo: that same switch.
 - **A15.** Decided by the main agent on the engineer's delegation. No row without a name; a candidate added elsewhere leaves the open dialog with its tick, lost focus goes to "Cancel"; adds from events are silent, a removal is announced only when that student's panel was open. Reason: the design code's focus rule and R9. Undo: add a placeholder row or an announcement.
 - **A16.** Decided by the main agent on the engineer's delegation. A `state` that names an unlisted student also starts the presence read. Reason: else students added during a lost connection never show. Undo: remove that trigger.
 - **A17.** Decided by the main agent on the engineer's delegation. The 200 of the `POST` and the events are both used, applied once per student; an id removed since the send is not restored by a late 200. Reason: the list must show the new students also while the stream is lost. Undo: ignore the body of the 200.
@@ -42,6 +42,24 @@ Unattended run. D1-D6 come from the issue and the run's rules; A1-A19 were each 
 - **A19.** Decided by the main agent on the engineer's delegation. The component is `LiveAddStudentsDialog` (`AddStudentsDialog` is taken); the shared logic is extracted into `useStudentPick` with the start dialog's tests unchanged; names stay in `session.participants`; one presence read in flight plus one trailing, 10 s abort. Reason: no duplicated lines and no second list of names. Undo: a copy of the dialog, or a separate name map.
 
 All "Decided by sources, confirm" items of both reports are confirmed as written.
+
+### Answers to the open points of the first draft
+
+- **A20.** Decided by the main agent on the engineer's delegation. After 400 `TOO_LONG` the session read's participants are applied as the add's 200 is; the number in the limit text comes from that read. Reason: the research said which read, not what it changes. Undo: take only the number from the read.
+- **A21.** Decided by the main agent on the engineer's delegation. The announced count is the number of students sent; the too-many-ticks error goes once the ticks fit; the presence read is retried after 2, 5 and 10 s, then every 30 s.
+- **A22.** Decided by the main agent on the engineer's delegation. The slice chooses the mechanism against a stale session read; `LiveTeacherAnswers.test.tsx` R7-S6 stays unchanged.
+- **A23.** Decided by the main agent on the engineer's delegation. The shot list covers every UI-design state (a standing rule of the engineer), with the panel with 1 participant, 360 px, the too-many-ticks error and a loaded added row. Undo: none needed.
+
+### Decisions after the first critic round
+
+All findings F1-F11 of the `frontend-spec-critic` are fixed in the spec as each says, and A14 stays (rated low): decided by the main agent on the engineer's delegation. Where a finding left a choice, the orchestrator took the following under that decision; all are easy to undo.
+
+- **A24** (F1). The presence read is repeated while a member lacks a name or a mark. A successful read that does not contain that student ends the asking for them (they are gone; the removal event follows), so there is no loop.
+- **A25** (F4). The status region is emptied when the dialog opens.
+- **A26** (F6). No place left with ticks present: every box is disabled, the ticks stay shown, the text is "The live lesson already has 30 students.", "Cancel" only; the limit text never says 0. When a place is free again, the boxes are enabled with the kept ticks.
+- **A27** (F7). The hint is hidden while the limit text stands as field error or banner.
+- **A28** (F8). When a `state` was received after the send, the 200 (or the session read after `TOO_LONG`) gives names only and changes no membership: that stream tells additions and removals itself.
+- **A29** (F10). A 404 of the first list read: the session is read; still running: the list is read once more with no banner; a second 404 gives "could not be loaded" with "Try again". The same bound holds for a later list 404: never more than one automatic re-read.
 
 ## Research angles
 

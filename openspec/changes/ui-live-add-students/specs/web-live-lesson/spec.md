@@ -69,7 +69,8 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **THEN** that student leaves the dialog and both ticks stay
 - **WHEN** the teacher presses "Add"
 - **THEN** no add request is sent and "You can choose up to 1 more student." stands as the error under the list
-- **AND** the error goes once one of the two is unticked
+- **AND** the text stands once: the hint is hidden while the error stands
+- **AND** the error goes once one of the two is unticked, and the hint is back
 - **AND** in a run where `participant-added` names one of the two ticked students instead, "Add" sends the other one only
 
 #### Scenario: web-live-lesson/R17-S10 A student added elsewhere leaves the open dialog
@@ -79,6 +80,7 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **AND** when `participant-removed` then names her, she is listed again, not ticked
 - **AND** when `participant-removed` names «Борис Ёлкин», he is listed, not ticked
 - **AND** when every student to add has been named by `participant-added`, the dialog says "Every student of the course is already in the lesson." with focus on "Cancel"
+- **AND** in a run with focus on "Add", that last event also leaves focus on "Cancel"
 
 #### Scenario: web-live-lesson/R17-S11 Events while "Add" is pending
 - **GIVEN** «Вера Щукина» and «Дарья Фёдорова» are ticked and the add request is pending
@@ -115,18 +117,21 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 #### Scenario: web-live-lesson/R17-S16 A 404 of the first list read
 - **GIVEN** the first students request answers 404
 - **WHEN** the dialog is opened and the session read answers 200 with no `endedAt`
-- **THEN** the list is read again, and its answer is shown with the banner "The list of students has changed. Check your choice and add again."
+- **THEN** the list is read again, and its answer is shown with no banner
+- **AND** when that read answers 404 too, the dialog shows "The students could not be loaded." with "Try again", no further read is sent by itself and the page does not show not found
 - **AND** when the session read answers 404, or with `endedAt` set, the dialog closes and the page shows the ended state
 
 #### Scenario: web-live-lesson/R17-S17 Too many students for the server
-- **GIVEN** a session that the page knows with 28 participants, and two students ticked
-- **WHEN** the add request answers 400 `VALIDATION_FAILED` with `TOO_LONG` at `studentIds`, and the session read answers 29 participants, neither ticked student among them
-- **THEN** the banner reads "You can choose up to 1 more student.", both ticks stay and no list read is sent
+- **GIVEN** a session that the page knows with 28 participants, three open students who are not in it, and two of them ticked
+- **WHEN** the add request answers 400 `VALIDATION_FAILED` with `TOO_LONG` at `studentIds`, and the session read answers 29 participants, the third student among them and neither ticked one
+- **THEN** the page lists 29 participants, the third student leaves the dialog and no list read is sent
+- **AND** the banner reads "You can choose up to 1 more student.", with no hint beside it, and both ticks stay
 
 #### Scenario: web-live-lesson/R17-S18 Another failure keeps the ticks
 - **WHEN** the add request answers 403 or 500, fails on the network, or has no answer for 30 s
 - **THEN** the dialog shows the error for that failure above its buttons, keeps the ticks and puts focus on "Add"
 - **AND** pressing "Add" again sends one more request
+- **AND** when events during the request leave no "Add" (everyone in, or no place left), focus is on "Cancel" instead
 
 #### Scenario: web-live-lesson/R17-S19 Closing without adding
 - **GIVEN** a student is ticked
@@ -147,6 +152,22 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **AND** with two places and three open students the hint is «Можно выбрать ещё не больше 2 учеников.», and with one place «Можно выбрать ещё не больше 1 ученика.»
 - **AND** with no place it is «В онлайн-уроке уже 30 учеников.», with everyone in «Все ученики курса уже на уроке.»
 - **AND** a 409 `LESSON_NOT_OPEN` shows «Список учеников изменился. Проверьте выбор и добавьте снова.»
+
+#### Scenario: web-live-lesson/R17-S22 No place left with ticks
+- **GIVEN** a session with 28 participants, three open students who are not in it, two of them ticked and focus on "Add"
+- **WHEN** `participant-added` names the third and one more student
+- **THEN** every checkbox is disabled, the two ticks stay shown and the dialog says "The live lesson already has 30 students."
+- **AND** the foot holds "Cancel" only, with focus on it, and no text says "up to 0"
+- **WHEN** `participant-removed` then names one of the two that event added
+- **THEN** the two ticked checkboxes are enabled, still ticked, and "Add" is back
+- **AND** in a run where the add request answers 400 `TOO_LONG` and the session read answers 30 participants, neither ticked student among them, the dialog shows the same no-place state with both ticks
+
+#### Scenario: web-live-lesson/R17-S23 A second add of as many students is announced
+- **GIVEN** an add of one student has succeeded and a status region reads "Students added: 1."
+- **WHEN** the teacher presses the button again
+- **THEN** the dialog opens and that region is empty
+- **WHEN** one more student is ticked and added with 200
+- **THEN** the region reads "Students added: 1." again
 
 ### Requirement: R18 The list, counters and panel follow added and removed students
 
@@ -171,6 +192,7 @@ On `participant-added` the page SHALL list the student once when named, by a pre
 - **WHEN** the presence read answers 500, fails on the network, or has no answer for 10 s, which cancels it, again and again
 - **THEN** it is sent again after 2 s, 5 s, 10 s, 30 s and then every 30 s, with no row for her and no error text
 - **AND** once one succeeds she is listed and no further presence read is sent
+- **AND** when the one that succeeds does not contain her, she is not listed and no further presence read is sent
 - **AND** when `participant-removed` names her first, no further presence read is sent
 
 #### Scenario: web-live-lesson/R18-S4 An older answer changes no newer fact
@@ -201,18 +223,20 @@ On `participant-added` the page SHALL list the student once when named, by a pre
 - **GIVEN** `participant-removed` has named «Борис Ёлкин»
 - **WHEN** `participant-added` names him
 - **THEN** he is listed again and his answers are read again
-- **AND** a `participant-added` for a listed student, with no removal before it, keeps the row and its counts
+- **AND** a `participant-added` for «Анна Петрова», listed and not removed, keeps her row, her mark "Connected", her counts and the count line, also while the presence read it starts is pending and when that read fails
 
 #### Scenario: web-live-lesson/R18-S9 The answer of an own add and its events
 - **GIVEN** the add request of web-live-lesson R17 for «Вера Щукина» is pending
 - **WHEN** `participant-added` names her before the 200, or after it
 - **THEN** she is listed once
+- **AND** when a presence read has marked her "Connected" before the 200, the 200 leaves that mark and the count line unchanged
 - **AND** with the connection lost and no event at all, the 200 lists her, with no mark, and her answers are read
 
 #### Scenario: web-live-lesson/R18-S10 A late 200 restores no removed student
 - **GIVEN** the add request for «Вера Щукина» is pending
 - **WHEN** `participant-removed` names her and the request then answers 200 with her among the participants
 - **THEN** she is not listed
+- **AND** in a run where the connection is lost, a new `state` that does not name her arrives with no `participant-removed`, and the request then answers 200 with her, she is not listed either
 
 #### Scenario: web-live-lesson/R18-S11 An older session read takes no name away
 - **GIVEN** a session read without «Вера Щукина» is pending
@@ -224,11 +248,19 @@ On `participant-added` the page SHALL list the student once when named, by a pre
 - **WHEN** `ended` arrives, and the read then answers
 - **THEN** the ended state stays and no further presence read is sent
 - **AND** when instead the presence read answers 404 and the session read that follows answers 404, or with `endedAt` set, the page shows the ended state
+- **AND** when `ended` arrives while a failed read waits to be repeated, no further presence read is sent
+- **AND** when the teacher leaves the page while the read is pending or a repeat waits, no further presence read is sent
 
 #### Scenario: web-live-lesson/R18-S13 An answer saved before the student is named
 - **GIVEN** `participant-added` has named «Вера Щукина» and the presence read is pending
 - **WHEN** `answer-saved` names her, and then the presence read answers
 - **THEN** her first read of answers holds that answer in her counts, and it is not announced
+
+#### Scenario: web-live-lesson/R18-S14 A listed student with no mark is read again
+- **GIVEN** `participant-removed` has named «Борис Ёлкин»
+- **WHEN** `participant-added` names him and the presence read answers 500
+- **THEN** his row stands with no mark
+- **AND** the presence read is sent again after 2 s, and once it answers him connected his row is marked "Connected" and no further presence read is sent
 
 ## MODIFIED Requirements
 
