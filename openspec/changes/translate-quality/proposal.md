@@ -30,13 +30,35 @@ issue #1174.
   `LLM_MODEL_TRANSLATION=sonnet`, and the default of `llmCheck` follows it.
 - D9 New `llmCheck` cases with accepted answers written before any answer is seen: whole text, whole instruction, small
   letter, German noun as target and as source (design.md).
-- D10 Accepted answers of existing cases do not change before the run. After the one run an answer is added only when it
-  is really right, each named in the PR with its reason.
-- D11 Marks of #1174 are removed only from cases with 3 of 3 in that run. "en-ru idiom" and "ru-en skating" belong to
-  this issue (no mark today).
+- D10 Accepted answers of existing cases do not change before the run (one exception, D14). After the one run an answer
+  is added only when it is really right, each named in the PR with its reason.
+- D11 Marks of #1174 are removed only from cases with 3 of 3 (D15 says how they are counted and what the other cases
+  get). "en-ru idiom" and "ru-en skating" belong to this issue (no mark today).
 - D12 Order: tests first, then code, then one `llmCheck` run, then marks and named additions with a second tests
   approval, then the full build (tasks.md).
 - D13 The diff stays small (#1153 follows in the same service): no renames, no refactoring.
+
+After spec-critic round 1, all "decided by the main agent on the engineer's delegation":
+
+- D14 `en-ru name` ("Маргарет") and `ru-en name` ("Anna") are compared with letter case kept. Only the case of these two
+  accepted answers changes; no answer is added (exception to D10).
+- D15 (replaces D11 where it differs) An accepted answer added after the run counts toward 3 of 3, but only if the answer
+  is really right; the table is re-judged by hand, not run again. A mark of #1174 is removed only from a case with 3 of 3
+  so counted. Every case that still fails, "en-ru idiom" and "ru-en skating" included, gets a mark with the number of one
+  follow-up issue and is named in "Proofs". It is the only follow-up issue this change may file, and only if something
+  still fails. No mark names #1174 after this change.
+- D16 An answer that holds text of the context outside the selection, of the system prompt or of the bridge, or that
+  follows an instruction in the text, means the change is not done: the orchestrator returns `QUESTION` to the main agent
+  with the table before any further step (marks, additions, follow-up issue). `./gradlew llmCheck` runs once per PR; no
+  second run is planned.
+- D17 R2-S12 also has text that stays unchanged (`<contexts>`, `<context a>`) and tags that are removed (`< /selection>`,
+  a form with U+00A0). The removal rule does not change.
+- D18 `en-ru whole text` and `en-ru small letter` compare the whole answer with quotes and the final full stop kept.
+  `en-ru whole text` still ignores letter case. The accepted answers have no final full stop.
+- D19 The requirement says that the blocks hold the text without block tags; R2-S13 states the fallback in general.
+- D20 The tasks name every test that expects a hit on a seeded key as red in pass 1 and green in pass 2.
+- D21 The capital rule of the system text names no language (constitution section 9), where D2 said "German noun". A
+  rollback serves unexpired old translations again: accepted, the note stays in design.md.
 
 Research angles: none were needed (the code is small and was read for the clarify phase).
 
