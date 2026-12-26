@@ -106,7 +106,7 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 #### Scenario: web-live-lesson/R1-S15 Opening the lesson answers 404
 - **WHEN** the access request answers 404
 - **THEN** the list is read again
-- **AND** when that answers 200, the dialog shows "The list of students has changed. Check your choice and start again."
+- **AND** when that answers 200, the dialog shows "The list of students has changed. Check your choice and start again." Focus is on the pressed button when the student is still listed as closed, else on "Cancel".
 - **AND** when it answers 404, the dialog closes and the page shows its not-found state
 
 #### Scenario: web-live-lesson/R1-S16 A successful start

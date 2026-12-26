@@ -59,6 +59,7 @@ See proposal.md. Paths are relative to `frontend/src/`.
 | A retry of the list succeeds | "Cancel" |
 | "Open the lesson" answers 204 | that row's checkbox, unless the person moved to another control |
 | The same, the checkbox then disabled or absent | "Cancel", unless the person moved |
+| "Open the lesson" answers 404 and the re-read 200 | the pressed button when the student is still listed as closed, else "Cancel", unless the person moved |
 | "Open the lesson" fails | that button |
 | A failed start (404, 409, other) with the submit still there | the submit, unless the person moved |
 | A re-read fails | "Try again" |
