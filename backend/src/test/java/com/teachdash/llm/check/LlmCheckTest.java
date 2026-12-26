@@ -15,10 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -68,7 +70,6 @@ class LlmCheckTest {
 	/** Cases that are known to fail, by name, with the issue that fixes them and removes the mark. */
 	private static final Map<String, Integer> EXPECTED_TO_FAIL = Map.ofEntries(
 			Map.entry("import two columns", 1220),
-			Map.entry("import over the limits", 1228),
 			Map.entry("import continued exercise", 1220));
 
 	private static final String TOM = "Tom likes to cook. First he will chop an onion, then boil some rice. "
@@ -168,7 +169,12 @@ class LlmCheckTest {
 			new Page("import two columns", 1, "ru", "en",
 					List.of("theory", "gap-fill", "true-false", "test"), 0),
 			new Page("import over the limits", 2, "ru", "en", List.of("gap-fill", "gap-fill-word-box"), 0),
-			new Page("import continued exercise", 3, "ru", null, List.of("theory", "gap-fill", "true-false"), 6));
+			new Page("import continued exercise", 3, "ru", null, List.of("theory", "gap-fill", "true-false"), 6),
+			new Page("import listening", 4, "ru", "en", LlmCheckTest::listeningRefused),
+			new Page("import too many gaps", 5, "ru", "en", LlmCheckTest::notShortened));
+
+	/** Codes of a block that became an image instead of a draft with guessed answers. */
+	private static final Set<String> NO_DRAFT = Set.of("NOT_THIS_TYPE", "UNKNOWN_TYPE");
 
 	private record Words(
 			String name,
@@ -209,14 +215,38 @@ class LlmCheckTest {
 		}
 	}
 
-	/** {@code gaps} is the number of gaps the gap-fill item must have, so that it is whole; 0 is not checked. */
+	/**
+	 * {@code gaps} is the number of gaps the gap-fill item must have, so that it is whole; 0 is not checked. A page with
+	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}.
+	 */
 	private record Page(
 			String name,
 			int number,
 			String instruction,
 			String target,
 			List<String> types,
-			int gaps) {
+			int gaps,
+			Predicate<List<PageAnalysis.Block>> rule) {
+
+		Page(String name, int number, String instruction, String target, List<String> types, int gaps) {
+			this(name, number, instruction, target, types, gaps, null);
+		}
+
+		Page(String name, int number, String instruction, String target, Predicate<List<PageAnalysis.Block>> rule) {
+			this(name, number, instruction, target, List.of(), 0, rule);
+		}
+	}
+
+	/** The listening exercise is an image and the exercise after it is extracted. */
+	private static boolean listeningRefused(List<PageAnalysis.Block> blocks) {
+		return blocks.size() == 2 && NO_DRAFT.contains(blocks.get(0).failureCode() == null ? ""
+				: blocks.get(0).failureCode()) && blocks.get(1).status() == PageAnalysis.Status.EXTRACTED;
+	}
+
+	/** The one block of 27 gaps is refused, so no shortened draft is made. */
+	private static boolean notShortened(List<PageAnalysis.Block> blocks) {
+		return blocks.size() == 1 && ("NOT_THIS_TYPE".equals(blocks.get(0).failureCode())
+				|| "EXTRACTION_INVALID".equals(blocks.get(0).failureCode()));
 	}
 
 	/** One run of a case: passed, a wrong answer, or an error of the server that gives no answer to judge. */
@@ -250,7 +280,9 @@ class LlmCheckTest {
 		List<byte[]> images = List.of(
 				LlmCheckImages.twoColumns(OUTPUT.resolve("page-1.png")),
 				LlmCheckImages.beyondTheLimits(OUTPUT.resolve("page-2.png")),
-				LlmCheckImages.continued(OUTPUT.resolve("page-3.png")));
+				LlmCheckImages.continued(OUTPUT.resolve("page-3.png")),
+				LlmCheckImages.listening(OUTPUT.resolve("page-4.png")),
+				LlmCheckImages.tooManyGaps(OUTPUT.resolve("page-5.png")));
 		String baseUrl = System.getenv("LLM_BASE_URL");
 		if (baseUrl == null || baseUrl.isBlank()) {
 			try (LlmCheckBridge bridge = new LlmCheckBridge(OUTPUT.resolve("bridge.log"))) {
@@ -359,6 +391,9 @@ class LlmCheckTest {
 						? block.type()
 						: block.type() + " failed " + block.failureCode())
 				.toList();
+		if (page.rule() != null) {
+			return page.rule().test(analysis.blocks()) ? Outcome.pass() : Outcome.wrong(String.join(", ", found));
+		}
 		if (!found.equals(page.types())) {
 			return Outcome.wrong(String.join(", ", found));
 		}

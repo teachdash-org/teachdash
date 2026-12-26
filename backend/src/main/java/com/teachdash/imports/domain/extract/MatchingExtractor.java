@@ -33,8 +33,9 @@ class MatchingExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
-		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, ChoiceTestExtractor.LIST_RULES,
-				"Answer \"other_type\" when the pairs are not one to one: an entry has no partner or is used twice.");
+		return String.join(" ", ExerciseAnswers.EXERCISE_RULES, ChoiceTestExtractor.LIST_RULES,
+				"Answer \"other_type\" when the pairs are not one to one: an entry has no partner or is used twice.",
+				"An exercise has 2 to 25 pairs.");
 	}
 
 	@Override

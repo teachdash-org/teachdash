@@ -43,10 +43,11 @@ class ChoiceTestExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
-		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, LIST_RULES,
+		return String.join(" ", ExerciseAnswers.EXERCISE_RULES, LIST_RULES,
 				"Mark every correct option with \"correct\": true. One exception to the rule above: when the "
 						+ "questions are just options under one shared instruction, the \"text\" of each question is "
-						+ "that instruction line.");
+						+ "that instruction line.",
+				"An exercise has 1 to 25 questions, each with 2 to 10 options.");
 	}
 
 	@Override
