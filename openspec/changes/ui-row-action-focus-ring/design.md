@@ -158,5 +158,7 @@ valid for this change only; on a conflict `design-code.md` wins
 4. Crop: `/admin` focused "Reactivate" on a deactivated teacher (the #926 path).
 5. Crop: `/admin` hovered row, pointer on "New invite link" (hover shot: face fill).
 6. Crop: `/admin` busy "Creating invite link…" (nothing moved; no ring).
+- `/admin` idle: no shot of its own: unchanged, and visible in the other rows of shot 1.
+- `/teacher/students` hover and busy: no shot: the same rule as shots 5 and 6 in the same component; the Vitest CSS test covers the fill, the live check the busy state.
 - Pressed: no shot: Vitest CSS test (fill targets `.face`) and the keyboard live check.
 - ru and 360: no shot: the live-check items above and the `main` Playwright geometry test.
