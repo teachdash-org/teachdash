@@ -22,8 +22,8 @@ Existing tests keep their assertions, except that [web-import/R3-S13] gets "Add 
 
 ## 4. Result and "Convert by region" (frontend/)
 
-- [ ] 4.1 Summary with the total counts, links, image block and "Close". Vitest (`pages/ImportPagesResult.test.tsx`): [web-import/R10-S1], [web-import/R10-S2], [web-import/R10-S5]
-- [ ] 4.2 The link handled in place, `select=1` (one address write), `forget()` in `useDraftPlace`. Vitest (same file): [web-import/R10-S3], [web-import/R10-S4]
+- [x] 4.1 Summary with the total counts, links, image block and "Close". Vitest (`pages/ImportPagesResult.test.tsx`): [web-import/R10-S1], [web-import/R10-S2], [web-import/R10-S5]
+- [x] 4.2 The link handled in place, `select=1` (one address write), `forget()` in `useDraftPlace`. Vitest (same file): [web-import/R10-S3], [web-import/R10-S4]
 
 ## 5. E2E spec, shots and checks (frontend/)
 

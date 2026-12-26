@@ -40,6 +40,26 @@
   gap: var(--space-inline);
 }
 
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-group);
+}
+
+.images {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+}
+
+.image {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-adjacent);
+}
+
 .rows {
   margin: 0;
   padding: 0;

@@ -7,6 +7,7 @@ import { ProgressBar } from './ProgressBar'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage, type StatusTone } from './StatusMessage'
 import { Text } from './Text'
+import { TextLink } from './TextLink'
 
 // Where the lesson's title goes in the translated heading, so it can carry its own `lang`.
 const LESSON = '\u0000'
@@ -41,7 +42,14 @@ export type DraftPanelRow = {
 
 export type PanelPart = 'heading' | 'stop'
 
-// The page draft of an import: how far it is, its pages, and "Stop adding pages".
+export type DraftPanelResult = {
+  lessonPath: string
+  // The pages with items kept as images, each with the link to its region mode.
+  images: { n: number; images: number; to: string }[]
+}
+
+// The page draft of an import: how far it is, its pages, "Stop adding pages" and what it
+// leads to when it has ended.
 export function PageDraftPanel({
   lesson,
   gone,
@@ -52,6 +60,9 @@ export function PageDraftPanel({
   stopped,
   stillReading,
   alert,
+  summary,
+  result,
+  onClose,
   stop,
   rowsOpen,
   onToggleRows,
@@ -74,6 +85,18 @@ export function PageDraftPanel({
   stillReading?: number
   // Why the draft stopped early.
   alert?: string
+  // The totals of a draft that is done.
+  summary?: {
+    done: number
+    total: number
+    items: number
+    images: number
+    failed: number
+  }
+  // Absent until a draft that added a page has ended.
+  result?: DraftPanelResult
+  // Absent until the draft has ended.
+  onClose?: () => void
   // Absent when there is nothing to stop.
   stop?: { busy: boolean; failed: boolean; onStop: () => void }
   rowsOpen: boolean
@@ -152,19 +175,54 @@ export function PageDraftPanel({
         </div>
       ) : null}
       {/* Always in the panel, so the end of the draft is announced. */}
-      <StatusMessage tone="neutral">
-        {stopped
-          ? [
-              t('imports.pages.stopped'),
-              stillReading === undefined
-                ? undefined
-                : t('imports.pages.stillReading', { n: stillReading }),
-            ]
-              .filter(Boolean)
-              .join(' ')
-          : undefined}
+      <StatusMessage
+        tone={summary && summary.done > 0 ? 'success' : 'neutral'}
+        block
+      >
+        {summary ? (
+          <>
+            <div>{t('imports.pages.summary', summary)}</div>
+            <div>{t('imports.pages.counts', summary)}</div>
+          </>
+        ) : stopped ? (
+          [
+            t('imports.pages.stopped'),
+            stillReading === undefined
+              ? undefined
+              : t('imports.pages.stillReading', { n: stillReading }),
+          ]
+            .filter(Boolean)
+            .join(' ')
+        ) : undefined}
       </StatusMessage>
       {alert ? <StatusMessage tone="danger">{alert}</StatusMessage> : null}
+      {result ? (
+        <div className={styles.result}>
+          <TextLink to={result.lessonPath}>
+            {t('imports.region.openLesson')}
+          </TextLink>
+          <Text noMargin>{t('imports.pages.checkItems')}</Text>
+          {result.images.length > 0 ? (
+            <>
+              <div className={styles.images}>
+                {result.images.map(({ n, images, to }) => (
+                  <div key={n} className={styles.image}>
+                    <span>{t('imports.pages.images', { n, images })}</span>
+                    <TextLink
+                      to={to}
+                      replace
+                      ariaLabel={t('imports.pages.convertName', { n })}
+                    >
+                      {t('imports.pages.convert')}
+                    </TextLink>
+                  </div>
+                ))}
+              </div>
+              <Text noMargin>{t('imports.pages.deleteImage')}</Text>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       {foldRows && rows.length > 0 ? (
         <div>
           <Button
@@ -199,6 +257,13 @@ export function PageDraftPanel({
           </li>
         ))}
       </ul>
+      {onClose ? (
+        <div>
+          <Button variant="quiet" onClick={onClose}>
+            {t('imports.pages.close')}
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -2,6 +2,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -59,7 +60,7 @@ import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
-import { keptSearch } from './importShared'
+import { keptSearch, lessonPath } from './importShared'
 import {
   failureKey,
   finishedPages,
@@ -387,9 +388,12 @@ function Viewer({ id }: { id: string }) {
     [setSearchParams],
   )
 
+  const wantsSelect = searchParams.get('select') === '1'
+
+  // With `select=1` the same address write removes the wrong page.
   useEffect(() => {
-    if (wrong) writePage(1)
-  }, [wrong, writePage])
+    if (wrong && !wantsSelect) writePage(1)
+  }, [wrong, wantsSelect, writePage])
 
   function select(page: number, pressed?: PagerButton) {
     if (requesting || imageSaving) return
@@ -860,6 +864,59 @@ function Viewer({ id }: { id: string }) {
     if (pageTooSmall) area.current?.focus()
   }
 
+  // The course shown before an address with `select=1` came.
+  const courseBefore = useRef('')
+  useEffect(() => {
+    if (!wantsSelect) courseBefore.current = courseId
+  }, [wantsSelect, courseId])
+
+  // "Convert by region": `select=1` is removed, and starts the mode where it can.
+  const takeSelect = useEffectEvent(() => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous)
+        params.delete('select')
+        if (wrong) params.delete('n')
+        return params
+      },
+      { replace: true },
+    )
+    // What is open stays, also a course that was only taken from the address.
+    if (selecting) {
+      if (courseBefore.current) setPickedCourse(courseBefore.current)
+      return
+    }
+    if (gone || detail?.status !== 'ready' || wrong || pageTooSmall) return
+    clearSaved()
+    if (choosing || draftDialog) endChoosing()
+    setSelecting(true)
+    setPickedCourse(searchParams.get('courseId') ?? '')
+    setCourseLost(false)
+    regionDraft.place.forget()
+    setFocusOn({ to: 'surface' })
+  })
+  // A processing import waits.
+  const readForSelect =
+    gone || (detail !== undefined && detail.status !== 'processing')
+  useEffect(() => {
+    if (wantsSelect && readForSelect) takeSelect()
+  }, [wantsSelect, readForSelect])
+
+  // Where a page with image items is converted into an item of the drafted lesson.
+  function convertPath(page: number, ids: Record<string, string>) {
+    const params = new URLSearchParams({
+      n: String(page),
+      ...ids,
+      select: '1',
+    })
+    return `/teacher/imports/${encodeURIComponent(id)}?${params}`
+  }
+
+  function closePanel() {
+    pageDrafts.close()
+    setFocusAfter({ to: 'pages' })
+  }
+
   function draftPanel() {
     const view = pageDrafts.shown
     // The region mode and an open draft have no panel.
@@ -889,6 +946,31 @@ function Viewer({ id }: { id: string }) {
         }
       }) ?? []
     const code = read && stopCode(read)
+    const finished = read !== undefined && !isFollowed(read)
+    const added =
+      read?.pages.filter((page) => rowState(read, page) === 'done') ?? []
+    const { courseId, lessonId } = view
+    const result =
+      finished && !lessonGone && added.length > 0
+        ? {
+            lessonPath: lessonPath(
+              new URLSearchParams({ courseId, lessonId }),
+            )!,
+            images: added
+              .filter((page) => page.imageItemIds.length > 0)
+              .map((page) => ({
+                n: page.n,
+                images: page.imageItemIds.length,
+                to: convertPath(page.n, {
+                  courseId,
+                  lessonId,
+                  partId: page.partId!,
+                }),
+              })),
+          }
+        : undefined
+    const total = (of: 'saved' | 'asImage' | 'failed') =>
+      added.reduce((sum, page) => sum + page.items[of], 0)
     return (
       <PageDraftPanel
         lesson={lessonGone || place === 'gone' ? undefined : place}
@@ -906,6 +988,19 @@ function Viewer({ id }: { id: string }) {
           status === 'cancelled' ? pageDrafts.stillReading : undefined
         }
         alert={code && t(failureKey(code))}
+        summary={
+          status === 'done' && read
+            ? {
+                done: added.length,
+                total: read.pages.length,
+                items: total('saved'),
+                images: total('asImage'),
+                failed: total('failed'),
+              }
+            : undefined
+        }
+        result={result}
+        onClose={finished ? closePanel : undefined}
         stop={
           active || view.stopping
             ? {

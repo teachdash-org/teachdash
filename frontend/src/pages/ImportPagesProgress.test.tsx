@@ -640,6 +640,24 @@ test('[web-import/R9-S3] with no draft there is no panel and no course or lesson
   expect(calls(/teacher\/courses/)).toHaveLength(0)
 })
 
+const lessonLink = () =>
+  within(panel()).queryByRole<HTMLAnchorElement>('link', {
+    name: en.imports.region.openLesson,
+  })
+const convertLinks = () =>
+  within(panel())
+    .queryAllByRole('link', { name: /^Convert by region/ })
+    .map((link) => link.getAttribute('aria-label'))
+
+// What an ended draft with an added page and its image item leads to.
+function expectResultOfPage1() {
+  expect(lessonLink()?.getAttribute('href')).toBe(
+    '/teacher/courses/c1/lessons/l1',
+  )
+  expect(panel().textContent).toContain(en.imports.pages.checkItems)
+  expect(convertLinks()).toEqual(['Convert by region: page 1'])
+}
+
 const stoppedRead = (second: string) =>
   read(
     'cancelled',
@@ -714,6 +732,8 @@ test('[web-import/R9-S4] stopping', async () => {
   await wait(3000)
 
   expect(statusTexts(within(panel()))).toEqual([en.imports.pages.stopped])
+  expectResultOfPage1()
+  expect(queryButton(en.imports.pages.close)).toBeTruthy()
   expect(startButton().disabled).toBe(false)
   press(startButton())
   expect(screen.getByRole('checkbox', { name: 'Add page 3' })).toBeTruthy()
@@ -733,6 +753,10 @@ test('[web-import/R9-S4] a draft that ended before the stop shows its result', a
 
   expect(document.activeElement).toBe(panelHeading())
   expect(panel().textContent).not.toContain(en.imports.pages.stopped)
+  expect(statusTexts(within(panel()))[0]).toContain('Pages added: 3 of 3.')
+  expect(statusTexts(within(panel()))[0]).toContain(
+    'Items: 0, as images: 0, not saved: 0',
+  )
   expect(rowTexts()[2]).toContain(status.done)
   expect(queryButton(en.imports.pages.stop)).toBeNull()
 })
@@ -909,6 +933,7 @@ function expectStoppedEarly() {
   ])
   expect(marks(4)).toEqual([status.done, '', '', ''])
   expect(liveStatus().textContent).toBe('')
+  expectResultOfPage1()
 }
 
 test.each([
@@ -977,7 +1002,7 @@ test.each([
         d1: [
           read(
             'done',
-            page(1, 'done'),
+            page(1, 'done', { images: 1 }),
             page(2, 'failed', { failureCode: 'LESSON_DELETED' }),
           ),
         ],
@@ -989,7 +1014,9 @@ test.each([
   async (_, over) => {
     backend({
       lists: [() => draftList([summary('d1', 'done')], [1])],
-      reads: { d1: [read('done', page(1, 'done'), page(2, 'done'))] },
+      reads: {
+        d1: [read('done', page(1, 'done', { images: 1 }), page(2, 'done'))],
+      },
       ...over,
     })
 
@@ -1001,16 +1028,22 @@ test.each([
     ).toBeTruthy()
     expect(within(panel()).queryByRole('link')).toBeNull()
     expect(rows()).toHaveLength(2)
+    expect(queryButton(en.imports.pages.close)).toBeTruthy()
   },
 )
 
 test('[web-import/R9-S8] a failed lesson read gives the same heading and no such line', async () => {
-  backend({ lessons: () => problem(500) })
+  backend({
+    lessons: () => problem(500),
+    lists: [() => draftList([summary('d1', 'done')], [1])],
+    reads: { d1: [read('done', page(1, 'done', { images: 1 }))] },
+  })
 
   await openViewer()
 
   expect(panelHeading().textContent).toBe(en.imports.pages.titleNoLesson)
   expect(times(gone)).toBe(0)
+  expectResultOfPage1()
 })
 
 test('[web-import/R9-S8] a draft that ends failed with the lesson gone says it once', async () => {

@@ -881,6 +881,13 @@
       "stopping": "Stopping…",
       "stopped": "Stopped. Added pages stay in the lesson.",
       "stillReading": "Page {{n}} is still being read and may still be added.",
+      "summary": "Pages added: {{done}} of {{total}}.",
+      "checkItems": "Check the new items and their answers before students use them.",
+      "images": "Page {{n}}: images: {{images}}",
+      "convert": "Convert by region",
+      "convertName": "Convert by region: page {{n}}",
+      "deleteImage": "Delete the image in the lesson after you save the new item.",
+      "close": "Close",
       "failure": {
         "LESSON_FULL": "The lesson has 20 parts. Add the remaining pages to another lesson.",
         "LIBRARY_FULL": "Your library is full, so not everything was saved. Delete items with files you do not need; the space is freed later, not at once. Then add what is missing with “Select exercise”.",

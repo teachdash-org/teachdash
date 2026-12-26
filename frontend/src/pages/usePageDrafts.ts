@@ -441,6 +441,8 @@ export function usePageDrafts(
   const shown =
     summary && status && (current || opened === shownId)
       ? {
+          courseId: summary.courseId,
+          lessonId: summary.lessonId,
           status,
           draft: current,
           place,
@@ -460,5 +462,6 @@ export function usePageDrafts(
     start,
     showFound,
     stop,
+    close,
   }
 }
