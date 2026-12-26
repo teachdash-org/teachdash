@@ -123,6 +123,7 @@ function backend(role: string) {
     'teacher/courses': () => Response.json({ items: [], total: 0 }),
     'student/courses': () => Response.json([]),
     'student/teachers': () => Response.json([]),
+    'teacher/live-sessions/current': () => new Response(null, { status: 204 }),
   }
   fetchMock.mockImplementation((url: string) => {
     const handler = routes[url.replace('/api/', '').split('?')[0]]

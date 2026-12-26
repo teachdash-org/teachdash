@@ -12,19 +12,19 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 
 ## 2. The banner on `/teacher` (R15)
 
-- [ ] 2.1 Add `src/ui/LiveSessionBanner` and the poll in `src/pages/CoursesPage.tsx` (declared after the list load, 10 s abort, silent failures other than the client's 401 and 403 handling, focus to the `h1` when the banner goes with its link focused; the first request is sent synchronously in the mount effect; a 204 body is never parsed); verify in a new `src/pages/CoursesPageLive.test.tsx` through `App`: R15-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14.
-- [ ] 2.2 Fake backends that answer 401 to an unknown url would end the session on the poll. Add `E204` in each and verify each file passes:
+- [x] 2.1 Add `src/ui/LiveSessionBanner` and the poll in `src/pages/CoursesPage.tsx` (declared after the list load, 10 s abort, silent failures other than the client's 401 and 403 handling, focus to the `h1` when the banner goes with its link focused; the first request is sent synchronously in the mount effect; a 204 body is never parsed); verify in a new `src/pages/CoursesPageLive.test.tsx` through `App`: R15-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14.
+- [x] 2.2 Fake backends that answer 401 to an unknown url would end the session on the poll. Add `E204` in each and verify each file passes:
   - (1) `src/frame.test.tsx` `backend()` ~70-95, in `all`;
   - (2) `src/languageSwitch.test.tsx` `backend` ~62-88 (used by `web-client/R20-S1` ~104);
   - (3) `src/moreMenu.test.tsx` `backend` ~110-135 (`[web-client/R47-S4]` ~338);
   - (4) `src/auth/sessionEnded.test.tsx` `backend` ~48-66: before the fallback, that url answers 204 (`[web-auth/R6-S1]` to `R6-S4`, ~103-153);
   - (5) `src/pages/PracticePage.test.tsx` ~78-100 (`[web-vocabulary/R6-S1]` ~133);
   - (6) `src/pages/VocabularyPage.test.tsx` ~100-145 (`[web-vocabulary/R1-S1]` ~236; timing dependent, add it anyway).
-- [ ] 2.3 The new always-rendered status region; verify each file passes:
+- [x] 2.3 The new always-rendered status region; verify each file passes:
   - (7) `src/pages/CoursesPage.test.tsx`: in `[web-content-structure/R2-S2]` (~521), "A course created before the first list answers is not overwritten by the late answer" (~550) and `[web-content-structure/R3-S2]` (~892), `expect(screen.getByRole('status').textContent).toBe(<message>)` matches two regions and becomes `expect(statusTexts()).toEqual([<the same message>])` (`src/test-status.ts`, same strength);
   - (8) same file, `[web-client/R31-S7]` ~1037-1039: `expect(before).toHaveLength(1)` becomes 2, and the success region is taken by DOM order (the second: the banner's region stands before the content);
   - (9) `src/App.test.tsx` `[web-client/R31-S4]` ~235-258: queue one 204 after the `{items, total}` answer, `toHaveBeenCalledTimes(3)` becomes 4, and the comment "the check, then the Courses page's list" also names the live-session read.
-- [ ] 2.4 Verify `src/styles/cssRules.test.ts` (do not use `fullWidth`: its list of users is exact), `src/ui/icons.test.tsx` and `scripts/check-design-tokens.mjs` pass with no edit.
+- [x] 2.4 Verify `src/styles/cssRules.test.ts` (do not use `fullWidth`: its list of users is exact), `src/ui/icons.test.tsx` and `scripts/check-design-tokens.mjs` pass with no edit.
 
 ## 3. The head button and the list (R1)
 

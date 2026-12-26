@@ -518,9 +518,7 @@ test('[web-content-structure/R2-S2] A course is created without a target languag
   })
   expect(rowTitles()).toEqual(['Reading club', 'English B1'])
   expect(calls('GET', 'teacher/courses')).toHaveLength(1)
-  expect(screen.getByRole('status').textContent).toBe(
-    'Course “Reading club” added.',
-  )
+  expect(statusTexts()).toEqual(['Course “Reading club” added.'])
   await waitForFocus(add)
   expect(document.activeElement).toBe(add)
 })
@@ -547,9 +545,7 @@ test('A course created before the first list answers is not overwritten by the l
   await waitFor(() =>
     expect(rowTitles()).toEqual(['Reading club', 'English B1']),
   )
-  expect(screen.getByRole('status').textContent).toBe(
-    'Course “Reading club” added.',
-  )
+  expect(statusTexts()).toEqual(['Course “Reading club” added.'])
 })
 
 test('A course created after a failed first load reloads the list instead of showing one row', async () => {
@@ -889,9 +885,7 @@ test('[web-content-structure/R3-S2] A renamed course changes in place', async ()
   })
   expect(rowTitles()).toEqual(['Reading club', 'English B2'])
   expect(calls('GET', 'teacher/courses')).toHaveLength(1)
-  expect(screen.getByRole('status').textContent).toBe(
-    'Course renamed to “English B2”.',
-  )
+  expect(statusTexts()).toEqual(['Course renamed to “English B2”.'])
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: 'Rename: English B2' }),
   )
@@ -1035,8 +1029,9 @@ test('[web-client/R31-S7] The Courses status is in the page before its message, 
   open()
   await rowTitlesLoaded()
   const before = emptyStatuses()
-  expect(before).toHaveLength(1)
-  const [region] = before
+  expect(before).toHaveLength(2)
+  // The first is the live-session banner's region, which stands before the content.
+  const [, region] = before
 
   // when a course is created
   await openCreate()

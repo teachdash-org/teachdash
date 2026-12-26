@@ -1,0 +1,17 @@
+/* The page gutters and the width of the page content; the gap below only when it says
+   something (an empty status region takes no space, see base.css). */
+.banner {
+  max-inline-size: calc(var(--content-width) + 2 * var(--space-group));
+  padding-inline: var(--space-group);
+}
+
+.banner:has([role='status']:not(:empty)) {
+  margin-block-end: var(--space-block);
+}
+
+@media (min-width: 64rem) {
+  .banner {
+    max-inline-size: calc(var(--content-width) + 2 * var(--space-page));
+    padding-inline: var(--space-page);
+  }
+}

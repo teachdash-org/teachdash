@@ -79,6 +79,9 @@ function backend(role?: string, routes: Record<string, () => Response> = {}) {
     // The admin cabinet loads its teacher list. A 401 here would end the session
     // and flip the page to the login form at a random moment.
     if (role && path === 'student/courses') return Promise.resolve(json([]))
+    if (role && path === 'teacher/live-sessions/current') {
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
     if (role && path === 'languages') {
       return Promise.resolve(json([{ code: 'en', content: false }]))
     }
