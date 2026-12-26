@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -490,13 +491,16 @@ class PracticeRepeatTest extends PracticeApiTest {
 
 		// then both are 200 with the streaks 1 and 2
 		held.assertQueued();
-		held.first().then().statusCode(200);
-		held.second().then().statusCode(200);
-		assertEquals(Set.of(1, 2),
-				Set.of(held.first().jsonPath().getInt("streak"), held.second().jsonPath().getInt("streak")));
-		assertEquals(2, counted.get(0).streak());
-		// and each call posted again gets its own first body, and nothing is counted
 		assertAll(
+				() -> held.first().then().statusCode(200),
+				() -> held.second().then().statusCode(200),
+				() -> assertEquals(List.of(1, 2),
+						Stream.of(held.first(), held.second())
+								.map(response -> response.jsonPath().<Integer>get("streak"))
+								.sorted(Comparator.nullsFirst(Comparator.naturalOrder()))
+								.toList()),
+				() -> assertEquals(List.of(2), counted.stream().map(State::streak).toList()),
+				// and each call posted again gets its own first body, and nothing is counted
 				() -> assertAll("K1 again", () -> assertSameBody(held.first(), firstAgain)),
 				() -> assertAll("K2 again", () -> assertSameBody(held.second(), secondAgain)),
 				() -> assertEquals(counted, states(apple)));
