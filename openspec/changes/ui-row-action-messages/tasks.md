@@ -22,9 +22,9 @@ change".
 
 ## 3. `/admin` focus and notice (frontend)
 
-- [ ] 3.1 The focus targets of D7 in `pages/AdminTeachersPage.tsx`; verify with tests for R4-S24 to S28 and S31, including the two-rows run of S24 and the row-gone runs (focus lost and focus moved runs; drop focus by hand, jsdom keeps it on a disabled button)
-- [ ] 3.2 Both resends use `focusUnmoved` (D10); delete the local `NoticeSlot` and import `ui/NoticeSlot.tsx`, updating its comment (D9); verify with a test for R8-S21 (teacher and found student, focus on `<main>`) and the existing R8-S13 tests green
-- [ ] 3.3 Test R8-S20 in the page tests, the teacher's run in `pages/AdminTeachersPage.test.tsx` and the found student's in `pages/AdminStudentLookup.test.tsx`; run both and `ui/MailedLinkNotice.test.tsx` and verify they pass
+- [x] 3.1 The focus targets of D7 in `pages/AdminTeachersPage.tsx`; verify with tests for R4-S24 to S28 and S31, including the two-rows run of S24 and the row-gone runs (focus lost and focus moved runs; drop focus by hand, jsdom keeps it on a disabled button)
+- [x] 3.2 Both resends use `focusUnmoved` (D10); delete the local `NoticeSlot` and import `ui/NoticeSlot.tsx`, updating its comment (D9); verify with a test for R8-S21 (teacher and found student, focus on `<main>`) and the existing R8-S13 tests green
+- [x] 3.3 Test R8-S20 in the page tests, the teacher's run in `pages/AdminTeachersPage.test.tsx` and the found student's in `pages/AdminStudentLookup.test.tsx`; run both and `ui/MailedLinkNotice.test.tsx` and verify they pass
 
 ## 4. `/teacher/students` (frontend)
 
