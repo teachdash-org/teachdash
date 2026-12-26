@@ -17,15 +17,16 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [ ] 2.4 `pages/VerifyEmailPage.tsx`: the `failed` outcome keeps `isTimeout` and the render shows `errors.timeout` for it (design "Verify-email shows the timeout text"). `pages/VerifyEmailPage.test.tsx` [web-auth/R12-S4]: keep the checks (title and "Loading…", focus not moved, not aborted) after more than 10 s and before the limit; add at 30 s: aborted, one request, focus on the title, the `errors.timeout` alert and "Try again"; then switch the language to `ru`: the alert reads the Russian text and no request is sent. The test title stays, as the scenario title does (design "Tests").
 - [ ] 2.5 Reword the "`apiRequest` never times out" comments in `api/useLiveStream.ts`, `pages/StudentLivePage.tsx` and `pages/useLiveAnswers.ts`.
 - [ ] 2.6 Search `frontend/e2e` for a request held longer than 30 s (`e2e/hold.ts` users, `page.route` handlers that wait, long timeouts) and `frontend/src` for other older tests and texts that expect a request to wait for ever; update them, or record that there are none. `pages/LessonPageSettings.test.tsx` (web-content-items/R25-S31) stays as it is. No e2e run.
+- [ ] 2.7 The five older tests of D14 in `pages/LessonPage.test.tsx` and `pages/pages.test.tsx`: only the way they observe the answer changes, every other assertion stays. Check the older tests that read `bodyUsed` of a mock's response (`pages/StudentLivePage.test.tsx`, `pages/StartLiveDialog.test.tsx`): `apiRequest` now sets it before the caller has the data, so where it stood for "the page has read the answer" the test waits for the caller's own read.
 
 ## 3. After the last slice
 
 - [ ] 3.1 Compare the scenarios with what was built; every spec correction goes in one commit before the code review.
 - [ ] 3.2 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), in the background.
-- [ ] 3.3 The "Live check" block from design "Live-check items"; the "Decisions to check" block with D2, D3, D6, D7, D8, D9 and D13. No screenshots (design "Shot list").
+- [ ] 3.3 The "Live check" block from design "Live-check items"; the "Decisions to check" block with D2, D3, D6, D7, D8, D9, D13 and D14. No screenshots (design "Shot list").
 
 ## Workflow follow-up
 
-- Reviews: the whole-PR review (`code-gate-reviewer`) and a fresh `reviewer` of the changed existing tests (D7, D9); code review gate.
+- Reviews: the whole-PR review (`code-gate-reviewer`) and a fresh `reviewer` of the changed existing tests (D7, D9, D14); code review gate.
 - Archive the change in the same PR (sync `web-client` and `web-auth`).
 - Mark the PR ready for the final code owner review.

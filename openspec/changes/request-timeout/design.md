@@ -141,6 +141,7 @@ no screenshots: the change adds one error string to existing banners, with no ma
 - Node gives a 204 a null `body`, unlike a browser, and the `Response` constructor refuses a body with status 204. So the 204 mock of R51-S6 overrides `body` of `new Response(null, {status: 204})` with a non-null empty stream; the test fails when only `!response.body` is checked.
 - Vitest runs under `vmForks` with jsdom, and building a `Response` from an `ArrayBuffer` was checked only in plain node: R51-S6 reads the body of the rebuilt response there.
 - Existing assertions that a forwarded signal breaks (`expect(init.signal).toBe(signal)` and the `signal` in `lastCall()` of `api/deleteImpact.test.ts`) become: aborting the caller's signal while the request is in flight aborts the signal given to `fetch`, with the same reason. In flight, because the listener is removed once the request ends.
+- A spy on `json`, `text` or `cancel` of the mock's own `Response` sees nothing, because the caller gets a new one: a dropped or hanging body is a real stream, and a read is seen on `Response.prototype` (D14).
 - The titles of `web-auth` R9-S10 and R12-S4 stay as they are, because `openspec validate --strict` refuses a renamed scenario in a MODIFIED block. "Loading has no time limit" now means: none of the page's own; the request limit of web-client R51 ends it.
 
 ## Risks / Trade-offs
