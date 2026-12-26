@@ -10,6 +10,7 @@ All decided by the main agent on the engineer's delegation (issue #1117).
 4. No pixel changes: "UI design: none", "no screenshots: no pixel changes", no visual-reviewer.
 5. Vitest proves it (cases T1 to T6 of the research, each made to fail). No e2e spec changes. Added after the critique, decided by the main agent's orchestrator in the unattended run: a hook test T7 for the `rebase` window and two page tests, for R16-S14 and R8-S40.
 6. The late callback of an earlier draft with the id `new` (research, "Risks") stays outside; named in "Decisions to check", no issue. Correction after the critique (main agent's orchestrator, unattended run): at hook level this change widens it. A `new` setter of an earlier draft, called after a later draft was adopted, now writes into the adopted item while it stays selected (before, it changed nothing). No path from the page reaches this.
+7. After the code review (finding F2, main agent's orchestrator, unattended run): the wording of R8-S40 is corrected. The item has no title, so the head reads "Theory" and only the row shows "Hello!". The behaviour does not change; R8-S6 on main has the same loose wording and stays as it is.
 
 ## Research
 
