@@ -50,7 +50,7 @@ import io.restassured.response.Response;
 class ImportRenderJobTest extends ImportRenderTestBase {
 
 	private static final Set<String> SUMMARY = Set.of("id", "contentType", "sizeBytes", "status", "pageCount",
-			"createdAt", "expiresAt");
+			"createdAt", "expiresAt", "fileName");
 
 	@Autowired
 	private FakeLlmClient llm;
@@ -145,13 +145,15 @@ class ImportRenderJobTest extends ImportRenderTestBase {
 		assertAll(
 				heldAfterPageOne,
 				() -> assertEquals(Set.of("id", "status", "pageCount", "pages", "pagesRendered", "createdAt",
-						"expiresAt"), detail.jsonPath().getMap("$").keySet()),
+						"expiresAt", "fileName"), detail.jsonPath().getMap("$").keySet()),
+				() -> assertNull(detail.jsonPath().get("fileName")),
 				() -> assertEquals("processing", detail.jsonPath().getString("status")),
 				() -> assertNull(detail.jsonPath().get("pageCount")),
 				() -> assertEquals(List.of(), detail.jsonPath().getList("pages")),
 				() -> assertEquals(1, detail.jsonPath().<Integer>get("pagesRendered")),
 				() -> assertEquals(SUMMARY, list.jsonPath().getMap("items[0]").keySet()),
 				() -> assertNull(list.jsonPath().get("items[0].pageCount")),
+				() -> assertNull(list.jsonPath().get("items[0].fileName")),
 				() -> assertEquals(first.length, list.jsonPath().getLong("items[0].sizeBytes")),
 				() -> assertEquals(first.length, limits.jsonPath().getLong("usedBytes")),
 				() -> assertEquals("404 NOT_FOUND", told(image)),
