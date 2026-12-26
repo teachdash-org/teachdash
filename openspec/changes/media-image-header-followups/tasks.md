@@ -2,10 +2,10 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 `MediaImageHeaderTest`: add the test of `media-files/R1-S17`; update the class comment to `R1-S14 to R1-S17`. It fails at its THEN step (the four accepted files are 415 today).
-- [ ] 1.2 `MediaImageHeaderTest`, existing test of `media-files/R1-S14`: add the two cut WebP files (16 bytes; VP8X cut after 5 of its 10 chunk data bytes) to the refused map. Both pass today: prove each by the temporary break named in design.md, record break and failure, restore the code.
-- [ ] 1.3 `AnswerPhotoHeaderTest`: add the test of `media-files/R4-S22`; update the class comment. It fails at its THEN step (415 today).
-- [ ] 1.4 New `ImageHeaderParserTest` in `media/domain` (no scenario, E4 and D4): a PNG, a WebP and a GIF header that parse, each under a wrong signature, make `hasReadableHeader` return false (for WebP, a wrong `RIFF` and a wrong `WEBP`). Red today (it returns true). Also assert that the unchanged PNG, WebP and `GIF89a` headers and a `GIF87a` header return true. These are green today: prove them by the temporary break that drops `GIF87a` (design.md), record break and failure, restore the code.
+- [x] 1.1 `MediaImageHeaderTest`: add the test of `media-files/R1-S17`; update the class comment to `R1-S14 to R1-S17`. It fails at its THEN step (the four accepted files are 415 today).
+- [x] 1.2 `MediaImageHeaderTest`, existing test of `media-files/R1-S14`: add the two cut WebP files (16 bytes; VP8X cut after 5 of its 10 chunk data bytes) to the refused map. Both pass today: prove each by the temporary break named in design.md, record break and failure, restore the code.
+- [x] 1.3 `AnswerPhotoHeaderTest`: add the test of `media-files/R4-S22`; update the class comment. It fails at its THEN step (415 today).
+- [x] 1.4 New `ImageHeaderParserTest` in `media/domain` (no scenario, E4 and D4): a PNG, a WebP and a GIF header that parse, each under a wrong signature, make `hasReadableHeader` return false (for WebP, a wrong `RIFF` and a wrong `WEBP`). Red today (it returns true). Also assert that the unchanged PNG, WebP and `GIF89a` headers and a `GIF87a` header return true. These are green today: prove them by the temporary break that drops `GIF87a` (design.md), record break and failure, restore the code.
 
 ## 2. Test review
 
