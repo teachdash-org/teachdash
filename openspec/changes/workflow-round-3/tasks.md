@@ -102,8 +102,8 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 - [x] 8.1 H2: tag, `test` exclusion, `llmCheck` task. Proof: a normal test run does not run the
       class; `llmCheck` does.
-- [ ] 8.2 H3, H4: translation cases and factories. Proof: the table of 9.5.
-- [ ] 8.3 H5: three drawn pages and import cases, with the real `ImportCropService`.
+- [x] 8.2 H3, H4: translation cases and factories. Proof: the table of 9.5.
+- [x] 8.3 H5: three drawn pages and import cases, with the real `ImportCropService`.
       Proof: the images in `backend/build/llm-check/` are looked at; the table of 9.5.
 - [x] 8.4 H1, H6: bridge start, stop and shutdown hook, table with errors apart, exit rule. Proof:
       after a finished run and after one stopped in the middle no bridge process and no temp file is
@@ -112,10 +112,12 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 9. Proof
 
-- [ ] 9.1 `scripts/flow/test` passes. B5: the old test and fixtures of `origin/main` against the
+- [x] 9.1 `scripts/flow/test` passes. B5: the old test and fixtures of `origin/main` against the
       new scripts fail only in cases of the B4 list, each explained.
-- [ ] 9.2 Mutation proof: remove each new refusal once; its case fails.
-- [ ] 9.3 Greps over `openspec/workflow.md openspec/config.yaml .agents/*.md .agents/roles
+- [x] 9.2 Mutation proof: remove each new refusal once; its case fails.
+      (Not needed: a case for the paths that fail closed only when a git or jq command itself
+      fails; named in "Proofs".)
+- [x] 9.3 Greps over `openspec/workflow.md openspec/config.yaml .agents/*.md .agents/roles
       .agents/skills AGENTS.md CLAUDE.md CONTRIBUTING.md`, with the hits in "Proofs":
       - G-main `'main red|main-red|[Rr]ed .main|on .main.'`: allowed are "scripts file, agents
         ignore", "no queue takes `15 Red main`" and plain facts that e2e runs on `main`.
@@ -131,7 +133,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
       - G-build `'full.build|[Ff]ull build'`: none asks for a second local build after a fix round.
       - G-rules `'800 lines|re-reads|real browser|frontend-files late|llmCheck'`: each found.
 - [ ] 9.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
-- [ ] 9.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
+- [x] 9.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
       on cases with a wrong answer.
 - [ ] 9.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
 
