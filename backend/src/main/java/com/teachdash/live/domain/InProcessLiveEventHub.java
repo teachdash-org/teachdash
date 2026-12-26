@@ -530,6 +530,11 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		return new LiveStatePresence(teacherConnected, participants);
 	}
 
+	// STUB: pass 2 tells the teacher streams of the added students
+	@Override
+	public void participantsAdded(UUID sessionId, List<UUID> studentIds) {
+	}
+
 	@Override
 	public void sessionEnded(UUID sessionId, Instant endedAt) {
 		List<Stream> open = streams.getOrDefault(sessionId, List.of());

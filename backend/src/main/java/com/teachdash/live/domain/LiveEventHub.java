@@ -1,6 +1,7 @@
 package com.teachdash.live.domain;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -61,6 +62,9 @@ public interface LiveEventHub {
 
 	/** On the hub executor: sends content-changed to every stream of the active sessions of the lesson. */
 	void lessonContentChanged(UUID lessonId);
+
+	/** On the hub executor: sends participant-added to the teacher streams of the session, one for each student. */
+	void participantsAdded(UUID sessionId, List<UUID> studentIds);
 
 	/** On the hub executor: sends ended to every stream of the session, then completes them. */
 	void sessionEnded(UUID sessionId, Instant endedAt);

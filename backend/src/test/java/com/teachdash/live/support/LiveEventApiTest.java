@@ -108,6 +108,14 @@ public abstract class LiveEventApiTest extends LiveSessionApiTest {
 		return Instant.parse(data.get("endedAt").asString());
 	}
 
+	/** The event has the name and exactly studentId in its data; returns the student. */
+	protected static UUID studentOf(Event event, String name) {
+		assertEquals(name, event.name(), event.data());
+		JsonNode data = event.json();
+		assertEquals(Set.of("studentId"), keys(data), event.data());
+		return UUID.fromString(data.get("studentId").asString());
+	}
+
 	/** Reads until the server closes the stream within the bound; the items before the close hold no event. */
 	protected void assertClosedWithNoEvent(SseStream stream, Duration within) {
 		List<Item> before = stream.awaitClosed(within);

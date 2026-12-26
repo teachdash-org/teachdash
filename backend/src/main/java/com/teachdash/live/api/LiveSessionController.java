@@ -46,6 +46,12 @@ class LiveSessionController {
 				.body(sessions.read(UUID.fromString(principal.getName()), id));
 	}
 
+	// STUB: pass 2 adds the students to the running session
+	@PostMapping("/api/teacher/live-sessions/{id}/participants")
+	ResponseEntity<Void> addParticipants() {
+		return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+	}
+
 	@PostMapping("/api/teacher/live-sessions/{id}/end")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void end(@PathVariable String id, Principal principal) {
