@@ -1,4 +1,6 @@
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Item } from '../api/items'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { LessonItemView } from '../ui/LessonItemView'
 import { Section } from '../ui/Section'
@@ -11,6 +13,10 @@ export function LessonParts({
   lang,
   headingRef,
   onRetryPart,
+  partExtra,
+  itemExtra,
+  currentPartId,
+  currentItemId,
 }: {
   parts: PreviewPart[]
   // The course language; with no course it is '' and the content has no `lang` of its own.
@@ -18,6 +24,12 @@ export function LessonParts({
   // Each part's `h2`, for the page that moves focus to it.
   headingRef: (partId: string, element: HTMLHeadingElement | null) => void
   onRetryPart: (partId: string) => void
+  // Under a part's heading, and as a sibling directly before an item's block.
+  partExtra?: (partId: string) => ReactNode
+  itemExtra?: (item: Item, partId: string) => ReactNode
+  // The part and item to mark as current.
+  currentPartId?: string | null
+  currentItemId?: string | null
 }) {
   const { t } = useTranslation()
 
@@ -32,7 +44,9 @@ export function LessonParts({
         key={part.id}
         title={part.title}
         headingRef={(element) => headingRef(part.id, element)}
+        current={part.id === currentPartId}
       >
+        {partExtra?.(part.id)}
         {items.status === 'loading' ? (
           <Text>{t('ui.loading')}</Text>
         ) : items.status === 'failed' ? (
@@ -46,14 +60,17 @@ export function LessonParts({
           <Text>{t('studentLesson.partEmpty')}</Text>
         ) : (
           shown.map((item) => (
-            <LessonItemView
-              key={item.id}
-              itemId={item.id}
-              type={item.type}
-              title={item.title === '' ? null : item.title}
-              lang={lang}
-              source={{ payload: item.payload }}
-            />
+            <Fragment key={item.id}>
+              {itemExtra?.(item, part.id)}
+              <LessonItemView
+                itemId={item.id}
+                type={item.type}
+                title={item.title === '' ? null : item.title}
+                lang={lang}
+                source={{ payload: item.payload }}
+                current={item.id === currentItemId}
+              />
+            </Fragment>
           ))
         )}
       </Section>
