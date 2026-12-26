@@ -191,3 +191,4 @@
 - **WHEN** the UI language is switched to `ru`
 - **THEN** no further preview request is sent, the alert reads «Слишком много запросов. Попробуйте через несколько минут.» and its button «Повторить попытку»
 - **AND** in a run where the preview failed with a network error, "Something went wrong. Please try again." becomes «Что-то пошло не так. Попробуйте ещё раз.», with no further request
+- **AND** in a run where the preview answered 410 `LINK_INVALID`, the banner reads «Эта ссылка недействительна или устарела. Запросите новую.», with no further preview request
