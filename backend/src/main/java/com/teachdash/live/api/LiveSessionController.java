@@ -13,17 +13,26 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.teachdash.common.ApiException;
+import com.teachdash.live.domain.AddParticipantsRequest;
 import com.teachdash.live.domain.LiveSessionResponse;
 import com.teachdash.live.domain.StartLiveSessionRequest;
 import com.teachdash.live.domain.LiveSessionService;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @RestController
 class LiveSessionController {
 
 	private final LiveSessionService sessions;
 
-	LiveSessionController(LiveSessionService sessions) {
+	private final ObjectMapper mapper;
+
+	LiveSessionController(LiveSessionService sessions, ObjectMapper mapper) {
 		this.sessions = sessions;
+		this.mapper = mapper;
 	}
 
 	@PostMapping("/api/teacher/live-sessions")
@@ -46,10 +55,22 @@ class LiveSessionController {
 				.body(sessions.read(UUID.fromString(principal.getName()), id));
 	}
 
-	// STUB: pass 2 adds the students to the running session
+	/** The body is a tree so that the 404 and 409 checks run before it is read. */
 	@PostMapping("/api/teacher/live-sessions/{id}/participants")
-	ResponseEntity<Void> addParticipants() {
-		return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+	LiveSessionResponse addParticipants(
+			@PathVariable String id,
+			@RequestBody(required = false) JsonNode body,
+			Principal principal) {
+		return sessions.addParticipants(UUID.fromString(principal.getName()), id, body, this::addRequest);
+	}
+
+	private AddParticipantsRequest addRequest(JsonNode body) {
+		try {
+			return mapper.treeToValue(body, AddParticipantsRequest.class);
+		}
+		catch (JacksonException e) {
+			throw ApiException.fromJackson(e, "");
+		}
 	}
 
 	@PostMapping("/api/teacher/live-sessions/{id}/end")
