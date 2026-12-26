@@ -1,0 +1,40 @@
+# Tasks
+
+## 1. Failing tests
+
+Backend scenarios only, one test per scenario, the scenario ID in the title. Constitution §2 "Red (pass 1)"; every new or changed test is proven able to fail.
+
+- [ ] 1.1 Stubs: the `continues` component of `PageAnalysis.Block` (null), the two-rectangle overloads of `PageCropper.crop` and `ImportCropService.cut` (not implemented), and the null continuation in `ImportDraftSaveTestBase`. Verify: `./gradlew compileTestJava` passes
+- [ ] 1.2 Tests of content-import/R20-S1 to S5 (new `PageAnalysisColumnsTest`). Verify: each fails at its THEN step, or is named as a guard that passes today (the orders R20 keeps)
+- [ ] 1.3 Tests of content-import/R21-S1 to S7, S10, S11 (new `PageAnalysisContinuedTest`) and R21-S8, S9 (new `ImportCropStackTest`). Verify: each fails at its THEN step, guards named
+- [ ] 1.4 Tests of content-import/R12-S7 (`PageAnalysisCallBoundTest`) and R15-S16, S17, S18 (`ImportDraftSaveTest`). Verify: each fails at its THEN step
+- [ ] 1.5 Change the existing tests of R11-S3, R11-S4 (c) and R11-S9 as in design.md "Existing tests that change". Verify: R11-S4 and R11-S9 fail on the order, R11-S3 passes before and after
+
+## 2. Test review
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Order and overlap (backend)
+
+- [ ] 3.1 `LayoutParser`: read `continues`, ignore and count as in design.md, remove overlaps over both rectangles with the growth of a kept continuation, order by R20; `PageAnalyser` carries `continues` into the blocks and adds the count to its INFO line. Verify: the tests of R20, R21-S4, the order and counts of R21-S6, and R11 pass
+
+## 4. Stacked image (backend)
+
+- [ ] 4.1 `PageCropper` and `ImportCropService`: the stacked crop under one permit. Verify: R21-S8, S9 and the tests of `ImportCropHelperTest` pass
+- [ ] 4.2 `PageAnalyser` and `PageSaver`: the stacked image for the block call and for every image item of a continued block. Verify: R21-S1 to S3, S5 to S7, R12-S7, R15-S16 to S18 and `PageSaverTest` pass
+
+## 5. Prompt and `llmCheck` case (backend)
+
+- [ ] 5.1 The layout prompt asks for `continues`. Verify: R21-S11, R21-S10 and R11-S2 pass
+- [ ] 5.2 `LlmCheckTest`: remove the two marks of #1220, add the case of the Russian page with column bands drawn in `LlmCheckImages`. Verify: `./gradlew compileTestJava spotlessCheck` passes
+
+## 6. Checks
+
+- [ ] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs" and name a case that got worse
+- [ ] 6.2 Run `scripts/full-build` once, before the first code gate request. Verify: it is green
+
+## Workflow follow-up
+
+- Code review gate.
+- Archive in the same PR; update the Purpose of `content-import` (reading order by columns, one item for an exercise that goes on in another column).
+- Mark the PR ready for the final code owner review.
