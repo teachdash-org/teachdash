@@ -16,6 +16,12 @@ public class ImportExtractConfig {
 				"teachdash.import.extract-max-concurrent must be at least 1");
 		require(properties.extractMaxOutputTokens() >= 1,
 				"teachdash.import.extract-max-output-tokens must be at least 1");
+		require(properties.maxBlocks() >= 1 && properties.maxBlocks() <= 50,
+				"teachdash.import.max-blocks must be between 1 and 50");
+		require(properties.maxCallsPerPage() >= 1 && properties.maxCallsPerPage() <= 51,
+				"teachdash.import.max-calls-per-page must be between 1 and 51");
+		require(properties.layoutMaxOutputTokens() >= 500 && properties.layoutMaxOutputTokens() <= 16000,
+				"teachdash.import.layout-max-output-tokens must be between 500 and 16000");
 		for (Language language : catalog.all()) {
 			if (!language.content()) {
 				continue;

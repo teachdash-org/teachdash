@@ -32,12 +32,12 @@ context with the fake provider. Each test must fail at its THEN.
 - [x] 4.2 `PageAnalyser` with its prompt, block loop, mapping, callback and log line (design
   D-2, D-5, D-7); verify the R11, R12 and `R13-S1` to `S5`, `S7`, `S8` tests pass, and that each can
   fail by breaking the rule it covers (name the break in the report)
-- [ ] 4.3 The three settings with their start checks; verify `R13-S6` passes and fails when a
+- [x] 4.3 The three settings with their start checks; verify `R13-S6` passes and fails when a
   check is removed
 
 ## 5. Documents and verification
 
-- [ ] 5.1 Add the three settings with their ranges to the comment in `application.properties`
+- [x] 5.1 Add the three settings with their ranges to the comment in `application.properties`
   and to `docs/deployment.md`, with the cost of a page (up to 31 calls, 62 requests); verify the
   text against design D-7 and "Cost bound"
 - [ ] 5.2 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
