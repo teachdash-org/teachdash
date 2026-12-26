@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +34,7 @@ import io.restassured.response.Response;
 /**
  * student-enrolment R19-S13, S14 and S16 to S18: a refused email correction shares the lookup budget of the adds.
  * Smtp mode is the default here; the spy switches to response mode, and each mode uses a teacher of its own.
+ * Each iteration first witnesses its mode by a successful correction of another teacher.
  */
 @TestPropertySource(properties = {
 		"teachdash.rate-limit.teacher-lookup.max=2",
@@ -42,7 +44,7 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 
 	private static final String STUDENTS = "/api/teacher/students";
 	private static final long WINDOW_SECONDS = 600;
-	private static final List<MailDelivery> MODES = List.of(MailDelivery.SMTP, MailDelivery.RESPONSE);
+	private static final List<MailDelivery> MODES = List.of(MailDelivery.RESPONSE, MailDelivery.SMTP);
 
 	@MockitoSpyBean
 	private MailDeliveryProperties delivery;
@@ -60,6 +62,19 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 
 	private void useMode(MailDelivery mode) {
 		doReturn(mode).when(delivery).delivery();
+	}
+
+	/** A successful correction answers with the property of the mode in force, so a spy with no effect fails. */
+	private void assertModeInForce(MailDelivery mode) {
+		String teacherEmail = address("witness.teacher");
+		UUID teacherId = createTeacher(teacherEmail, "teacher-pass-1");
+		UUID student = studentWithoutPassword(teacherId, "witness.student").id();
+
+		var response = correctStudent(loggedInAs(teacherEmail), student, address("witness.new"));
+
+		response.then().statusCode(200);
+		String property = mode == MailDelivery.SMTP ? "mailedTo" : "setPasswordLink";
+		assertEquals(Set.of(property), propertiesOf(response));
 	}
 
 	/** An assigned student with no password and an unused set-password link. */
@@ -100,6 +115,7 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 			// given a lookup budget of 2 per hour, a logged-in teacher with an assigned student with no password
 			// and an unused set-password link, and another account with its own address
 			useMode(mode);
+			assertModeInForce(mode);
 			String teacherEmail = address("a.r19s13");
 			UUID teacherId = createTeacher(teacherEmail, "teacher-pass-1");
 			Student student = studentWithoutPassword(teacherId, "student.r19s13");
@@ -133,6 +149,7 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 			// given a lookup budget of 2 per hour, a logged-in teacher who has used it with two refused adds, an
 			// assigned student with no password and an unused set-password link, and another account
 			useMode(mode);
+			assertModeInForce(mode);
 			String teacherEmail = address("a.r19s14");
 			UUID teacherId = createTeacher(teacherEmail, "teacher-pass-1");
 			Student student = studentWithoutPassword(teacherId, "student.r19s14");
@@ -188,6 +205,7 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 			// deactivated student and a student with a password assigned to A, a student with no password assigned
 			// to A, and another account with its own address
 			useMode(mode);
+			assertModeInForce(mode);
 			String teacherEmail = address("a.r19s16");
 			UUID teacherA = createTeacher(teacherEmail, "teacher-pass-1");
 			UUID teacherB = createTeacher(address("b.r19s16"), "teacher-pass-1");
@@ -266,6 +284,7 @@ class TeacherLookupLimitCorrectionTest extends EmailCorrectionTest {
 			// given a lookup budget of 2 per hour, a logged-in teacher, an assigned student with no password, and
 			// an address that another account takes after the lookup, so only the store finds it taken
 			useMode(mode);
+			assertModeInForce(mode);
 			String teacherEmail = address("a.r19s18");
 			UUID teacherId = createTeacher(teacherEmail, "teacher-pass-1");
 			Student student = studentWithoutPassword(teacherId, "student.r19s18");
