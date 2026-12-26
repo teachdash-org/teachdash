@@ -118,7 +118,9 @@ class LiveContentChangedImportApiTest extends ImportDraftSaveTestBase {
 		draftAndRun(a, a.lesson(), 1);
 		List<Event> ownerHeard = readUntilQuiet(owner);
 		List<Event> annaHeard = readUntilQuiet(annaStream);
-		Response lesson = student.get("/api/student/courses/" + course + "/lessons/" + a.lesson());
+		// the import saves its page as a hidden part, which the teacher's reads show
+		String partsPath = "/api/teacher/courses/" + course + "/lessons/" + a.lesson() + "/parts";
+		Response lesson = a.client().get(partsPath);
 
 		// then each stream has received at least one content-changed and no other event
 		for (List<Event> heard : List.of(ownerHeard, annaHeard)) {
@@ -129,11 +131,13 @@ class LiveContentChangedImportApiTest extends ImportDraftSaveTestBase {
 		}
 		// and the lesson read shows the new part with all its items
 		assertEquals(200, lesson.statusCode(), lesson.asString());
-		JsonNode parts = JSON.readTree(lesson.asString()).get("parts");
+		JsonNode parts = JSON.readTree(lesson.asString());
 		assertEquals(1, parts.size(), lesson.asString());
 		assertEquals("Page 1", parts.get(0).get("title").asString());
+		Response items = a.client().get(partsPath + "/" + parts.get(0).get("id").asString() + "/items");
+		assertEquals(200, items.statusCode(), items.asString());
 		List<String> types = new ArrayList<>();
-		for (JsonNode item : parts.get(0).get("items")) {
+		for (JsonNode item : JSON.readTree(items.asString())) {
 			types.add(item.get("type").asString());
 		}
 		assertEquals(List.of("theory", "matching"), types);
