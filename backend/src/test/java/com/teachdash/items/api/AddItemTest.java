@@ -82,6 +82,7 @@ class AddItemTest extends ItemApiTest {
 				.body("payload", equalTo(Map.of("text", "Read the story aloud.")))
 				.body("teacherOnly", equalTo(false))
 				.body("hint", nullValue()).body("maxAttempts", nullValue())
+				.body("answersSuggested", equalTo(false))
 				.body("position", equalTo(1))
 				.body("version", equalTo(1))
 				.body("createdAt", notNullValue());
@@ -89,7 +90,8 @@ class AddItemTest extends ItemApiTest {
 		assertEquals(response.<String>path("createdAt"), response.<String>path("updatedAt"));
 		// and exactly these properties are returned
 		assertEquals(
-				Set.of("id", "type", "title", "payload", "teacherOnly", "hint", "maxAttempts", "position", "version",
+				Set.of("id", "type", "title", "payload", "teacherOnly", "hint", "maxAttempts", "answersSuggested",
+						"position", "version",
 						"createdAt",
 						"updatedAt"),
 				response.<Map<String, Object>>path("$").keySet());
