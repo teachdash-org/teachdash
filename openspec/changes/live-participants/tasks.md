@@ -17,7 +17,7 @@ Backend only. Scenario IDs below are short for `live-lesson/R<n>-S<n>`; see desi
 
 - [x] 3.1 Add call: request and event records, `addParticipants` in `LiveSessionService` in the order of design.md, the `studentIds` checks extracted from `validate`, the controller method in place of the stub. Verify: R16-S4 to R16-S7, R16-S11 and R16-S12 pass, and the start tests (R1) still pass.
 - [x] 3.2 `participant-added`: the listener method, `participantsAdded` in the hub for teacher streams, the drop of the added students' drafts with `draft-changed`. Verify: R16-S1 to R16-S3, R16-S8 to R16-S10 and R16-S13 pass.
-- [ ] 3.3 Slice review.
+- [x] 3.3 Slice review.
 
 ## 4. participant-removed (backend)
 
