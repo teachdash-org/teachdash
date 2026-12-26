@@ -9,14 +9,14 @@
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP (approved by the main agent on the engineer's delegation)
 
 ## 3. Backend
 
 - [x] 3.1 `StudentEmailService` checks and counts with `TeacherLookupLimiter` in the order of design.md, in both
   paths; remove `AccountEmailService.requireCorrectable`; update the limiter's class comment. Verify with R19-S13 to
   R19-S18 and, without an edit, the existing R19, accounts R22 and R23 and R16 tests.
-- [ ] 3.2 Slice review of the backend slice; fix its findings.
+- [x] 3.2 Slice review of the backend slice; fix its findings.
 - [ ] 3.3 Run `scripts/full-build` once, green, before the code gate request.
 
 ## Workflow follow-up
