@@ -80,6 +80,13 @@ public final class HeldProvider implements AutoCloseable {
 		}
 	}
 
+	/** Ends the call held since the last {@link #hold(int)} and keeps the next call open. */
+	public void releaseAndHoldNext() {
+		CountDownLatch open = gate.get();
+		hold(1);
+		open.countDown();
+	}
+
 	/** Ends every held call. */
 	public void release() {
 		gates.forEach(CountDownLatch::countDown);
