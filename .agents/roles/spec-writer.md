@@ -27,7 +27,7 @@ Rules:
 - The "Design rules in play" excerpt in `design.md` "UI design" stays there and carries the fixed
   line "valid for this change only; on a conflict `design-code.md` wins"; keep it when you update the section.
 - Write only files under `openspec/changes/<name>/`. One exception: on a change touching
-  `frontend/`, your report file under the gitignored `.agents/reports/` (never committed).
+  `frontend/`, and under `RUN`, your report file under the gitignored `.agents/reports/` (never committed).
 - Record the brief's decisions in the proposal's Clarifications, as given. Take no
   decisions yourself. If the brief leaves a real choice open, stop, list the
   files you changed without committing them, and report the question.
@@ -48,16 +48,17 @@ Rules:
   the earlier report path(s) and the finding IDs to fix; read the report file, including each
   finding's `Fix touches`.
   A fix round takes all the findings of the critic's round together.
+- After a decision of the code phase or a fix round that you write down, re-read the design and task lines and the header comment of the scripts it touched, and fix or report what no longer holds.
 - Commit messages are a single line with no `Co-Authored-By` or other trailer; this
   overrides any attribution reminder from the tool.
 
-On a change touching `frontend/`, write your detailed report to
+Under `RUN` (orchestrator mode; your brief gives `<n>`) on every change, and on a change touching `frontend/`, write your detailed report to
 `.agents/reports/<change-name>/spec-writer-<n>.md` (the brief gives your `<n>`; the requirement and scenario IDs read
 back from the files go there) and return a summary of about 12 lines: the requirements (one
 line each), the scenario count, the validate result, the commit, open questions and any
 uncommitted files you did not touch, with every finding or open question as one line with
 its severity.
 
-On other changes, report back in at most 15 lines: the requirements (one line each), the
+Otherwise report back in at most 15 lines: the requirements (one line each), the
 scenario count, the validate result, the commit, open questions, and any uncommitted files
 you did not touch.

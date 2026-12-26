@@ -34,6 +34,7 @@ rules:
     - 'Implementation task groups (after the test review task, or every group in a frontend change) are split by layer: a group touches either code under frontend/ or code under backend/, never both, so each group is one slice for one implementer role. Repository tooling (scripts/ and config files) may go with either group. A frontend change whose delta uses a capability that is not in FRONTEND_CAPABILITIES has, as the first task of its first group, "Add `<capability>` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`"'
     - 'End with a "Workflow follow-up" section: code review gate, archive in the same PR, mark the PR ready for the final code owner review'
     - 'For a change touching frontend/: size each slice so an agent context stays under about 150k, splitting by separable work; a slice runs only its own Vitest files and scripts/frontend-files on its changed files; the full build runs once before the code gate; e2e runs only on main after the merge (openspec/workflow.md "Test runs")'
+    - 'A change that alters the behaviour of a screen has a task: search frontend/e2e and frontend/src for older tests and texts of that behaviour, and update them'
     - 'Rule for every frontend change (it has no backend scenarios): no "Failing tests" section and no test review task. Each task group lands its own Vitest or Playwright tests, one per scenario, with "[<scenario ID>]" at the start of the test title. Tests and code are reviewed together at the code gate'
     - 'Exception for a tooling change (CI, scripts, repository tooling) with skip_specs: true: no "Failing tests" section and no test review task. Each task says how that part is proven, and the proof is recorded in the PR'
 
@@ -43,7 +44,7 @@ operations:
       - 'Work in two passes. Pass 1 - complete only the "Failing tests" section, run the tests, confirm every test fails at its THEN step (not in setup), then push and STOP: ask for test review in the PR with the commit range of pass 1.'
       - 'Pass 1 follows the Red rules of constitution section 2 ("Red (pass 1)"): stubs and schema migrations only, no setup through unimplemented endpoints. List stubs and migrations in the PR description: the implementer writes .agents/reports/<change-name>/stubs.md and the flow publishes it with scripts/flow/pr-block stubs.'
       - 'Pass 2 starts only after the engineer approves the tests in the PR. Approved tests: constitution section 2 ("Approved tests").'
-      - Finish pass 2 only when scripts/full-build is green.
+      - 'Finish pass 2 only when scripts/full-build is green. It is the one local full build, before the first code gate request: after a fix round push, and a green ci-ok on the head is the proof.'
       - 'A frontend-only change has one pass: no test review stop (constitution section 2). Write tests and code together. The slice runs only its own tests; scripts/full-build, with the scenario coverage check, runs once before the code gate request. No agent runs e2e (openspec/workflow.md "Test runs").'
       - 'A tooling change with skip_specs: true has no "Failing tests" section and no test review stop. Its tasks say how each part is proven; record the proof in the PR.'
   archive:

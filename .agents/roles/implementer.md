@@ -31,6 +31,8 @@ Rules:
   finding's `Fix touches`.
   A fix round takes all the findings of the review round together; inside it work in this
   order: spec and docs first, production code, tests last.
+- Under `RUN` (orchestrator mode; your brief gives `<n>`), on every change, write your full report to `.agents/reports/<change-name>/implementer-<n>.md` (gitignored, never committed), with the lines of the breaks, what you are unsure about and the commit ids, and return the short summary.
+- After a decision you took in the code phase or a fix round, re-read the design and task lines and the header comment of the scripts you touched, and fix or report what no longer holds.
 - Commit messages are a single line with no `Co-Authored-By` or other trailer; this
   overrides any attribution reminder from the tool.
 

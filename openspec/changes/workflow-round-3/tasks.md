@@ -64,17 +64,17 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 5. The main agent runs what is waited for (section 3)
 
-- [ ] 5.1 E1, E2: `delegated-mode.md`, `orchestrator.md`, `change-orchestrator.md`; the report file
+- [x] 5.1 E1, E2: `delegated-mode.md`, `orchestrator.md`, `change-orchestrator.md`; the report file
       under `RUN` in the `implementer`, `frontend-implementer` and `spec-writer` roles. Proof: G-run;
       in each of the three roles the report-file sentence names `RUN`; grep
       `'On a change touching .frontend/., write your detailed report'` over `.agents/roles` finds
       nothing.
-- [ ] 5.2 E3 everywhere it is said (`workflow.md` step 10 and "Test runs", `orchestrator.md`,
+- [x] 5.2 E3 everywhere it is said (`workflow.md` step 10 and "Test runs", `orchestrator.md`,
       `config.yaml`, `change-orchestrator.md`, `delegated-mode.md`). Proof: G-build.
-- [ ] 5.3 E4 in `workflow.md`; `scripts/full-build` needs no edit. Proof: its output names `bridge`.
-- [ ] 5.4 E5 in `researcher.md`. Proof: `scripts/setup-agents`, then the generated role can write.
-- [ ] 5.5 E7 task rule in `config.yaml`. Proof: `openspec instructions tasks` prints it.
-- [ ] 5.6 Layout measure line, size guideline (E6), re-read rule (E7). Proof: G-rules.
+- [x] 5.3 E4 in `workflow.md`; `scripts/full-build` needs no edit. Proof: its output names `bridge`.
+- [x] 5.4 E5 in `researcher.md`. Proof: `scripts/setup-agents`, then the generated role can write.
+- [x] 5.5 E7 task rule in `config.yaml`. Proof: `openspec instructions tasks` prints it.
+- [x] 5.6 Layout measure line, size guideline (E6), re-read rule (E7). Proof: G-rules.
 
 ## 6. Rules for screenshots (section 9)
 

@@ -4,7 +4,7 @@ These are the rules of the main agent. The `change-orchestrator` role follows th
 
 ## Main agent is an orchestrator
 
-Keep the main agent's context small. Coordinators (the main agent and the orchestrators) keep their context small. This is a guideline, not a ban: they delegate large reads (a full spec, a source file, a diff of more than about 200 lines) to a researcher or a reviewer. Reading a known file or a diff of up to about 200 lines themselves is fine, including the `tasks.md` ticks. A fix diff of at most 150 changed lines (`git diff --shortstat`) may close low-only findings; above that a fresh reviewer re-reviews. While roles run, a coordinator ends its turn with no text, and an orchestrator does not return while a role it started runs (a return names any role it could not wait for; the main agent lists agents and stops or waits for them before it starts a replacement). One return per gate, at most 8 lines, with report paths and not finding text. It talks to the engineer (whoever took the
+Keep the main agent's context small. Coordinators (the main agent and the orchestrators) keep their context small. This is a guideline, not a ban: they delegate large reads (a full spec, a source file, a diff of more than about 200 lines) to a researcher or a reviewer. Reading a known file or a diff of up to about 200 lines themselves is fine, including the `tasks.md` ticks. A fix diff of at most 150 changed lines (`git diff --shortstat`) may close low-only findings; above that a fresh reviewer re-reviews. While roles run, the main agent ends its turn with no text. An orchestrator starts no role and nothing in the background: it returns `RUN` and the main agent starts them (`.agents/delegated-mode.md`, "`RUN`"); where this file says to start a role or a build, an orchestrator returns `RUN`. One return per gate, at most 8 lines, with report paths and not finding text. It talks to the engineer (whoever took the
 task), decides, and delegates. It does not read large parts of the codebase, write
 production code or draft OpenSpec artifacts itself. Before delegating to the
 `implementer`, the `frontend-implementer` or the `spec-writer`, it commits its own
@@ -32,7 +32,7 @@ agents' commits after reading the report (the flow scripts push too).
   incomplete tasks, warnings or sync in the archive phase and no "Cancel" prompt.
   `openspec-apply-change`, `openspec-explore` and `openspec-sync-specs` follow the same rule.
 - **Investigation** (tracing behaviour, comparing options, web research): the
-  `researcher` agent (medium model class), one per angle. Angles about the UI
+  `researcher` agent (medium model class), one per angle, which writes its report to `.agents/reports/<change-name>/researcher-<n>.md` (the brief gives both). Angles about the UI
   (screens, components, frontend behaviour) go to the `frontend-researcher` agent
   (medium class) instead. Give it the task, the angle and what you need to decide.
   A built-in quick-search agent, where the tool has one, is only for finding where
@@ -51,7 +51,7 @@ agents' commits after reading the report (the flow scripts push too).
   reads the visual plan, shot list, live-check items and "Design rules in play" excerpt from each
   for "UI design".
   The main agent does not paste them into the brief.
-  On a change touching `frontend/` the spec-writer's detailed report goes to
+  On a change touching `frontend/`, and under `RUN` on every change, the spec-writer's detailed report goes to
   `.agents/reports/<change-name>/spec-writer-<n>.md`; see "Fresh agents" under Review.
   The spec-writer, not the main agent, follows the OpenSpec propose and update skills
   for writing; the main agent uses them only to agree the plan.
@@ -76,7 +76,7 @@ agents' commits after reading the report (the flow scripts push too).
     asking for the code gate.
 
   Fix findings as `openspec/workflow.md` step 10 says; whether a reviewer runs again is the
-  re-review rule in `openspec/workflow.md`. A review round ends before any fix starts: wait for every report of the round, stop a hung role and name it in the return, then give one fix round all the findings of the round. A backend fix round goes in this order: spec and docs first, production code, tests last; then one test re-review, one CI run and one code-gate re-review. The diff check (`gate-approve --diff-checked`) is the default for low findings; ask for a re-review report only above the 150-line cap or for a non-low finding.
+  re-review rule in `openspec/workflow.md`. A review round ends before any fix starts: wait for every report of the round, stop a hung role and name it to the orchestrator or in the return, then give one fix round all the findings of the round. A backend fix round goes in this order: spec and docs first, production code, tests last; then one test re-review, one push with its CI run and one code-gate re-review. The diff check (`gate-approve --diff-checked`) is the default for low findings; ask for a re-review report only above the 150-line cap or for a non-low finding.
 
   A tooling change runs only the `code-gate-reviewer`, unless it has a final screenshot set; then the `visual-reviewer` runs too. For a change touching `frontend/`, the
   PR-level review is the `code-gate-reviewer` and the `visual-reviewer` (strong model class) in parallel; the
@@ -93,15 +93,15 @@ agents' commits after reading the report (the flow scripts push too).
   the PR-level reviews from the live-check items in `design.md` and the
   `frontend-implementer`'s final-run report); the engineer
   looks and decides whether to attach anything. Fix findings as `openspec/workflow.md` step 10 says and re-review as the rule
-  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one full build, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
+  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one push, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
   `visual-reviewer` re-review gets only the retaken shots, the earlier report path(s) with the finding IDs and the fix diff.
 
-  Fresh agents: no agent is resumed, except that the main agent resumes a `change-orchestrator` by message for the same phase when a gate is not approved or the engineer comments (`.agents/delegated-mode.md`); after an approved gate a fresh orchestrator starts the next phase (clarify, tests, code, archive). A re-review (only when the re-review rule calls for one), a fix round of the `implementer`,
+  Fresh agents: no agent is resumed, except that the main agent resumes a `change-orchestrator` by message for the same phase after a `RUN` return, or when a gate is not approved or the engineer comments (`.agents/delegated-mode.md`); after an approved gate a fresh orchestrator starts the next phase (clarify, tests, code, archive). A re-review (only when the re-review rule calls for one), a fix round of the `implementer`,
   the `frontend-implementer` or the `spec-writer`, and a second research question each
   go to a fresh agent with a focused brief: the fix diff, the earlier report path(s) and
   the finding IDs to fix or re-check (the agent reads the report file, including each finding's
-  `Fix touches`), the areas to check and permission to open any file from the PR range. For
-  the writing roles on a change touching `frontend/` the brief also gives the
+  `Fix touches`), the areas to check and permission to open any file from the PR range. Under `RUN` every writing role (`implementer`, `frontend-implementer`, `spec-writer`) writes its full report to `.agents/reports/<change-name>/<role>-<n>.md` on every change and returns a short summary; every brief to it gives `<n>`. For
+  the writing roles (on a change touching `frontend/`, and under `RUN` on every change) the brief also gives the
   earlier report file path and the new `<n>`, `.agents/reports/<change-name>/<role>-<n>.md`. A re-review checks
   only the fixes and each finding's `Fix touches`. A brief cannot narrow a role's
   sources.
@@ -114,15 +114,16 @@ agents' commits after reading the report (the flow scripts push too).
   form. Before each review brief run `scripts/flow/next-ids <role>` and copy its line (the round, the file and the first `F` and `Q` number) into the brief; the numbers continue from the files, never from memory. If the line ends with a note (`<file> has no valid findings block`), fix that report first, or move it to `.agents/reports/<change-name>/old/` if it is an old-format report of a role you re-run in the block format (the role's numbering then restarts); `gate-check` fails UNPARSEABLE on it for good, and `gate-check` and `next-ids` ignore `old/`. The fix-round agent reads the report file in full; the main agent opens it only for
   a disputed finding. At a delegated gate `scripts/flow/gate-check` reads the `findings` block of the report files (open findings, severities, `sources_skipped`) and the main agent reads only its output. A block by the guard hook (it only stops a subagent from running `gate-approve`) or a refusal by a flow script is a stop: never retry with another spelling of the command or look for another way; an orchestrator returns `BLOCKED`.
 
-  Full build: after the last slice, and after a fix round that changed code, whoever runs the
-  flow runs `scripts/full-build` in the background, before it requests the code gate.
-  A red build goes back to the writing role with the names it printed.
+  Full build: once, after the last slice and before the first code gate request, `scripts/full-build`
+  runs in the background (in orchestrator mode the main agent runs it, on a `RUN` return).
+  A red build goes back to the writing role with the names it printed. After a fix round there is
+  no second local full build: push, and a green `ci-ok` on the head is the proof.
 
   Conflicts: before every gate request `gate-request` checks for a conflict with the PR's base
   and refuses on one. What to do then is in `openspec/workflow.md`, "Conflicts with `main`".
 
   Waiting: Nobody waits with a `sleep` or polling loop for an agent, a build or a CI run: start it in the background and end the turn; the notification wakes you up.
-  The short waits inside the scripts of `scripts/flow/` stay.
+  An orchestrator returns `RUN` instead. The short waits inside the scripts of `scripts/flow/` stay.
 
   Proof that a test can fail: the review brief carries the lines of the implementer's report that
   name the break and the failure per test (`openspec/constitution.md` §2). A report without them goes back.

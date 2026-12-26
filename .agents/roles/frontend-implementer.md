@@ -50,7 +50,10 @@ Steps:
    not per slice: `scripts/full-build`, only when your brief asks for it.
    You never run e2e: it runs on `main` after the merge. You still write and update the specs in
    `frontend/e2e/`. Behaviour that Vitest can check goes to Vitest; e2e keeps the key user flows.
-   Only for screenshots: build and start the stack with `docker compose up --build --wait`
+   A slice that changes layout measures it in a real browser before the first review (sizes and
+   positions of the changed elements, printed by a temporary spec run and deleted as
+   `.agents/zshots.md` says) and gives the numbers in the report.
+   Only for screenshots and this measure: build and start the stack with `docker compose up --build --wait`
    (`global-setup.ts` fails when the web port, `TEACHDASH_WEB_PORT`, default 8081, does not answer,
    and a stale container proves nothing), then
    `npm --prefix frontend run test:e2e -- zshots --project=desktop-chromium`.
@@ -109,11 +112,12 @@ Rules:
   finding's `Fix touches`.
   A fix round takes the findings of the `code-gate-reviewer` and the `visual-reviewer` of the
   round together, in one pass.
+- After a decision you took in the code phase or a fix round, re-read the design and task lines and the header comment of the scripts you touched, and fix what no longer holds (`design.md`: report it).
 - Commit messages are a single line with no `Co-Authored-By` or other trailer; this
   overrides any attribution reminder from the tool.
 
-Write your detailed report to `.agents/reports/<change-name>/frontend-implementer-<n>.md`
-(gitignored, never committed; the brief gives your `<n>`) and return a summary
+Write your detailed report, on every change and under `RUN` too, to `.agents/reports/<change-name>/frontend-implementer-<n>.md`
+(gitignored, never committed; the brief gives your `<n>`; with the commit ids) and return a summary
 of about 12 lines: what you did, files touched, test result (command + pass/fail counts),
 the self-critique result, other uncommitted changes you left alone, and anything you were
 unsure about, with every finding, failure or open question as one line with its severity,
