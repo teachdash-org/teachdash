@@ -123,6 +123,8 @@ Under `imports.region.image`, next to `imports.region`; no key is reordered. In 
 | `errors.gone` | This file is no longer available. Clear the checkbox to save the exercise without the image. | Этот файл больше не доступен. Снимите флажок, чтобы сохранить упражнение без изображения. |
 | `errors.generic` | The image could not be saved. Try again. | Не удалось сохранить изображение. Повторите попытку. |
 | `maybeSaved` | The image may have been saved. Save again: the lesson is checked first. | Изображение могло сохраниться. Сохраните ещё раз: сначала проверим урок. |
+| `closedMaybeSaved` | The image may have been saved. Check the lesson. | Изображение могло сохраниться. Проверьте урок. |
+| `closedFailed` | The image could not be saved. | Не удалось сохранить изображение. |
 | `discardImageBody` | The image is not saved and the caption will be lost. | Изображение не сохранено, подпись будет потеряна. |
 | `discardAfter` | The draft is not saved and will be lost. The image stays in the part. | Черновик не сохранён и будет потерян. Изображение останется в части. |
 | `savingBothBody` | The image and the exercise are being saved and may already be in the lesson. | Изображение и упражнение сохраняются и, возможно, уже есть в уроке. |

@@ -74,6 +74,12 @@ function cropFailure(error: ApiError, flow: ImageFlow['kind']): Message {
   return GENERIC
 }
 
+// Under a form that is gone, no text may name a further step.
+export const closedFailure = ({ key }: Message) =>
+  key === 'imports.region.image.maybeSaved'
+    ? 'imports.region.image.closedMaybeSaved'
+    : 'imports.region.image.closedFailed'
+
 // Why the image was not saved.
 export function imageFailure(
   outcome: ImageOutcome,

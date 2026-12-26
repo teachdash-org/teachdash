@@ -887,20 +887,32 @@ describe('the lesson or part is gone', () => {
     expect(queryButton(copy.save)).toBeNull()
   })
 
-  test('[web-import/R13-S8] "Cancel" with no course left gives focus to the selection', async () => {
-    const state = server()
-    state.courses = [state.courses[0]]
-    await open()
-    await form()
-    state.read.push(() => problem(404))
-    state.lessonReads.push(() => problem(404))
-    await press(saveImage())
+  test.each([
+    { name: 'the selection', page: 1, target: surface },
+    {
+      name: 'the page area before the image has loaded',
+      page: 2,
+      target: () =>
+        screen.getByRole('img').closest<HTMLElement>('[role="group"]')!,
+    },
+  ])(
+    '[web-import/R13-S8] "Cancel" with no course left gives focus to $name',
+    async ({ page, target }) => {
+      const state = server()
+      state.courses = [state.courses[0]]
+      await open()
+      await form()
+      state.read.push(() => problem(404))
+      state.lessonReads.push(() => problem(404))
+      await press(saveImage())
+      if (page > 1) await press(button(en.adminTeachers.pager.next))
 
-    await press(button(en.imports.region.cancel))
+      await press(button(en.imports.region.cancel))
 
-    expect(queryButton(copy.asImage)).toBeNull()
-    await waitForFocus(surface)
-  })
+      expect(queryButton(copy.asImage)).toBeNull()
+      await waitForFocus(target)
+    },
+  )
 
   test('[web-import/R13-S8] "Try again" that finds the course gone focuses "Course"', async () => {
     const state = server()
@@ -1127,21 +1139,55 @@ describe('a save that ends after the import turned not ready', () => {
 })
 
 describe('a save that fails after the import is gone', () => {
-  test('[web-import/R11-S9] the failure is still said', async () => {
-    const state = server()
-    const create = held()
-    state.image.push(() => create.promise)
-    await open()
-    await form()
-    await press(saveImage())
-    state.importRead.push(() => problem(404))
-    await reloadImport()
+  test.each([
+    {
+      name: 'an unknown create',
+      queue: 'image' as const,
+      response: () => problem(500),
+      text: copy.closedMaybeSaved,
+    },
+    {
+      name: 'a create 404',
+      queue: 'image' as const,
+      response: () => problem(404),
+      text: copy.closedFailed,
+    },
+    {
+      name: 'an items read 404',
+      queue: 'read' as const,
+      response: () => problem(404),
+      text: copy.closedFailed,
+    },
+    {
+      name: 'a refused rect',
+      queue: 'crop' as const,
+      response: () => refused('rect.width'),
+      text: copy.closedFailed,
+    },
+    {
+      name: 'a refused caption',
+      queue: 'image' as const,
+      response: () => refused('payload.caption', 'TOO_LONG'),
+      text: copy.closedFailed,
+    },
+  ])(
+    '[web-import/R11-S9] $name is still said',
+    async ({ queue, response, text }) => {
+      const state = server()
+      const request = held()
+      state[queue].push(() => request.promise)
+      await open()
+      await form()
+      await press(saveImage())
+      state.importRead.push(() => problem(404))
+      await reloadImport()
 
-    await answer(create, problem(500))
+      await answer(request, response())
 
-    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
-    expect(alertText()).toBe(copy.maybeSaved)
-  })
+      expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+      expect(alertText()).toBe(text)
+    },
+  )
 
   test('[web-import/R11-S9] a caption left out is still said', async () => {
     const state = server()

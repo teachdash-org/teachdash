@@ -795,6 +795,8 @@
           "generic": "The image could not be saved. Try again."
         },
         "maybeSaved": "The image may have been saved. Save again: the lesson is checked first.",
+        "closedMaybeSaved": "The image may have been saved. Check the lesson.",
+        "closedFailed": "The image could not be saved.",
         "discardImageBody": "The image is not saved and the caption will be lost.",
         "discardAfter": "The draft is not saved and will be lost. The image stays in the part.",
         "savingBothBody": "The image and the exercise are being saved and may already be in the lesson.",

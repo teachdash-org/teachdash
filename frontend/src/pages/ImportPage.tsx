@@ -46,7 +46,7 @@ import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
-import { alreadySaved, messageValues } from './regionMessages'
+import { alreadySaved, closedFailure } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
@@ -257,7 +257,8 @@ function Viewer({ id }: { id: string }) {
       alert,
       asImage: asImageButton,
       course: imageCourseSelect,
-      surface,
+      // There is no selection until the page image has loaded.
+      surface: surface.current ? surface : area,
     }[focusOn.to]
     target.current?.focus()
   }, [focusOn, imageCourseSelect])
@@ -629,10 +630,7 @@ function Viewer({ id }: { id: string }) {
         {/* The form that says why an image save failed closes with the mode. */}
         <StatusMessage tone="danger">
           {unavailable && imageForm.alert
-            ? t(
-                imageForm.alert.key,
-                messageValues(imageForm.alert, i18n.resolvedLanguage),
-              )
+            ? t(closedFailure(imageForm.alert))
             : undefined}
         </StatusMessage>
         <StatusMessage tone="neutral">

@@ -43,6 +43,8 @@ export function useRegionImageForm({
   onSaved: () => void
 }) {
   const [open, setOpen] = useState(false)
+  // As of now, for a save that ends after the form has closed.
+  const openNow = useRef(open)
   const [caption, setCaption] = useState('')
   const [course, setCourse] = useState<FormCourse>()
   // What the last "Save image" was pressed without.
@@ -65,6 +67,10 @@ export function useRegionImageForm({
   const captionField = useRef<HTMLTextAreaElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const alertBox = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    openNow.current = open
+  }, [open])
 
   useEffect(() => {
     if (!focus) return
@@ -121,7 +127,9 @@ export function useRegionImageForm({
   ) {
     if (isTargetGone(outcome)) {
       const found = await place.reread()
-      focusIfUnmoved(found?.courseGone ? 'course' : 'save')
+      // With the form gone, its lists can no longer say it.
+      if (!openNow.current) say(imageFailure(outcome, 'form'))
+      else focusIfUnmoved(found?.courseGone ? 'course' : 'save')
       return
     }
     const error = apiErrorOf(outcome)
@@ -129,7 +137,7 @@ export function useRegionImageForm({
     const refused = (field: string) =>
       error?.status === 400 &&
       error.fieldErrors.some((entry) => entry.field.startsWith(field))
-    if (step === 'crop' && refused('rect.')) {
+    if (openNow.current && step === 'crop' && refused('rect.')) {
       setRegionRefused(true)
       onRegionRefused(focusUnmoved(saveButton.current))
       return
@@ -162,7 +170,7 @@ export function useRegionImageForm({
       error.fieldErrors.some(
         ({ field, code }) => field === 'payload.caption' && code === 'TOO_LONG',
       )
-    if (captionTooLong) {
+    if (openNow.current && captionTooLong) {
       setCaptionRefused(true)
       focusIfUnmoved('caption')
       return
