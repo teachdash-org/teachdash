@@ -160,6 +160,9 @@ the work within about 2 seconds.
   `/Filter /Adobe.PubSec`): `PDF_ENCRYPTED`. Any other failure to open, zero pages, or a page whose
   crop box has no area: `PDF_UNREADABLE`.
   More pages than the limit: `PDF_TOO_MANY_PAGES`, before any page is drawn.
+  The reported count is the file's own `/Count`, so the child also walks the page tree (every node
+  once, up to one page past the limit, so a cyclic tree ends it) and refuses a tree that holds
+  another number of pages: `PDF_UNREADABLE`, or `PDF_TOO_MANY_PAGES` past the limit.
 - Scale per page: `min(dpi / 72, maxSide / longSidePt, sqrt(maxPixels / (widthPt * heightPt)))`
   from the crop box, width and height swapped for rotation 90 and 270; `renderImage` applies
   crop box and rotation; `ImageType.RGB`; JPEG quality 85.
@@ -392,7 +395,7 @@ when `failed`, or `ready` and `application/pdf`. Existing rows satisfy all of th
 
 - [Damage that is not detected] a truncated DCT, Flate or CCITT image gives a partial picture;
   an inline image with bad Flate data, a missing font (fallback or boxes) and form recursion
-  (cut at depth 50) pass; a broken content stream of 64 bytes or less gives a blank page. →
+  (cut at depth 50) pass; a broken content stream of 64 bytes or less gives a blank page.
   A missing graphics state (`/Name gs`) is only logged, and an error inside the painting of a
   shading is swallowed by PDFBox's paint classes, so such a figure can be missing from the page. →
   The teacher sees the page before using it; nothing is published from it.
