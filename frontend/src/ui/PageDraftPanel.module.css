@@ -41,6 +41,10 @@
   gap: var(--space-inline);
 }
 
+.stop > [role='alert'] {
+  align-self: stretch;
+}
+
 .result {
   display: flex;
   flex-direction: column;
