@@ -12,7 +12,7 @@ For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, th
 - **WHEN** the teacher opens the page and `state` arrives with «Анна Петрова» connected and «Борис Ёлкин» not
 - **THEN** the `h1` is «Прошедшее время», with "Started: " and the start time as a long date and a short time in the browser's time zone, "Connected: 1 of 2" and an "End live lesson" button
 - **AND** under the heading "Students" each name stands once, with the word "Connected" or "Not connected"
-- **AND** the page shows "Students do not see what you enter here.", the part and its shown item with `lang="ru"`, and not the hidden item
+- **AND** the page shows "Students do not see what you enter here.", the part «Разминка», its shown item with `lang="ru"`, and not the hidden item
 - **AND** the back link "Back: Прошедшее время" leads to the lesson page, and no item of the navigation rail is current
 - **AND** one stream is open and no presence request is sent
 

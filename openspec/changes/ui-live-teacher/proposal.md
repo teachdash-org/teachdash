@@ -58,6 +58,11 @@ Earlier split decision, tentative until the research and confirmed by S1: the is
 - F10: the "End live lesson" button, without its dialog, is part of task 2.3.
 - Round 2: F11 (the 30-student keyboard test is skipped on phones) and F12 (inset focus ring) are fixed. F13 (no crop for the pending session read and for a lesson 404) repeats the class of F5, so by the re-review rule the shot list stays as it is and the cause is recorded on #1059.
 
+### During the implementation
+
+- R2-S1 wording: `lang="ru"` belongs to the shown item. The part heading has no `lang`, as on the preview page, whose render the live page shares. The code follows the preview; only the sentence of the scenario is made exact.
+- When focus is already on `<body>` and the lesson ends elsewhere, focus goes to the `h1` too: the page cannot tell it from a removed element, and nothing of the teacher is lost.
+
 ### Research angles
 
 - UI (`frontend-researcher`): the split is right and almost everything is reusable; the preview's lesson render is not yet a component; the backend gives no lesson title with a session and no event when a participant is removed.

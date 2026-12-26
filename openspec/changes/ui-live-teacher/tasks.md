@@ -26,7 +26,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 5. Verification
 
-- [ ] 5.1 Compare the scenarios with what was built (spec corrections in one commit) and check that each of R2-S1..S17 and R3-S1..S14 has a test.
+- [x] 5.1 Compare the scenarios with what was built (spec corrections in one commit) and check that each of R2-S1..S17 and R3-S1..S14 has a test.
 - [ ] 5.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included.
 - [ ] 5.3 State in the PR that it is PR 1 of 2 of #504: the issue stays open until PR 2 (`ui-live-start`, design.md "PR 2") is merged, although the PR template writes "Closes #504"; the main agent reopens the issue after the merge.
 
