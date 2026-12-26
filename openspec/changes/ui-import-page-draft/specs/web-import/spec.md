@@ -52,7 +52,7 @@ The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pa
 - **GIVEN** the POST ending, in separate runs, with a network error, a 500, an unreadable 202, 409 `DRAFT_RUNNING` and 409 `PAGE_ALREADY_DRAFTED`
 - **WHEN** the reads after it give, in turn: a draft not known before the press, of the chosen lesson, whose own read has exactly the chosen pages, one of them failed with nothing saved; such a draft with other pages; no new draft; a failing list read; a failing read of the new draft
 - **THEN** in the first case the dialog closes and the draft is shown as after a 202
-- **AND** in the others the dialog stays with its values, focus on "Add pages", with "The pages could not be added. Try again.", or for `DRAFT_RUNNING` "Pages are already being added to this lesson. Wait until that ends or choose another lesson."; `PAGE_ALREADY_DRAFTED` then goes as in R8-S8
+- **AND** in the others the dialog stays with its values, focus on "Add pages", with "The pages could not be added. Try again.", or for `DRAFT_RUNNING` "Pages are already being added to this lesson. Wait until that ends or choose another lesson."; `PAGE_ALREADY_DRAFTED` goes as in R8-S8, but with a failing list read it reads "The pages could not be added. Try again." and unticks nothing
 - **AND** nothing is sent again until the teacher presses "Add pages"
 
 #### Scenario: web-import/R8-S7 A draft found from another tab

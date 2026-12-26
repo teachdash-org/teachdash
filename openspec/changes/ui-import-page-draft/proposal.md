@@ -55,7 +55,7 @@ After the first spec critic round, decided by the orchestrator on the delegation
 46. (F15) The notice speaks of "Exercises that could not be read"; `PAGE_ALREADY_DRAFTED` reads "Some pages are already added and are no longer selected."
 47. (F16) A draft that failed `LESSON_DELETED` says it once: the stopped-early alert, without the panel's second line.
 48. (F17) A page stays claimed after its part or lesson is deleted (`content-import` R14-S10): recorded as a risk, the way out is to import the file again. No new UI.
-49. (F18) A draft unknown before the press, of the chosen lesson, whose own read has exactly the chosen pages, is this press. If that read fails, the failure's message stays. `draftedPages` is not used for it.
+49. (F18) A draft unknown before the press, of the chosen lesson, whose own read has exactly the chosen pages, is this press. If that read fails, the failure's message stays. `draftedPages` is not used for it. (F20) `PAGE_ALREADY_DRAFTED` with a failed list read shows "The pages could not be added. Try again.", because nothing was unticked.
 50. (F19) Left and Right work in the select mode as in the viewer.
 51. The open points of the first spec-writer round are accepted.
 
