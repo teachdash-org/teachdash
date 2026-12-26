@@ -21,9 +21,17 @@ tooling change.
 - I5 (engineer must look): the mark `issue` no longer means that an issue is filed.
 - I7 (engineer must look): `flake` only reruns once and may comment on an open issue.
 
-**Change-orchestrator on the engineer's delegation:** all other decisions.
+**Change-orchestrator on the engineer's delegation:** all other decisions, with those on the
+spec-critic findings (F1-F17, Q1).
 
-- Light path: A1-A10. One PR checking itself: B1-B5 (B2 engineer must look). Flow scripts:
+- Engineer must look, F1: the light path allows a list of source paths and refuses every other.
+- Engineer must look, F9: changes the main agent's I3 and I5. A high finding left open outside
+  the PR is always filed; carried-over and root-cause findings need not be outside its scope.
+- Engineer must look, Q1: an unattended run takes an issue on the light path only when the
+  engineer named it, after the list table and the `researcher`'s check, both logged in
+  "Decisions to check".
+
+- Light path: A1-A10 (F2, F4-F7). One PR checking itself: B1-B5 (B2 engineer must look). Flow scripts:
   C1-C9 (C7 corrects the issue: `change-start` already pins openspec 1.15.0; C9 engineer must
   look: no allow entry for the new `spec-dropped`).
 - Red `main`: D1-D3. Waiting: E1-E7. One PR: F1-F3.
@@ -47,7 +55,8 @@ fake-only checks of translation and import, and the full process for a wrong lab
 ## What Changes
 
 - Agents stop looking at the runs of `main`; CI scripts file failed tests in `15 Red main`.
-- A light path for small fixes: one approved list, a batch per PR, one review, no change folder.
+- A light path for small fixes: one researched and approved list, a batch per PR, one review, no
+  change folder.
 - Far fewer follow-up issues, with the rule written once.
 - The orchestrator returns `RUN` and the main agent runs what has to be waited for.
 - Flow script fixes: CI run lookup, tests gate links, conflict warnings, `Part of #`,
@@ -71,7 +80,7 @@ None.
 
 ## Impact
 
-`scripts/flow/`, `.github/workflows/ci.yml`, `.agents/`, `openspec/workflow.md`,
+`scripts/flow/`, `scripts/frontend-files`, `.github/workflows/ci.yml`, the PR template, `.agents/`, `openspec/workflow.md`,
 `openspec/config.yaml`, frontend test and Playwright config, the backend test tree and
 `backend/build.gradle.kts`. The owner approves the PR. After the merge each clone runs
 `scripts/setup-agents` and restarts its session. No migration, no new dependency.

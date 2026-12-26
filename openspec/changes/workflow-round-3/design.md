@@ -20,17 +20,28 @@ and `Delegation:`, from the state block: the delegation text in an unattended ru
 and `archived` compare the line with the state file (`norm_quote`). An attended light run
 therefore needs a state block too.
 
+An unattended run takes an issue on this path only when the engineer named it, and only with the
+list table and the `researcher`'s check done first; both go into "Decisions to check" under
+"Engineer must look". Otherwise the normal path.
+
 **Issues of a batch (A3).** `pr-draft <name> <issue> --light [--also <n>[,<n>...]]` writes one
 `Closes #<n>` line per issue; the first is the state block's. In an unattended run each `--also`
 issue has its own block with `unattended: yes` and the same delegation text, checked by
 `pr-draft` and again by `gate-check`. A point without an issue exists only in an attended run:
 the main agent files one issue for the batch.
 
+**A point leaves the batch.** Its commits are reverted, `pr-draft --drop <n>` removes the line
+`Closes #<n>` of that further issue, the list row says "left the batch", and the point becomes an
+ordinary change on its own branch from main. `--drop` can only remove: it refuses the first issue,
+an ordinary PR and a number that is not there. When this cannot cure a refusal (the first issue
+leaves, or a commit touched `openspec/changes/`), the PR is not converted: the main agent asks the
+engineer to close it, or parks it in an unattended run, and the rest starts on a new branch.
+
 | Script | Today | Light path |
 | --- | --- | --- |
 | `change-start` | branch and `openspec new change` | `--light`: branch only; refused with `--base` |
-| `pr-draft` | `Change:`, `Closes #`, `Delegation:` | `--light`: head lines above, no spec and tests boxes, box "Change archived (light path: nothing to archive, the final check)"; refused with `--part`, `--base` or a state `base` other than main |
-| `gate-request` | spec, tests, code | `code` only |
+| `pr-draft` | `Change:`, `Closes #`, `Delegation:` | `--light`: head lines above, no spec and tests boxes, box "Change archived (light path: nothing to archive, the final check)"; refused with `--part`, `--base` or a state `base` other than main. `--drop <n>` on an open light PR (above) |
+| `gate-request` | spec, tests, code | `code` only; runs A4 and the A2 comparison before it writes anything |
 | `gate-check spec`, `tests` | checks the gate | FAIL: a light-path PR has no such gate |
 | `gate-check code` | range, conflict, reports, CI, delegation | the same, plus A2, A3, A4; a `code-gate-reviewer` report is required by name; a `.css` diff without a `visual-reviewer` report is a WARN |
 | `gate-check archived` | spec, tests, code approved, folder archived, bookkeeping only after the code request, CI, delegation | only code approved, ticked, not STALE; A4 replaces the spec, tests and folder checks; the other checks stay |
@@ -40,45 +51,68 @@ the main agent files one issue for the batch.
 | `restack` | rebases a stacked PR | refused |
 
 **Refusals (A4).** One function `light_refusals` in lib.sh, one line per reason, called by
-`pr-draft --light` (nothing pushed), `gate-check code`, `gate-check archived` and `pr-ready`. It
-reads `merge-base(origin/main, HEAD)..HEAD`. It refuses:
+`pr-draft --light` (nothing pushed), `gate-request code`, `gate-check code`, `gate-check archived`
+and `pr-ready`. It fetches `origin/main` and reads `merge-base(origin/main, HEAD)..HEAD`, with
+`--no-renames` in the diff and the log. It is an allow list. A changed file must be under:
 
-- `backend/src/main/resources/db/migration/`, `openspec/specs/`;
-- permission and owner-approved files: `.claude/`, `opencode.json`, `.codex/`,
-  `openspec/workflow.md`, `openspec/constitution.md`, `openspec/config.yaml`, `.github/`,
-  `scripts/flow/`, `scripts/setup-agents`, `.agents/roles/`;
-- `openspec/changes/`, in the diff or in any commit of the branch not in `origin/main`;
+- `frontend/src/`, except `frontend/src/styles/tokens.css` and `frontend/src/auth/`;
+- `frontend/e2e/`, `frontend/e2e-smoke/`, `backend/src/test/`;
+- `backend/src/main/java/`, except `SecurityConfig.java`, `*Filter.java`, `*Limiter*.java` (any
+  folder), `com/teachdash/accounts/` and `com/teachdash/lessonaccess/`;
+- `backend/src/main/resources/mail/`.
+
+Every other file is refused by name. Migrations, `openspec/specs/`, `openspec/changes/` and
+permission files (`.claude/`, `opencode.json`, `.codex/`) get their own message and test case.
+Also refused:
+
+- an added or removed line under `backend/src/main/java/` with `@RequestMapping`, `@GetMapping`,
+  `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`, `@PreAuthorize` or `@Secured`;
+- `openspec/changes/` in any commit of the branch not in `origin/main`;
 - a `Spec gate` or `Tests gate` request on the PR (`gate-check` only, it reads the comments);
-- `frontend/package.json`, `frontend/package-lock.json`, `backend/build.gradle.kts`,
-  `backend/gradle/`, any `settings.gradle.kts`, `frontend/src/styles/tokens.css`,
-  `backend/src/main/java/com/teachdash/common/SecurityConfig.java`;
 - more than 500 changed lines (added plus deleted) outside tests (`backend/src/test/`,
   `*.test.ts`, `*.test.tsx`, `frontend/e2e/`, `frontend/e2e-smoke/`); a binary file outside tests
   counts as over the limit;
 - a PR base other than main.
 
-No flag or variable switches a refusal off. A diff that cannot be computed is a refusal. A refused
-PR becomes an ordinary change, and the message says so. What a script cannot prove (a THEN, the
-API, access in other files, about 100 lines per point, the wording of a scenario) is a fixed
+No flag or variable switches a refusal off. A diff that cannot be computed is a refusal; a failed
+fetch is `RETRY` in `gate-check` and a refusal elsewhere. The message says "take the point out of
+the batch; it needs the normal path". What a script cannot prove (a THEN, the API or access
+changed in an allowed file, about 100 lines per point, the wording of a scenario) is a fixed
 question list in the snippet for the `code-gate-reviewer`; a "no" is a high `fix-in-pr` finding.
 
-**Why it cannot skip a spec gate (A6).** A PR that passes as light touched no spec, change folder,
-migration, permission or workflow file and is small. The checks run again on the head at the code
-gate, `pr-ready` and the final check. A branch that ever had a proposal, or asked for a spec gate,
-cannot switch. The list approval is compared with the state file, the reviewer answers the rest,
-and a person still does the final review. Known limit, as for `Delegation:` today: an agent that
-forges both the state file and the PR text is not caught.
+**Lessons.** A light PR only proposes `past-misses` lines; the approved ones are committed with
+the next ordinary change. `workflow.md` step 11 and "Re-review after a fix" say so.
+
+**Why it cannot skip a spec gate (A6).** A PR that passes as light touched only allowed product
+and test sources: no spec, change folder, migration, access file, mapping annotation, permission
+or workflow file, and it is small. The checks run on the head when the PR opens, before the code
+gate request (so an attended run is checked before the engineer is asked), at `pr-ready` and at
+the final check. A branch that ever had a proposal, or asked for a spec gate, cannot switch. The
+list approval is compared with the state file, the reviewer answers the rest, and a person still
+does the final review. Attended runs without a delegation use no `gate-check`: the engineer ticks
+the last box. Known limit, as for `Delegation:` today: an agent that forges both the state file
+and the PR text is not caught.
 
 **The final check without a change folder.** `gate-check archived` needs no folder: A4 proves
 there is none. "Only bookkeeping after the last code request" stays, and since a light PR may not
 touch `openspec/specs/` or `openspec/changes/`, only reports or a clean merge of main pass.
 
 **Flow of a light change (A7-A10).** The main agent runs it, without orchestrator or phases:
-list, one approval, fix slice, `scripts/full-build` once, reviews side by side, one fix round,
-`gate-request code`, approval, `pr-ready`, `gate-approve archived`. No tests gate, for a backend
-point too: the red-before run is in "Proofs" (`pr-block proofs`, no new block). One batch, one
-layer. The list is `.agents/reports/<name>/list.md`. New: skill `.agents/skills/fix-list/SKILL.md`
-and snippet `.agents/roles/snippets/light-path.md` in `implementer`, `frontend-implementer`,
+
+1. The list, `.agents/reports/<name>/list.md`. Columns: number, page, role and device, what is
+   wrong, how it should be, light or normal path, the existing issue. An unclear point is a
+   question, not a guess.
+2. A `researcher` checks the points against the code, the specs and the open issues, before the
+   engineer sees the list. Only the `frontend-researcher` is not used.
+3. One approval of the list, the fix slice, then `pr-draft --light` after the first fix commit (a
+   PR needs one).
+4. `scripts/full-build` once, reviews side by side, one fix round.
+5. `gate-request code`, approval, `pr-ready`, then `gate-approve archived` under a delegation, or
+   the engineer ticks the box.
+
+No tests gate, for a backend point too: the red-before run is in "Proofs" (`pr-block proofs`, no
+new block). One batch, one layer. New: skill `.agents/skills/fix-list/SKILL.md` and snippet
+`.agents/roles/snippets/light-path.md` in `implementer`, `frontend-implementer`,
 `code-gate-reviewer`, `visual-reviewer`, `reviewer`. The workflow section is at most 40 lines of
 about 160 characters.
 
@@ -96,7 +130,7 @@ about 160 characters.
   `git diff origin/main -- scripts/flow/test`. Each new refusal is removed once and its test must
   fail.
 - B5: the old `scripts/flow/test` with the old fixtures runs against the new scripts; the failing
-  cases are exactly those of B4.
+  cases are a subset of the B4 list, each explained.
 
 ## 3. Proof per bullet
 
@@ -112,33 +146,36 @@ about 160 characters.
 | 1: paragraph for the engineer | read in `workflow.md` |
 | 1: no e2e on pull requests | diff: the `if` of `e2e` and `e2e-mail` is unchanged |
 | 2: list and skill | the skill file; `scripts/setup-agents --check` |
+| 2: list columns; a `researcher` checks the points first | grep of the skill for each column and the researcher step |
 | 2: one approval of the list | test `light list approval:` |
+| 2: a point leaves the batch | test `light drop:` |
 | 2: batches of 4-8 points | test `light also:`; the number is read in the skill |
 | 2: a red test or before/after shot per fix | snippet text, grep G-light |
 | 2: one review | test `light code gate:` |
-| 2: end steps; no proposal, design, critique, spec gate, researcher, archive | test `light final check:`; `workflow.md` section |
+| 2: end steps; no proposal, design, critique, spec gate, `frontend-researcher`, archive | test `light request:`, `light final check:`; `workflow.md` section |
 | 2: conditions of a point | test `light refusal:`; the question list in the snippet |
 | 2: a changed scenario text takes the normal path | test `light refusal: openspec/specs`; snippet |
 | 2: snippet, no new role | `scripts/setup-agents --check` |
+| 2: a light PR only proposes lessons | grep G-light |
 | 2: scripts, one switch, no skipped spec gate | test `light switch:`, `light refusal:`; mutation proof |
 | 2: at most one screen | line count of the section |
-| 3: `RUN` return | grep G-run |
+| 3: `RUN` return; writing roles leave a report file | grep G-run |
 | 3: replaced orchestrator sentences, nothing in the background | grep G-run |
 | 3: no second local full build | grep G-build |
 | 3: full build runs the bridge tests | `scripts/full-build` output names `bridge` |
 | 3: researcher writes reports | `scripts/setup-agents` output for the role |
 | 3: task for older tests and texts | read in `config.yaml`; `openspec instructions tasks` shows it |
 | 3: layout measured; size guideline; re-read rule | grep G-rules |
-| 4: cancelled run tie | test `ci reader tie:` |
+| 4: cancelled run tie (`ci_read`, `ci-watch`) | test `ci reader tie:` |
 | 4: `GITHUB_RUN_ATTEMPT` | run `GITHUB_RUN_ATTEMPT=2 scripts/flow/test` |
 | 4: tests gate link without test files | test `tests link:` |
 | 4: "CI is running" before the wait | test `ci notice:` |
 | 4: conflict warning | test `conflict warning:` |
-| 4: `pr-draft --part` | test `part of:` |
+| 4: `pr-draft --part`, and the earlier PR's approvals | test `part of:` |
 | 4: dropped sentences | test `spec-dropped:`; role texts |
 | 4: `validate --specs` in CI | test `openspec pin:`; the CI job of this PR |
 | 5: late mode | the proof tests of G2, run |
-| 5: implementer runs it | grep G-rules; `scripts/frontend-files late` run |
+| 5: implementer runs it | grep G-rules; `scripts/frontend-files late` run, and a non-test file refused |
 | 5: `testTimeout` 15 s | config diff; Vitest run of the full build |
 | 5: announcement awaited | late run of `Review.test.tsx`, R3-S1 and R3-S2 green (no edit, G1) |
 | 5: rest of #1144 not here | `gh issue view 1144` shows `15 Red main` |
@@ -146,8 +183,10 @@ about 160 characters.
 | 6: invented set, three runs | the printed table |
 | 6: table, rule for prompt changes | the table in "Proofs"; grep G-rules |
 | 6: expected failures | marks in the code, from the first run |
+| 6: errors apart from wrong answers; nothing left running | the table; a run stopped in the middle |
 | 7: I1, I7 `flake` creates nothing | test `flake:` (no `issue create` in any case; comment on an open issue; second run of a head refused; no issue still reruns) |
 | 7: I2-I5 milestone, bar, limit, mark `issue` | grep G-follow |
+| 7: the "Not filed" line | named in the rule and in the PR template; this run's block |
 | 7: I6 what is not limited; I8 written once | grep G-follow |
 | 7: I9 holds in this run | "Decisions to check" lists the follow-ups filed |
 | 7: I10 proof | the two rows above |
@@ -168,14 +207,23 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 **4 (flow scripts).**
 
 - C1: `ci_read` skips a cancelled run when a not-cancelled run of the head has a higher id or the
-  same `createdAt`; a later cancelled run with a higher id still counts.
-- C2: `pr_issue <body>` reads `Closes #n` or `Part of #n` at a line start (Closes first); used by
-  `gate-check`, `gate-approve`, `gate-request`, `restack`. `pr-draft --part` writes `Part of #<n>`.
-- C3: a link with no file under `backend/src/test/` needs no `reviewer` round: in the link loop,
-  in "the later commits have no review" at the tests gate, in the re-approval's report range (the
-  newest link that changes a test file) and in its file rule. A hand-edited merge still fails; one
-  link with a test change and its report is needed. Skipped links are named, "read at the code
-  gate".
+  same `createdAt`; a later cancelled run with a higher id still counts. `ci-watch`, which has its
+  own copy of the filter, gets the same one.
+- C2: `pr_issue <body>` reads `Closes #n` or `Part of #n` at a line start (Closes first) in the
+  visible head before the first `## ` (the whole visible text when there is no such heading); used
+  by `gate-check`, `gate-approve`, `gate-request`, `restack`. `pr-draft --part` writes
+  `Part of #<n>`. `gate-check` ignores an `approved` entry whose range end is already in
+  `origin/main`, in the tests log and the closures: it belongs to an earlier, merged PR of the
+  issue.
+- C3: a link, or the later commits, without a file under `backend/src/test/` needs no `reviewer`
+  round only when each of its files is one of: a migration; a `backend/src/main/**/*.java` that
+  holds the marker `STUB` at the head; the change's own proposal, design or tasks;
+  `.agents/reports/`. Anything else (production code, a build file, properties) needs a round as
+  today. The exception applies in the link loop, in "the later commits have no review" at the
+  tests gate, in the re-approval's report range (the newest link that changes a test file) and in
+  its file rule. A hand-edited merge still fails; one link with a test change and its report is
+  needed. Skipped links are named, "read at the code gate". "Gates" in `workflow.md` ("Each link
+  needs", "reviewed the head") says the same.
 - C4: `gate-check code|archived` prints `CI is running; waiting up to <n> s` before the first
   sleep, on the descriptor `FLOW_NOTICE_FD` (default 1); `gate-approve` passes its stderr.
 - C5: `pr-draft` (after opening) and `pr-ready` (before its wait) warn on a conflict, with
@@ -206,24 +254,41 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 **7 (follow-ups).**
 
 - I3: a new issue only when it is outside the PR's scope, medium or high, noticed by a user or
-  about data, security or access, and not covered by an open issue (then a comment, same bar).
-- I4: at most one per change; a high finding is filed too. The rest is a line under "Not filed" in
-  "Decisions to check".
-- I5: the mark `issue` still means "does not block" for `gate-check`; carried-over findings and the
-  root-cause case follow the same bar. No change of script or report format.
+  about data, security or access, and not covered by an open issue (then a comment, same bar). A
+  high finding that stays open outside the PR is always filed, or added to the open issue that
+  covers it.
+- I4: at most one per change; high findings are filed beyond the limit. The rest is a line under
+  "Not filed" in "Decisions to check", named in the rule and in the decisions comment of
+  `.github/pull_request_template.md`.
+- I5: the mark `issue` still means "does not block" for `gate-check`. A finding carried over after
+  round 2 and the root cause of a repeated class need not be outside the PR's scope; the other
+  conditions of I3 apply, and except high ones they count toward the limit of I4. No change of
+  script or report format.
 - I6: not limited: splitting an oversized issue, issues the engineer asks for (the batch issue, a
   point that leaves its batch).
 - I7: `flake` reruns once; it comments on an open issue of the test or prints `no open issue`, then
   `RERUN`; creates nothing; no marker comment, no milestone check. It refuses when any
   `pull_request` run of the head has `attempt` above 1. Other refusals stay.
-- I8: the rule is written only in `workflow.md` "Follow-up issues"; the other places point to it.
+- I8: the rule is written only in `workflow.md` "Follow-up issues"; these places point to it:
+  - `openspec/workflow.md`: step 5 and the critique paragraph under it ("findings outside the
+    change into issues"), "Red `main`", "Re-review after a fix";
+  - `.agents/orchestrator.md`: the two bullets on filing and `flake` (`01 Run a lesson` goes);
+  - `.agents/delegated-mode.md`: "Standing permissions" and the CI paragraph;
+  - `.agents/roles/change-orchestrator.md`: the filing and `flake` lines;
+  - `.agents/roles/{spec-critic,frontend-spec-critic}.md`: the `issue` mark;
+  - `.agents/roles/snippets/{triage,re-review,report-format}.md`.
 
 **3 (waiting).**
 
 - E1: `RUN` is a fifth return: per brief the role or command, paths, and what may run beside it.
   The orchestrator has committed and pushed. The main agent stores it in the state key `run`,
-  starts independent briefs side by side (never two writers on one tree), waits for all, then
-  resumes the orchestrator or starts a fresh one.
+  as one line, `<role or command> -> <report path>; ...` in the order of the briefs, starts
+  independent briefs side by side (never two writers on one tree), waits for all, then resumes
+  the orchestrator or starts a fresh one. Under `RUN`, on every change, `implementer`,
+  `frontend-implementer` and `spec-writer` write the full report (with the break-the-test lines,
+  unsure items and commit ids) to `.agents/reports/<change-name>/<role>-<n>.md` and return the
+  short summary; the brief gives `<n>`. A full build has no report file: the main agent passes on
+  its last lines.
 - E2: every role goes through `RUN`, in the clarify phase too; short commands stay with the
   orchestrator. The "a turn without a return means still working" rule goes.
 - E3: one local full build before the first code gate request; after a fix round a push and a green
@@ -240,7 +305,8 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   `tsconfig.node.json`, script `test:late`. The setup delays `Response.json` and `text` (JSON
   bodies only) by 50 ms, never under fake timers, and wraps the originals kept under a
   `Symbol.for` key so the delay does not stack across the files of a worker. `vmForks` stays.
-- G3, G4: roles use `scripts/frontend-files late <file>...` (no permission change); the
+- G3, G4: roles use `scripts/frontend-files late <file>...` (no permission change; like `test` it
+  takes `*.test.ts(x)` only, and the script, header and usage say so); the
   `frontend-implementer` answers only for its new and changed tests, older late failures are named.
 - G5: `testTimeout: 15_000`; existing higher limits stay, no new one; a comment on #1144.
 
@@ -248,17 +314,19 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 
 - H1: `llmCheck` writes a random key to a temporary env file, starts
   `scripts/llm-bridge --port <free> --env-file <temp>`, stops it and deletes the file. With
-  `LLM_BASE_URL` set it uses that server and `LLM_API_KEY` and starts nothing.
+  `LLM_BASE_URL` set it uses that server and `LLM_API_KEY` and starts nothing. A shutdown hook
+  stops the bridge and deletes the file too.
 - H2: a JUnit class `@Tag("llm")`; `test` excludes the tag; `llmCheck` includes it (one fork, never
   up to date) and sets the property without which the class is skipped.
-- H3: real `TranslationService` and `PageAnalyser` with mocked repositories and services, real
+- H3: real `TranslationService`, `PageAnalyser` and `ImportCropService` with mocked repositories and services, real
   `application.properties`, factories in the same test packages. If a class cannot be built so:
   stop and report.
 - H4, H5: English to Russian and Russian to English, default models in the table head; three pages
   drawn with Java2D into `backend/build/llm-check/`.
-- H6: the table shows passes of 3 and the wrong answers; the task fails only when the check cannot
+- H6: the table shows passes of 3 and the wrong answers, and counts apart as "error" an answer
+  that failed for the infrastructure (timeout, 502); the task fails only when the check cannot
   run. An expected failure shows its issue; at 3 of 3 it asks "remove the mark?".
-- H7: marks only on cases that failed in the first real run: #1174, #1220, #1228.
+- H7: marks only on cases that gave a wrong answer (never an error) in the first real run: #1174, #1220, #1228.
 - H8, H9: about 100 calls on the owner's login, at most 3 at a time, once in this PR; the rule for
   prompt, model and parser changes goes to "Test runs" and the `implementer` role.
 
@@ -279,13 +347,13 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 
 ## Files per section
 
-- 4: `scripts/flow/{lib.sh,gate-check,gate-approve,gate-request,restack,pr-draft,pr-ready,spec-dropped,test}`,
+- 4: `scripts/flow/{lib.sh,ci-watch,gate-check,gate-approve,gate-request,restack,pr-draft,pr-ready,spec-dropped,test}`,
   `scripts/flow/fixtures/`, `.github/workflows/ci.yml`,
   `.agents/roles/{spec-writer,spec-critic,frontend-spec-critic}.md`, `openspec/workflow.md`.
 - 1: `scripts/flow/{lib.sh,main-red,main-flaky,flake,test}`, `.github/workflows/ci.yml`,
   `frontend/playwright.smoke.config.ts`, `openspec/workflow.md`, `.agents/delegated-mode.md`,
   `.agents/orchestrator.md`, `CONTRIBUTING.md`.
-- 7: `scripts/flow/{flake,test}`, `openspec/workflow.md`, `.agents/{orchestrator,delegated-mode}.md`,
+- 7: `scripts/flow/{flake,test}`, `.github/pull_request_template.md`, `openspec/workflow.md`, `.agents/{orchestrator,delegated-mode}.md`,
   `.agents/roles/{change-orchestrator,spec-critic,frontend-spec-critic}.md`,
   `.agents/roles/snippets/{triage,re-review,report-format}.md`.
 - 3: `openspec/{workflow.md,config.yaml}`, `.agents/{orchestrator,delegated-mode}.md`,
