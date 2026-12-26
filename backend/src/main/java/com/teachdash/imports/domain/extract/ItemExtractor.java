@@ -22,7 +22,7 @@ public interface ItemExtractor {
 
 	/** One line on how the type looks on a page, for the layout prompt. */
 	default String layoutHint() {
-		return ""; // STUB (import-page-analyse)
+		return "";
 	}
 
 	/** The item payload made of {@code item}; empty for a wrong shape. */

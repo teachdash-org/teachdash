@@ -27,6 +27,11 @@ class MatchingExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "two lists or columns whose entries are to be paired";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, ChoiceTestExtractor.LIST_RULES,
 				"Answer \"other_type\" when the pairs are not one to one: an entry has no partner or is used twice.");

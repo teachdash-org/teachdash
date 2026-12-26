@@ -27,9 +27,9 @@ context with the fake provider. Each test must fail at its THEN.
 
 ## 4. Page analysis (backend)
 
-- [ ] 4.1 `layoutHint` on the extractors, `LayoutParser` and `PageAnalysis` (design D-3, D-6);
+- [x] 4.1 `layoutHint` on the extractors, `LayoutParser` and `PageAnalysis` (design D-3, D-6);
   no test of its own passes before 4.2
-- [ ] 4.2 `PageAnalyser` with its prompt, block loop, mapping, callback and log line (design
+- [x] 4.2 `PageAnalyser` with its prompt, block loop, mapping, callback and log line (design
   D-2, D-5, D-7); verify the R11, R12 and `R13-S1` to `S5`, `S7`, `S8` tests pass, and that each can
   fail by breaking the rule it covers (name the break in the report)
 - [ ] 4.3 The three settings with their start checks; verify `R13-S6` passes and fails when a

@@ -27,6 +27,11 @@ class TheoryExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "explanations, rules, tables or examples to read, with nothing to fill in or choose";
+	}
+
+	@Override
 	public String promptText() {
 		return "Transcribe the region as Markdown. Keep headings, lists and formulas; "
 				+ "write formulas between $...$.";

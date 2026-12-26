@@ -74,22 +74,11 @@ public class ImportExtractionService {
 			throw e;
 		}
 		catch (RuntimeException e) {
-			throw withoutContent(e);
+			throw RegionExtractor.withoutContent(e);
 		}
 		finally {
 			// The type is that of a registered extractor, so it is safe to log.
 			log.info("Extraction: import {} page {} type {} outcome {}", importId, n, extractor.type(), outcome);
 		}
-	}
-
-	/**
-	 * An unexpected exception is logged whole, and its message or cause may quote content: only its class name and trace
-	 * go on.
-	 */
-	private static IllegalStateException withoutContent(RuntimeException failure) {
-		IllegalStateException replaced = new IllegalStateException(
-				"Extraction failed: " + failure.getClass().getName());
-		replaced.setStackTrace(failure.getStackTrace());
-		return replaced;
 	}
 }

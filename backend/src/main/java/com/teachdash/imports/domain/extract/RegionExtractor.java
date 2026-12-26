@@ -86,6 +86,17 @@ class RegionExtractor {
 		}
 	}
 
+	/**
+	 * An unexpected exception is logged whole, and its message or cause may quote content: only its class name and trace
+	 * go on.
+	 */
+	static IllegalStateException withoutContent(RuntimeException failure) {
+		IllegalStateException replaced = new IllegalStateException(
+				"Extraction failed: " + failure.getClass().getName());
+		replaced.setStackTrace(failure.getStackTrace());
+		return replaced;
+	}
+
 	private String systemText(Course course) {
 		return """
 				You turn an image of a region of a textbook page into one teaching item.

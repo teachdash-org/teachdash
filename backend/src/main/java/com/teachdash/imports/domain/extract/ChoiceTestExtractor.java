@@ -37,6 +37,11 @@ class ChoiceTestExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "questions, each with its own numbered or lettered options to mark";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, LIST_RULES,
 				"Mark every correct option with \"correct\": true. One exception to the rule above: when the "

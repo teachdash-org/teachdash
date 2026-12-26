@@ -35,6 +35,11 @@ class TrueFalseExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "statements to mark as true or false, sometimes also as not stated";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, ChoiceTestExtractor.LIST_RULES,
 				"\"answer\" is \"true\", \"false\" or \"not-stated\", in these English words whatever the language of "

@@ -35,6 +35,11 @@ class GapFillExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "sentences with blanks to write into, with no box of words to take them from";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, GAP_RULES, "Keep a printed word box as text.");
 	}
