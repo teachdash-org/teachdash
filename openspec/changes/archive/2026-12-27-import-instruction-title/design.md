@@ -34,7 +34,7 @@ The result is plain text; nothing of Markdown or formulas is rendered or removed
 
 - `ExtractionAnswer`, `PageAnalysis.Block` and `ExtractResponse` get `title` as their last component. Their `toString` leave it out, as the payload.
 - The controller passes `draft.title()`; `PageAnalyser.extracted` passes it into the block; `failed(...)` gives null, so a failed block, a refused payload (`PageSaver.accepted`), a block over a limit and the whole page have none.
-- `PageSaver.save` passes `image ? null : block.title()` to `ItemService.create`. #1315 changes the same call: a one-line edit here.
+- `PageSaver.save` passes `image ? null : block.title()` to `ItemService.createDrafted` (the call since #1315, which also passes the `suggested` flag): a one-line edit here.
 - A repeated job, the save transaction, R16 and the hidden part do not change.
 
 ### Old callers keep compiling
