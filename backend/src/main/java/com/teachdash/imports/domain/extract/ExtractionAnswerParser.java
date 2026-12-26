@@ -5,11 +5,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import tools.jackson.core.StreamReadConstraints;
-import tools.jackson.core.json.JsonFactory;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads the model's answer {@code {status, answerSource, item}}. The answer is untrusted text: a rejected one gives an
@@ -18,36 +14,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ExtractionAnswerParser {
 
-	/** Far above any answer that could pass the item validator. */
-	private static final int MAX_ANSWER_LENGTH = 1_000_000;
-
-	/** Also bounds the recursion of {@link #clean(JsonNode)}. */
-	private static final int MAX_DEPTH = 50;
-
-	private static final int MAX_NUMBER_LENGTH = 1000;
-
-	private static final String FENCE = "```";
-
-	private final JsonMapper mapper = JsonMapper
-			.builder(JsonFactory.builder()
-					.streamReadConstraints(StreamReadConstraints.builder()
-							.maxNestingDepth(MAX_DEPTH)
-							.maxNumberLength(MAX_NUMBER_LENGTH)
-							.maxStringLength(MAX_ANSWER_LENGTH)
-							.build())
-					.build())
-			.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-			// the last value would win and text would be lost silently
-			.enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
-			.build();
-
 	/** The accepted answer, or empty when it is rejected. */
 	public Optional<ExtractionAnswer> parse(String answer, ItemExtractor extractor) {
-		if (answer == null || answer.length() > MAX_ANSWER_LENGTH) {
-			return Optional.empty();
-		}
 		try {
-			return read(mapper.readTree(unfenced(answer.strip())), extractor);
+			return read(AnswerJson.read(answer), extractor);
 		}
 		catch (RuntimeException e) {
 			// not kept: its message and trace may quote the answer
@@ -82,15 +52,6 @@ public class ExtractionAnswerParser {
 		String answerSource = source;
 		return extractor.payload(item)
 				.map(payload -> new ExtractionAnswer(ExtractionAnswer.Status.OK, answerSource, payload));
-	}
-
-	/** One outer code fence is removed: its first line and the closing backticks. */
-	private static String unfenced(String text) {
-		if (text.length() < 2 * FENCE.length() || !text.startsWith(FENCE) || !text.endsWith(FENCE)) {
-			return text;
-		}
-		int firstLineEnd = text.indexOf('\n');
-		return firstLineEnd < 0 ? "" : text.substring(firstLineEnd + 1, text.length() - FENCE.length());
 	}
 
 	/** Whether every string and key of the tree is free of control characters and unpaired surrogates. */

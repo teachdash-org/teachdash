@@ -48,8 +48,6 @@ public class PageCropper {
 
 	private static final int PARALLEL_CROPS = 2;
 
-	private static final int MIN_SIDE = 32;
-
 	/*
 	 * The JDK reads a cut JPEG as a complete one with grey pixels and only warns. libjpeg reports only its first
 	 * warning, so after another warning an early end of the data is not said; the missing end marker then stands for it.
@@ -68,9 +66,9 @@ public class PageCropper {
 	PageCropper(
 			@Value("${teachdash.import.extract-max-side:2000}") int maxSide,
 			@Value("${teachdash.import.extract-jpeg-quality:85}") int jpegQuality) {
-		if (maxSide < MIN_SIDE) {
+		if (maxSide < CropRect.MIN_SIDE) {
 			throw new IllegalArgumentException(
-					"teachdash.import.extract-max-side must be at least " + MIN_SIDE + ", got " + maxSide);
+					"teachdash.import.extract-max-side must be at least " + CropRect.MIN_SIDE + ", got " + maxSide);
 		}
 		if (jpegQuality < 1 || jpegQuality > 100) {
 			throw new IllegalArgumentException(
@@ -82,7 +80,7 @@ public class PageCropper {
 
 	/**
 	 * The rectangle of the page as JPEG bytes. Refuses a page that cannot be decoded, and a rectangle with a side under
-	 * {@value #MIN_SIDE} pixels of the page.
+	 * {@value CropRect#MIN_SIDE} pixels of the page.
 	 */
 	public byte[] crop(InputStreamSource page, CropRect rect) {
 		// Taken before the page is read, so a waiting call holds no image data.
@@ -122,7 +120,7 @@ public class PageCropper {
 		}
 	}
 
-	/** The rectangle in pixels of the page: each edge is rounded, so that neighbouring rectangles share it. */
+	/** The rectangle in pixels of the page, refused when too small. */
 	private static Rectangle region(ImageReader reader, CropRect rect) {
 		int pageWidth;
 		int pageHeight;
@@ -133,21 +131,18 @@ public class PageCropper {
 		catch (IOException | RuntimeException e) {
 			throw unreadable(e);
 		}
-		int left = (int) Math.round(rect.x() * pageWidth);
-		int top = (int) Math.round(rect.y() * pageHeight);
-		int width = (int) Math.min(pageWidth, Math.round((rect.x() + rect.width()) * pageWidth)) - left;
-		int height = (int) Math.min(pageHeight, Math.round((rect.y() + rect.height()) * pageHeight)) - top;
+		Rectangle region = rect.pixels(pageWidth, pageHeight);
 		List<FieldErrorDetail> tooSmall = new ArrayList<>();
-		if (width < MIN_SIDE) {
+		if (region.width < CropRect.MIN_SIDE) {
 			tooSmall.add(new FieldErrorDetail("rect.width", FieldErrorCodes.INVALID_FORMAT));
 		}
-		if (height < MIN_SIDE) {
+		if (region.height < CropRect.MIN_SIDE) {
 			tooSmall.add(new FieldErrorDetail("rect.height", FieldErrorCodes.INVALID_FORMAT));
 		}
 		if (!tooSmall.isEmpty()) {
 			throw ApiException.fields(tooSmall);
 		}
-		return new Rectangle(left, top, width, height);
+		return region;
 	}
 
 	private BufferedImage decode(ImageReader reader, Rectangle region, List<String> warnings) {

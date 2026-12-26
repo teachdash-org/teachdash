@@ -31,6 +31,11 @@ class DropdownExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "sentences where each gap offers its own choices to pick from, often in brackets or split by slashes";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, GapFillExtractor.GAP_RULES,
 				"\"correct\" is one of the gap's \"options\", copied exactly. A choice printed in the line, such as "

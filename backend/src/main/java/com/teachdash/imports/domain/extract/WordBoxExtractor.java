@@ -30,6 +30,11 @@ class WordBoxExtractor implements ItemExtractor {
 	}
 
 	@Override
+	public String layoutHint() {
+		return "sentences with blanks and one box or list of words from which all the blanks are filled";
+	}
+
+	@Override
 	public String promptText() {
 		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, GapFillExtractor.GAP_RULES,
 				"Leave the word box out of the text. \"extraWords\" are the words of the box that fill no gap, [] "
