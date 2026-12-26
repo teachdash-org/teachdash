@@ -692,13 +692,10 @@ test('[web-client/R36-S10] Log out from the menu ends the session and focuses th
       expect(document.activeElement).toBe(document.body)
 
       // nor on a login page shown by a session end
-      let ended = false
       backend('STUDENT', {
         'auth/login': () => userResponse('STUDENT'),
-        'student/courses': () =>
-          ended ? problem(401, 'UNAUTHENTICATED') : Response.json([]),
+        'student/courses': () => problem(401, 'UNAUTHENTICATED'),
       })
-      ended = true
       fireEvent.change(screen.getByLabelText(en.login.email), {
         target: { value: 'a@example.com' },
       })
