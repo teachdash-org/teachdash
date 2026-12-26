@@ -149,6 +149,8 @@ test("[web-live-lesson/R2-S17] a student's presence on the real application", as
   const row = panelOf(teacher)
     .getByRole('listitem')
     .filter({ hasText: seed.studentName })
+  // On a phone the list is under the lesson.
+  await row.scrollIntoViewIfNeeded()
   await expect(row.getByText(copy.connected, { exact: true })).toBeVisible()
 })
 

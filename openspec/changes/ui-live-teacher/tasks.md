@@ -17,12 +17,12 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 3. Ending and connection (R3)
 
-- [ ] 3.1 Add the confirmation of the "End live lesson" button and the ended state with its focus rules; add the end confirmation to the hand lists of `confirmationDialogs.test.tsx` (`web-client` R50-S1 and R50-S4, see the delta; PR #1141 also touches this test file, and PR #1142 touches other requirements of `web-client`); verify with `[web-client/R50-S1]`, `[web-client/R50-S4]`, R3-S1, R3-S2, R3-S3, R3-S4, R3-S5, R3-S6, R3-S7, R3-S8, R3-S13 and the Russian confirmation of R2-S14.
-- [ ] 3.2 Add the lost and restored regions; verify with `FakeEventSource` and fake timers: R3-S9, R3-S10, R3-S11, R3-S12.
+- [x] 3.1 Add the confirmation of the "End live lesson" button and the ended state with its focus rules; add the end confirmation to the hand lists of `confirmationDialogs.test.tsx` (`web-client` R50-S1 and R50-S4, see the delta; PR #1141 also touches this test file, and PR #1142 touches other requirements of `web-client`); verify with `[web-client/R50-S1]`, `[web-client/R50-S4]`, R3-S1, R3-S2, R3-S3, R3-S4, R3-S5, R3-S6, R3-S7, R3-S8, R3-S13 and the Russian confirmation of R2-S14.
+- [x] 3.2 Add the lost and restored regions; verify with `FakeEventSource` and fake timers: R3-S9, R3-S10, R3-S11, R3-S12.
 
 ## 4. E2e
 
-- [ ] 4.1 Add `e2e/liveLesson.spec.ts` with R2-S16 as two tests (360 px, long Cyrillic name, no side scroll, End visible with a gap under it; and 1280x800 with 30 stubbed participants, the panel focused and scrolled by keyboard, skipped on the phone projects with the reason: mobile WebKit emulation moves no focus with Tab, arrow scrolling there is unproven), R2-S17 (start through the API, then the student's `EventSource` and its `state`, then the teacher page: "Connected: 1 of 1") and R3-S14 (keyboard end, focus moved with `.focus()`, not Tab). Each test waits for the state it reads and uses no macOS font or focus behaviour; all but the 30-student one run on all 3 projects. Verify with `scripts/frontend-files check` and one more reading of the file; the first run is on `main`.
+- [x] 4.1 Add `e2e/liveLesson.spec.ts` with R2-S16 as two tests (360 px, long Cyrillic name, no side scroll, End visible with a gap under it; and 1280x800 with 30 stubbed participants, the panel focused and scrolled by keyboard, skipped on the phone projects with the reason: mobile WebKit emulation moves no focus with Tab, arrow scrolling there is unproven), R2-S17 (start through the API, then the student's `EventSource` and its `state`, then the teacher page: "Connected: 1 of 1") and R3-S14 (keyboard end, focus moved with `.focus()`, not Tab). Each test waits for the state it reads and uses no macOS font or focus behaviour; all but the 30-student one run on all 3 projects. Verify with `scripts/frontend-files check` and one more reading of the file; the first run is on `main`.
 
 ## 5. Verification
 
