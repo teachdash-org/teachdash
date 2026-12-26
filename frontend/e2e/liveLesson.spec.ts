@@ -910,7 +910,9 @@ test("[web-live-lesson/R11-S16] the student's follow bar on a phone", async ({
   })
   await expect(go).toBeVisible()
 
-  // A lesson longer than the window: the bar is at its bottom, on the tab bar.
+  // A lesson longer than the window: the bar is at its bottom, on the tab bar. From the top,
+  // as `uncheck` may have scrolled to the end, where a bar that is not sticky stands too.
+  await page.evaluate(() => window.scrollTo(0, 0))
   await expect(async () => {
     const box = (await bar.boundingBox())!
     expect(box.y + box.height).toBeCloseTo((await tabBar.boundingBox())!.y, 0)
