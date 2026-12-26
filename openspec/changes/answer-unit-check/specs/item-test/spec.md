@@ -104,7 +104,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **AND** the resubmit is 200 `correct` with `marks` ["correct"], and the new verdict is 409 `ANSWER_AUTO_CHECKED`
 
 #### Scenario: item-test/R5-S11 The save that switches the flag on clears the attempt limit for good
-- **GIVEN** a checked `test` item with `maxAttempts` 2 and `version` 1, a student "Anna" with one wrong answer (her `marks` and `acceptedAnswers` hidden) and a student "Борис" with a correct one
+- **GIVEN** a checked `test` item of one question with three options, with `maxAttempts` 2 and `version` 1, a student "Anna" with one wrong answer (her `marks` and `acceptedAnswers` hidden) and a student "Борис" with a correct one
 - **WHEN** teacher A sends the save with `"unchecked": true` but a marked option, then a valid such save with `version` 9, then with `version` 1
 - **THEN** they are 400, 409 `VERSION_CONFLICT` (the limit stays 2 after both) and 200 with `version` 2 and `maxAttempts` null
 - **AND** Anna's old entry now shows its `marks` and `acceptedAnswers`, and Борис submits again with 200 `unchecked`

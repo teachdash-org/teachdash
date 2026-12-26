@@ -77,6 +77,11 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **T2** item-gap-fill-word-box/R3-S3 and item-label-pictures/R4-S3: the second and the third submit are first answers. Otherwise only the unit that was wrong before is checked in the second submit and nothing in the third, so most variants of case and "ё" are not checked. The results stay. (decided by the main agent on the engineer's delegation)
 - **T3** The same wording in answers/R4-S1, S7, S14, R5-S6, item-gap-fill-word-box/R3-S4, item-label-pictures/R4-S4 and item-numeric/R3-S3: each accepted submit is a first answer. Without it item-numeric/R3-S3 contradicts R31 (the first right value would stay), and in the others, except answers/R5-S6, later variants would not be checked. In R5-S6 the restart only makes the wording the same. The results stay. (decided by the main agent on the engineer's delegation)
 
+### Code phase
+
+- **T4** item-test/R5-S11: the GIVEN names three options. With two options a question has one attempt (E2, D3), so Anna's question would be finished after her wrong answer and her `marks` and `acceptedAnswers` would not be hidden. The test gets a third option too. No THEN changes. (decided by the main agent on the engineer's delegation)
+- **T5** design.md "ItemType" names the hook `markedKeys`, which "Reads" needs for a sort. Only the design text changes. (decided by the main agent on the engineer's delegation)
+
 ### Open pull requests (2026-12-26)
 
 None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration was V55; #1308 (import-file-name) took V55 on `main` in the tests phase, so it is V56 now. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only. The migration number is compared with `main` again right before the merge. One PR.
