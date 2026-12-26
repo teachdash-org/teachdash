@@ -89,9 +89,11 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 
 ## 4. Verification
 
-- [ ] 4.1 `openspec validate import-suggested-answers --strict`; fetch origin/main, compare the last migration,
+- [x] 4.1 `openspec validate import-suggested-answers --strict`; fetch origin/main, compare the last migration,
   `git merge-tree --write-tree HEAD origin/main`, look at #1305 and #1312.
-- [ ] 4.2 `scripts/full-build` is green (once, the scenario coverage check included).
+- [ ] 4.2 `scripts/full-build` once, the scenario coverage check included. It ran on 1f7901488 and was red: one
+  Vitest timing test of `web-content-items` R5-S32 took 107 ms (limit 100 ms) on the loaded machine; the PR
+  changes no frontend file. It is not repeated: this task is done when `ci-ok` is green on the head.
 
 ## Workflow follow-up
 

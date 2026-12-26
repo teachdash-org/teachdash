@@ -88,6 +88,9 @@ The run is unattended (`unattended: yes`): decisions were taken by the orchestra
   is not merged into the branch: there is no conflict.
 - D22 (O): #1305 (open) also has a V56 now. V56 stays here while `main` ends at V55; the change that is merged
   second renumbers its migration.
+- D23 (M): one break of pass 2 stays green: "`setHint` publishes twice" (R16-S9). The live hub keeps at most one
+  queued `content-changed` per stream, so no client can rely on seeing two. The other halves of the test were seen
+  red: an event after the clear, and no event after the hint. No test changed.
 
 ## Why
 
