@@ -3,13 +3,14 @@ import en from '../src/i18n/en.json' with { type: 'json' }
 import {
   createStudent,
   createTeacherWithJoinLink,
+  fillLoginForm,
   goToProfile,
   linkPath,
   loginInUi,
 } from './accounts'
 import { settle } from './layout'
 
-test('[web-auth/R7-S1] A visitor joins with a real link and lands in the student cabinet', async ({
+test('[web-auth/R12-S1] A visitor joins with a real link and lands in the student cabinet', async ({
   page,
   playwright,
   baseURL,
@@ -55,6 +56,53 @@ test('[web-auth/R7-S1] A visitor joins with a real link and lands in the student
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText(/You joined/)).toHaveCount(0)
+})
+
+test('[web-auth/R15-S2] A student with an account signs in by keyboard and returns to the join page', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student with no teacher, not signed in, on another teacher's join link
+  const teacher = await createTeacherWithJoinLink(
+    playwright,
+    baseURL,
+    'Maria Teacher',
+  )
+  const former = await createTeacherWithJoinLink(playwright, baseURL)
+  const student = await createStudent(playwright, baseURL, former, {
+    withTeacher: false,
+  })
+  await page.goto(teacher.joinLinkPath)
+  await expect(page.getByLabel(en.join.name)).toBeVisible()
+
+  // when Enter is pressed on "Sign in" and the student logs in
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: en.join.signIn })
+    .press('Enter')
+  await expect(page).toHaveURL(/\/login$/)
+  await fillLoginForm(page, student.email, student.password)
+  await page.getByRole('button', { name: en.login.submit }).click()
+
+  // then the join page with the same link, focus on its title
+  await expect(page).toHaveURL(teacher.joinLinkPath)
+  await expect(
+    page.getByRole('heading', { level: 1, name: en.join.title }),
+  ).toBeFocused()
+
+  // when the student joins
+  await page
+    .getByRole('button', {
+      name: en.join.joinButton.replace('{{teacher}}', teacher.name),
+    })
+    .click()
+
+  // then
+  await expect(page).toHaveURL(/\/student$/)
+  await expect(
+    page.getByText(en.join.joined.replace('{{teacher}}', teacher.name)),
+  ).toBeVisible()
 })
 
 test('[web-auth/R7-S2] The token stays in the address bar after a reload', async ({
