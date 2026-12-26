@@ -76,7 +76,8 @@ and this task calls inline (today `lessonContentDeleted` calls `stateChanged`, w
 
 One case keeps the order reversed: if a `content-changed` of an earlier write is still queued on a
 stream, `state-changed` is queued behind it and the new signal is skipped. The client then refetches
-after the delete anyway (D4). R19-S9 therefore starts with empty queues.
+after the delete anyway (D4). So R19 states the order only for when no `content-changed` is queued,
+and R19-S9 starts with empty queues.
 
 ### D6 A stream that opens after the send
 
@@ -94,9 +95,19 @@ override holds 12 h. A `TEACHDASH_LIVE_MAX_DURATION` on the server would overrid
   a comment (`Comment`, `awaitComments` and `readThroughComments` keep their names; the javadoc says
   heartbeat). `ping` with any other data stays an event. R18 and R4-S3 assert `rawLines()`.
 - `content-changed` is not hidden.
-- R19-S10 runs in the hub unit harness (`InProcessLiveEventHubStateTest`): the mocked `findState` holds
-  the stream's first state on a latch, so its queue is stalled; the test calls `contentChanged`
-  directly twenty times, releases, reads exactly one, calls once more and reads one more. No sleeps.
+- R19-S10 runs in the hub unit harness (`InProcessLiveEventHubStateTest`). The mocked `findState` holds
+  the stream's first state on a latch, and a filter of this `MockMvc` wraps the response so that the
+  write of a `content-changed` blocks on a second latch (the stalled emitter). The test calls
+  `contentChanged` directly twenty times, releases the first latch, waits until the write is blocked,
+  calls it once more, releases the second latch, publishes a `marker` event and counts every
+  `content-changed` up to the marker: exactly two. No sleeps. Both latches are released in `finally`.
+- R19-S5 reads each stream until the draft run is finished and a heartbeat passed with no further
+  `content-changed`, and reads the lesson only then.
+- R19-S11 has a class of its own, `live/api/LiveContentChangedExpiredApiTest`, with
+  `teachdash.live.heartbeat=1h`, so no tick closes the expired streams; absence is read over a fixed
+  quiet window, after the rename at T plus 3 h 59 min has shown that events arrive.
+- A rename after the session ended is in no scenario: ending closes the streams (R6), so nothing can
+  be observed.
 
 Existing test files that change:
 
@@ -109,11 +120,14 @@ Existing test files that change:
 | `live/api/LiveSessionTeacherReadApiTest` | R2-S4, R2-S6: 4 h | yes |
 | `live/api/LiveEventClosingOtherApiTest` | R6-S6: 4 h | yes |
 | `items/api/ItemHintAnswersTest` | R13-S14 | yes |
+| `items/api/MoveItemLiveTest` | items/R11-S5: the `content-changed` of the first move is queued behind pings already buffered, so it is read explicitly before the test reads on | no |
 | `live/api/TeacherOnlyLiveStateApiTest` | R7-S15 is quiet after a hide or clear; now expects `content-changed` | no |
 | `live/api/LiveStateApiTest` | R7-S12 allows no event at all; now only `content-changed` | no |
 | `live/domain/LiveEventListenerShutdownTest` | R6-S11 announces the content change too | yes (WHEN) |
 
-`items/api/MoveItemLiveTest` and the draft tests filter by name or by heartbeat and need no edit.
+The draft tests filter by name or by heartbeat and need no edit. `items/api/ItemHintTest` holds the
+second test of R13-S14 (the `on review` and `completed` items); it has no live session and no stream,
+so it needs no edit.
 `items/api/ItemAttemptsAnswersTest` is not touched.
 
 ### D9 Two scenario titles keep their old words until the archive

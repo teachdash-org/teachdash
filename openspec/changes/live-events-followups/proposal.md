@@ -38,6 +38,20 @@ Answers of the main agent, each decided by the main agent on the engineer's dele
 - B3: before the code gate, if #1295 is on `main`, hide and show of a part also publish; else they go
   to part 2. Reason: that write does not exist on `main` yet.
 
+Fixes of spec-critic round 1, decided by the main agent on the engineer's delegation:
+
+- F1: `MoveItemLiveTest` changes too: it reads the first move's `content-changed` before it reads on.
+- F2: the `on review` and `completed` items of items/R13-S14 are in a lesson with no live session.
+- F3: the T plus 4 h case is its own scenario, R19-S11, with the streams still open; no run "after the
+  end", as ending closes the streams.
+- F4: R19-S10 also makes a change while a `content-changed` is being written, and counts up to a marker.
+- F5: the R19 body states the order (`state-changed` first when nothing is queued) and that a move to
+  another lesson reaches both lessons' sessions.
+- F6: R18 defines "nothing" for what a scenario's THEN says about a stream, not for titles; R7 stays.
+- F7: the R6 body keeps "checked after access".
+- F8: the tasks name the break that proves R6-S11 can fail.
+- F9: R19-S5 reads until the draft run is finished and the stream is quiet, then reads the lesson.
+
 Research angles, decided by the main agent on the engineer's delegation:
 
 - Stream, spec and tests: `ping` changes only the hub's tick and the current page ignores both new

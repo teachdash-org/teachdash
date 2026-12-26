@@ -84,7 +84,7 @@
 - **THEN** the first event of "Вера"'s stream is `state` whose `presence` is exactly `teacherConnected` false and holds no `studentId`, no `participants` and no name, and the first event of teacher A's stream is `state` whose `presence` has `teacherConnected` true and `participants` with "Anna" false, "Boris" true and "Вера" true, each with exactly `studentId` and `connected`
 
 ### Requirement: R6 Streams close when access ends, are capped per user and start from the current state
-Each tick SHALL just close a stream whose user is deactivated, version changed or HTTP session gone; else send `ended` then close if its session is deleted, ended or expired; else just close it if the participant is removed. Max 5 streams per user; a sixth is 429 `RATE_LIMITED`. A slot frees within two heartbeats of a client close. Shutdown SHALL close all streams, no `ended`, before the graceful wait. An event announced after the hub stopped SHALL be dropped without an error.
+Each tick SHALL just close a stream whose user is deactivated, version changed or HTTP session gone; else send `ended` then close if its session is deleted, ended or expired; else just close it if the participant is removed. Max 5 streams per user, checked after access; a sixth is 429 `RATE_LIMITED`. A client close frees a slot within two heartbeats. Shutdown SHALL close all streams, no `ended`, before the graceful wait. Events after the hub stopped SHALL be dropped without error.
 
 #### Scenario: live-lesson/R6-S1 A deactivated user's streams close at the next tick
 - **GIVEN** a teacher A with an open stream on an active session with the students "Anna" and "Boris", each with an open student stream
@@ -273,7 +273,7 @@ A teacher's verdict/comment set or removed, or reset (`answers` R10, R12, R16) S
 ## ADDED Requirements
 
 ### Requirement: R18 Every stream gets a ping event each heartbeat
-Each `teachdash.live.heartbeat` (20 s) every open stream SHALL get the event `ping`, data exactly `{}`, no `id:`, never before its first `state`; no comment line is sent. In this capability "keepalive", "keepalive comment" and `:keepalive` mean this event. "Nothing", "no event" or "no further event" on a stream, here or in another capability, means no event other than `ping`.
+Each `teachdash.live.heartbeat` (20 s) every open stream SHALL get the event `ping`, data exactly `{}`, no `id:`, never before its first `state`; no comment line is sent. In this capability "keepalive", "keepalive comment" and `:keepalive` mean this event. Where a scenario's THEN says a stream gets "nothing", "no event" or "no further event", here or in another capability, it means no event but `ping`.
 
 #### Scenario: live-lesson/R18-S1 A teacher stream and a student stream get ping as a named event
 - **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", her open stream and the teacher's, and the heartbeat of the test profile
@@ -286,7 +286,7 @@ Each `teachdash.live.heartbeat` (20 s) every open stream SHALL get the event `pi
 - **THEN** on each stream `state` came before the first `ping`, `ended` follows, nothing comes after `ended`, not even a `ping`, and the server closes the stream
 
 ### Requirement: R19 A change of lesson content is announced after commit
-A committed lesson rename, part create, rename, move or delete, item create, edit, move, delete, teacher-only or hint set or clear, or import draft save SHALL send `content-changed` `{}` to every stream of the lesson's active session, also if nothing visible changed. Refused or rolled-back writes, copies, lesson create, move or delete, course rename and attempt limits send none. At most one is queued per stream; one follows the last change.
+A committed lesson or part rename, part create, move or delete, item create, edit, move, delete, teacher-only or hint change, or import draft save SHALL send `content-changed` `{}` to the lesson's active session's streams (a move between lessons: both), even if unchanged. None for refused/rolled-back writes, copies, lesson create/move/delete, course rename or attempt limits. A stream queues at most one; one follows the last change. With none queued, a write's `state-changed` precedes it.
 
 #### Scenario: live-lesson/R19-S1 Lesson and part writes reach every stream of the session
 - **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two open teacher streams and one open student stream
@@ -310,8 +310,8 @@ A committed lesson rename, part create, rename, move or delete, item create, edi
 
 #### Scenario: live-lesson/R19-S5 An import draft saved into the lesson is announced
 - **GIVEN** an active session of teacher A on an existing Russian lesson with the student "Анна Иванова", the open streams of both, and a PDF import draft whose page yields a part with several items in Russian
-- **WHEN** the draft run saves the page into the lesson
-- **THEN** each stream receives at least one `content-changed` with data `{}` and no other event, and when the last one arrives the lesson read shows the new part with all its items
+- **WHEN** the draft run saves the page into the lesson, each stream is read until the run is finished and a heartbeat has passed with no further `content-changed`, and the lesson is then read
+- **THEN** each stream has received at least one `content-changed` with data `{}` and no other event besides `ping`, and the lesson read, made after the last event, shows the new part with all its items
 
 #### Scenario: live-lesson/R19-S6 Writes that do not change the lesson send nothing
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with "Anna", the open streams of both, a gap-fill item of the lesson, and teacher B with a share link to the lesson
@@ -319,9 +319,9 @@ A committed lesson rename, part create, rename, move or delete, item create, edi
 - **THEN** each stream receives exactly one `content-changed`, that of the last rename, and no other event
 
 #### Scenario: live-lesson/R19-S7 Only the active session of the lesson is told
-- **GIVEN** teacher A with an active session started at T on the lesson "Past simple" with "Anna", an ended session on the same lesson, a second lesson, and teacher B with an active session, the streams of the active sessions open
-- **WHEN** teacher A renames the second lesson; teacher B renames teacher B's lesson; at T plus 3 hours 59 minutes teacher A renames "Past simple"; then the session is ended or, in a second run, the clock is at T plus 4 hours, and teacher A renames it again
-- **THEN** teacher A's streams receive no `content-changed` for the second lesson or teacher B's, exactly one for the rename at T plus 3 hours 59 minutes, and none after the end or at T plus 4 hours; teacher B's stream receives one, for teacher B's rename only
+- **GIVEN** teacher A with an active session started at T on the lesson "Past simple" with "Anna", a second lesson, and teacher B with an active session, the streams of the active sessions open
+- **WHEN** teacher A renames the second lesson; teacher B renames teacher B's lesson; and at T plus 3 hours 59 minutes teacher A renames "Past simple"
+- **THEN** teacher A's streams receive no `content-changed` for the second lesson or teacher B's and exactly one for the rename of "Past simple"; teacher B's stream receives one, for teacher B's rename only
 
 #### Scenario: live-lesson/R19-S8 A successful write that changes nothing visible is still announced
 - **GIVEN** an active session of teacher A with "Anna", the open streams of both, the lesson "Past simple" and its only part "Reading"
@@ -335,5 +335,10 @@ A committed lesson rename, part create, rename, move or delete, item create, edi
 
 #### Scenario: live-lesson/R19-S10 Changes close together give one queued event and the last is followed by one
 - **GIVEN** an open stream of an active session that cannot be written to for the moment
-- **WHEN** twenty changes of the lesson are announced to it, it then becomes writable, and after it received what was queued one more change is announced
-- **THEN** it receives exactly one `content-changed` for the twenty, and exactly one more for the last change
+- **WHEN** twenty changes of the lesson are announced to it, it then becomes writable, one more change is announced while the write of the queued `content-changed` is still in progress, that write finishes, and then another event is published to the stream
+- **THEN** before that other event the stream receives exactly two `content-changed`: one for the twenty, and one after it for the change announced during the write
+
+#### Scenario: live-lesson/R19-S11 A session past the maximum duration is not told while its streams are still open
+- **GIVEN** an application context of its own with a heartbeat of 1 hour, `teachdash.live.max-duration` of 4 hours, an active session of teacher A started at T on the lesson "Past simple" with "Anna", and the open streams of both
+- **WHEN** teacher A renames the lesson at T plus 3 hours 59 minutes and, after the event was received, again at T plus 4 hours, with no heartbeat run since the clock moved
+- **THEN** each stream receives one `content-changed` for the first rename and no event for the second, and both streams are still open

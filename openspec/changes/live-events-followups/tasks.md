@@ -9,10 +9,10 @@ file changes.
 - [ ] 1.2 `live/support/SseStream`: `ping` with data `{}` is a heartbeat item, any other data stays an event. Verify the existing stream tests stay green.
 - [ ] 1.3 `ping`: new tests for live-lesson/R18-S1 and R18-S2; change R4-S3 (`LiveEventStreamApiTest`, raw lines, display name as in D9), the `LiveEventClosingApiTest` helper (R6-S3) and the `event:ping` counts in `InProcessLiveEventHubPresenceTickTest`. Verify they fail at THEN.
 - [ ] 1.4 4 h: change live-lesson/R2-S4, R2-S6 (`LiveSessionTeacherReadApiTest`) and R6-S6 (`LiveEventClosingOtherApiTest`). Verify they fail at THEN.
-- [ ] 1.5 New `live/api/LiveContentChangedApiTest` for live-lesson/R19-S1 to S9 (S5 drives the draft save as `ImportDraftSaveTest` does); R19-S6 and S7 keep their positive control, so they fail now. Verify each fails at THEN.
+- [ ] 1.5 New `live/api/LiveContentChangedApiTest` for live-lesson/R19-S1 to S9 (S5 drives the draft save as `ImportDraftSaveTest` does and reads as in D8); R19-S6 and S7 keep their positive control, so they fail now. New `live/api/LiveContentChangedExpiredApiTest` for R19-S11 (long heartbeat, D8). Verify each fails at THEN.
 - [ ] 1.6 live-lesson/R19-S10 in `InProcessLiveEventHubStateTest` (D8, no sleeps). Verify it fails at THEN.
-- [ ] 1.7 Change items/R13-S14 (`ItemHintAnswersTest`, display name as in D9), R7-S15 (`TeacherOnlyLiveStateApiTest`) and R7-S12 (`LiveStateApiTest`) to expect `content-changed` and nothing else but `ping`. Verify they fail at THEN.
-- [ ] 1.8 `LiveEventListenerShutdownTest.announceAll` also announces `LessonContentChanged` (R6-S11; green already, the stub does nothing). Verify it passes.
+- [ ] 1.7 Change items/R13-S14 (`ItemHintAnswersTest`, display name as in D9), R7-S15 (`TeacherOnlyLiveStateApiTest`) and R7-S12 (`LiveStateApiTest`) to expect `content-changed` and nothing else but `ping`. In items/R11-S5 (`MoveItemLiveTest`) read the `content-changed` of the first move on both streams explicitly before the test reads on. `ItemHintTest`, the second test of R13-S14, needs no edit (D8). Verify the changed tests fail at THEN; `MoveItemLiveTest` reads the event without failing at the read (the wait must outlast the buffered pings) and asserts it with its THEN checks.
+- [ ] 1.8 `LiveEventListenerShutdownTest.announceAll` also announces `LessonContentChanged` (R6-S11; green already, the stub does nothing, so it is proven able to fail in 4.1). Verify it passes.
 
 ## 2. Test review
 
@@ -26,9 +26,9 @@ file changes.
 
 ## 4. Backend: content-changed
 
-- [ ] 4.1 Listener and hub: the lookup, `contentChanged` with the per-stream flag (D2, D4). Verify R19-S10 and R6-S11 pass.
+- [ ] 4.1 Listener and hub: the lookup, `contentChanged` with the per-stream flag (D2, D4). Verify R19-S10 and R6-S11 pass. Prove with breaks, each restored: R19-S10 fails with the flag cleared after the write, and fails with no coalescing (every call queues); R6-S11 fails when `lessonContentChanged` hands its task to the scheduler directly instead of through `dispatch`, so the stopped scheduler throws.
 - [ ] 4.2 `lessonContentDeleted` in one task, state then content, with the state step extracted (D5). Verify R19-S9, R7 and the draft drop tests pass.
-- [ ] 4.3 Publish from every writer of D3. Verify R19-S1 to S8, R13-S14, R7-S12, R7-S15 and `items/api/MoveItemLiveTest` pass, and `ItemAttemptsAnswersTest` still passes unchanged.
+- [ ] 4.3 Publish from every writer of D3. Verify R19-S1 to S8 and S11, R13-S14 (both tests), R7-S12, R7-S15 and items/R11-S5 (`MoveItemLiveTest`, changed in 1.7) pass, and `ItemAttemptsAnswersTest` still passes unchanged. Prove R19-S11 by a break: it fails when the lookup drops the maximum-duration cutoff.
 - [ ] 4.4 Before the code gate, check whether #1295 is on `main`. If it is, merge `main`, publish on hide and show of a part, add "part hide or show" to R19 with a scenario and its test (the test change needs approval, a HARD STOP, before the publish). If it is not, record that hide and show of a part go to part 2. Verify the PR description says which.
 - [ ] 4.5 `scripts/full-build` is green, scenario coverage included.
 
