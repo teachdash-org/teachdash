@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R6 A teacher hides and shows a part
-`PUT` and `DELETE /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden` SHALL set and clear `hidden` of the caller's part and return 200 with the part as R2, also on a repeat, with `updatedAt` now. Setting it on a part with an item of a homework not yet completed is 409 `ITEM_IN_HOMEWORK` with no `errors`, and nothing changes. Order: CSRF and role (403), deactivated (401), malformed id (404), unknown or mismatched id (404), homework (409).
+`PUT` and `DELETE /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden` SHALL set and clear `hidden` of the caller's part and return 200 with the part as R2, also on a repeat, with `updatedAt` now. Setting it on a part with an item of a homework not yet completed is 409 `ITEM_IN_HOMEWORK` with no `errors`, and nothing changes. Follow and focus: `live-lesson` R7. Order: CSRF and role (403), deactivated (401), malformed id (404), unknown or mismatched id (404), homework (409).
 
 #### Scenario: parts/R6-S1 Hide an English part, and hide it again
 - **GIVEN** teacher A with a lesson of the course "English B1" (instruction "en", target "en") with the parts "Warm-up" and "Reading", "Reading" holding a plain item and a teacher-only item, all created at a time T, and the clock advanced by one hour
@@ -102,7 +102,7 @@
 - **THEN** the response is 200 and the log holds none of the titles
 
 ### Requirement: R8 A hidden part is kept from students and share visitors
-A hidden part and its items SHALL be treated as teacher-only items (`items` R9) wherever a student or share visitor reads, is told or acts, and in progress and group counts; the part and its title are not sent. Teacher and admin reads of content and answers keep them; a teacher's answer entry of such an item has `teacherOnly` true, the item's own flag unchanged. Stored data is kept and shows again once the part is shown.
+A hidden part and its items SHALL be treated as teacher-only items (`items` R9) wherever a student or share visitor reads, is told or acts, and in progress and group counts; the part and its title are not sent; a homework takes no item of it (409 `ITEM_TEACHER_ONLY`, `homework` R3). Teacher and admin reads of content and answers keep them; a teacher's answer entry of such an item has `teacherOnly` true, the item's own flag unchanged. Stored data is kept and shows again once the part is shown.
 
 #### Scenario: parts/R8-S1 Answers of a hidden part are left out of the answers read and kept
 - **GIVEN** a student of teacher A with an open English lesson and an open Russian lesson, answers to an item of a visible part and of a hidden part of the English one and to the only item of the Russian one, whose only part is hidden

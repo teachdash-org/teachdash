@@ -8,13 +8,13 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
+- [ ] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`; open PR #1297 also plans V53) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
 - [ ] 1.2 `parts`: R1-S15, R2-S8, R6-S1 to S12, R7-S1 to S7; add `hidden` to the expectations of R1-S1 (`parts/api/CreatePartTest.java`), R2-S2 (`ListPartsTest.java`) and R3-S1 (`RenamePartTest.java`).
 - [ ] 1.3 `parts` reads: R8-S1 to S16.
 - [ ] 1.4 `parts` races: R8-S17 to S19. `answers/api/TeacherOnlyAnswersRaceTest.java` is the pattern.
 - [ ] 1.5 `items` R10-S13 to S16, `live-lesson` R7-S17 to S19.
 - [ ] 1.6 `student-content` R3-S10, `content-copy` R1-S10, `content-sharing` R7-S13.
-- [ ] 1.7 `content-import`: change the tests of R15-S1, S3 and S14 (`imports/api/ImportDraftSaveTest.java`): the part is hidden, the items not teacher-only, the student sees it only after the show (set by SQL).
+- [ ] 1.7 `content-import`: change the tests of R15-S1, S3 and S14 (`imports/api/ImportDraftSaveTest.java`): the part is hidden, the items not teacher-only, the student sees it only after the show (set by SQL). Set the `@DisplayName` of R15-S14 to "[content-import/R15-S14] No student sees the page after the save, also during a live session, until it is shown" and name the method to match.
 - [ ] 1.8 Run the new and changed tests: each fails at its THEN step.
 
 ## 2. Engineer approves tests in the PR
@@ -48,7 +48,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 8. Verification
 
-- [ ] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` and look at open PRs for `content-import` R15.
+- [ ] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` before the code gate and again right before the merge (open PR #1297 also plans V53: rename the file if taken, never edit one on `main`), and look at open PRs for `content-import` R15.
 - [ ] 8.2 Search `frontend/e2e` for a test that drafts a page and then reads it as a student (research found none); the texts of the import dialog stay for #1230.
 - [ ] 8.3 Run `scripts/full-build` once, green, the scenario coverage check included.
 

@@ -56,7 +56,8 @@ in the ON clause, so a lesson with only hidden parts still reads 200.
 | GET `/api/student/classes`, `/api/student/teachers`; POST `/api/student/media` | media/api/MediaController.java:53 | nothing: schedule, teacher names, own upload | none needed: see the previous column |
 | mail, scheduled runs, GET `/api/llm/usage`, `/api/me`, `/api/languages`, sign-in and join links | mail/domain/MailSendHandler.java:45 | nothing: no lesson content; the only student LLM call is translation above | none needed: see the previous column |
 
-Teacher and admin reads keep hidden parts (`parts/R8-S5`). The one change for a teacher is that the
+Teacher and admin reads keep hidden parts (`parts/R8-S5`). Two things change for a teacher. The group
+results, member counts (`parts/R8-S8`) and teacher progress (`parts/R8-S2`) leave hidden parts out. And the
 `teacherOnly` of an answer entry is true for an item of a hidden part: `AnswerReadRepository.SELECT`
 becomes `teacher_only or p.hidden`, and `findForItems` (also the teacher homework read) joins `parts`.
 The item's own `teacherOnly` does not change.
@@ -98,7 +99,7 @@ lock the teacher row.
 
 `V53__part_hidden.sql`: `alter table parts add column hidden boolean not null default false;`. Parts that
 exist stay visible; no test of the migration itself: the existing student read tests insert parts without the
-column (`ApiTest.createPart`) and would fail with another default. The number is compared with `origin/main` again before the merge. Rollback is the
+column (`ApiTest.createPart`) and would fail with another default. Open PR #1297 also plans V53, so the number is compared with `origin/main` before the code gate and again right before the merge (rename the file if taken; never edit one on `main`). Rollback is the
 previous image: the column is ignored, and hidden parts become visible to students again, as before this
 change.
 
