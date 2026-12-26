@@ -494,6 +494,8 @@ test('[web-auth/R9-S10] A request that does not answer stays busy', async () => 
   expect(field.disabled).toBe(false)
   expect((button as HTMLButtonElement).disabled).toBe(false)
   expect(document.activeElement).toBe(button)
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  expect(resets()).toHaveLength(1)
 })
 
 test('[web-auth/R9-S11] A first load by URL moves focus nowhere; Back to it focuses the title', async () => {

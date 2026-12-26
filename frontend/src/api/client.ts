@@ -259,8 +259,9 @@ function timeoutError(cause: unknown): ApiError {
 }
 
 // Reads a successful body while the time limit still runs, and gives it back as a new
-// response. A failed read does not fail the request: the body of the response is errored,
-// so only a caller that reads it fails.
+// response. A failed read does not fail the request: the response then has no body and its
+// own readers reject, so only a caller that reads it fails. An errored stream as the body
+// would not do: Chromium rejects its readers with its own `TypeError`, not with the error.
 async function readWithin(
   response: Response,
   failure: (cause: unknown) => unknown,
@@ -270,16 +271,22 @@ async function readWithin(
   if (status === 204 || status === 205 || !response.body) {
     return response
   }
-  let body: BodyInit
+  const init = { status, statusText, headers }
+  let bytes: ArrayBuffer
   try {
-    body = await response.arrayBuffer()
+    bytes = await response.arrayBuffer()
   } catch (error) {
     const reported = failure(error)
-    body = new ReadableStream({
-      start: (stream) => stream.error(reported),
+    // Made on each call, so a response that nobody reads leaves no unhandled rejection.
+    const read = { value: () => Promise.reject(reported) }
+    return Object.defineProperties(new Response(null, init), {
+      json: read,
+      text: read,
+      arrayBuffer: read,
+      blob: read,
     })
   }
-  return new Response(body, { status, statusText, headers })
+  return new Response(bytes, init)
 }
 
 export async function apiRequest(

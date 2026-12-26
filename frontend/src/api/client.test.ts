@@ -43,6 +43,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
@@ -754,6 +755,23 @@ function stalledBody(
   })
 }
 
+// Chromium rejects the readers of a body whose stream errored with its own `TypeError`,
+// whatever error the stream holds. Node hands that error on. `arrayBuffer` is left as it
+// is: `apiRequest` reads the answer of `fetch` with it, and there an abort gives its reason.
+function readAsChromium() {
+  const lost = () => {
+    throw new TypeError('Failed to fetch')
+  }
+  for (const reader of ['json', 'text', 'blob'] as const) {
+    const read = Response.prototype[reader]
+    vi.spyOn(Response.prototype, reader).mockImplementation(function (
+      this: Response,
+    ) {
+      return read.call(this).catch(lost)
+    })
+  }
+}
+
 function expectTimeout(failure: unknown, message = en.errors.timeout) {
   expect(failure).toBeInstanceOf(ApiError)
   const error = failure as ApiError
@@ -818,6 +836,7 @@ test('[web-client/R51-S1] A request with no answer is given up after 30 seconds'
 test('[web-client/R51-S2] A successful answer whose body stalls', async () => {
   // given
   vi.useFakeTimers()
+  readAsChromium()
   stalledBody(20_000)
 
   // when
@@ -833,6 +852,11 @@ test('[web-client/R51-S2] A successful answer whose body stalls', async () => {
   expect(sentSignal(0).aborted).toBe(true)
   expect(notReading.error).toBeUndefined()
   expect(notReading.value?.ok).toBe(true)
+  for (const reader of ['text', 'arrayBuffer', 'blob'] as const) {
+    expectTimeout(
+      await notReading.value?.[reader]().catch((error: unknown) => error),
+    )
+  }
 })
 
 test('[web-client/R51-S3] A stalled 401 or 403 runs no session handling', async () => {
@@ -916,6 +940,7 @@ test('[web-client/R51-S4] The calls that wait for the language model have 150 se
 
 test('[web-client/R51-S5] A cancel by the caller stays silent', async () => {
   const runs = ['before it is sent', 'awaiting headers', 'reading the body']
+  readAsChromium()
   for (const run of runs) {
     // given
     vi.useFakeTimers()

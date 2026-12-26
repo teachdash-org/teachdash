@@ -314,6 +314,8 @@ test('[web-auth/R12-S4] Loading has no time limit', async () => {
   expect(document.activeElement).toBe(title())
   expect(screen.getByRole('alert').textContent).toBe(en.errors.timeout)
   expect(tryAgain().className).toMatch(/secondary/)
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  expect(sentTokens()).toEqual(['abc'])
 
   // when the language is switched
   const requests = fetchMock.mock.calls.length
