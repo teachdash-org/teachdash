@@ -166,10 +166,9 @@ test('[web-import/R9-S10] The flow fits a phone and a wide screen', async ({
     targetLanguage: null,
   })
   const lessons = `teacher/courses/${course.id}/lessons`
-  const lesson = await post(page, lessons, {
-    title:
-      'Приветствия, знакомство и подробный рассказ о своей семье и о друзьях из разных стран',
-  })
+  const title =
+    'Приветствия, знакомство и подробный рассказ о своей семье и о друзьях из разных стран'
+  const lesson = await post(page, lessons, { title })
   const part = await post(page, `${lessons}/${lesson.id}/parts`, {
     title: 'Page 1',
   })
@@ -246,7 +245,7 @@ test('[web-import/R9-S10] The flow fits a phone and a wide screen', async ({
 
     const heading = page.getByRole('heading', {
       level: 2,
-      name: copy.imports.pages.title.replace('{{lesson}}', lesson.title),
+      name: copy.imports.pages.title.replace('{{lesson}}', title),
     })
     await expect(heading).toBeFocused()
     await expect.poll(() => draft.asked.length).toBe(1)

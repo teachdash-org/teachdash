@@ -570,7 +570,7 @@ test.each(
     Object.keys(lookups).map((lookup) => [post, lookup] as const),
   ),
 )('[web-import/R8-S6] after %s the reads find %s', async (post, lookup) => {
-  const { list, draft } = lookups[lookup]
+  const { list, draft } = lookups[lookup as keyof typeof lookups]
   backend({
     start: starting[post as keyof typeof starting],
     lists: [
