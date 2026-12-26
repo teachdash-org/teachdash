@@ -317,9 +317,13 @@ public class LiveSessionRepository {
 				.list();
 	}
 
-	/** False also when the item no longer exists. */
+	/** True also for an item of a hidden part; false when the item no longer exists. */
 	public boolean isTeacherOnlyItem(UUID itemId) {
-		return jdbc.sql("select exists (select 1 from items where id = :itemId and teacher_only)")
+		return jdbc.sql("""
+				select exists (
+				    select 1 from items i join parts p on p.id = i.part_id
+				    where i.id = :itemId and (i.teacher_only or p.hidden))
+				""")
 				.param("itemId", itemId)
 				.query(Boolean.class)
 				.single();

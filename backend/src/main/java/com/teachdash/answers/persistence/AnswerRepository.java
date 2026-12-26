@@ -97,13 +97,13 @@ public class AnswerRepository {
 				.optional();
 	}
 
-	/** The type of the item as the student sees it: a teacher-only one is not found. No lock: a live draft asks it. */
+	/** The type of the item as the student sees it: a teacher-only or hidden one is not found. No lock: a live draft asks it. */
 	public Optional<String> findVisibleItemTypeUnlocked(UUID lessonId, UUID itemId) {
 		return jdbc.sql("""
 				select i.type
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only
+				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only and not p.hidden
 				""")
 				.param("itemId", itemId)
 				.param("lessonId", lessonId)
@@ -117,8 +117,8 @@ public class AnswerRepository {
 	}
 
 	/**
-	 * The item as the student sees it: a teacher-only one is not found. The flag is tested by the locking select, so a
-	 * concurrent change of it is seen once the lock is granted.
+	 * The item as the student sees it: a teacher-only one or one of a hidden part is not found. The item flag is tested
+	 * by the locking select, so a concurrent change of it is seen once the lock is granted.
 	 */
 	public Optional<AnswerableItem> findVisibleItemInLesson(UUID lessonId, UUID itemId) {
 		return lockItemInLesson(lessonId, itemId, true);
@@ -129,7 +129,7 @@ public class AnswerRepository {
 				select i.id, i.type, i.title, i.version, i.payload::text as payload, i.max_attempts
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId and not (:visibleOnly and i.teacher_only)
+				where i.id = :itemId and p.lesson_id = :lessonId and not (:visibleOnly and (i.teacher_only or p.hidden))
 				for key share of i
 				""")
 				.param("visibleOnly", visibleOnly)
@@ -209,7 +209,7 @@ public class AnswerRepository {
 		return answeredItemIds(studentId, lessonId, false);
 	}
 
-	/** The answered items the student sees: teacher-only ones are left out. */
+	/** The answered items the student sees: teacher-only ones and hidden parts are left out. */
 	public List<UUID> findAnsweredVisibleItemIdsOfLesson(UUID studentId, UUID lessonId) {
 		return answeredItemIds(studentId, lessonId, true);
 	}
@@ -221,7 +221,7 @@ public class AnswerRepository {
 				join items i on i.id = a.item_id
 				join parts p on p.id = i.part_id
 				where a.student_id = :studentId and p.lesson_id = :lessonId
-				    and not (:visibleOnly and i.teacher_only)
+				    and not (:visibleOnly and (i.teacher_only or p.hidden))
 				""")
 				.param("visibleOnly", visibleOnly)
 				.param("studentId", studentId)
