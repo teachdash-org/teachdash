@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R7 The teacher sets and clears the shared follow state
-`PUT .../live-sessions/{id}/state` SHALL set `partId`, `itemId` (uuid|null), 204. Order: session 404, ended/expired 409 `LIVE_SESSION_ENDED`, body or lone `itemId` 400, outside lesson 404, other part's item 400, teacher-only or hidden-part item 409 `ITEM_TEACHER_ONLY`, else hidden part 409 `PART_HIDDEN`. Hiding the followed part nulls both. A change (delete, hide too) sends all streams `state-changed` after commit (may coalesce); `updatedAt` moves only on change. Roles: `course-assignment` R1.
+`PUT .../{id}/state` SHALL set `partId`, `itemId` (both, uuid|null), 204. Order: session 404, ended/expired 409 `LIVE_SESSION_ENDED`, body or lone `itemId` 400, outside lesson 404, other part's item 400, teacher-only or hidden-part item 409 `ITEM_TEACHER_ONLY`, else hidden part 409 `PART_HIDDEN`. Hiding the followed part nulls both. A change (delete, hide too) sends all streams `state-changed` after commit (may coalesce); `updatedAt` moves only on change. Roles: `course-assignment` R1.
 
 #### Scenario: live-lesson/R7-S1 The teacher sets a part and an item and every stream of the session is told
 - **GIVEN** a logged-in teacher A with the course "English B1", its lesson "Past simple" with the part "Reading" and its item "Exercise 2", an active session with the student "Anna", two open teacher streams of teacher A (two tabs) and one open stream of "Anna", the clock fixed, and a teacher B with an active session and an open stream
