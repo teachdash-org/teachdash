@@ -51,7 +51,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 ### Decisions of the main agent from the code
 
-- **O1** P3 is dropped: no unit is ever emptied by moving a value. "Empty: the stored value stays" then holds without exception, the merge never removes a value, and `complete` never falls. Word box and label pictures have no rule against a value used twice on the server today; they get none. (decided by the main agent on the engineer's delegation)
+- **O1** No unit is ever emptied by moving a value. "Empty: the stored value stays" then holds without exception while the payload is the same (after a payload edit: O11), the merge never removes a value, and `complete` never falls. Word box and label pictures have no rule against a value used twice on the server today; they get none. (decided by the main agent on the engineer's delegation)
 - **O2** Matching: the "used once" rule moves from the first validation to after the merge. Only the units that are really checked count: such a value may not equal that of another unit checked in the same request, nor of a right pair of the stored answer. So it is answered after `HOMEWORK_LOCKED`; code and path (`INVALID_FORMAT` at `answer[i]`) stay. (decided by the main agent on the engineer's delegation)
 - **O3** LOOK. A submit no longer returns `NO_ATTEMPTS_LEFT` (E4); the code stays for #1271. (decided by the main agent on the engineer's delegation)
 - **O4** A blank string is empty. Equality is raw for text and index values, a set for `test`, the column for a sort word. (decided by the main agent on the engineer's delegation)
@@ -60,6 +60,8 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **O7** A payload edit with a submit in which nothing is checkable writes nothing: the old answer stays. (decided by the main agent on the engineer's delegation)
 - **O8** LOOK. Exception to "one layer": web scenarios that this makes untrue (known: web-item-label-pictures/R5-S2, R6-S7) get a MODIFIED text with the same IDs; no frontend requirement or behaviour is added. A web scenario that stays true is not touched, only its e2e expectation. (decided by the main agent on the engineer's delegation)
 - **O9** Known interim point for #596: the matching page shows a value held twice only at the first left item. Nothing stored is lost. (decided by the main agent on the engineer's delegation)
+- **O10** LOOK. A used-up matching pair shows its right answer, which narrows the open pairs; with two pairs it gives the other one away. It follows from the engineer's rule that the right answer stands in the used-up unit. (decided by the main agent on the engineer's delegation)
+- **O11** After a payload edit a unit sent empty does not keep its old value, because that value may belong to another gap. It is the only case where a stored value of a unit goes, and nothing goes before the student submits something that can be checked. (decided by the main agent on the engineer's delegation)
 
 ### Open pull requests (2026-12-26)
 

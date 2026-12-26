@@ -151,7 +151,7 @@ No attempt is counted twice: a count is read and written under one row lock. No 
 
 ### 3. Item edited between attempts
 
-Counts and `ok` are read only when the stored payload equals the current one, so a key always means the same unit. After a payload edit everything starts from the sent value, so no count and no value moves to another gap. A save of title, hint, limit or nothing keeps the payload and the counts (D6).
+Counts and `ok` are read only when the stored payload equals the current one, so a key always means the same unit. After a payload edit everything starts from the sent value, so no count and no value moves to another gap. This is the only case where a stored value of a unit goes: a unit sent empty does not keep its old value, because that value may belong to another gap. Nothing goes before the student submits something that can be checked. A save of title, hint, limit or nothing keeps the payload and the counts (D6).
 
 ### 4. What the student sees
 
