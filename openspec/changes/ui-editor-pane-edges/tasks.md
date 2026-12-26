@@ -22,11 +22,11 @@ No e2e run, local or on GitHub. E2e specs are written and read once more before 
 
 ## 4. E2e specs (frontend)
 
-- [ ] 4.1 `items.spec.ts` `R3-S2` and `R3-S27`: the label of "Up" (not its box) starts at the icon's left edge; in the run with the tree hidden the icon is on the column's left edge; update the test titles. Verify: read once.
-- [ ] 4.2 `itemsPhone.spec.ts` `R3-S3`: the box of "Up" starts 8 px before the column; the badge line stands between the position line and the buttons. Verify: read once.
-- [ ] 4.3 `R8-S32`: in `items.spec.ts` read the divider from the footer's `::before` (width, colour, ends equal to the form column's) and check the settings divider has the same ends and the surface reaches past them; in `itemsPhone.spec.ts` check the divider spans the footer. Verify: read once.
-- [ ] 4.4 `items.spec.ts` (desktop): add `R8-S41`, with no banner, a field that is partly under the footer first (the second "Words, one per line" of a Sorting draft, or a theory textarea with 19 rows; the default theory textarea is never covered) ends at or above the footer's top after focus by keyboard; the test asserts the covered start too. Verify: read once.
-- [ ] 4.5 Read the other desktop editor specs for positions measured right after `fill()`, `focus()`, or a `click()` on a field's label or on a button that moves focus to a field (Add or Remove of a row), and fix those the new scroll moves. Verify: the specs read are listed in the report.
+- [x] 4.1 `items.spec.ts` `R3-S2` and `R3-S27`: the label of "Up" (not its box) starts at the icon's left edge; in the run with the tree hidden the icon is on the column's left edge; update the test titles. Verify: read once.
+- [x] 4.2 `itemsPhone.spec.ts` `R3-S3`: the box of "Up" starts 8 px before the column; the badge line stands between the position line and the buttons. Verify: read once.
+- [x] 4.3 `R8-S32`: in `items.spec.ts` read the divider from the footer's `::before` (width, colour, ends equal to the form column's) and check the settings divider has the same ends and the surface reaches past them; in `itemsPhone.spec.ts` check the divider spans the footer. Verify: read once.
+- [x] 4.4 `items.spec.ts` (desktop): add `R8-S41`, with no banner, a field that is partly under the footer first (the second "Words, one per line" of a Sorting draft, or a theory textarea with 19 rows; the default theory textarea is never covered) ends at or above the footer's top after focus by keyboard; the test asserts the covered start too. Verify: read once.
+- [x] 4.5 Read the other desktop editor specs for positions measured right after `fill()`, `focus()`, or a `click()` on a field's label or on a button that moves focus to a field (Add or Remove of a row), and fix those the new scroll moves. Verify: the specs read are listed in the report.
 
 ## Workflow follow-up
 

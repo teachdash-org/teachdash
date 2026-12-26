@@ -2699,6 +2699,11 @@ function headGeometry(page: Page) {
     }
     const buttons = [...el.querySelectorAll('button:not(form button)')]
     const identity = heading.closest('div')!.parentElement!
+    // where the word "Up" itself starts, not its button's box
+    const word = document.createRange()
+    word.selectNodeContents(
+      document.createTreeWalker(buttons[0], NodeFilter.SHOW_TEXT).nextNode()!,
+    )
     const pane = el.getBoundingClientRect()
     const style = getComputedStyle(el)
     // inside the divider on the left, the padding and any scroll bar
@@ -2710,6 +2715,7 @@ function headGeometry(page: Page) {
       heading: box(heading)!,
       identity: box(identity)!,
       buttons: buttons.map((b) => box(b)!),
+      upLabelX: word.getBoundingClientRect().x,
       titleBaseline: baseline(heading),
       wordBaselines: buttons.map((b) => baseline(b.querySelector('span') ?? b)),
       // the head's block: the head and the alert under it
@@ -2786,7 +2792,7 @@ test('[web-content-items/R3-S1] The actions sit at the right of the title on its
   }
 })
 
-test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with and without the tree, and in English at 1280 with the tree, the actions drop under the title, start-aligned with the icon; in English with the tree hidden they fit', async ({
+test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with and without the tree, and in English at 1280 with the tree, the actions drop under the title, the label of "Up" on the icon\'s left edge; in English with the tree hidden they fit', async ({
   page,
 }) => {
   await openLesson(page, threeItems, '?item=i2')
@@ -2803,7 +2809,7 @@ test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with and without 
     // the identity block keeps at least 20rem and the group is a line of its own below it
     expect(g.identity.w, run).toBeGreaterThanOrEqual(320)
     expect(g.buttons[0].y, run).toBeGreaterThanOrEqual(g.identity.bottom)
-    expect(g.buttons[0].x, run).toBeCloseTo(g.icon.x, 0)
+    expect(g.upLabelX, run).toBeCloseTo(g.icon.x, 0)
     for (const b of g.buttons) {
       expect(Math.abs(b.y - g.buttons[0].y), run).toBeLessThan(1)
     }
@@ -2869,6 +2875,9 @@ test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with and without 
       return g.buttons[0].x > g.identity.right ? 'fits' : 'dropped'
     })
     .toBe('fits')
+  // and on one line nothing moved: the icon is on the column's left edge
+  const fitted = await headGeometry(page)
+  expect(fitted.icon.x).toBeCloseTo(fitted.column.x, 0)
 })
 
 test('[web-content-items/R3-S5] "Up" is disabled on the first item and "Down" on the last, both on the only one, and Tab skips a disabled button', async ({
@@ -2902,7 +2911,7 @@ test('[web-content-items/R3-S5] "Up" is disabled on the first item and "Down" on
 })
 
 // Rewritten by task 6.2 of #119 for the one-column case; the two-column case is R3-S31.
-test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the Title field, the editor, the footer and "How students see it" share one start-aligned column of at most 40rem; at 1440 Move is level with its right edge, at 1280 the actions are under the title', async ({
+test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the Title field, the editor, the footer and "How students see it" share one start-aligned column of at most 40rem; at 1440 Move is level with its right edge, at 1280 the actions are under the title, the label of "Up" on the column\'s left edge', async ({
   page,
 }) => {
   await openLesson(page, threeItems, '?item=i2')
@@ -2943,9 +2952,9 @@ test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the
       expect(g.inner.right - g.column.right, run).toBeGreaterThan(40)
     } else {
       expect(g.column.right, run).toBeCloseTo(g.inner.right, 0)
-      // the actions are under the identity block, start-aligned with the icon
+      // the actions are under the identity block, the label of "Up" on the icon's left edge
       expect(g.buttons[0].y, run).toBeGreaterThanOrEqual(g.identity.bottom)
-      expect(g.buttons[0].x, run).toBeCloseTo(g.icon.x, 0)
+      expect(g.upLabelX, run).toBeCloseTo(g.icon.x, 0)
     }
     // EH1 or EH2 by the column's width (on the machine's fonts), not the pane's
     const need = await headNeed(page)
@@ -8842,13 +8851,41 @@ test("[web-content-items/R8-S32] At 1280 the footer stays at the bottom of the p
     // and never covers the box
     expect(s.bottom, where).toBeLessThanOrEqual(box.y)
   }
-  // with a divider on its top edge
-  expect(
-    await footer.evaluate((el) => {
-      const style = getComputedStyle(el)
-      return [style.borderTopWidth, style.borderTopColor]
-    }),
-  ).toEqual(['1px', await tokenColour(page, '--color-divider')])
+  // with a divider on its top edge: a line of its own, not the footer's border
+  const divider = await footer.evaluate((el) => {
+    const line = getComputedStyle(el, '::before')
+    const band = el.getBoundingClientRect()
+    const left = band.x + el.clientLeft + parseFloat(line.left)
+    return {
+      border: getComputedStyle(el).borderTopWidth,
+      width: line.borderTopWidth,
+      color: line.borderTopColor,
+      top: parseFloat(line.top),
+      left,
+      right: left + parseFloat(line.width),
+      bandLeft: band.x,
+      bandRight: band.right,
+    }
+  })
+  expect([divider.border, divider.width, divider.color, divider.top]).toEqual([
+    '0px',
+    '1px',
+    await tokenColour(page, '--color-divider'),
+    0,
+  ])
+  // as wide as the form column, while the surface reaches past each end by the focus ring
+  const column = (await editor.locator('form').first().boundingBox())!
+  const columnRight = column.x + column.width
+  expect(divider.left).toBeCloseTo(column.x, 0)
+  expect(divider.right).toBeCloseTo(columnRight, 0)
+  expect(column.x - divider.bandLeft).toBeCloseTo(4, 0)
+  expect(divider.bandRight - columnRight).toBeCloseTo(4, 0)
+  // and the divider above the form of attempts and hint has the same ends
+  const settingsForm = editor.locator('form').nth(1)
+  const settingsBox = (await settingsForm.boundingBox())!
+  expect(settingsBox.x).toBeCloseTo(divider.left, 0)
+  expect(settingsBox.x + settingsBox.width).toBeCloseTo(divider.right, 0)
+  await expect(settingsForm).toHaveCSS('border-top-width', '1px')
 
   // and focus moved into the Title field and the textarea from the pane's end is never
   // entirely hidden behind the footer
@@ -8929,6 +8966,85 @@ test("[web-content-items/R8-S32] At 1280 the footer stays at the bottom of the p
     ...settings,
     ...boxControls,
   ])
+})
+
+test('[web-content-items/R8-S41] From 64rem a field that is partly under the footer is scrolled wholly clear when the keyboard focuses it, and a pointer press on it scrolls nothing', async ({
+  page,
+}) => {
+  // given at 1280x800 a new "Sorting into columns" item: its second "Words, one per line" is
+  // empty, and the footer is one row with no banner
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openLesson(page, threeItems, '?item=i2')
+  const add = page.getByRole('button', { name: 'Add item' }).first()
+  await add.click()
+  await add
+    .locator('xpath=following-sibling::*[1]')
+    .getByRole('button', { name: /^Sorting into columns/ })
+    .click()
+  const editor = editorOf(page)
+  const fields = editor.getByRole('textbox', { name: 'Words, one per line' })
+  await expect(fields).toHaveCount(2)
+  const field = fields.nth(1)
+  await expect(field).toHaveValue('')
+  await expect(editor.locator('footer').getByRole('alert')).toHaveCount(0)
+  await page.evaluate(() => document.fonts.ready)
+
+  const places = () =>
+    field.evaluate((el) => {
+      const pane = el.closest('section')!
+      const own = el.getBoundingClientRect()
+      return {
+        top: own.top,
+        bottom: own.bottom,
+        footerTop: pane.querySelector('form footer')!.getBoundingClientRect()
+          .top,
+        paneTop: pane.getBoundingClientRect().top,
+        scrollTop: pane.scrollTop,
+      }
+    })
+  // the field's top 30px above the footer, the rest of it under the footer
+  const coverPartly = async () => {
+    await field.evaluate((el) => {
+      const pane = el.closest('section')!
+      const footer = pane.querySelector('form footer')!
+      pane.scrollTop +=
+        el.getBoundingClientRect().top -
+        (footer.getBoundingClientRect().top - 30)
+    })
+    const at = await places()
+    expect(at.top).toBeLessThan(at.footerTop)
+    expect(at.bottom).toBeGreaterThan(at.footerTop + 20)
+    return at
+  }
+
+  // when the teacher moves focus into the field by keyboard
+  await field.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+  await page.keyboard.press('Shift+Tab')
+  await expect(field).not.toBeFocused()
+  const covered = await coverPartly()
+  await page.keyboard.press('Tab')
+  await expect(field).toBeFocused()
+
+  // then the pane scrolls just far enough: the whole field ends at or above the footer
+  await expect
+    .poll(async () => {
+      const at = await places()
+      return at.footerTop - at.bottom
+    })
+    .toBeGreaterThanOrEqual(-0.5)
+  const shown = await places()
+  expect(shown.footerTop - shown.bottom).toBeLessThan(10)
+  expect(shown.top).toBeGreaterThanOrEqual(shown.paneTop)
+  expect(shown.scrollTop).toBeGreaterThan(covered.scrollTop)
+
+  // and a pointer press on the field itself, partly under the footer again, scrolls nothing
+  await field.evaluate((el: HTMLElement) => el.blur())
+  const pressed = await coverPartly()
+  const at = (await field.boundingBox())!
+  await page.mouse.click(at.x + 20, at.y + 10)
+  await expect(field).toBeFocused()
+  await settle(page)
+  expect((await places()).scrollTop).toBe(pressed.scrollTop)
 })
 
 // The skip links to the editor head (R14): browser behaviour (the tab order, `:focus`, the
