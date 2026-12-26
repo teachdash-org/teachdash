@@ -16,9 +16,9 @@ The upload of a PDF SHALL create a `processing` import and its job `import.rende
 - **THEN** the response is 500 `INTERNAL_ERROR`, and there is no `import_files` row, no job, no stored or temp file, and `usedBytes` is unchanged
 
 #### Scenario: content-import/R4-S3 A two page PDF in English and Russian becomes two page images in order
-- **GIVEN** `render-dpi` 150, a teacher A and a PDF whose page 1 is 144 by 72 pt with a red mark and an English sentence and whose page 2 is 72 by 144 pt with a blue mark and a Russian sentence
+- **GIVEN** `render-dpi` 150, a teacher A and a PDF whose page 1 is 144 by 72 pt with a red mark and an English sentence in black and whose page 2 is 72 by 144 pt with a blue mark and a Russian sentence in black
 - **WHEN** teacher A uploads it and the job runs
-- **THEN** the import is `ready` with `pageCount` 2 and `pages` `[{n: 1, width: 300, height: 150}, {n: 2, width: 150, height: 300}]`; each page image is an `image/jpeg` of that size, the first with red pixels and the second with blue ones; `sizeBytes` and `usedBytes` are the sum of the two page sizes; the PDF bytes are gone, the row has no key, only the two page files are stored; the job is `done`
+- **THEN** the import is `ready` with `pageCount` 2 and `pages` `[{n: 1, width: 300, height: 150}, {n: 2, width: 150, height: 300}]`; each page image is an `image/jpeg` of that size, the first with red pixels and the second with blue ones, and each with dark pixels where its sentence lies, the Russian one too; `sizeBytes` and `usedBytes` are the sum of the two page sizes; the PDF bytes are gone, the row has no key, only the two page files are stored; the job is `done`
 
 #### Scenario: content-import/R4-S4 The crop box and the rotation of a page are applied
 - **GIVEN** `render-dpi` 150 and a PDF page of 288 by 216 pt with a crop box of 144 by 72 pt and a rotation of 90 degrees
@@ -36,14 +36,14 @@ The upload of a PDF SHALL create a `processing` import and its job `import.rende
 - **THEN** both page images have the dark or coloured pixels at the places the source images have them
 
 #### Scenario: content-import/R4-S7 The render process works from the packaged application jar
-- **GIVEN** the built boot jar of the backend and a PDF with a text page, a JBIG2 page and a JPEG 2000 page
-- **WHEN** the render process is started from that jar
+- **GIVEN** the built boot jar of the backend, the backend's child process renderer whose classpath value is that jar's path relative to the working directory, as in production, and a PDF with a text page, a JBIG2 page and a JPEG 2000 page
+- **WHEN** that renderer renders it
 - **THEN** it gives three page images, none of them blank
 
 #### Scenario: content-import/R4-S8 A processing import shows its progress and no page
-- **GIVEN** a logged-in teacher A, a course of A, a three-page PDF import whose render is held after the first page is stored, and a provider that records its requests
+- **GIVEN** a logged-in teacher A, a course of A, a three-page PDF import whose render is held after the first page is stored, that page's file being larger than the PDF, and a provider that records its requests
 - **WHEN** teacher A reads the list and the import, requests `pages/1/image`, and posts a crop and an extraction of page 1
-- **THEN** the import has exactly `id`, `status` "processing", `pageCount` null, `pages` [], `pagesRendered` 1, `createdAt` and `expiresAt`; the list item has `pageCount` null and no `pagesRendered`; the image is 404 `NOT_FOUND`; the crop and the extraction are 409 `IMPORT_NOT_READY` with no `errors`; the provider got no request and no media file is stored; after the render is released the import is `ready` with `pageCount` 3 and has no `pagesRendered` or `failureCode`
+- **THEN** the import has exactly `id`, `status` "processing", `pageCount` null, `pages` [], `pagesRendered` 1, `createdAt` and `expiresAt`; the list item has `pageCount` null and no `pagesRendered`, and its `sizeBytes` and the limits' `usedBytes` are the size of the stored page; the image is 404 `NOT_FOUND`; the crop and the extraction are 409 `IMPORT_NOT_READY` with no `errors`; the provider got no request and no media file is stored; after the render is released the import is `ready` with `pageCount` 3 and has no `pagesRendered` or `failureCode`
 
 #### Scenario: content-import/R4-S9 A blank page and harmless stray operators are accepted
 - **GIVEN** a PDF of two pages, the first with no content and the second with text and a restore operator with nothing to restore
@@ -74,9 +74,9 @@ The upload of a PDF SHALL create a `processing` import and its job `import.rende
 A PDF that cannot be rendered whole SHALL end `failed` with a `failureCode`, keeping no page or byte and counting 0 quota bytes; a fault of the file or the quota is not retried. Time and memory SHALL be bounded. No import stays `processing` for ever. A deleted import stops its render and never comes back. Logs hold no page content, name or library message.
 
 #### Scenario: content-import/R5-S1 An encrypted or unreadable PDF fails with its code
-- **GIVEN** a logged-in teacher A and, one at a time: a PDF with a user password, a PDF with only an owner password, a text that starts with `%PDF-`, a PDF with no page and a PDF with a page box of no area
+- **GIVEN** a logged-in teacher A and, one at a time: a PDF with a user password, a PDF with only an owner password, a PDF encrypted for a certificate, a text that starts with `%PDF-`, a PDF with no page and a PDF with a page box of no area
 - **WHEN** each is uploaded and its job runs
-- **THEN** the first two imports are `failed` with `failureCode` `PDF_ENCRYPTED` and the others with `PDF_UNREADABLE`; each has `pageCount` null, `pages` [], `sizeBytes` 0 and no `pagesRendered`; no page row and no stored file remain, `usedBytes` is 0 and `usedImports` counts it; the job is `failed` with `attempts` 1
+- **THEN** the first three imports are `failed` with `failureCode` `PDF_ENCRYPTED` and the others with `PDF_UNREADABLE`; each has `pageCount` null, `pages` [], `sizeBytes` 0 and no `pagesRendered`; no page row and no stored file remain, `usedBytes` is 0 and `usedImports` counts it; the job is `failed` with `attempts` 1
 
 #### Scenario: content-import/R5-S2 Exactly the page limit passes and one page more fails
 - **GIVEN** `max-pdf-pages` 2, a PDF of 2 pages and a PDF of 3 pages
@@ -149,24 +149,39 @@ A PDF that cannot be rendered whole SHALL end `failed` with a `failureCode`, kee
 - **THEN** both renders ended as usual with no key on their rows, and after the run no PDF bytes and no bytes of the failed import remain
 
 #### Scenario: content-import/R5-S16 The daily cleanup removes run directories left behind
-- **GIVEN** a run directory older than the grace, left by a killed backend, and a younger one
+- **GIVEN** in the work directory a run directory `render-run-<uuid>` older than the grace, left by a killed backend, a younger one, and a directory and a file of other names, both older than the grace
 - **WHEN** a cleanup run happens
-- **THEN** the older one is deleted with its files and the younger one stays
+- **THEN** the older run directory is deleted with its files; the younger one, the other directory and the other file stay
 
 #### Scenario: content-import/R5-S17 The retention run deletes a processing import
-- **GIVEN** a processing PDF import older than the retention
+- **GIVEN** a processing PDF import older than the retention with two stored pages whose sizes together are more than the PDF
 - **WHEN** a cleanup run happens and then its job runs
-- **THEN** the row and the PDF bytes are gone, the job is `done` and nothing comes back
+- **THEN** the row, the page rows and the bytes of the PDF and the pages are gone, the run's log line counts as bytes freed the import's counted size, the sum of the two pages, the job is `done` and nothing comes back
 
 #### Scenario: content-import/R5-S18 Only the owner reaches a PDF import in any state
-- **GIVEN** a ready, a processing and a failed PDF import of teacher A, teacher B, an admin, a student of teacher A and a client with no session
-- **WHEN** each of them reads each import and `pages/1/image` and deletes it
-- **THEN** teacher B gets 404 `NOT_FOUND` with no property of the import, the admin and the student 403 `FORBIDDEN`, the client 401 `UNAUTHENTICATED`, and the three imports are unchanged
+- **GIVEN** a ready one-page, a processing and a failed (`PDF_UNREADABLE`) PDF import of teacher A, a course of A, teacher B with a course, an admin, a student of teacher A, a client with no session and a provider that records its requests
+- **WHEN** teacher A reads each import and its `pages/1/image`, and posts a crop and an extraction of page 1 and of page 9 of the failed one, the latter extraction with an unknown course id; teacher B reads each import and its image, posts a crop and an extraction of the processing and the failed one, and deletes each; the admin, the student and the client read and delete each
+- **THEN** teacher A reads `ready` with one page and an `image/jpeg`, `processing` with `pagesRendered` 0 and `failed` with `failureCode` `PDF_UNREADABLE`, the last two with `pageCount` null, `pages` [] and a 404 image; A's crops and extractions are 409 `IMPORT_NOT_READY`; all of teacher B's requests are 404 `NOT_FOUND` with no property of the import; the admin and the student get 403 `FORBIDDEN`, the client 401 `UNAUTHENTICATED`; the three imports are unchanged, no media file is stored and the provider got no request
 
 #### Scenario: content-import/R5-S19 The render of a deactivated teacher ends and stays unreadable to them
 - **GIVEN** a processing import of teacher A, who is deactivated before the job runs
 - **WHEN** the job runs
 - **THEN** the import is `ready` with its pages and teacher A's requests for it are 401 `UNAUTHENTICATED`
+
+#### Scenario: content-import/R5-S20 A late older run writes nothing and deletes nothing of the newer one
+- **GIVEN** a two-page PDF import whose first run is held while it reads the stored PDF, before its first write, and whose lease then expired, so that a second worker claimed the job and is held after storing one page
+- **WHEN** the first run is released and ends, and then the second is released
+- **THEN** the first run renders nothing, and the second run's page row and bytes and its `render_attempt` 2 are unchanged; then the import is `ready` with 2 pages, only their two files are stored and the job is `done` with `attempts` 2
+
+#### Scenario: content-import/R5-S21 The repair run is registered every minute, or not at all when disabled
+- **GIVEN** the application started with no render properties, then with `teachdash.import.render.repair.enabled=false`
+- **WHEN** the registered scheduled tasks are read
+- **THEN** with no property one task of the import repair is registered with a fixed delay of one minute; with `false` none is
+
+#### Scenario: content-import/R5-S22 A render process does not outlive the backend's side
+- **GIVEN** a render process drawing a page that never ends: one started by itself, and one of a render running in the backend
+- **WHEN** the standard input of the first is closed, and the backend's renderer is shut down for the second
+- **THEN** each process is gone within 5 seconds
 
 ## MODIFIED Requirements
 

@@ -34,7 +34,9 @@ Every fixture is invented.
    design.md, with how to remove the JPEG 2000 codec alone.
 2. Every encrypted PDF is refused with `PDF_ENCRYPTED`, also one that opens with no password.
    Reason: the issue says "refuses when encrypted"; an owner restriction is not ignored, and
-   loosening it later is easy.
+   loosening it later is easy. A certificate-encrypted file is `PDF_ENCRYPTED` too; any other
+   `Error` or exception at opening or drawing, except the out-of-memory exit and a failed write of
+   a page file, ends as `PDF_UNREADABLE`, so a fault of the file is not retried.
 3. One render at a time in the whole database (`teachdash.jobs.concurrency.[import.render]=1`),
    not one per instance; first come first served, further files wait. Reason: the jobs queue
    counts in the database, and one render may use about 1 GB.
@@ -52,8 +54,9 @@ Every fixture is invented.
    accepted; zero pages or a page box with no area is `PDF_UNREADABLE`.
 6. Deleting an import while its job runs stops the job within about 2 seconds, leaves no bytes
    and no rows, and the import never comes back. Reason: the teacher's delete is final. (o)
-   Every write is fenced by a render token under the import-row lock; lock order is user row,
-   then import row.
+   Every write is fenced by the run's attempt number (`render_attempt`) under the import-row lock,
+   so an older run that wakes late ends quietly and deletes nothing of the newer one; lock order is
+   user row, then import row.
 7. Rendering is idempotent; the quota is checked before, during and after; the PDF bytes are
    deleted after success and after the final failure, and a failed deletion is swept later.
    Reason: at-least-once jobs and the quota of #439. (o) While processing an import counts as
@@ -72,10 +75,24 @@ Every fixture is invented.
 11. Test fixtures are generated from invented English and Russian text; no binary file from a
     book. Reason: owner, public repository.
 12. Migration `V51` widens the content type and status checks and adds `failure_code`,
-    `render_job_id`, `render_token`, a nullable `storage_key` and `size_bytes` 0 only when
+    `render_job_id`, `render_attempt`, a nullable `storage_key` and `size_bytes` 0 only when
     failed, with checks that tie them to the status. No `pages_rendered` column (a deviation
     from the issue's list): the number of page rows says it, so it cannot disagree. No test
     only proves the migration.
+13. The render of a deactivated teacher's import finishes. Reason: the data stays theirs and the
+    retention removes it.
+14. The 409 `IMPORT_NOT_READY` of crop and extraction comes after the ownership of the import and
+    before the page and course checks, also for a `failed` import. Reason: a foreign teacher must
+    not learn that an id exists.
+15. `sizeBytes` is the counted size (point 7). Reason: the list and the quota say the same; the
+    retention run counts it once as bytes freed.
+16. `%PDF-` must lie wholly within the first 1024 bytes.
+17. The command of the render process is built from a classpath value given to the renderer (the
+    backend's own by default), so the CI test of point 10 runs the production branch with the boot
+    jar's path.
+18. A run directory has a unique name `render-run-<uuid>`; the daily cleanup deletes only
+    directories of that form older than the grace, and tests use a work directory per JVM. Reason:
+    a configured directory may hold other files.
 
 Deviations from the issue's text, by the orchestrator: `ImageIO.scanForPlugins()` runs at the
 start of the child, not of the backend, because only the child decodes PDFs; the child opens a

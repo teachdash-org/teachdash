@@ -64,7 +64,8 @@ To remove the JPEG 2000 codec alone: delete its `runtimeOnly` line (`jai-imageio
 with it) and its fixtures and assertions. A page with a JPEG 2000 image then fails the import
 with `PDF_UNREADABLE` (D-5); nothing else changes.
 
-BouncyCastle (optional in PDFBox) is not added: every encrypted PDF is refused anyway.
+BouncyCastle (optional in PDFBox) is not added: every encrypted PDF is refused anyway. Without it
+a certificate-encrypted file makes `Loader.loadPDF` throw `NoClassDefFoundError`; D-5 maps it.
 `jai-imageio-core` also registers TIFF, BMP, PNM and raw ImageIO plugins; the upload and crop
 paths accept JPEG and PNG by signature only, so none of them is reachable.
 
@@ -78,6 +79,8 @@ Working directory: the run directory. Environment: cleared (no database password
   -Xmx<teachdash.import.render.max-heap>
   -XX:+ExitOnOutOfMemoryError
   -XX:+DisplayVMOutputToStderr
+  -Xlog:disable
+  -Xlog:all=off
   -Djava.awt.headless=true
   -Djava.io.tmpdir=<runDir>
   -Dpdfbox.fontcache=<runDir>
@@ -87,18 +90,24 @@ Working directory: the run directory. Environment: cleared (no database password
   <runDir>/source.pdf <runDir> <max-pdf-pages> <render-dpi> <max-render-side> <max-pixels>
 ```
 
-`<launch>` has two forms, chosen by whether `org.springframework.boot.loader.launch.PropertiesLauncher`
-is on the backend's classpath:
-- boot jar: `-cp <absolute app.jar> -Dloader.main=com.teachdash.imports.render.PdfRenderMain
-  org.springframework.boot.loader.launch.PropertiesLauncher` (`java.class.path` is the relative
-  `app.jar` in production: it is made absolute);
-- exploded classpath (Gradle tests, `bootRun`): `-cp <java.class.path, each entry absolute>
+The child process renderer gets the **classpath value** in its constructor; the application
+passes the backend's own `java.class.path`. `<launch>` has two forms, chosen from that value:
+- boot jar (one entry, a jar that holds `org.springframework.boot.loader.launch.PropertiesLauncher`):
+  `-cp <absolute jar> -Dloader.main=com.teachdash.imports.render.PdfRenderMain
+  org.springframework.boot.loader.launch.PropertiesLauncher` (in production the value is the
+  relative `app.jar`: it is made absolute against the backend's working directory);
+- anything else, the exploded classpath (Gradle tests, `bootRun`): `-cp <each entry absolute>
   com.teachdash.imports.render.PdfRenderMain`.
+
+So R4-S7 runs the production branch: the same renderer, given the boot jar's path relative to the
+working directory. The command is built by one method of the renderer (`command(runDir, limits)`),
+which R5-S22 also uses to start a child of its own.
 
 The run directory as working directory also keeps a foreign `loader.properties` away from
 PropertiesLauncher. Start and exit take about 0.5 s. `-XX:+DisplayVMOutputToStderr` keeps the
-JVM's out-of-memory message off the protocol; both logging properties are needed, or PDFBox
-prints names from the file to stdout.
+JVM's out-of-memory message off the protocol; `-Xlog:disable -Xlog:all=off` keeps the JVM's own
+warnings (unified logging writes them to stdout) off it too; both logging properties are needed, or
+PDFBox prints names from the file to stdout.
 
 ### D-4 Protocol, line by line
 
@@ -108,7 +117,7 @@ aside and writes the protocol to the original stream).
 | # | Direction | Line | Meaning |
 | --- | --- | --- | --- |
 | 1 | child | `pages <count>` | opened; 1 <= count <= max-pdf-pages |
-| 1' | child | `fail <code>` | `PDF_ENCRYPTED`, `PDF_UNREADABLE` or `PDF_TOO_MANY_PAGES`; exit 0 |
+| 1' | child | `fail <code>` | `PDF_ENCRYPTED`, `PDF_UNREADABLE` or `PDF_TOO_MANY_PAGES`; exit 0 (also in place of line 3: `PDF_UNREADABLE`) |
 | 2 | parent | `next` | render the next page |
 | 3 | child | `page <n> <width> <height>` | `<runDir>/page-<n>.jpg` is written and closed |
 | 3' | child | `fail PDF_UNREADABLE` | the page cannot be drawn; exit 0 |
@@ -128,13 +137,13 @@ How an end is read:
 | `fail <code>` | refusal with that code (permanent) |
 | exit code 3 (`ExitOnOutOfMemoryError`) | `PDF_UNREADABLE` (permanent) |
 | page limit or run limit reached (parent kills with `destroyForcibly`) | `PDF_UNREADABLE` (permanent) |
-| `StackOverflowError` in the child (reported as `fail PDF_UNREADABLE`) | `PDF_UNREADABLE` (permanent) |
+| any other `Error` or exception at opening or drawing, `StackOverflowError` included (the child catches it and writes `fail`) | the code of the `fail` line (permanent) |
 | anything else: killed from outside, could not start, exit 4 (the child could not write a page file), an unknown line, a storage or database failure | ordinary exception, retried by `jobs`; on the last attempt `IMPORT_RENDER_FAILED` |
 
 The page limit counts from the start of the process for page 1 (opening included) and from
 `next` for each later page; the run limit from the start of the process. While it waits, the
 parent wakes at least once a second and asks the handler whether the render is still wanted
-(row present, `processing`, same token); if not, it kills the child. A delete therefore stops
+(row present, `processing`, `render_attempt` = its own); if not, it kills the child. A delete therefore stops
 the work within about 2 seconds.
 
 ### D-5 What the child does, and what fails
@@ -144,8 +153,10 @@ the work within about 2 seconds.
 - Opens `source.pdf` with `Loader.loadPDF(new RandomAccessReadBufferedFile(path), ...)` and a
   temp-file-only stream cache, never as a byte array. The stream cache does not bound decoding;
   `-Xmx` does.
-- `InvalidPasswordException`, or `isEncrypted()` after a successful open: `PDF_ENCRYPTED`. Any
-  other failure to open, zero pages, or a page whose crop box has no area: `PDF_UNREADABLE`.
+- `InvalidPasswordException`, `isEncrypted()` after a successful open, or a
+  `NoClassDefFoundError` for an `org/bouncycastle/` class at open (a certificate-encrypted file,
+  `/Filter /Adobe.PubSec`): `PDF_ENCRYPTED`. Any other failure to open, zero pages, or a page whose
+  crop box has no area: `PDF_UNREADABLE`.
   More pages than the limit: `PDF_TOO_MANY_PAGES`, before any page is drawn.
 - Scale per page: `min(dpi / 72, maxSide / longSidePt, sqrt(maxPixels / (widthPt * heightPt)))`
   from the crop box, width and height swapped for rotation 90 and 270; `renderImage` applies
@@ -155,8 +166,9 @@ the work within about 2 seconds.
   kept for `EmptyGraphicsStackException` and `MissingOperandException`, which harmless files
   have. A page with more than 64 bytes of encoded content of which no known operator was run is
   a broken content stream and fails. A page with no content is blank and accepted.
-- An exception from reading or drawing is `PDF_UNREADABLE`; a failure to write the page file is
-  exit 4.
+- Any other `Error` or exception at opening or drawing is `fail PDF_UNREADABLE`: the child catches
+  `Throwable`. Two ends are apart: out of memory (the JVM exits 3 by its flag) and a failed write
+  of a page file (exit 4).
 
 ### D-6 States of an import
 
@@ -170,7 +182,7 @@ the work within about 2 seconds.
 | `status` | `processing` | `ready` | `failed` |
 | `failure_code` | null | null | set |
 | `render_job_id` | the job | null | null |
-| `render_token` | null before the first run, then the latest run's | null | null |
+| `render_attempt` | null before the first run, then the latest run's `attempt()` | null | null |
 | `import_pages` rows | 0 to count | 1 (image) or count | none |
 
 `sizeBytes` in the API is `size_bytes`, so for a PDF it is the PDF, then possibly larger, then
@@ -185,7 +197,7 @@ for a foreign import, then 409 `IMPORT_NOT_READY`, then 404 for the page. The PD
 page row, so no endpoint can serve it.
 
 Upload: the image signatures are read first (64 bytes, `MediaSniffer`, unchanged); without one,
-`%PDF-` lying wholly in the first 1024 bytes makes it `application/pdf`. `MediaSniffer` does not
+`%PDF-` lying wholly within the first 1024 bytes makes it `application/pdf`. `MediaSniffer` does not
 learn PDF, so the media library keeps refusing it. No pixel check and no PDF parsing at upload.
 The limit is `teachdash.import.pdf-max-bytes`; `limits` gives each type its own `maxBytes`, and
 `MediaService.limitFor` reports the larger import limit for a body over the multipart limit.
@@ -195,20 +207,23 @@ The limit is `teachdash.import.pdf-max-bytes`; `limits` gives each type its own 
 Type `import.render`, payload `{"importId": ...}`; the teacher comes from the row.
 
 1. Read the row. Gone, not `processing`, or another `render_job_id`: return (the job is `done`).
-2. Create the run directory under `work-dir`; copy the stored PDF to `source.pdf` (streamed; a
-   copy, because `FileStorage` gives streams, not paths). Its length is the PDF size.
-3. **start**: new random token; delete the page rows of earlier runs; `size_bytes` = PDF size.
-   After the commit delete those page bytes.
+2. Create the run directory `work-dir/render-run-<random uuid>`, a new one for every run; copy
+   the stored PDF to `source.pdf` (streamed; a copy, because `FileStorage` gives streams, not
+   paths). Its length is the PDF size.
+3. **start**: only when `attempt()` is greater than the row's `render_attempt` (null counts as 0),
+   else return as in step 1; store `attempt()`; delete the page rows of earlier runs; `size_bytes`
+   = PDF size. After the commit delete those page bytes.
 4. Render. For each page: put the bytes under a new key, then **save page**; then
    `ctx.extendLease()`.
 5. **finish**.
-6. Delete the run directory in a `finally`.
+6. Delete the run's own directory in a `finally`.
 
 A refusal runs **fail** with its code and throws `PermanentJobFailure` with the same code. Any
 other exception on the last attempt (`attempt() >= maxAttempts()`) runs **fail** with
 `IMPORT_RENDER_FAILED` and is rethrown; earlier it is just rethrown, the import stays
 `processing` and the next run removes the partial pages. A stale or deleted import ends the run
-quietly (`done`, or discarded by `jobs` when the claim moved on).
+quietly (`done`, or discarded by `jobs` when the claim moved on). A run that did not get past
+**start** cannot **fail** the row, also on the last attempt: the repair run does.
 
 One log line per run: `Render of import {id} attempt {n}: outcome {ready|<code>|stopped|retry},
 {pages} pages, {ms} ms`. No exception message is logged.
@@ -220,13 +235,24 @@ Lock order everywhere: **user row, then import row**. No path takes them the oth
 | Transaction | Locks | Order of statements |
 | --- | --- | --- |
 | upload (PDF) | user (`findActiveByIdForUpdate`) | quota check; enqueue; insert the row with the job id. Bytes are written before, and deleted if the transaction fails as today |
-| start | import | select for update; require `processing` and this job id; delete page rows; set token and size |
-| save page | user (`findByIdForUpdate`), import | require the row, `processing`, the token; `new = max(pdf, pages + this)`; refuse when `usage - size_bytes + new > quota` (exactly the quota passes); insert the page; set `size_bytes`. Refused or stale: delete the new bytes after the transaction; over quota then runs **fail** |
-| finish | import | require `processing`, the token and as many page rows as reported; `ready`, `size_bytes` = sum of pages, null key, job id and token. After the commit delete the PDF bytes |
-| fail | import | require `processing` (and the token, when a run calls it); delete page rows; `failed`, code, size 0, null key, job id and token. After the commit delete PDF and page bytes |
+| start | import | select for update; require `processing`, this job id and `coalesce(render_attempt, 0) < attempt`; delete page rows; set `render_attempt` and size |
+| save page | user (`findByIdForUpdate`), import | require the row, `processing`, `render_attempt` = the run's own; `new = max(pdf, pages + this)`; refuse when `usage - size_bytes + new > quota` (exactly the quota passes); insert the page; set `size_bytes`. Refused or stale: delete the new bytes after the transaction; over quota then runs **fail** |
+| finish | import | require `processing`, `render_attempt` = the run's own and as many page rows as reported; `ready`, `size_bytes` = sum of pages, null key, job id and `render_attempt`. After the commit delete the PDF bytes |
+| fail | import | require `processing` (and `render_attempt` = the run's own, when a run calls it); delete page rows; `failed`, code, size 0, null key, job id and `render_attempt`. After the commit delete PDF and page bytes |
 | delete | import | select for update by teacher and id, then read the keys, delete the row; bytes after the commit (null keys skipped) |
 | repair | import, one per transaction | re-check `processing` and that the job is not `queued` or `running`; then as **fail** with `IMPORT_RENDER_FAILED` |
-| retention cleanup | user, then its expired import rows (`for update`) | read keys, delete; null keys skipped |
+| retention cleanup | user, then its expired import rows (`for update`) | read keys, delete; null keys skipped; bytes freed per import is its `size_bytes`, once |
+
+`render_attempt` fences the runs with the job's own count. `JobRepository.claim` adds 1 to
+`attempts` on every claim; `release` takes 1 back only from a claim that never ran its handler. So
+no two runs that reach **start** have the same number, and a newer run has a greater one. An older
+run that wakes late is refused at **start**, or at its next write when a newer run started after
+it: it ends quietly and deletes nothing of the newer run. The parent's "still wanted?" check reads
+the same column.
+
+The retention run counts "bytes freed" for an import as `size_bytes`, once: a stored key of the
+row carries `size_bytes` and its page keys then add nothing; without one (a ready PDF) the page
+sizes are added, and their sum is `size_bytes`. A processing import's pages are not counted twice.
 
 `usage` is `sum(size_bytes)` as today. The finish only lowers it. The save of a page uses
 `findByIdForUpdate`: a deactivated teacher's render finishes (the data stays theirs and the
@@ -238,9 +264,11 @@ read of the `jobs` table from the import repository; `jobs` does not change). A 
 commits `ready` before its job ends, so the repair cannot fail it.
 
 A failed byte delete is logged by class name and left: no row refers to the key, so the orphan
-sweep of R3 removes it after the grace. The daily cleanup also deletes run directories of
-`work-dir` older than the grace (`teachdash.import.cleanup.grace`, at least 1 hour, above the
-30 minute run limit); its counted log line does not change.
+sweep of R3 removes it after the grace. The daily cleanup also deletes, in `work-dir`, the
+directories whose name is `render-run-<uuid>` and that are older than the grace
+(`teachdash.import.cleanup.grace`, at least 1 hour, above the 30 minute run limit), and nothing
+else there, so a `work-dir` shared with other files loses none of them; its counted log line does
+not change.
 
 ### D-9 Crash points
 
@@ -253,7 +281,7 @@ sweep of R3 removes it after the grace. The daily cleanup also deletes run direc
 | all pages saved, before finish | `processing` | the next run renders again |
 | finish or fail committed, before the byte delete | bytes with no key on a row | orphan sweep |
 | finish committed, before `markDone` | `running` job | the next run sees not `processing` and returns |
-| the last attempt, anywhere (lease expired, job failed unrun) | `processing` with a `failed` job | repair run |
+| the last attempt, anywhere (lease expired, job failed unrun, an error before **start**) | `processing` with a `failed` job | repair run |
 
 ### D-10 Configuration
 
@@ -272,7 +300,8 @@ sweep of R3 removes it after the grace. The daily cleanup also deletes run direc
 | `teachdash.jobs.concurrency.[import.render]` | 1, set in `application.properties` | that of `jobs` |
 
 Test profile: `pdf-max-bytes=1500` (unlike every other limit, so R1-S16 can tell them apart)
-and `repair.enabled=false`. It keeps `max-pixels=10000` and a multipart limit of 2500, so the
+and `repair.enabled=false`; `ApiTest` sets `render.work-dir` to a directory per test JVM, as it does
+for the media and import directories. It keeps `max-pixels=10000` and a multipart limit of 2500, so the
 job tests that render real pages or upload larger fixtures override those in their own class.
 
 ### D-11 Image
@@ -290,20 +319,30 @@ see a codec missing from the nested jar.
 
 A `PdfRenderer` interface separates the handler from the process:
 `render(pdf, runDir, limits, listener)`, where the listener takes the page count and each page
-file and answers "still wanted?". Job tests use a scripted renderer (`@TestConfiguration`,
+file and answers "still wanted?"; the classpath value of D-3 is a constructor argument of the child
+process renderer, not of the interface. Job tests use a scripted renderer (`@TestConfiguration`,
 `@Primary`) that can hold, throw or refuse; renderer tests use the real child. Time is moved
 with `MutableClock`; jobs are run by calling `JobWorker.runDue()`; limits are configured small.
 Fixtures are built in the test with PDFBox from invented English and Russian text (Cyrillic with
 PDFBox's bundled LiberationSans embedded); JPEG 2000 bytes with the codec's writer from a
 `TYPE_3BYTE_BGR` image; JBIG2 by wrapping G4 data in a page-info and a generic-region segment;
-the endless page is a form XObject that draws itself twice. No binary fixture is committed.
+the endless page is a form XObject that draws itself twice; the certificate-encrypted file is a
+hand-written PDF whose trailer names `/Filter /Adobe.PubSec` (the test classpath has no
+BouncyCastle either). No binary fixture is committed. The catch of any other `Error` has no fixture
+of its own (no file is known to raise one reliably); the certificate file proves that an `Error` at
+opening reaches a `fail` line.
 
 How the hard THENs are triggered without waiting for real timeouts or luck:
 
 | Scenario | Trigger |
 | --- | --- |
 | R4-S2 | the failing insert repository config, extended to the PDF insert |
-| R4-S8, S10, R5-S14 | the scripted renderer holds; S14 also moves the clock past the lease and runs a second worker |
+| R4-S8, S10, R5-S14 | the scripted renderer holds (in S8 its first page file is larger than the PDF); S14 also moves the clock past the lease and runs a second worker |
+| R4-S7 | the child process renderer built with the boot jar's relative path as its classpath value |
+| R5-S18 | the three imports are written directly (rows, page row and bytes) |
+| R5-S20 | a test import storage holds the first read of the stored PDF; the clock moves past the lease and a second worker runs, held in the scripted renderer |
+| R5-S21 | the application is started again with and without the property; the registered fixed-delay tasks are read, as in R3-S12 |
+| R5-S22 | the test starts the real child with the renderer's command and writes `next`, then closes stdin; for the shutdown case the renderer's `@PreDestroy` method is called during a render on the endless page |
 | R4-S11, R5-S9 | the crashed state is written directly (job row, page row, bytes), then `runDue` |
 | R4-S13 | the application is started again with the property |
 | R5-S4, S10 | the endless page with limits of 2 s; `ProcessHandle.current().descendants()` shows no child |
@@ -331,15 +370,16 @@ Existing tests that change, each because a scenario changed; none loses an asser
 | the R2-S9 limits test | `application/pdf` added to the expected types |
 | `ImportProductionLimitsTest` | the expected production types gain `application/pdf` 31457280 |
 | `FailingImportInsertRepositoryConfig` | also fails the PDF insert (support code) |
+| `ApiTest` | a per-JVM `teachdash.import.render.work-dir` (support code) |
 
 ## Migration Plan
 
 `V51__import_pdf.sql` (compare the number with `main` again before the code gate): replace the
 `content_type`, `status` and `size_bytes` checks; add `failure_code text`, `render_job_id uuid`
-(no foreign key: finished jobs are deleted), `render_token uuid`; drop `not null` of
+(no foreign key: finished jobs are deleted), `render_attempt integer`; drop `not null` of
 `storage_key`; add checks: `size_bytes >= 0` and zero exactly when `failed`; `failure_code` set
-exactly when `failed`; `render_job_id` set exactly when `processing`; `render_token` only when
-`processing`; `processing` and `failed` only for `application/pdf`; `storage_key` null exactly
+exactly when `failed`; `render_job_id` set exactly when `processing`; `render_attempt` only when
+`processing`, and at least 1; `processing` and `failed` only for `application/pdf`; `storage_key` null exactly
 when `failed`, or `ready` and `application/pdf`. Existing rows satisfy all of them. No
 `pages_rendered`. Rollback: the old code cannot read PDF rows; delete them before going back.
 

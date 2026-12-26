@@ -12,16 +12,17 @@ compile: the three dependencies and the boot jar property (list them in the stub
   cleanup and repair methods the tests call; verify the existing import tests still pass
 - [ ] 1.3 Test support: PDF fixtures (design D-12, English and Russian), the scripted renderer,
   the lock helper, row readers for the new columns, the failing insert config also for the PDF
-  insert; verify with a test of the fixtures that PDFBox in the test JVM draws the JBIG2 and
-  JPEG 2000 images not blank
+  insert, the per-JVM `work-dir` in `ApiTest`, the storage that holds a read; verify with a test
+  of the fixtures that PDFBox in the test JVM draws the JBIG2 and JPEG 2000 images not blank and
+  that loading the certificate-encrypted file throws `NoClassDefFoundError`
 - [ ] 1.4 Upload, read and access: `content-import/R1-S23`, `R1-S24`, `R4-S1`, `R4-S2`,
   `R5-S18`, and the changed tests of design D-13; add `teachdash.import.pdf-max-bytes=1500` and
   `render.repair.enabled=false` to the test profile; verify each fails at its THEN
-- [ ] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`; verify each
-  fails at its THEN
-- [ ] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`;
-  verify each fails at its THEN
-- [ ] 1.7 Races and cleanup: `R5-S7`, `S10` to `S17`; verify each fails at its THEN
+- [ ] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`, `R5-S22`; verify
+  each fails at its THEN
+- [ ] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`,
+  `S21`; verify each fails at its THEN
+- [ ] 1.7 Races and cleanup: `R5-S7`, `S10` to `S17`, `S20`; verify each fails at its THEN
 
 ## 2. Test review
 
@@ -32,8 +33,9 @@ compile: the three dependencies and the boot jar property (list them in the stub
 - [ ] 3.1 `PdfRenderMain` and its page drawer (design D-4, D-5); verify through the renderer of
   3.2
 - [ ] 3.2 The child process renderer and the render properties with their start checks (design
-  D-3, D-4, D-10); verify `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13` pass, and by breaking the
-  `operatorException` override, the kill and the codec dependencies that their tests fail
+  D-3, D-4, D-10), the classpath value in its constructor; verify `R4-S4`, `S5`, `S6`, `S7`, `S9`,
+  `S13`, `R5-S22` pass, and by breaking the `operatorException` override, the kill, the stdin
+  reader, the `@PreDestroy`, the boot jar branch and the codec dependencies that their tests fail
 
 ## 4. Upload and read (backend)
 
@@ -48,15 +50,15 @@ compile: the three dependencies and the boot jar property (list them in the stub
 - [ ] 5.1 The handler and its start, save page, finish and fail transactions (design D-7, D-8);
   `teachdash.jobs.concurrency.[import.render]=1`; verify `R4-S3`, `S8`, `S10`, `S11`, `S12`,
   `R5-S1` to `S6`, `S8`, `S19` pass
-- [ ] 5.2 Verify `R5-S7`, `S12`, `S14` pass, and remove each lock and the token check in turn to
-  see its test fail; restore
+- [ ] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20` pass, and remove each lock, the `render_attempt` check of
+  start and that of the later writes in turn to see its test fail; restore
 
 ## 6. Delete and cleanup (backend)
 
 - [ ] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass and
   that `S13` fails without the lock
 - [ ] 6.2 Retention cleanup (import rows locked, null keys), run directory sweep, repair task;
-  verify `R5-S9`, `S15`, `S16`, `S17` and the R3 tests pass
+  verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass
 
 ## 7. Image and documents (backend)
 
@@ -69,7 +71,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
 ## 8. Proofs and verification
 
 - [ ] 8.1 In the built image, through a real upload: a text PDF, a JBIG2 page and a JPEG 2000
-  page (all generated) end `ready` and are not blank; record it in the PR block "Proofs"
+  page, and a text page in Russian (all generated) end `ready` and are not blank; record it in the PR block "Proofs"
 - [ ] 8.2 A generated 40-page scan (invented text as images) through the built image: record
   time, peak memory of the container and the RAM of the machine in the PR block "Proofs"
 - [ ] 8.3 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
