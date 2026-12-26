@@ -709,6 +709,50 @@ describe('Save', () => {
   })
 
   test.each([
+    ['ticked', true],
+    ['not ticked', false],
+  ])(
+    '[web-content-items/R30-S8] the import region draft has the checkbox "Ignore punctuation" (%s)',
+    async (_name, tick) => {
+      const segments = [{ type: 'text', text: 'A house.' }]
+      const answer = held()
+      backend({
+        draftType: 'gap-fill',
+        payload: { segments },
+        create: () => answer.promise,
+      })
+      await open()
+      await draft('c1', 'gap-fill')
+      const area = () =>
+        screen.getByRole('textbox', { name: en.items.gapFill.label })
+      const box = () =>
+        screen.getByRole<HTMLInputElement>('checkbox', {
+          name: en.items.gapFill.ignorePunctuation,
+        })
+
+      expect(box().checked).toBe(false)
+      expect(description(box())).toBe(en.items.gapFill.ignorePunctuationHint)
+      expect(
+        area().compareDocumentPosition(box()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      if (tick) fireEvent.click(box())
+      await waitFor(() => expect(chosen(partSelect())).toBe('Part one'))
+
+      fireEvent.click(save())
+      await waitFor(() => expect(creations()).toHaveLength(1))
+
+      expect(sentBody(0).payload).toStrictEqual(
+        tick ? { segments, ignorePunctuation: true } : { segments },
+      )
+      expect(area().closest('[inert]')).not.toBeNull()
+      expect(box().closest('[inert]')).not.toBeNull()
+      await act(async () => answer.resolve(created()))
+      await waitFor(() => expect(queryEditor()).toBeNull())
+    },
+  )
+
+  test.each([
     [
       'the next region started',
       () => {

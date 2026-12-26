@@ -2085,6 +2085,8 @@
     "gapFill": {
       "label": "Text with gaps",
       "hint": "Write each gap in square brackets and separate its accepted answers with a slash, for example: I have a [kitty/cat]. To use [ ] / or \\ as plain text, put a backslash before it.",
+      "ignorePunctuation": "Ignore punctuation",
+      "ignorePunctuationHint": "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.",
       "gapLabel": "Gap {{number}}",
       "unitErrors": {
         "TOO_LONG": "Gap {{number}}: the answer is too long: at most {{max}} characters.",
