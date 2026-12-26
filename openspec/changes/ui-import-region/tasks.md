@@ -35,9 +35,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 6. Checks of the whole change
 
-- [ ] 6.1 `scripts/full-build` is green, with the scenario coverage check
-- [ ] 6.2 Final shots and crops of the shot list, drawn pages only
-- [ ] 6.3 PR blocks: "Live check" with the live-check items of `design.md`; "Engineer must look" with D1, D4/D5 (Enter does not send), D10 (wording), D13 (new tab) and 25 of the proposal; the changed existing test (R3-S13)
+- [x] 6.1 `scripts/full-build` is green, with the scenario coverage check
+- [x] 6.2 Final shots and crops of the shot list, drawn pages only
+- [x] 6.3 PR blocks: "Live check" with the live-check items of `design.md`; "Engineer must look" with D1, D4/D5 (Enter does not send), D10 (wording), D13 (new tab) and 25 of the proposal; the changed existing test (R3-S13)
 
 ## Workflow follow-up
 
