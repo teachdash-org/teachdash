@@ -78,6 +78,27 @@ public class WordlistRepository {
 				.list();
 	}
 
+	/** As {@link #keys} for terms of a course: letter case counts, the expression of the unique index of terms. */
+	public List<Keyed> termKeys(UUID studentId, UUID courseId, List<String> terms) {
+		return jdbc.sql("""
+				select v.ord::int as ordinal, translate(v.w, 'Ёё', 'Ее') as key,
+				    exists (
+				        select 1 from vocabulary_entries e
+				        where e.student_id = :studentId
+				            and e.kind = 'term'
+				            and e.term_course_id = :courseId
+				            and translate(e.text, 'Ёё', 'Ее') = translate(v.w, 'Ёё', 'Ее')
+				    ) as existing
+				from unnest(cast(:words as text[])) with ordinality as v(w, ord)
+				order by v.ord
+				""")
+				.param("studentId", studentId)
+				.param("courseId", courseId)
+				.param("words", terms.toArray(String[]::new))
+				.query((rs, rowNum) -> new Keyed(rs.getInt("ordinal"), rs.getString("key"), rs.getBoolean("existing")))
+				.list();
+	}
+
 	/** Returns the ids that were inserted; a row that conflicts is left out without aborting the transaction. */
 	public List<UUID> insertAll(
 			UUID studentId,
@@ -92,16 +113,20 @@ public class WordlistRepository {
 			String translationLanguage,
 			String addedBy,
 			Instant now) {
+		boolean term = translationLanguage == null;
 		return jdbc.sql("""
 				insert into vocabulary_entries (id, student_id, teacher_id, course_id, lesson_id, item_id, text,
-				    translation, context, source_language, translation_language, added_by, created_at, updated_at)
+				    translation, context, source_language, translation_language, added_by, created_at, updated_at,
+				    kind, term_course_id)
 				select v.id, :studentId, :teacherId, :courseId, cast(:lessonId as uuid), cast(:itemId as uuid), v.text,
-				    v.translation, null, :source, :translation, :addedBy, :now, :now
+				    v.translation, null, :source, :translation, :addedBy, :now, :now, :kind, cast(:termCourseId as uuid)
 				from unnest(cast(:ids as uuid[]), cast(:texts as text[]), cast(:translations as text[]))
 				    as v(id, text, translation)
 				on conflict do nothing
 				returning id
 				""")
+				.param("kind", term ? "term" : "word")
+				.param("termCourseId", term ? courseId : null)
 				.param("studentId", studentId)
 				.param("teacherId", teacherId)
 				.param("courseId", courseId)
@@ -121,7 +146,7 @@ public class WordlistRepository {
 	/** The entries in the order of the ids, with their course and lesson, in one query. */
 	public List<VocabularyEntry> readBack(UUID studentId, List<UUID> ids) {
 		return jdbc.sql("""
-				select e.id, e.text, e.translation, e.context, e.source_language, e.translation_language,
+				select e.id, upper(e.kind) as kind, e.text, e.translation, e.context, e.source_language, e.translation_language,
 				    c.id as course_id, c.title as course_title, l.id as lesson_id, l.title as lesson_title,
 				    e.item_id, e.added_by, e.created_at, e.updated_at
 				from unnest(cast(:ids as uuid[])) with ordinality as o(id, ord)
@@ -134,6 +159,7 @@ public class WordlistRepository {
 				.param("ids", ids.toArray(UUID[]::new))
 				.query((rs, rowNum) -> new VocabularyEntry(
 						rs.getObject("id", UUID.class),
+						rs.getString("kind"),
 						rs.getString("text"),
 						rs.getString("translation"),
 						rs.getString("context"),

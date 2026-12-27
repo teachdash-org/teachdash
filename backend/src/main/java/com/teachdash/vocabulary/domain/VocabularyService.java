@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -57,6 +58,8 @@ public class VocabularyService {
 			return "EntryChange[]";
 		}
 	}
+
+	private static final Pattern LINE_BREAK = Pattern.compile("\\r\\n|[\\r\\n\\u2028\\u2029\\u0085]");
 
 	private final VocabularyRepository entries;
 	private final AnswerRepository access;
@@ -115,8 +118,9 @@ public class VocabularyService {
 			String translationLanguage,
 			String addedBy,
 			UUID viewTeacherId) {
-		String sourceLanguage = course.targetLanguage();
-		if (sourceLanguage == null || sourceLanguage.equals(translationLanguage)) {
+		boolean term = course.targetLanguage() == null;
+		String sourceLanguage = term ? course.instructionLanguage() : course.targetLanguage();
+		if (!term && sourceLanguage.equals(translationLanguage)) {
 			throw new ApiException(HttpStatus.CONFLICT, "TRANSLATION_NOT_APPLICABLE");
 		}
 		if (entries.count(studentId) >= maxPerStudent) {
@@ -125,8 +129,8 @@ public class VocabularyService {
 		UUID id = UUID.randomUUID();
 		try {
 			entries.insert(id, studentId, course.teacherId(), courseId, request.lessonId(), request.itemId(),
-					request.text(), request.translation(), blankToNull(request.context()), sourceLanguage,
-					translationLanguage, addedBy, now());
+					request.text(), term ? oneLine(request.translation()) : request.translation(),
+					blankToNull(request.context()), sourceLanguage, term ? null : translationLanguage, addedBy, now());
 		}
 		catch (DuplicateKeyException e) {
 			throw duplicate();
@@ -138,6 +142,11 @@ public class VocabularyService {
 			throw ApiException.notFound();
 		}
 		return entries.findView(id, studentId, viewTeacherId).orElseThrow(ApiException::notFound);
+	}
+
+	/** A definition of a term is stored in one line; applied after the length checks. */
+	static String oneLine(String definition) {
+		return LINE_BREAK.matcher(definition).replaceAll(" ");
 	}
 
 	/** A parent row deleted between the checks and the insert; the cause is dropped so no entry text leaks. */
@@ -167,7 +176,8 @@ public class VocabularyService {
 		EntryChange change = changeSource.get();
 		validate(change);
 		String text = change.text() == null ? stored.text() : change.text();
-		String translation = change.translation() == null ? stored.translation() : change.translation();
+		String translation = change.translation() == null ? stored.translation()
+				: stored.term() ? oneLine(change.translation()) : change.translation();
 		String context = change.context() == null ? stored.context() : blankToNull(change.context());
 		if (!text.equals(stored.text()) || !translation.equals(stored.translation())
 				|| !Objects.equals(context, stored.context())) {
@@ -201,9 +211,10 @@ public class VocabularyService {
 			String q,
 			UUID courseId,
 			UUID lessonId,
+			KindFilter kind,
 			int page,
 			int size) {
-		return list(studentId, null, q, courseId, lessonId, page, size);
+		return list(studentId, null, q, courseId, lessonId, kind, page, size);
 	}
 
 	/** The entries of the student that carry the teacher's {@code teacher_id}. */
@@ -214,9 +225,10 @@ public class VocabularyService {
 			String q,
 			UUID courseId,
 			UUID lessonId,
+			KindFilter kind,
 			int page,
 			int size) {
-		return list(studentId, teacherId, q, courseId, lessonId, page, size);
+		return list(studentId, teacherId, q, courseId, lessonId, kind, page, size);
 	}
 
 	private PagedResponse<ListedVocabularyEntry> list(
@@ -225,18 +237,28 @@ public class VocabularyService {
 			String q,
 			UUID courseId,
 			UUID lessonId,
+			KindFilter kind,
 			int page,
 			int size) {
 		String pattern = LikePattern.forSearch(q);
 		return new PagedResponse<>(
-				entries.findPage(studentId, teacherId, pattern, courseId, lessonId, size, (long) page * size),
-				entries.countFiltered(studentId, teacherId, pattern, courseId, lessonId));
+				entries.findPage(studentId, teacherId, pattern, courseId, lessonId, kind.stored(), size,
+						(long) page * size),
+				entries.countFiltered(studentId, teacherId, pattern, courseId, lessonId, kind.stored()));
 	}
 
-	/** The teacher's courses assigned to the student where the pair (course target, native language) is usable. */
+	/**
+	 * The teacher's courses assigned to the student where an entry of the kind is allowed: for words the pair (course
+	 * target, native language) is usable, for terms the course has no target language.
+	 */
 	@Transactional(readOnly = true)
-	public List<TeacherCourse> coursesForTeacher(UUID teacherId, UUID studentId, String nativeLanguage) {
-		return entries.findCoursesForEntries(teacherId, studentId, nativeLanguage);
+	public List<TeacherCourse> coursesForTeacher(
+			UUID teacherId,
+			UUID studentId,
+			String nativeLanguage,
+			KindFilter kind) {
+		return entries.findCoursesForEntries(teacherId, studentId, nativeLanguage, kind != KindFilter.TERM,
+				kind != KindFilter.WORD);
 	}
 
 	private void validate(EntryChange change) {

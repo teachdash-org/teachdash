@@ -20,6 +20,7 @@ public class VocabularyRepository {
 
 	public record CourseSource(
 			UUID teacherId,
+			String instructionLanguage,
 			String targetLanguage) {
 	}
 
@@ -31,7 +32,8 @@ public class VocabularyRepository {
 	public record StoredTexts(
 			String text,
 			String translation,
-			String context) {
+			String context,
+			boolean term) {
 
 		@Override
 		public String toString() {
@@ -40,7 +42,7 @@ public class VocabularyRepository {
 	}
 
 	private static final String VIEW_COLUMNS = """
-			e.id, e.text, e.translation, e.context, e.source_language, e.translation_language,
+			e.id, upper(e.kind) as kind, e.text, e.translation, e.context, e.source_language, e.translation_language,
 			    c.id as course_id, c.title as course_title, l.id as lesson_id, l.title as lesson_title,
 			    case when l.id is not null and (:teacherId::uuid is not null
 			        or not exists (select 1 from items h join parts hp on hp.id = h.part_id
@@ -65,6 +67,7 @@ public class VocabularyRepository {
 	private static final String FILTER = """
 			where e.student_id = :studentId
 			    and (:teacherId::uuid is null or e.teacher_id = :teacherId::uuid)
+			    and (:kind::text is null or e.kind = :kind)
 			    and (:courseId::uuid is null or e.course_id = :courseId::uuid)
 			    and (:lessonId::uuid is null or e.lesson_id = :lessonId::uuid)
 			    and (:pattern::text is null
@@ -75,6 +78,7 @@ public class VocabularyRepository {
 
 	private static final RowMapper<VocabularyEntry> VIEW = (rs, rowNum) -> new VocabularyEntry(
 			rs.getObject("id", UUID.class),
+			rs.getString("kind"),
 			rs.getString("text"),
 			rs.getString("translation"),
 			rs.getString("context"),
@@ -105,7 +109,7 @@ public class VocabularyRepository {
 
 	public Optional<CourseSource> findAssignedCourse(UUID studentId, UUID courseId) {
 		return jdbc.sql("""
-				select c.teacher_id, c.target_language
+				select c.teacher_id, c.instruction_language, c.target_language
 				from courses c
 				join course_assignments ca on ca.course_id = c.id and ca.student_id = :studentId
 				where c.id = :courseId
@@ -114,6 +118,7 @@ public class VocabularyRepository {
 				.param("courseId", courseId)
 				.query((rs, rowNum) -> new CourseSource(
 						rs.getObject("teacher_id", UUID.class),
+						rs.getString("instruction_language"),
 						rs.getString("target_language")))
 				.optional();
 	}
@@ -138,7 +143,7 @@ public class VocabularyRepository {
 	/** The teacher's own course, assigned to the student. */
 	public Optional<CourseSource> findOwnAssignedCourse(UUID teacherId, UUID studentId, UUID courseId) {
 		return jdbc.sql("""
-				select c.teacher_id, c.target_language
+				select c.teacher_id, c.instruction_language, c.target_language
 				from courses c
 				join course_assignments ca on ca.course_id = c.id and ca.student_id = :studentId
 				where c.id = :courseId and c.teacher_id = :teacherId
@@ -148,6 +153,7 @@ public class VocabularyRepository {
 				.param("courseId", courseId)
 				.query((rs, rowNum) -> new CourseSource(
 						rs.getObject("teacher_id", UUID.class),
+						rs.getString("instruction_language"),
 						rs.getString("target_language")))
 				.optional();
 	}
@@ -169,18 +175,27 @@ public class VocabularyRepository {
 				.isPresent();
 	}
 
-	public List<TeacherCourse> findCoursesForEntries(UUID teacherId, UUID studentId, String nativeLanguage) {
+	/** {@code words}: the courses with a target language other than the native one; {@code terms}: those with none. */
+	public List<TeacherCourse> findCoursesForEntries(
+			UUID teacherId,
+			UUID studentId,
+			String nativeLanguage,
+			boolean words,
+			boolean terms) {
 		return jdbc.sql("""
 				select c.id, c.title, c.target_language
 				from courses c
 				join course_assignments ca on ca.course_id = c.id and ca.student_id = :studentId
 				where c.teacher_id = :teacherId
-				    and c.target_language is not null and c.target_language <> :nativeLanguage
+				    and ((:words and c.target_language is not null and c.target_language <> :nativeLanguage)
+				        or (:terms and c.target_language is null))
 				order by c.title collate "und-x-icu", c.id
 				""")
 				.param("teacherId", teacherId)
 				.param("studentId", studentId)
 				.param("nativeLanguage", nativeLanguage)
+				.param("words", words)
+				.param("terms", terms)
 				.query((rs, rowNum) -> new TeacherCourse(
 						rs.getObject("id", UUID.class),
 						rs.getString("title"),
@@ -228,12 +243,16 @@ public class VocabularyRepository {
 			String translationLanguage,
 			String addedBy,
 			Instant now) {
+		boolean term = translationLanguage == null;
 		jdbc.sql("""
 				insert into vocabulary_entries (id, student_id, teacher_id, course_id, lesson_id, item_id, text,
-				    translation, context, source_language, translation_language, added_by, created_at, updated_at)
+				    translation, context, source_language, translation_language, added_by, created_at, updated_at,
+				    kind, term_course_id)
 				values (:id, :studentId, :teacherId, :courseId, :lessonId, :itemId, :text, :translation, :context,
-				    :sourceLanguage, :translationLanguage, :addedBy, :now, :now)
+				    :sourceLanguage, :translationLanguage, :addedBy, :now, :now, :kind, :termCourseId)
 				""")
+				.param("kind", term ? "term" : "word")
+				.param("termCourseId", term ? courseId : null)
 				.param("id", id)
 				.param("studentId", studentId)
 				.param("teacherId", teacherId)
@@ -265,7 +284,7 @@ public class VocabularyRepository {
 	/** The stored texts of the student's entry; the row stays locked until the commit. */
 	public Optional<StoredTexts> findForUpdate(UUID id, UUID studentId, UUID teacherId) {
 		return jdbc.sql("""
-				select text, translation, context
+				select text, translation, context, kind
 				from vocabulary_entries
 				where id = :id and student_id = :studentId
 				    and (:teacherId::uuid is null or teacher_id = :teacherId::uuid)
@@ -277,7 +296,8 @@ public class VocabularyRepository {
 				.query((rs, rowNum) -> new StoredTexts(
 						rs.getString("text"),
 						rs.getString("translation"),
-						rs.getString("context")))
+						rs.getString("context"),
+						"term".equals(rs.getString("kind"))))
 				.optional();
 	}
 
@@ -307,12 +327,14 @@ public class VocabularyRepository {
 				.update();
 	}
 
+	/** {@code kind}: the stored value; null for both kinds. */
 	public List<ListedVocabularyEntry> findPage(
 			UUID studentId,
 			UUID teacherId,
 			String pattern,
 			UUID courseId,
 			UUID lessonId,
+			String kind,
 			int size,
 			long offset) {
 		return jdbc.sql(SELECT_LISTED + FILTER + """
@@ -326,19 +348,27 @@ public class VocabularyRepository {
 				.param("pattern", pattern)
 				.param("courseId", courseId)
 				.param("lessonId", lessonId)
+				.param("kind", kind)
 				.param("size", size)
 				.param("offset", offset)
 				.query(LISTED)
 				.list();
 	}
 
-	public long countFiltered(UUID studentId, UUID teacherId, String pattern, UUID courseId, UUID lessonId) {
+	public long countFiltered(
+			UUID studentId,
+			UUID teacherId,
+			String pattern,
+			UUID courseId,
+			UUID lessonId,
+			String kind) {
 		return jdbc.sql("select count(*) from vocabulary_entries e " + FILTER)
 				.param("studentId", studentId)
 				.param("teacherId", teacherId)
 				.param("pattern", pattern)
 				.param("courseId", courseId)
 				.param("lessonId", lessonId)
+				.param("kind", kind)
 				.query(Long.class)
 				.single();
 	}
