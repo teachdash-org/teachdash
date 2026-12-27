@@ -26,8 +26,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 6. Checks
 
-- [ ] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs" and name a case that got worse. Verify: the table is in the PR
-- [ ] 6.2 Run `scripts/full-build` once, before the first code gate request. Verify: it is green
+- [x] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs" and name a case that got worse. Verify: the table is in the PR
+- [x] 6.2 Run `scripts/full-build` once, before the first code gate request. Verify: it is green
 
 ## Workflow follow-up
 
