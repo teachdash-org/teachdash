@@ -303,7 +303,9 @@ class ImportDraftPicturesTest extends ImportDraftSaveTestBase {
 	@Test
 	@DisplayName("[content-import/R35-S2] A picture inside a block that becomes an image is not saved apart")
 	void aPictureInsideABlockThatBecomesAnImageIsNotSavedApart() {
-		// given page 1: U and its continuation, F, and P1 to P4; page 2: T, G, P5 and P6; each area of its own colour
+		// given page 1: U and its continuation, F, and P1 to P4; page 2: T, G, P5 and P6; each area of its own colour;
+		// and another teacher's page of a theory block on a failed one and a voice-recording task on another, each
+		// pair with a picture inside both
 		byte[] one = page(
 				Color.RED, 0, 0, 200, 100,
 				Color.BLUE, 200, 0, 200, 100,
@@ -324,9 +326,27 @@ class ImportDraftPicturesTest extends ImportDraftSaveTestBase {
 				picture("0.3,0.44,0.15,0.1"));
 		willExtract(Map.of("prompt", "Describe the two squares."), "suggested");
 		willAnswer(EMPTY_ANSWER);
+		Desk b = deskWithPages("b@example.com", page(
+				Color.GREEN, 0, 120, 200, 200,
+				Color.CYAN, 0, 0, 200, 120,
+				Color.MAGENTA, 200, 120, 200, 200,
+				Color.YELLOW, 200, 0, 200, 120,
+				Color.BLUE, 20, 140, 80, 40,
+				Color.RED, 220, 140, 80, 40));
+		String spoken = "Say what the red square covers.";
 
 		// when
 		String draft = draftAndRun(a, a.lesson(), 1, 2);
+		int rows = mediaRows().size();
+		int files = mediaFiles().size();
+		willLayOut(block("theory", "0,0,0.5,0.5"), block("theory", "0,0.3,0.5,0.5"),
+				block("voice-recording", "0.5,0,0.5,0.5"), block("theory", "0.5,0.3,0.5,0.5"),
+				picture("0.05,0.35,0.2,0.1"), picture("0.55,0.35,0.2,0.1"));
+		willExtractTheory("The wall is blue.");
+		willAnswer(EMPTY_ANSWER);
+		willExtract(Map.of("prompt", spoken), "suggested");
+		willAnswer(EMPTY_ANSWER);
+		String other = draftAndRun(b, b.lesson(), 1);
 
 		// then
 		assertAll(
@@ -357,8 +377,26 @@ class ImportDraftPicturesTest extends ImportDraftSaveTestBase {
 							pageView(2, "done", second, 2, 1, 0, List.of(itemsOf(second).get(2).id()), null)),
 							read(a, draft));
 				},
-				() -> assertEquals(5, mediaRows().size(), "media rows"),
-				() -> assertEquals(5, mediaFiles().size(), "media files"));
+				() -> assertEquals(5, rows, "media rows"),
+				() -> assertEquals(5, files, "media files"),
+				() -> assertEquals(List.of("theory", "image", "image", "voice-recording", "image"),
+						typesOf(partTitled(b.lesson(), "Page 1")), "beside a drafted theory and voice-recording"),
+				() -> {
+					List<ItemRow> items = itemsOf(partTitled(b.lesson(), "Page 1"));
+					assertEquals("200x200 GREEN BLUE", storedPicture(items.get(1), new int[] { 10, 10 },
+							new int[] { 60, 40 }), "the failed block under the theory");
+					assertEquals("80x40 RED", storedPicture(items.get(2), new int[] { 40, 20 }),
+							"the picture of the voice-recording task");
+					assertEquals("200x200 MAGENTA RED", storedPicture(items.get(4), new int[] { 10, 10 },
+							new int[] { 60, 40 }), "the failed block under the task");
+				},
+				() -> {
+					UUID part = partTitled(b.lesson(), "Page 1");
+					assertEquals(draftView("done", pageView(1, "done", part, 3, 2, 0,
+							List.of(itemsOf(part).get(1).id(), itemsOf(part).get(4).id()), null)), read(b, other));
+				},
+				() -> assertEquals(rows + 3, mediaRows().size(), "media rows of both"),
+				() -> assertEquals(files + 3, mediaFiles().size(), "media files of both"));
 	}
 
 	@Test

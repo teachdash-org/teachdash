@@ -218,7 +218,7 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 	@DisplayName("[content-import/R34-S10] Only the request of an open task with kept pictures on it gives their "
 			+ "places and lifts the refusal")
 	void onlyTheRequestOfAnOpenTaskWithKeptPicturesOnItGivesTheirPlacesAndLiftsTheRefusal() {
-		// given an en and a ru course, a 400 by 400 page, an open block T and the pictures of (a) to (g)
+		// given an en and a ru course, a 400 by 400 page, an open block T and the pictures of (a) to (h)
 		Scene a = scene("a@example.com");
 		UUID teacher = a.teacherId();
 		UUID page = pageOf(teacher, 400, 400);
@@ -255,6 +255,9 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 				List.of(text, written)));
 		without.put("g",
 				blockText(teacher, page, en, FREE, List.of(entry(FREE, lowerT), above), List.of(text, written)));
+		// T away from the corner of the page: the places are counted from its own corner
+		with.put("h", blockText(teacher, page, en, FREE,
+				List.of(entry(FREE, "0.25,0.375,0.5,0.5"), pictureBlock("0.35,0.525,0.2,0.1")), List.of(written)));
 		llm.reset();
 		willAnswer(written);
 		Response free = a.client().post(a.path(), extractBody(en, FULL, FREE));
@@ -271,6 +274,7 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 		checks.add(() -> assertEquals(variant(FREE, placeOfA), with.get("a"), "a"));
 		checks.add(() -> assertEquals(variant(VOICE, place("0.55", "0.10", "0.45", "0.25") + ", " + placeOfA),
 				with.get("b"), "b"));
+		checks.add(() -> assertEquals(variant(FREE, place("0.20", "0.30", "0.40", "0.20")), with.get("h"), "h"));
 		checks.add(() -> assertFalse(with.get("a").contains(REFUSES_WRITING), "a: refusal of the other type"));
 		checks.add(() -> assertFalse(with.get("b").contains(REFUSES_SPEAKING), "b: refusal of the other type"));
 		for (String label : List.of("c", "d", "e", "g")) {

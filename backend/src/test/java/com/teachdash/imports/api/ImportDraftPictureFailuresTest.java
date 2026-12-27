@@ -42,7 +42,8 @@ class ImportDraftPictureFailuresTest extends ImportDraftSaveTestBase {
 	@Test
 	@DisplayName("[content-import/R35-S4] An outage or a stop on a page with pictures saves nothing")
 	void anOutageOrAStopOnAPageWithPicturesSavesNothing() {
-		// given three pages with a picture in the lower half, on no block
+		// given three pages with a picture in the lower half, on no block, and another teacher's page of a theory
+		// block and 21 pictures, over the limit
 		byte[] bands = bandedPage(400, 200, 2);
 		Desk a = deskWithPages("a@example.com", bands, bands, bands);
 		String lower = picture("0.25,0.6,0.25,0.25");
@@ -51,9 +52,18 @@ class ImportDraftPictureFailuresTest extends ImportDraftSaveTestBase {
 		willLayOut(block("unknown", "0,0,1,0.5"), lower);
 		willLayOut(block("theory", "0,0,1,0.5"), lower);
 		llm.willFail(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LLM_LIMIT_REACHED"));
+		Desk b = deskWithPages("b@example.com", bands);
+		List<String> overLimit = new ArrayList<>(List.of(block("theory", "0,0,1,0.5")));
+		for (int i = 0; i < 21; i++) {
+			overLimit.add(picture((i % 7 / 8.0) + "," + (0.5 + i / 7 / 8.0) + ",0.1,0.1"));
+		}
 
 		// when
 		String draft = draftAndRun(a, a.lesson(), 1, 2, 3);
+		int requests = provider.requests().size();
+		willLayOut(overLimit.toArray(String[]::new));
+		willFail("LLM_TIMEOUT");
+		String overLimitDraft = draftAndRun(b, b.lesson(), 1);
 
 		// then
 		assertAll(
@@ -72,7 +82,11 @@ class ImportDraftPictureFailuresTest extends ImportDraftSaveTestBase {
 				},
 				() -> assertEquals(2, mediaRows().size(), "media rows"),
 				() -> assertEquals(2, mediaFiles().size(), "media files"),
-				() -> assertEquals(5, provider.requests().size(), "provider requests"));
+				() -> assertEquals(5, requests, "provider requests"),
+				() -> assertEquals(draftView("done", failedPage(1, "LLM_TIMEOUT")), read(b, overLimitDraft),
+						"over the limit"),
+				() -> assertEquals(List.of(), partTitles(b.lesson()), "parts over the limit"),
+				() -> assertEquals(requests + 2, provider.requests().size(), "provider requests over the limit"));
 	}
 
 	// ----- R35-S5

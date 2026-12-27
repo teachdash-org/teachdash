@@ -206,7 +206,7 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 	@Test
 	@DisplayName("[content-import/R34-S2] A picture on or over a block stands directly before the first such block")
 	void aPictureOnOrOverABlockStandsDirectlyBeforeTheFirstSuchBlock() {
-		// given the blocks A and B and one picture P, at the places (a) to (f)
+		// given the blocks A and B and one picture P, at the places (a) to (g)
 		Desk a = desk("a@example.com");
 		Map<String, String> blocks = named("A", "0,0,0.5,0.25", "B", "0,0.5,0.5,0.25");
 		Map<String, Order> cases = new LinkedHashMap<>();
@@ -218,6 +218,8 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 		cases.put("f on the continuation of B", order(
 				named("A", "0,0,0.5,0.25", "B", "0,0.5,0.5,0.25+0.5,0,0.5,0.25"),
 				named("P", "0.625,0.0625,0.125,0.125"), "A P B"));
+		// exactly half of B on P is not over half: P goes by its column, after B
+		cases.put("g half of B on it", order(blocks, named("P", "0,0.625,0.5,0.375"), "A B P"));
 
 		// when each is analysed, then
 		assertOrders(a, cases);
@@ -226,7 +228,7 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 	@Test
 	@DisplayName("[content-import/R34-S3] A picture on no block is placed by its side of the page")
 	void aPictureOnNoBlockIsPlacedByItsSideOfThePage() {
-		// given the blocks and pictures of (a) to (j)
+		// given the blocks and pictures of (a) to (k)
 		Desk a = desk("a@example.com");
 		Map<String, String> four = named("L1", "0,0,0.5,0.25", "L2", "0,0.5,0.5,0.25", "R1", "0.5,0.25,0.5,0.25",
 				"R2", "0.5,0.75,0.5,0.25");
@@ -252,6 +254,8 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 				named("P", "0.125,0.6,0.25,0.2", "Q", "0.625,0.05,0.25,0.15"), "A P Q R"));
 		cases.put("j", order(named("A", "0,0,1,0.25", "C", "0,0.375,1,0.25"),
 				named("P", "0.3,0.75,0.4,0.2", "Q", "0.3,0.26,0.4,0.1"), "A Q C P"));
+		// 32 pixels wide with its centre exactly in the middle: in the right column
+		cases.put("k", order(four, named("P", "0.46,0.0625,0.08,0.125"), "L1 L2 P R1 R2"));
 
 		// when each is analysed, then
 		assertOrders(a, cases);
@@ -260,7 +264,7 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 	@Test
 	@DisplayName("[content-import/R34-S4] Pictures that repeat each other, unusable ones and a continued one")
 	void picturesThatRepeatEachOtherUnusableOnesAndAContinuedOne() {
-		// given a block T, a picture Q and the entries of (a) to (e)
+		// given a block T, a picture Q and the entries of (a) to (f)
 		Desk a = desk("a@example.com");
 		String t = "0,0,0.5,0.25";
 		String q = "0,0.5,0.25,0.25";
@@ -276,12 +280,14 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 		entries.put("d", List.of(withContinues(pictureBlock(first), rectJson(second))));
 		entries.put("e", List.of(pictureBlock(narrow), pictureBlock("1e999,0.5,0.25,0.25"),
 				withContinues(pictureBlock(narrow), rectJson(first))));
+		entries.put("f", List.of(pictureBlock("0.025,0.525,0.2,0.2"), pictureBlock(q)));
 		Map<String, List<String>> pictures = new LinkedHashMap<>();
 		pictures.put("a", List.of(q));
 		pictures.put("b", List.of(q, lessThanNinety));
 		pictures.put("c", List.of(q));
 		pictures.put("d", List.of(first, second));
 		pictures.put("e", List.of(first));
+		pictures.put("f", List.of(q));
 
 		// when each is analysed, the log output being captured
 		Map<String, Run> runs = new LinkedHashMap<>();
@@ -310,7 +316,7 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 	@Test
 	@DisplayName("[content-import/R34-S5] A page of pictures only")
 	void aPageOfPicturesOnly() {
-		// given layout answers of pictures only, (a) to (f)
+		// given layout answers of pictures only, (a) to (f), and (g) with an unusable theory entry beside a large one
 		Desk a = desk("a@example.com");
 		String large = "0,0,1,0.9025";
 		String small = "0,0.92,0.25,0.08";
@@ -322,10 +328,11 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 		pictures.put("e", List.of(large, small));
 		pictures.put("f", List.of("0,0.5,0.075,0.25"));
 
-		// when each is analysed, the answer of (f) given twice
+		// when each is analysed, the answers of (f) and (g) given twice
 		Map<String, Run> runs = new LinkedHashMap<>();
 		pictures.forEach((label, rects) -> runs.put(label, run(a, label.equals("f") ? 2 : 1,
 				rects.stream().map(PageAnalysisTestBase::pictureBlock).toList())));
+		runs.put("g", run(a, 2, List.of(theoryBlock("0,0,0.075,0.25"), pictureBlock(large))));
 
 		// then
 		Map<String, List<String>> kept = Map.of(
@@ -337,7 +344,7 @@ class PageAnalysisPicturesTest extends PageAnalysisTestBase {
 					run.blocks().stream().map(PageAnalysisPicturesTest::whole).toList(), label + ": blocks"));
 			checks.add(() -> assertCodes(run.outcome().result(), null,
 					kept.containsKey(label) ? null : "LAYOUT_INVALID", null));
-			checks.add(() -> assertEquals(label.equals("f") ? 2 : 1, run.requests().size(),
+			checks.add(() -> assertEquals(label.equals("f") || label.equals("g") ? 2 : 1, run.requests().size(),
 					label + ": provider requests"));
 		});
 		assertAll(checks);
