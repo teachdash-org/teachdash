@@ -40,6 +40,13 @@ public final class MatchingPayloads {
 		return payload;
 	}
 
+	/** A copy of the payload with the given extraRights; an element may be null. */
+	public static Map<String, Object> withExtraRights(Map<String, Object> payload, String... extraRights) {
+		Map<String, Object> copy = new LinkedHashMap<>(payload);
+		copy.put("extraRights", Arrays.asList(extraRights));
+		return copy;
+	}
+
 	/** The pairs {"w1", "t1"} to {"w{count}", "t{count}"}. */
 	public static List<Object> numberedPairs(int count) {
 		List<Object> pairs = new ArrayList<>();
