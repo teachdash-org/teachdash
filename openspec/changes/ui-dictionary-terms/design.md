@@ -77,8 +77,10 @@ A small hook `pages/useKnownWords.ts`, called by the screen only for the student
 - A read's answer counts only if the sequence is unchanged: `total` 0 gives `no`, above 0 `yes`,
   a failure unknown with the link.
 - Delete of a word, or a gone word: `W` unknown, sequence + 1.
-- While a read is out, the header keeps what it showed (disabled at first load). `no` shows
-  nothing. `total` 0 without a search is as before, but with `pageKind` `TERM` nothing.
+- While a read is out, the header keeps what it showed (disabled at first load). Then `total` 0
+  without a search is decided first, whatever `W` is: as before (the disabled button, with its
+  hint when an entry can be added), but with `pageKind` `TERM` nothing. Else `no` shows nothing
+  and a failed read the link.
 - A link that leaves the page with the focus on it gives the focus to the search field.
 
 ### Navigation (D18)
@@ -201,7 +203,8 @@ All reused (`VocabularyGroup`, `DataTable`, `VocabularyEntryDetail`, `TextArea`,
   `--color-text`, `--color-text-muted`, `--space-section`, `--space-group`, `--space-button-gap`).
 - Add term dialog: Course, Term, Definition (3 rows), Example, Cancel, Add; one primary; errors
   under fields. Mixed and none chosen: the one-line "Translation or definition".
-- Edit term dialog: "Course:" and "Lesson:" lines, no languages line, the same fields.
+- Edit term dialog: "Course:" and "Lesson:" lines, no languages line, the same fields. The last
+  read-only line shown keeps `--space-block` under it.
 - Delete term dialog: today's, term copy.
 - Import term dialog: today's without the pair line and the example. With mixed or several term
   courses and none chosen, the two blank lines that hold the pair and the example stay as today;
@@ -251,7 +254,7 @@ valid for this change only; on a conflict `design-code.md` wins
 | Partial term import with the term reasons | no shot: R12-S15 |
 | Delete term dialog | `vocabulary-delete-term`, crop (copy) |
 | Header of a terms-only student | `vocabulary-terms-header`, crop ("Practise" absent) |
-| Edit term dialog | no shot: the add dialog's fields with today's read-only lines |
+| Edit term dialog, a term with a course and a lesson | `vocabulary-edit-term`, crop (the gap under the read-only lines; no languages line) |
 | Loading, load error, empty, no match | no shot: today's look with other strings (unit tests) |
 | Words-only page | no shot: unchanged (R12-S1) |
 
