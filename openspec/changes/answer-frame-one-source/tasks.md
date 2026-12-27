@@ -58,7 +58,7 @@ minimal because of #1349.
   in `pages/answerStore.test.ts`: a send ends on every path, a second send is refused while one is
   pending, an end or a 200 of a cleared store writes nothing, and `sending` holds `dropped` and the
   earlier `sent` of its start (the earlier one cleared by a read that clears `sent`)
-- [ ] 4.2 Take the busy state and the start value from the record in `ui/AnswerFrame.tsx` and show the
+- [x] 4.2 Take the busy state and the start value from the record in `ui/AnswerFrame.tsx` and show the
   end from `ended`; add `[web-live-lesson/R6-S34]` to `StudentLivePage.test.tsx` and
   `[web-student-content/R4-S31]` to `StudentLessonPage.test.tsx`; verify both files and
   `ui/AnswerFrame.test.tsx`; add an `ui/AnswerFrame.test.tsx` case that with the own read held the item is no longer unsaved

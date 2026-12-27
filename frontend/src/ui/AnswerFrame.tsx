@@ -14,7 +14,12 @@ import {
   type StoredAnswer,
 } from '../api/studentLessons'
 import type { AnyItemTypeEntry, Lang } from '../items/registry'
-import type { AnswerStore, ItemRecord } from '../pages/answerStore'
+import type {
+  AnswerStore,
+  ItemRecord,
+  SendEnd,
+  SendOutcome,
+} from '../pages/answerStore'
 import { RestartDialog } from './RestartDialog'
 import styles from './AnswerFrame.module.css'
 import { Button } from './Button'
@@ -38,6 +43,8 @@ const bannerKey = {
   tooLarge: 'studentLesson.tooLarge',
   answerInvalid: 'studentLesson.answerInvalid',
 } as const
+
+type Failure = NonNullable<SendOutcome['failure']>
 
 // Save wording of a page that does not speak of the lesson; the default is `studentLesson.*`.
 export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
@@ -141,6 +148,7 @@ export function AnswerFrame({
   // locked state (web-student-content R8-S9).
   const lockLine = useRef<HTMLDivElement>(null)
   const lockedByConflict = useRef(false)
+  // A "Try again" of this frame is pending; a send is in the record.
   const inFlight = useRef(false)
   const mounted = useRef(true)
   // The control that had focus when the send started, if it is inside the form.
@@ -152,15 +160,15 @@ export function AnswerFrame({
   const [start] = useState<unknown>(() =>
     record?.sent ? record.sent.value : record?.answer?.answer,
   )
-  const [value, setValue] = useState(start)
+  // While a send is pending, the field holds what is sent.
+  const [value, setValue] = useState(() =>
+    record?.sending ? record.sending.value : start,
+  )
   // The value that counts as saved.
   const [baseline, setBaseline] = useState(start)
   // True while the `View` takes in a mount or new page data: what it reports then is its own
   // fit, not the student's change, so it is the baseline too.
   const takingIn = useRef(false)
-  const [busy, setBusy] = useState(false)
-  // The details of an earlier send stay, busy, while the next one runs.
-  const [earlier, setEarlier] = useState<ItemRecord['sent']>()
   // A 409 on a send or a restart (R8-S9): the error code, the number of the refusal, and the
   // `submittedAt` of the saved answer the frame knew of then.
   const [conflict, setConflict] = useState<{
@@ -199,13 +207,27 @@ export function AnswerFrame({
     at: 0,
     value: undefined,
   })
+  // The number of the send this frame started: only it moves focus at the end of a send.
+  const ownSend = useRef<number>(undefined)
+  const movesFocus = useRef(false)
 
   const answer = record?.answer
+  const sending = record?.sending
+  const busy = sending !== undefined
   // The `PUT` answered 200 and no read covers it: its item result stands alone, with the
   // answer that was sent ("details could not be loaded"). While a send runs, only the block
   // of an earlier one shows.
-  if (earlier && !record?.sent) setEarlier(undefined)
-  const partial = busy ? earlier : record?.sent
+  const partial = sending ? sending.earlier : record?.sent
+
+  // The 200 of the pending send: what was sent is saved, also while the own read runs, unless
+  // a reset has been seen since the send started (A26).
+  const [seenSent, setSeenSent] = useState(record?.sent)
+  if (record?.sent !== seenSent) {
+    setSeenSent(record?.sent)
+    if (sending && record?.sent && record.dropped === sending.dropped) {
+      setBaseline(sending.value)
+    }
+  }
 
   // Whether a stored entry is an answer of the current item with this value.
   const holds = (answer: StoredAnswer | undefined, value: unknown) =>
@@ -333,6 +355,9 @@ export function AnswerFrame({
   // meanwhile (design.md decision 5).
   useLayoutEffect(() => {
     if (restore === 0) return
+    // Disarmed at once: a later restore must not count a focus move of this send.
+    const left = leftDuringSend.current
+    leftDuringSend.current = false
     // A 409 took "Send" away: focus goes to the line that replaced it.
     if (lockedByConflict.current) {
       lockedByConflict.current = false
@@ -346,8 +371,9 @@ export function AnswerFrame({
     const unitPending = unitFocus.current
     unitFocus.current = false
     const elsewhere =
-      (leftDuringSend.current || focusMovedAway()) &&
-      form.current?.contains(document.activeElement) !== true
+      !movesFocus.current ||
+      ((left || focusMovedAway()) &&
+        form.current?.contains(document.activeElement) !== true)
     if (unitPending) {
       const invalid = form.current?.querySelector<HTMLElement>(
         '[aria-invalid="true"]',
@@ -432,13 +458,13 @@ export function AnswerFrame({
   const answeredRight =
     checked?.result === 'correct' && !edited && !busy && !banner && !unitErrors
 
-  // The one place a failed send is handled (design.md decision 3): the typed answer stays
+  // The one place a failed send is shown (design.md decision 3): the typed answer stays
   // in every case; an `answer` code wins over unit codes; a 400 that shows nothing is the
   // generic banner.
-  async function handleFailure(failure: unknown) {
-    const status = failure instanceof ApiError ? failure.status : undefined
-    if (status === 400 && failure instanceof ApiError) {
-      const problem = answerProblem(failure)
+  function showFailure({ cause, at, submittedAt }: Failure) {
+    const status = cause instanceof ApiError ? cause.status : undefined
+    if (status === 400 && cause instanceof ApiError) {
+      const problem = answerProblem(cause)
       if (problem.answer.length > 0) {
         fail('answerInvalid')
       } else if (Object.keys(problem.units).length > 0) {
@@ -447,13 +473,13 @@ export function AnswerFrame({
       } else {
         fail('sendFailed')
       }
-    } else if (status === 404) {
-      if ((await recheck()) === 'gone') return
-      fail('sendFailed')
     } else if (status === 409) {
-      lockedByConflict.current = true
-      lock(failure instanceof ApiError ? failure.code : undefined)
-      onStoredChange?.(itemId, 'locked')
+      lockedByConflict.current = movesFocus.current
+      setConflict({
+        code: cause instanceof ApiError ? cause.code : undefined,
+        at,
+        submittedAt,
+      })
     } else if (status === 413) {
       fail('tooLarge')
     } else {
@@ -462,6 +488,45 @@ export function AnswerFrame({
     }
   }
 
+  // How a send ended, shown by the frame that is mounted then, also one that did not start it.
+  function showEnd(end: SendEnd) {
+    movesFocus.current = end.at === ownSend.current
+    lastSend.current = { at: end.at, value: end.value }
+    if (end.failure) {
+      showFailure(end.failure)
+    } else if (end.sent) {
+      // A reset or a later save seen since the send started stays: what was sent is then not
+      // what counts as saved (A26, O2).
+      const later =
+        Date.parse(savedAt(record) ?? '') >
+        Date.parse(end.sent.submittedAt ?? '')
+      if (record?.dropped === end.dropped && !later) setBaseline(end.value)
+      const held = record?.answer
+      // The own read found the item locked (the homework was sent elsewhere between the
+      // answer and the read): it acts like a 409 (R8-S9).
+      if (movesFocus.current && held?.locked === true) {
+        lockedByConflict.current = true
+      }
+      // With no block of its own to speak, the result of this save is said here, also when
+      // another read brought it.
+      if (!record?.sent && held?.submittedAt === end.sent.submittedAt) {
+        announce(held)
+      }
+    }
+    setRestore((count) => count + 1)
+  }
+
+  // An end that was there at the mount is not shown again.
+  const shownEnd = useRef(record?.ended)
+  useLayoutEffect(() => {
+    const end = record?.ended
+    if (!end || end === shownEnd.current) return
+    shownEnd.current = end
+    showEnd(end)
+    // Only a new end, shown with what the page holds as it arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record?.ended])
+
   // The result word of a stored answer, said in the frame's live region.
   function announce(answer: StoredAnswer | undefined) {
     if (answer && ['correct', 'wrong', 'unchecked'].includes(answer.result)) {
@@ -469,8 +534,8 @@ export function AnswerFrame({
     }
   }
 
-  // True when the re-read found the item locked while the frame was not (the homework was sent
-  // elsewhere between the answer and the read): it acts like a 409 (R8-S9).
+  // What a "Try again" read brought. True when it found the item locked while the frame was
+  // not: it acts like a 409 (R8-S9).
   function apply(record: ItemRecord | undefined) {
     const fresh = record?.answer
     const newlyLocked = fresh?.locked === true && !locked
@@ -479,13 +544,53 @@ export function AnswerFrame({
     return newlyLocked
   }
 
+  // The requests of a send and its end. They run on when the frame is gone ("Reload"), so
+  // nothing here touches the frame's own state.
+  async function sendValue(at: number, sent: unknown) {
+    let outcome: SendOutcome = {}
+    try {
+      let saved: SentAnswer
+      try {
+        saved = await send(
+          itemId,
+          entry.answerBody ? entry.answerBody(sent) : { answer: sent },
+        )
+      } catch (cause) {
+        const status = cause instanceof ApiError ? cause.status : undefined
+        // A lesson that is gone says so itself: nothing at the item.
+        if (status === 404 && (await recheck()) === 'gone') return
+        outcome = {
+          failure: {
+            cause,
+            at: store.next(),
+            submittedAt: savedAt(store.get(itemId)),
+          },
+        }
+        if (status === 409) onStoredChange?.(itemId, 'locked')
+        return
+      }
+      outcome = { sent: saved }
+      store.sendSaved(itemId, at, saved)
+      try {
+        const fresh = (await reread())?.answer
+        if (fresh) {
+          onStoredChange?.(itemId, fresh.locked ? 'locked' : 'answered')
+        }
+      } catch {
+        // The end says what there is to say.
+      }
+    } finally {
+      store.endSend(itemId, at, outcome)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inFlight.current || held || reloading || answeredRight) return
-    leftDuringSend.current = false
     // The entry's own check stops the send before the busy state (web-student-content R4-S18).
     const found = entry.check?.(value, content)
     if (found && Object.keys(found).length > 0) {
+      movesFocus.current = true
       setStatus('')
       setBanner(null)
       unitFocus.current = true
@@ -493,7 +598,11 @@ export function AnswerFrame({
       setRestore((count) => count + 1)
       return
     }
-    inFlight.current = true
+    // Refused by the record: a send of this item is pending, also one of a frame that is gone.
+    const at = store.startSend(itemId, value)
+    if (at === undefined) return
+    ownSend.current = at
+    leftDuringSend.current = false
     unitFocus.current = false
     const active = document.activeElement
     focusAtSend.current =
@@ -501,10 +610,6 @@ export function AnswerFrame({
     setStatus('')
     setBanner(null)
     setUnitErrors(undefined)
-    const at = store.next()
-    lastSend.current = { at, value }
-    setEarlier(record?.sent)
-    setBusy(true)
     const watchFocus = ({ target }: FocusEvent) => {
       const to = target as Node
       // An ancestor of the form does not count, as in `focusMovedAway`.
@@ -514,37 +619,9 @@ export function AnswerFrame({
     }
     document.addEventListener('focusin', watchFocus)
     try {
-      let sent: SentAnswer
-      try {
-        sent = await send(
-          itemId,
-          entry.answerBody ? entry.answerBody(value) : { answer: value },
-        )
-      } catch (failure) {
-        if (mounted.current) await handleFailure(failure)
-        return
-      }
-      store.saved(itemId, sent, value, at)
-      if (mounted.current) setBaseline(value)
-      try {
-        const record = await reread()
-        if (mounted.current && apply(record)) lockedByConflict.current = true
-      } catch {
-        // With no block of its own to speak, the result of this save is said here, also when
-        // another read brought it.
-        const record = store.get(itemId)
-        const held = record?.sent ? undefined : record?.answer
-        if (mounted.current && held?.submittedAt === sent.submittedAt) {
-          announce(held)
-        }
-      }
+      await sendValue(at, value)
     } finally {
       document.removeEventListener('focusin', watchFocus)
-      inFlight.current = false
-      if (mounted.current) {
-        setBusy(false)
-        setRestore((count) => count + 1)
-      }
     }
   }
 

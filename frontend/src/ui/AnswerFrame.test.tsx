@@ -64,6 +64,8 @@ type Props = Omit<FrameProps, 'record' | 'store' | 'reread'> & {
   at?: number
   reread?: () => Promise<StoredAnswer[]>
   onSaved: (itemId: string, answer: SentAnswer) => void
+  // What the page holds already as the frame mounts.
+  seed?: (store: ReturnType<typeof createAnswerStore>) => void
 }
 
 const gaps = (count: number) => ({
@@ -130,6 +132,7 @@ function setup(overrides: Partial<Props> = {}) {
     ...overrides,
   }
   if (props.stored) read(props.stored)
+  props.seed?.(store)
   async function reread() {
     const start = store.next()
     const list = await (props.reread ?? (() => Promise.resolve(saved)))()
@@ -981,4 +984,32 @@ test("a reset under focus is not the frame's own removal: it places no focus", (
 
   expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
   expect(focusAfterUnseenRemoval).not.toHaveBeenCalled()
+})
+
+test('a 200 counts as saved while the own read runs', async () => {
+  const request = deferred<SentAnswer>()
+  const own = deferred<StoredAnswer[]>()
+  const frame = setup({
+    send: () => request.promise,
+    reread: () => own.promise,
+  })
+  type('car')
+  await press('Check')
+  await act(async () => request.resolve(sent))
+
+  expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy()
+  expect(frame.unsaved()).toBe(false)
+})
+
+test('a send that ended before the mount is not shown again', () => {
+  setup({
+    seed: (store) => {
+      const at = store.startSend('i1', ['car'])!
+      store.endSend('i1', at, {
+        failure: { cause: new Error('offline'), at: store.next() },
+      })
+    },
+  })
+
+  expect(screen.queryByRole('alert')).toBeNull()
 })

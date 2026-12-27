@@ -5471,3 +5471,94 @@ test('[web-student-content/R8-S1] After such a 204 the removed photo leaves the 
     .at(-1)![1] as RequestInit
   expect(sent.body).toBe(JSON.stringify({ mediaIds: [MEDIA] }))
 })
+
+// "dog" is sent in the free-text item over the stored "cat" with the `PUT` held, and "Reload"
+// of the other item remounts both.
+async function reloadedDuringSend() {
+  const put = pending()
+  let listed = entryOf('a', {
+    answer: 'cat',
+    result: 'unchecked',
+    marks: null,
+    acceptedAnswers: null,
+  })
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => Response.json([listed]),
+    [PUT_A]: () => put.promise as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  const before = formOf(0)
+
+  await act(async () => {
+    fireEvent.click(
+      within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+    )
+  })
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  await act(async () => {})
+
+  expect(box().value).toBe('dog')
+  expect(box().matches(':disabled')).toBe(true)
+  expect(
+    within(formOf(0))
+      .getByRole('button', { name: en.studentLesson.sending })
+      .matches(':disabled'),
+  ).toBe(true)
+  await act(async () => void fireEvent.submit(formOf(0)))
+  expect(puts().filter((call) => String(call[0]).includes(PUT_A))).toHaveLength(
+    1,
+  )
+  return {
+    box,
+    answer: async (response: Response) => {
+      if (response.ok) listed = { ...listed, answer: 'dog', submittedAt: LATER }
+      await act(async () => put.finish(response))
+    },
+  }
+}
+
+const LATER = '2026-01-02T00:00:00Z'
+
+test('[web-student-content/R4-S31] A "Reload" while a send is pending', async () => {
+  const { box, answer } = await reloadedDuringSend()
+
+  await answer(sentAt('unchecked', LATER))
+
+  await waitFor(() => expect(box().matches(':disabled')).toBe(false))
+  expect(box().value).toBe('dog')
+  expect(resultIn(formOf(0))).toBe(en.studentLesson.result.unchecked)
+  expect(
+    within(formOf(0)).queryByText(en.studentLesson.previousResult),
+  ).toBeNull()
+  expect(
+    within(formOf(0))
+      .queryAllByRole('status')
+      .map((region) => region.textContent),
+  ).toContain(en.studentLesson.result.unchecked)
+  expect(document.activeElement).toBe(lessonH1())
+})
+
+test('[web-student-content/R4-S31] A "Reload" while a send that then fails is pending', async () => {
+  const { box, answer } = await reloadedDuringSend()
+
+  await answer(problem(500, 'INTERNAL_ERROR'))
+
+  await within(formOf(0)).findByText(en.studentLesson.sendFailed)
+  expect(box().value).toBe('dog')
+  expect(document.activeElement).toBe(lessonH1())
+  await send(formOf(0))
+  const sent = puts().filter((call) => String(call[0]).includes(PUT_A))
+  expect(sent).toHaveLength(2)
+  expect(String((sent[1][1] as RequestInit).body)).toContain('dog')
+})

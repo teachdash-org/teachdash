@@ -3339,3 +3339,73 @@ test('[web-live-lesson/R6-S35] a refused item says nothing about a reset its own
   await reread()
   expect(pageSaid()).toBe(restartDone)
 })
+
+// "dog" is sent in `i1` over the stored "cat" with the `PUT` held, and "Reload" of `i2`
+// remounts both items.
+async function reloadedDuringSend(answer: () => Response) {
+  const put = gate(answer)
+  const server = answersServer(stored({ answer: 'cat' }))
+  await running({
+    [ANSWERS]: server.route,
+    [PUT]: put.route,
+    [`${LESSON}/items/i2/answer`]: refused,
+  })
+  await bodiesRead(ANSWERS, 2)
+  type('Мой вечер', 'Вечером я')
+  press('Мой вечер', en.studentLesson.send)
+  const reload = await within(item('Мой вечер')).findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+  type('Мой день', 'dog')
+  press('Мой день', en.studentLesson.send)
+  const before = field('Мой день')
+
+  await act(async () => void fireEvent.click(reload))
+  await waitFor(() => expect(field('Мой день')).not.toBe(before))
+  await act(async () => {})
+
+  expect(value('Мой день')).toBe('dog')
+  expect(disabled('Мой день')).toBe(true)
+  const busy = within(item('Мой день')).getByRole('button', {
+    name: en.studentLesson.sending,
+  })
+  expect(busy.matches(':disabled')).toBe(true)
+  await act(
+    async () => void fireEvent.submit(field('Мой день').closest('form')!),
+  )
+  expect(calls(PUT)).toHaveLength(1)
+  return { put, server }
+}
+
+test('[web-live-lesson/R6-S34] A "Reload" while a send is pending', async () => {
+  const { put, server } = await reloadedDuringSend(accepted)
+  server.entries = [sentEntry({ answer: 'dog' })]
+
+  await act(async () => put.release())
+
+  await waitFor(() => expect(disabled('Мой день')).toBe(false))
+  expect(value('Мой день')).toBe('dog')
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.previousResult),
+  ).toBeNull()
+  expect(itemSaid('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(document.activeElement).toBe(h1())
+})
+
+test('[web-live-lesson/R6-S34] A "Reload" while a send that then fails is pending', async () => {
+  const { put } = await reloadedDuringSend(failing)
+
+  await act(async () => put.release())
+
+  await within(item('Мой день')).findByText(en.studentLesson.sendFailed)
+  expect(value('Мой день')).toBe('dog')
+  expect(
+    within(item('Мой день'))
+      .getByRole('button', { name: en.studentLesson.send })
+      .matches(':disabled'),
+  ).toBe(false)
+  expect(document.activeElement).toBe(h1())
+  await end()
+  expect(noticeText()).toBe(unsentNotice())
+})
