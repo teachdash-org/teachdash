@@ -115,8 +115,8 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 #### Scenario: vocabulary/R13-S7 The kind parameter of practice
 - **GIVEN** a student with four words of one pair and four terms of one course
 - **WHEN** the student gets `TYPE` batches with `kind` "", "WORD", "ALL", "term" and "секрет", and with `kind` "ALL", `sourceLanguage` "eng", `groupId` "abc" and no `mode`; and with `kind` "WORD" and `groupId` "abc"
-- **THEN** "" and "WORD" are 200 with exactly `mode`, `sourceLanguage`, `translationLanguage`, `pairs` and `tasks`, words only, and so is the one with `groupId` "abc"
-- **AND** the next three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "kind", code: "INVALID_FORMAT"}]`, the last has that and `mode` `REQUIRED`, and no body contains "секрет"
+- **THEN** "" and "WORD" are 200 with exactly `mode`, `sourceLanguage`, `translationLanguage`, `pairs` and `tasks`, words only, and so is the `WORD` one with `groupId` "abc"
+- **AND** the next three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "kind", code: "INVALID_FORMAT"}]`, the one with no `mode` has that and `mode` `REQUIRED`, and no body contains "секрет"
 
 ## MODIFIED Requirements
 
