@@ -3732,6 +3732,37 @@ test('[web-vocabulary/R10-S9] Each reason is said in plain words', async () => {
   }
 })
 
+test('[web-vocabulary/R10-S10] The counts go on after a change to another language course', async () => {
+  // given a first import that added 2, skipped 1 and rejected 2 lines, of two courses
+  const imported = inTurn(
+    () => answer(2, 1, [bad(1), bad(2)]),
+    () => answer(1, 0, [bad(2)]),
+    () => answer(1, 1),
+  )
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH, SECOND),
+    [IMPORT]: imported,
+  })
+  open()
+  await openImport()
+  fireEvent.change(courseSelect(), { target: { value: 'c1' } })
+  enterText('a\nb\nc\nd\ne')
+  await send()
+  await pause()
+  await send()
+  await pause()
+
+  // when the other course is chosen before the last import
+  fireEvent.change(courseSelect(), { target: { value: 'c2' } })
+  await send()
+  await pause()
+
+  // then the counts of all three, and no course change restarted them
+  expect(pageMessages()).toEqual([
+    '4 words added, 2 already in your dictionary. You can find the new words under “Other words”.',
+  ])
+})
+
 test('[web-vocabulary/R10-S11] Closing after a partial result', async () => {
   const dismissals = {
     escape: () =>

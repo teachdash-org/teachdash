@@ -3,6 +3,7 @@ import { listMyCourses } from '../api/studentCourses'
 import { studentVocabulary } from '../api/vocabulary'
 import { useAuth } from '../auth/AuthProvider'
 import { VocabularyScreen } from './VocabularyScreen'
+import { studentKindTexts } from './vocabularyTexts'
 
 const loadMyCourses = async () => ({ courses: await listMyCourses() })
 
@@ -24,25 +25,10 @@ export function VocabularyPage() {
       }
       texts={() => ({
         title: t('rail.dictionary'),
-        byKind: {
-          WORD: {
-            addAction: t('vocabulary.add.action'),
-            empty: t('vocabulary.empty'),
-          },
-          TERM: {
-            addAction: t('vocabulary.add.actionTerm'),
-            empty: t('vocabulary.emptyTerms'),
-          },
-          BOTH: {
-            addAction: t('vocabulary.add.actionBoth'),
-            empty: t('vocabulary.emptyBoth'),
-          },
-        },
+        byKind: studentKindTexts(t),
         loadFailed: t('vocabulary.loadFailed'),
         coursesFailed: t('vocabulary.coursesFailed'),
         noCourseHint: t('vocabulary.add.hint'),
-        deleteBody: t('vocabulary.delete.body'),
-        added: (word) => t('vocabulary.added', { word }),
       })}
       addedByLabel={(addedBy) =>
         addedBy === 'TEACHER' ? t('vocabulary.fromTeacher') : undefined

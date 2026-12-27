@@ -50,6 +50,22 @@ export function pageKind(
   return terms.length === taking.length ? 'TERM' : 'BOTH'
 }
 
+export function courseKind(course: StudentCourse): VocabularyKind {
+  return course.targetLanguage === null ? 'TERM' : 'WORD'
+}
+
+// The kinds of an open add or import dialog. The title follows the courses offered, and the
+// fields the chosen course, else the title. A dialog that loses its last course without a
+// target language keeps the kind it had until it is closed.
+export function useDialogKind(offered: PageKind, course?: StudentCourse) {
+  const [held, setHeld] = useState(offered)
+  if (offered !== 'WORD' && offered !== held) {
+    setHeld(offered)
+  }
+  const title = offered === 'WORD' ? held : offered
+  return { title, kind: course ? courseKind(course) : title }
+}
+
 // The courses for "Add": read once when the page opens, again from the "Try again" of a
 // failed read, and by the add dialog after a refusal about the course. `load` must keep its
 // identity across renders.

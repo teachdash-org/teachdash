@@ -41,42 +41,27 @@ import {
   pageKind,
   useVocabularyCourses,
   type CoursesRead,
-  type PageKind,
   type VocabularyRead,
 } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
 import { AddWordDialog, EditWordDialog } from './VocabularyDialogs'
-import {
-  VocabularyImportDialog,
-  type ImportTexts,
-} from './VocabularyImportDialog'
+import { VocabularyImportDialog } from './VocabularyImportDialog'
 import { groupEntries, type EntryGroup } from './vocabularyGroups'
+import type { KindTexts } from './vocabularyTexts'
 
 // The texts that differ between the two roles; the rest are `vocabulary.*`.
 export type VocabularyTexts = {
   title: string
   // The muted line under the header.
   lead?: string
-  // The texts of the page that follow the kind of the courses read.
-  byKind: Record<
-    PageKind,
-    {
-      addAction: string
-      empty: string
-      // Why "Import" and "Add" are disabled for a deactivated student.
-      deactivatedHint?: string
-    }
-  >
+  // The texts that follow the kind of the courses read, of the chosen course or of a row.
+  byKind: KindTexts
   loadFailed: string
   coursesFailed: string
   noCourseHint: string
   translationLabel?: string
-  deleteBody: string
-  added: (word: string) => string
-  // The add and edit dialogs' own message for a refusal code.
-  errors?: Partial<Record<string, string>>
-  // The import dialog's own texts, where they differ from the student's.
-  importTexts?: ImportTexts
+  // The dialogs of a term carry no `lang`.
+  noTermLang?: boolean
 }
 
 // The dictionary of one person, for the student and for their teacher.
@@ -259,14 +244,17 @@ export function VocabularyScreen({
   const practise = readWords ? known.practise : 'none'
 
   // The dialogs show a refusal in the page's own words where it has them.
-  async function inOwnWords<Result>(sent: Promise<Result>): Promise<Result> {
+  async function inOwnWords<Result>(
+    sent: Promise<Result>,
+    kind: VocabularyKind,
+  ): Promise<Result> {
     try {
       return await sent
     } catch (failure) {
       if (!(failure instanceof ApiError) || !failure.code) {
         throw failure
       }
-      const message = texts.errors?.[failure.code]
+      const message = texts.byKind[kind].errors?.[failure.code]
       if (!message) {
         throw failure
       }
@@ -318,7 +306,7 @@ export function VocabularyScreen({
     reload()
   }
   const removeGone = ({ id, kind }: VocabularyEntry) =>
-    remove(id, kind, true, t('vocabulary.errors.gone'))
+    remove(id, kind, true, texts.byKind[kind].gone)
 
   const pager = (bottom: boolean) => (
     <Pager
@@ -610,17 +598,18 @@ export function VocabularyScreen({
       {adding ? (
         <AddWordDialog
           courses={courses.offered ?? []}
+          pageKind={kind}
+          texts={texts.byKind}
           translationLanguage={nativeLanguage}
           translationLabel={texts.translationLabel}
-          deactivatedHint={byKind.deactivatedHint}
           opener={adding.opener}
           fallbackFocus={searchField}
           onRefreshCourses={courses.refresh}
-          send={(entry) => inOwnWords(api.create(entry))}
+          send={(entry, sent) => inOwnWords(api.create(entry), sent)}
           onCancel={() => setAdding(undefined)}
-          onAdded={(word) => {
+          onAdded={(word, sent, course) => {
             setAdding(undefined)
-            setMessage({ text: texts.added(word) })
+            setMessage({ text: texts.byKind[sent].added(word, course) })
             reload()
           }}
         />
@@ -628,9 +617,9 @@ export function VocabularyScreen({
       {importing ? (
         <VocabularyImportDialog
           courses={courses.offered ?? []}
+          pageKind={kind}
+          texts={texts.byKind}
           translationLanguage={nativeLanguage}
-          deactivatedHint={byKind.deactivatedHint}
-          texts={texts.importTexts}
           opener={importing.opener}
           fallbackFocus={searchField}
           onRefreshCourses={courses.refresh}
@@ -647,9 +636,13 @@ export function VocabularyScreen({
       {editing ? (
         <EditWordDialog
           entry={editing.entry}
+          texts={texts.byKind[editing.entry.kind]}
+          noLang={texts.noTermLang && editing.entry.kind === 'TERM'}
           opener={editing.opener}
           fallbackFocus={searchField}
-          send={(change) => inOwnWords(api.update(editing.entry.id, change))}
+          send={(change) =>
+            inOwnWords(api.update(editing.entry.id, change), editing.entry.kind)
+          }
           onCancel={() => setEditing(undefined)}
           onSaved={({ text, translation, context }) => {
             setEditing(undefined)
@@ -662,10 +655,10 @@ export function VocabularyScreen({
       {deleting ? (
         <DeleteDialog
           heading={t('vocabulary.delete.title', { word: deleting.entry.text })}
-          body={texts.deleteBody}
+          body={texts.byKind[deleting.entry.kind].deleteBody}
           describeBody
-          keepLabel={t('vocabulary.delete.keep')}
-          confirmLabel={t('vocabulary.delete.confirm')}
+          keepLabel={texts.byKind[deleting.entry.kind].deleteKeep}
+          confirmLabel={texts.byKind[deleting.entry.kind].deleteConfirm}
           busyLabel={t('vocabulary.delete.confirming')}
           opener={deleting.opener}
           fallbackFocus={searchField}

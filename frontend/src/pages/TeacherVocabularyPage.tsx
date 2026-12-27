@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { ownLinkState } from './linkState'
 import { NotFoundPage } from './NotFoundPage'
 import { VocabularyScreen } from './VocabularyScreen'
+import { studentKindTexts } from './vocabularyTexts'
 
 function isNotFound(failure: unknown) {
   return failure instanceof ApiError && failure.status === 404
@@ -79,6 +80,7 @@ function StudentDictionary({ studentId }: { studentId: string }) {
           !!courses?.length &&
           courses.every((course) => course.targetLanguage === null)
         const translated = termsOnly ? undefined : nativeLanguage
+        const shared = studentKindTexts(t)
         return {
           title: name
             ? t('teacherVocabulary.title', { name })
@@ -91,19 +93,51 @@ function StudentDictionary({ studentId }: { studentId: string }) {
           // Terms are read of the courses, so their texts always have the student's name.
           byKind: {
             WORD: {
-              addAction: t('vocabulary.add.action'),
+              ...shared.WORD,
               empty: name
                 ? t('teacherVocabulary.empty', { name })
                 : t('teacherVocabulary.emptyUnnamed'),
               deactivatedHint: t('teacherVocabulary.hint.deactivated'),
+              deleteBody: t('teacherVocabulary.deleteBody'),
+              // A word is added only once the student has been read, so the name is known.
+              added: (word) => t('teacherVocabulary.added', { word, name }),
+              errors: {
+                DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicate'),
+                VOCABULARY_LIMIT_REACHED: t('teacherVocabulary.errors.full'),
+              },
+              importTexts: {
+                ...shared.WORD.importTexts,
+                added: (count) =>
+                  t('teacherVocabulary.import.added', { count, name }),
+                skipped: (count) =>
+                  t('teacherVocabulary.import.skipped', { count }),
+                full: t('teacherVocabulary.import.full'),
+              },
             },
             TERM: {
-              addAction: t('vocabulary.add.actionTerm'),
+              ...shared.TERM,
               empty: t('teacherVocabulary.emptyTerms', { name }),
               deactivatedHint: t('teacherVocabulary.hint.deactivatedTerm'),
+              deleteBody: t('teacherVocabulary.deleteBodyTerm'),
+              added: (word, course) =>
+                t('teacherVocabulary.addedTerm', { word, name, course }),
+              errors: {
+                DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicateTerm'),
+                VOCABULARY_LIMIT_REACHED: t(
+                  'teacherVocabulary.errors.fullTerm',
+                ),
+              },
+              importTexts: {
+                ...shared.TERM.importTexts,
+                added: (count) =>
+                  t('teacherVocabulary.import.addedTerm', { count, name }),
+                skipped: (count) =>
+                  t('teacherVocabulary.import.skipped', { count }),
+                full: t('teacherVocabulary.import.fullTerm'),
+              },
             },
             BOTH: {
-              addAction: t('vocabulary.add.actionBoth'),
+              ...shared.BOTH,
               empty: t('teacherVocabulary.emptyBoth', { name }),
               deactivatedHint: t('teacherVocabulary.hint.deactivatedBoth'),
             },
@@ -111,25 +145,13 @@ function StudentDictionary({ studentId }: { studentId: string }) {
           loadFailed: t('teacherVocabulary.loadFailed'),
           coursesFailed: t('teacherVocabulary.coursesFailed'),
           noCourseHint: t('teacherVocabulary.hint.noCourse'),
+          // The teacher's term dialogs mark no language.
+          noTermLang: true,
           translationLabel: translated
             ? t('teacherVocabulary.translationLabel', {
                 language: language(translated),
               })
             : undefined,
-          deleteBody: t('teacherVocabulary.deleteBody'),
-          // A word is added only once the student has been read, so the name is known.
-          added: (word) => t('teacherVocabulary.added', { word, name }),
-          errors: {
-            DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicate'),
-            VOCABULARY_LIMIT_REACHED: t('teacherVocabulary.errors.full'),
-          },
-          importTexts: {
-            added: (count) =>
-              t('teacherVocabulary.import.added', { count, name }),
-            skipped: (count) =>
-              t('teacherVocabulary.import.skipped', { count }),
-            full: t('teacherVocabulary.import.full'),
-          },
         }
       }}
       addedByLabel={(addedBy) =>

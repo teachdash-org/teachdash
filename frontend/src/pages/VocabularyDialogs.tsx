@@ -12,6 +12,7 @@ import type {
   NewVocabularyEntry,
   VocabularyChange,
   VocabularyEntry,
+  VocabularyKind,
 } from '../api/vocabulary'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
@@ -25,14 +26,18 @@ import { TextInput } from '../ui/TextInput'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { useCourseRecovery, type RefreshCourses } from './useCourseRecovery'
 import { useSubmit } from './useSubmit'
+import { useDialogKind, type PageKind } from './useVocabularyCourses'
+import type { EntryTexts, KindTexts } from './vocabularyTexts'
 
-// "Add word": a course, the word, its translation and an optional sentence, sent as typed
-// with no check in the browser. A refusal about the course reads the courses again.
+// "Add word": a course, the word or term, its translation or definition and an optional
+// sentence or example, sent as typed with no check in the browser. A refusal about the course
+// reads the courses again.
 export function AddWordDialog({
   courses,
+  pageKind,
+  texts,
   translationLanguage,
   translationLabel,
-  deactivatedHint,
   opener,
   fallbackFocus,
   onRefreshCourses,
@@ -42,18 +47,20 @@ export function AddWordDialog({
 }: {
   // The courses offered now; at least one when the dialog opens.
   courses: StudentCourse[]
+  // What the courses read take.
+  pageKind: PageKind
+  texts: KindTexts
   translationLanguage: string | undefined
-  // "Translation", or the label that names the language.
+  // The label of a word's translation that names the language.
   translationLabel?: string
-  // The alert when a re-read shows that the student is deactivated.
-  deactivatedHint?: string
   opener: HTMLElement
   // Takes the focus when "Add word" is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
   onRefreshCourses: RefreshCourses
-  send: (entry: NewVocabularyEntry) => Promise<void>
+  send: (entry: NewVocabularyEntry, kind: VocabularyKind) => Promise<void>
   onCancel: () => void
-  onAdded: (word: string) => void
+  // `course` is the title of the course it was added for.
+  onAdded: (word: string, kind: VocabularyKind, course: string) => void
 }) {
   const { t } = useTranslation()
   const [courseId, setCourseId] = useState(
@@ -64,8 +71,19 @@ export function AddWordDialog({
   const [context, setContext] = useState('')
   const textRef = useRef<HTMLInputElement>(null)
   const translationRef = useRef<HTMLInputElement>(null)
+  const definitionRef = useRef<HTMLTextAreaElement>(null)
   const contextRef = useRef<HTMLTextAreaElement>(null)
   const { error, submitting, inFlight, run, clearError } = useSubmit()
+  const course = courses.find((item) => item.id === courseId)
+  const { title, kind } = useDialogKind(pageKind, course)
+  // The alert when a re-read shows that the student is deactivated.
+  const { deactivatedHint } = texts[title]
+  const { fields } = texts[kind]
+  const multiline = kind === 'TERM'
+  // The one-line field would drop the line breaks of a definition: a space each.
+  if (!multiline && /[\r\n]/.test(translation)) {
+    setTranslation(translation.replace(/\r\n|\r|\n/g, ' '))
+  }
   const { courseRef, submitRef, cancelRef, recover, reset } = useCourseRecovery(
     {
       courses,
@@ -81,14 +99,20 @@ export function AddWordDialog({
     [
       { key: 'course', backend: 'courseId', ref: courseRef },
       { key: 'text', backend: 'text', ref: textRef },
-      { key: 'translation', backend: 'translation', ref: translationRef },
+      {
+        key: 'translation',
+        backend: 'translation',
+        ref: multiline ? definitionRef : translationRef,
+      },
       { key: 'context', backend: 'context', ref: contextRef },
     ],
     { 'courseId:REQUIRED': t('vocabulary.errors.courseRequired') },
   )
   const { errors } = fieldErrors
-  const course = courses.find((item) => item.id === courseId)
-  const sourceLanguage = course?.targetLanguage ?? undefined
+  // A term is in the course's instruction language, a word in its target language.
+  const sourceLanguage =
+    (kind === 'TERM' ? course?.instructionLanguage : course?.targetLanguage) ??
+    undefined
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -98,27 +122,51 @@ export function AddWordDialog({
     clearError()
     fieldErrors.clearAll()
     reset()
+    const sent = kind === 'TERM' ? 'TERM' : 'WORD'
+    const courseTitle = course?.title ?? ''
     void run(
       async () => {
         try {
-          await send({
-            ...(courseId ? { courseId } : {}),
-            text,
-            translation,
-            context,
-          })
+          await send(
+            {
+              ...(courseId ? { courseId } : {}),
+              text,
+              translation,
+              context,
+            },
+            sent,
+          )
         } catch (failure) {
           await recover(failure)
         }
-        onAdded(text)
+        onAdded(text, sent, courseTitle)
       },
       (failure) => failure instanceof ApiError && fieldErrors.place(failure),
     )
   }
 
+  const translationProps = {
+    label:
+      kind === 'WORD'
+        ? (translationLabel ?? fields.translation)
+        : fields.translation,
+    lang:
+      kind === 'WORD'
+        ? translationLanguage
+        : kind === 'TERM'
+          ? sourceLanguage
+          : undefined,
+    value: translation,
+    onChange: (value: string) => {
+      setTranslation(value)
+      fieldErrors.clear('translation')
+    },
+    error: errors.translation,
+  }
+
   return (
     <Dialog
-      title={t('vocabulary.add.title')}
+      title={texts[title].addTitle}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={courseRef}
@@ -147,7 +195,7 @@ export function AddWordDialog({
           }}
         />
         <TextInput
-          label={t('vocabulary.form.word')}
+          label={fields.text}
           autoComplete="off"
           lang={sourceLanguage}
           value={text}
@@ -158,20 +206,21 @@ export function AddWordDialog({
           error={errors.text}
           inputRef={textRef}
         />
-        <TextInput
-          label={translationLabel ?? t('vocabulary.form.translation')}
-          autoComplete="off"
-          lang={translationLanguage}
-          value={translation}
-          onChange={(value) => {
-            setTranslation(value)
-            fieldErrors.clear('translation')
-          }}
-          error={errors.translation}
-          inputRef={translationRef}
-        />
+        {multiline ? (
+          <TextArea
+            {...translationProps}
+            rows={3}
+            textareaRef={definitionRef}
+          />
+        ) : (
+          <TextInput
+            {...translationProps}
+            autoComplete="off"
+            inputRef={translationRef}
+          />
+        )}
         <TextArea
-          label={t('vocabulary.form.context')}
+          label={fields.context}
           rows={4}
           lang={sourceLanguage}
           value={context}
@@ -208,10 +257,12 @@ export function AddWordDialog({
   )
 }
 
-// "Edit word": the word, the translation and the sentence; course, lesson and languages are
+// "Edit word" or "Edit term": the three texts; course, lesson and a word's languages are
 // read-only. Only the fields that differ from what the dialog opened with are sent.
 export function EditWordDialog({
   entry,
+  texts,
+  noLang,
   opener,
   fallbackFocus,
   send,
@@ -220,6 +271,9 @@ export function EditWordDialog({
   onGone,
 }: {
   entry: VocabularyEntry
+  // Those of the entry's kind.
+  texts: EntryTexts
+  noLang?: boolean
   opener: HTMLElement
   // Takes the focus when the row left the list while the dialog was open.
   fallbackFocus: RefObject<HTMLElement | null>
@@ -234,11 +288,18 @@ export function EditWordDialog({
   const [context, setContext] = useState(entry.context ?? '')
   const textRef = useRef<HTMLInputElement>(null)
   const translationRef = useRef<HTMLInputElement>(null)
+  const definitionRef = useRef<HTMLTextAreaElement>(null)
   const contextRef = useRef<HTMLTextAreaElement>(null)
   const submitRef = useRef<HTMLButtonElement>(null)
+  const multiline = entry.kind === 'TERM'
+  const sourceLanguage = noLang ? undefined : entry.sourceLanguage
   const fieldErrors = useFieldErrors([
     { key: 'text', backend: 'text', ref: textRef },
-    { key: 'translation', backend: 'translation', ref: translationRef },
+    {
+      key: 'translation',
+      backend: 'translation',
+      ref: multiline ? definitionRef : translationRef,
+    },
     { key: 'context', backend: 'context', ref: contextRef },
   ])
   const { errors } = fieldErrors
@@ -274,9 +335,19 @@ export function EditWordDialog({
     )
   }
 
+  const translationProps = {
+    label: texts.fields.translation,
+    value: translation,
+    onChange: (value: string) => {
+      setTranslation(value)
+      fieldErrors.clear('translation')
+    },
+    error: errors.translation,
+  }
+
   return (
     <Dialog
-      title={t('vocabulary.edit.title')}
+      title={texts.editTitle}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={textRef}
@@ -313,9 +384,9 @@ export function EditWordDialog({
           )}
         </div>
         <TextInput
-          label={t('vocabulary.form.word')}
+          label={texts.fields.text}
           autoComplete="off"
-          lang={entry.sourceLanguage}
+          lang={sourceLanguage}
           value={text}
           onChange={(value) => {
             setText(value)
@@ -324,22 +395,25 @@ export function EditWordDialog({
           error={errors.text}
           inputRef={textRef}
         />
-        <TextInput
-          label={t('vocabulary.form.translation')}
-          autoComplete="off"
-          lang={entry.translationLanguage ?? undefined}
-          value={translation}
-          onChange={(value) => {
-            setTranslation(value)
-            fieldErrors.clear('translation')
-          }}
-          error={errors.translation}
-          inputRef={translationRef}
-        />
+        {multiline ? (
+          <TextArea
+            {...translationProps}
+            lang={sourceLanguage}
+            rows={3}
+            textareaRef={definitionRef}
+          />
+        ) : (
+          <TextInput
+            {...translationProps}
+            lang={entry.translationLanguage ?? undefined}
+            autoComplete="off"
+            inputRef={translationRef}
+          />
+        )}
         <TextArea
-          label={t('vocabulary.form.context')}
+          label={texts.fields.context}
           rows={4}
-          lang={entry.sourceLanguage}
+          lang={sourceLanguage}
           value={context}
           onChange={(value) => {
             setContext(value)

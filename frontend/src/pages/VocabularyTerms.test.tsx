@@ -450,7 +450,7 @@ test('[web-vocabulary/R12-S4] Delete in a gathered group moves the focus in the 
     await screen.findByText('term-1')
 
     // when
-    await confirmDelete(deleted, en.vocabulary.delete.confirm)
+    await confirmDelete(deleted, en.vocabulary.delete.confirmTerm)
 
     // then the next shown row, else the previous one
     await waitForFocus(() => edit(focused))
@@ -636,6 +636,38 @@ test('[web-vocabulary/R12-S14] Row texts follow the kind of the entry', async ()
     expect(screen.getByText('word-w').closest('tr')!.textContent).toContain(
       `${copy.languages.en} – ${copy.languages.ru}`,
     )
+    // and the delete dialog of each is of its kind
+    for (const [text, texts] of [
+      [
+        'term-1',
+        [
+          copy.vocabulary.delete.bodyTerm,
+          copy.vocabulary.delete.keepTerm,
+          copy.vocabulary.delete.confirmTerm,
+        ],
+      ],
+      [
+        'word-w',
+        [
+          copy.vocabulary.delete.body,
+          copy.vocabulary.delete.keep,
+          copy.vocabulary.delete.confirm,
+        ],
+      ],
+    ] as const) {
+      fireEvent.click(button(`${copy.vocabulary.delete.action}: ${text}`))
+      expect(
+        screen.getByRole('dialog', {
+          name: copy.vocabulary.delete.title.replace('{{word}}', text),
+        }),
+      ).toBeTruthy()
+      expect(dialog().getByText(texts[0])).toBeTruthy()
+      expect(dialog().getByRole('button', { name: texts[1] })).toBeTruthy()
+      expect(dialog().getByRole('button', { name: texts[2] })).toBeTruthy()
+      await act(async () => {
+        fireEvent.click(dialog().getByRole('button', { name: texts[1] }))
+      })
+    }
     view.unmount()
     fetchMock.mockReset()
   }
@@ -949,4 +981,692 @@ test('[web-vocabulary/R12-S19] Practise with an empty result', async () => {
     view.unmount()
     fetchMock.mockReset()
   }
+})
+
+// The writes sent, each with its body as sent.
+const sent = () =>
+  fetchMock.mock.calls.flatMap(([url, init]) => {
+    const { method = 'GET', body } = (init ?? {}) as RequestInit
+    return method === 'GET'
+      ? []
+      : [{ method, url: String(url), body: body as string | undefined }]
+  })
+const lastBody = () =>
+  JSON.parse(sent().at(-1)!.body!) as Record<string, unknown>
+const problem = (status: number, code: string, errors?: unknown) =>
+  new Response(JSON.stringify({ status, code, errors }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+const report = (added: number, rejected: unknown[] = []) =>
+  json({ added: Array(added).fill({}), skipped: [], rejected })
+const badLine = (line: number, field = 'line', code = 'INVALID_FORMAT') => ({
+  line,
+  field,
+  code,
+})
+const field = <Element extends HTMLElement = HTMLInputElement>(label: string) =>
+  dialog().getByLabelText<Element>(label)
+const type = (label: string, value: string) =>
+  fireEvent.change(field(label), { target: { value } })
+const choose = (value: string) =>
+  fireEvent.change(field(en.vocabulary.form.course), { target: { value } })
+const chosen = (copy = en) =>
+  field<HTMLSelectElement>(copy.vocabulary.form.course).value
+const titled = (name: string) => screen.queryByRole('dialog', { name })
+async function press(name: string) {
+  await act(async () => {
+    fireEvent.click(dialog().getByRole('button', { name }))
+  })
+  await settle()
+}
+const openDialog = async (name: string) => {
+  fireEvent.click(button(name))
+  await settle()
+}
+// The tag and the `lang` of the three fields.
+const shape = (labels: string[]) =>
+  labels.map((label) => {
+    const element = field(label)
+    return [element.tagName, element.getAttribute('lang')]
+  })
+const fieldsOf = (copy: typeof en) => ({
+  WORD: [
+    copy.vocabulary.form.word,
+    copy.vocabulary.form.translation,
+    copy.vocabulary.form.context,
+  ],
+  TERM: [
+    copy.vocabulary.form.term,
+    copy.vocabulary.form.definition,
+    copy.vocabulary.form.example,
+  ],
+  BOTH: [
+    copy.vocabulary.form.wordOrTerm,
+    copy.vocabulary.form.translationOrDefinition,
+    copy.vocabulary.form.sentence,
+  ],
+})
+const FIELDS = fieldsOf(en)
+const said = () => plain(main().textContent)
+
+test('[web-vocabulary/R12-S1] A word of a words-only student is added, edited and deleted as before', async () => {
+  // given courses with targets only
+  backend({
+    courses: () => json([WORD_COURSE]),
+    list: () => page([word('1')]),
+    write: (method) =>
+      method === 'PATCH'
+        ? json(word('1'))
+        : method === 'POST'
+          ? json({}, 201)
+          : new Response(null, { status: 204 }),
+  })
+  open()
+  await screen.findByText('word-1')
+
+  // when a word is added
+  await openDialog(en.vocabulary.add.action)
+  expect(shape(FIELDS.WORD)).toEqual([
+    ['INPUT', 'en'],
+    ['INPUT', 'ru'],
+    ['TEXTAREA', 'en'],
+  ])
+  type(en.vocabulary.form.word, ' pear ')
+  type(en.vocabulary.form.translation, 'груша')
+  await press(en.vocabulary.add.submit)
+
+  // then
+  expect(sent().at(-1)).toEqual({
+    method: 'POST',
+    url: '/api/student/vocabulary',
+    body: '{"courseId":"c3","text":" pear ","translation":"груша","context":""}',
+  })
+  expect(said()).toContain(en.vocabulary.added.replace('{{word}}', ' pear '))
+
+  // and edited
+  fireEvent.click(edit('word-1'))
+  expect(titled(en.vocabulary.edit.title)).not.toBeNull()
+  expect(field(en.vocabulary.form.translation).tagName).toBe('INPUT')
+  await press(en.vocabulary.edit.submit)
+  expect(sent().at(-1)).toMatchObject({ method: 'PATCH', body: '{}' })
+
+  // and deleted
+  fireEvent.click(remove('word-1'))
+  expect(dialog().getByText(en.vocabulary.delete.body)).toBeTruthy()
+  expect(
+    dialog().getByRole('button', { name: en.vocabulary.delete.keep }),
+  ).toBeTruthy()
+  await press(en.vocabulary.delete.confirm)
+  expect(sent().at(-1)).toMatchObject({ method: 'DELETE' })
+})
+
+// 500 characters: outer and double spaces, quotes, markup and a formula.
+const DEFINITION =
+  `  Сила  — это "мера" **взаимодействия** $x \\cdot x$ «тел»  `.padEnd(
+    500,
+    'я ',
+  )
+
+test('[web-vocabulary/R12-S5] A definition is shown, edited and saved unchanged', async () => {
+  for (const run of ['untouched', 'a new term'] as const) {
+    // given
+    const item = term('1', { translation: DEFINITION })
+    backend({
+      courses: () => json([TERM_COURSE]),
+      list: () => page([item]),
+      words: () => page([], 0),
+      write: () =>
+        json({ ...item, text: 'as answered', translation: 'one line' }),
+    })
+    const view = open()
+    await screen.findByText('term-1')
+    expect(DEFINITION).toHaveLength(500)
+    const row = screen.getByText('term-1').closest('tr')!
+    expect(row.textContent).toContain(DEFINITION)
+
+    // when
+    fireEvent.click(edit('term-1'))
+    expect(
+      field<HTMLTextAreaElement>(en.vocabulary.form.definition).value,
+    ).toBe(DEFINITION)
+    if (run === 'a new term') type(en.vocabulary.form.term, '  новый  ')
+    await press(en.vocabulary.edit.submit)
+
+    // then
+    expect(sent()[0].body, run).toBe(
+      run === 'untouched' ? '{}' : '{"text":"  новый  "}',
+    )
+    const after = screen.getByText('as answered').closest('tr')!
+    expect(after.textContent).toContain('one line')
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R12-S7] Editing a term never changes its kind or course', async () => {
+  for (const [course, lesson] of [
+    [PHYSICS, ATOMS],
+    [null, null],
+  ]) {
+    // given
+    const item = term('1', { course, lesson, context: 'пример' })
+    backend({
+      courses: () => json([TERM_COURSE]),
+      list: () => page([item]),
+      words: () => page([], 0),
+      write: () => json(item),
+    })
+    const view = open()
+    await screen.findByText('term-1')
+    const headings = h2s()
+
+    // when
+    fireEvent.click(edit('term-1'))
+
+    // then
+    expect(titled(en.vocabulary.edit.titleTerm)).not.toBeNull()
+    expect(dialog().queryByText('Course: Physics') !== null).toBe(!!course)
+    expect(dialog().queryByText('Lesson: Atoms') !== null).toBe(!!lesson)
+    expect(dialog().queryByText(/^Languages:/)).toBeNull()
+    expect(shape(FIELDS.TERM)).toEqual([
+      ['INPUT', 'ru'],
+      ['TEXTAREA', 'ru'],
+      ['TEXTAREA', 'ru'],
+    ])
+    expect(field(en.vocabulary.form.definition).getAttribute('rows')).toBe('3')
+    await waitForFocus(() => field(en.vocabulary.form.term))
+
+    // and only the changed texts are sent, exactly as typed
+    const definition = '  a  b\n $x$  '
+    const example = ' c  d\n $y$ '
+    type(en.vocabulary.form.definition, definition)
+    type(en.vocabulary.form.example, example)
+    await press(en.vocabulary.edit.submit)
+    expect(sent()[0].method).toBe('PATCH')
+    expect(lastBody()).toEqual({ translation: definition, context: example })
+    expect(h2s()).toEqual(headings)
+    expect(said()).toContain('“term-1” saved.')
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R12-S8] Adding a term', async () => {
+  // given the only course takes terms
+  backend({
+    courses: () => json([TERM_COURSE]),
+    list: () => page([term('1')]),
+    words: () => page([], 0),
+    write: () => json({}, 201),
+  })
+  open()
+  await screen.findByText('term-1')
+  await settle()
+  const reads = listUrls().length
+
+  // when
+  await openDialog(en.vocabulary.add.actionTerm)
+
+  // then
+  expect(titled(en.vocabulary.add.titleTerm)).not.toBeNull()
+  expect(chosen()).toBe('c1')
+  expect(shape(FIELDS.TERM)).toEqual([
+    ['INPUT', 'ru'],
+    ['TEXTAREA', 'ru'],
+    ['TEXTAREA', 'ru'],
+  ])
+  expect(field(en.vocabulary.form.definition).getAttribute('rows')).toBe('3')
+  type(en.vocabulary.form.term, ' Атом ')
+  type(en.vocabulary.form.definition, 'частица\nвещества')
+  type(en.vocabulary.form.example, ' пример ')
+  await press(en.vocabulary.add.submit)
+  expect(lastBody()).toEqual({
+    courseId: 'c1',
+    text: ' Атом ',
+    translation: 'частица\nвещества',
+    context: ' пример ',
+  })
+  expect(said()).toContain('“ Атом ” added. You can find it under “Physics”.')
+  expect(listUrls().length).toBeGreaterThan(reads)
+})
+
+test('[web-vocabulary/R12-S9] With courses of both kinds the dialog follows the chosen course', async () => {
+  for (const copy of [en, ru]) {
+    // given
+    await setUiLanguage(copy === en ? 'en' : 'ru')
+    const fields = fieldsOf(copy)
+    backend({
+      courses: () => json([WORD_COURSE, TERM_COURSE, TERM_COURSE_TOO]),
+      list: () => page([]),
+      words: () => page([], 0),
+      write: () => json({}, 201),
+    })
+    const view = open()
+    await waitFor(() => button(copy.vocabulary.add.actionBoth))
+    await settle()
+    const pick = (value: string) =>
+      fireEvent.change(field(copy.vocabulary.form.course), {
+        target: { value },
+      })
+    const stays = () => {
+      expect(titled(copy.vocabulary.add.titleBoth)).not.toBeNull()
+      expect(
+        screen.getAllByRole('button', {
+          name: copy.vocabulary.add.actionBoth,
+          hidden: true,
+        }),
+      ).toHaveLength(1)
+    }
+
+    // when none is chosen
+    await openDialog(copy.vocabulary.add.actionBoth)
+
+    // then
+    stays()
+    expect(chosen(copy)).toBe('')
+    expect(shape(fields.BOTH)).toEqual([
+      ['INPUT', null],
+      ['INPUT', null],
+      ['TEXTAREA', null],
+    ])
+    type(fields.BOTH[0], 'один')
+    type(fields.BOTH[1], 'два')
+    type(fields.BOTH[2], 'три')
+
+    // when a term course is chosen and a line break is typed
+    pick('c1')
+    stays()
+    expect(shape(fields.TERM)).toEqual([
+      ['INPUT', 'ru'],
+      ['TEXTAREA', 'ru'],
+      ['TEXTAREA', 'ru'],
+    ])
+    expect(fields.TERM.map((label) => field(label).value)).toEqual([
+      'один',
+      'два',
+      'три',
+    ])
+    type(fields.TERM[1], 'a\nb')
+
+    // and then the word course
+    pick('c3')
+
+    // then
+    stays()
+    expect(shape(fields.WORD)).toEqual([
+      ['INPUT', 'en'],
+      ['INPUT', 'ru'],
+      ['TEXTAREA', 'en'],
+    ])
+    expect(fields.WORD.map((label) => field(label).value)).toEqual([
+      'один',
+      'a b',
+      'три',
+    ])
+    await press(copy.vocabulary.add.submit)
+    expect(lastBody()).toEqual({
+      courseId: 'c3',
+      text: 'один',
+      translation: 'a b',
+      context: 'три',
+    })
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+const importField = (name: string) =>
+  dialog().getByRole<HTMLTextAreaElement>('textbox', { name })
+// The hint under the text area, as read.
+const hintOf = (name: string) =>
+  plain(
+    document.getElementById(
+      importField(name).getAttribute('aria-describedby')!.split(' ')[0],
+    )!.textContent,
+  )
+async function importLines(name: string, value: string, copy = en) {
+  fireEvent.change(importField(name), { target: { value } })
+  await press(copy.vocabulary.import.action)
+}
+const pageSaid = () =>
+  within(main())
+    .getAllByRole('status')
+    .map((region) => plain(region.textContent))
+    .join('|')
+
+test('[web-vocabulary/R12-S10] Importing terms', async () => {
+  // given the only course takes terms
+  backend({
+    courses: () => json([TERM_COURSE]),
+    list: () => page([term('1')]),
+    words: () => page([], 0),
+    write: () => report(2),
+  })
+  const single = open()
+  await screen.findByText('term-1')
+  await settle()
+
+  // when
+  await openDialog(en.vocabulary.import.action)
+
+  // then no pair line and no example
+  expect(titled(en.vocabulary.import.titleTerm)).not.toBeNull()
+  expect(chosen()).toBe('c1')
+  expect(screen.getByRole('dialog').textContent).not.toContain('–')
+  expect(hintOf(en.vocabulary.import.textTerm)).toBe(
+    en.vocabulary.import.hintTerm,
+  )
+  expect(dialog().getByText(/^Lines: 0 of 300/)).toBeTruthy()
+  const text = '  атом — частица  \n  ион — заряд  '
+  await importLines(en.vocabulary.import.textTerm, text)
+  expect(sent()[0]).toEqual({
+    method: 'POST',
+    url: '/api/student/vocabulary/import',
+    body: JSON.stringify({ courseId: 'c1', text }),
+  })
+  expect(pageSaid()).toContain(
+    '2 terms added. You can find the new terms under “Physics”.',
+  )
+  single.unmount()
+  fetchMock.mockReset()
+
+  // given courses of both kinds
+  backend({
+    courses: () => json([TERM_COURSE, WORD_COURSE]),
+    list: () => page([]),
+    words: () => page([], 0),
+  })
+  const both = open()
+  await waitFor(() => button(en.vocabulary.add.actionBoth))
+  await settle()
+
+  // when none is chosen, then a course of each kind
+  await openDialog(en.vocabulary.import.action)
+  for (const [course, label, hint] of [
+    ['', 'textBoth', 'hintBoth'],
+    ['c1', 'textTerm', 'hintTerm'],
+    ['c3', 'text', 'hint'],
+  ] as const) {
+    choose(course)
+    expect(titled(en.vocabulary.import.titleBoth)).not.toBeNull()
+    expect(hintOf(en.vocabulary.import[label]), label).toContain(
+      plain(en.vocabulary.import[hint]),
+    )
+  }
+  both.unmount()
+  fetchMock.mockReset()
+
+  // and in Russian the counts 1, 3 and 5
+  await setUiLanguage('ru')
+  for (const [added, message] of [
+    [1, 'Добавлен 1 термин.'],
+    [3, 'Добавлено 3 термина.'],
+    [5, 'Добавлено 5 терминов.'],
+  ] as const) {
+    backend({
+      courses: () => json([TERM_COURSE]),
+      list: () => page([term('1')]),
+      words: () => page([], 0),
+      write: () => report(added),
+    })
+    const view = open()
+    await screen.findByText('term-1')
+    await openDialog(ru.vocabulary.import.action)
+    await importLines(ru.vocabulary.import.textTerm, 'а — б', ru)
+    expect(pageSaid()).toContain(`${message} Ищите в разделе «Physics».`)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+// A backend whose courses read answers `before`, then `after`, and whose writes answer in
+// turn.
+function inTurn(
+  before: unknown[],
+  after: unknown[],
+  ...writes: (() => Response)[]
+) {
+  let reads = 0
+  let written = 0
+  backend({
+    courses: () => json(reads++ === 0 ? before : after),
+    list: () => page([term('1')]),
+    words: () => page([], 0),
+    write: () => writes[Math.min(written++, writes.length - 1)](),
+  })
+}
+const CHEMISTRY = { ...course('c2', null), title: 'Chemistry' }
+const noCourse = () =>
+  problem(400, 'VALIDATION_FAILED', [{ field: 'courseId', code: 'REQUIRED' }])
+const requested = () =>
+  sent().map(
+    (write) => (JSON.parse(write.body!) as { courseId?: string }).courseId,
+  )
+
+async function openDialogOn(name: string) {
+  const view = open()
+  await screen.findByText('term-1')
+  await settle()
+  await openDialog(name)
+  return view
+}
+
+test('[web-vocabulary/R12-S11] After a gone course nothing goes into another one unasked', async () => {
+  for (const run of ['add', 'import'] as const) {
+    // given a filled dialog with a term course, and a re-read that leaves one other
+    inTurn([TERM_COURSE, CHEMISTRY], [CHEMISTRY], gone, noCourse, () =>
+      run === 'add' ? json({}, 201) : report(1),
+    )
+    const view = await openDialogOn(
+      run === 'add'
+        ? en.vocabulary.add.actionTerm
+        : en.vocabulary.import.action,
+    )
+    choose('c1')
+    if (run === 'add') type(en.vocabulary.form.term, 'атом')
+    else {
+      fireEvent.change(importField(en.vocabulary.import.textTerm), {
+        target: { value: 'а — б' },
+      })
+    }
+    const submit =
+      run === 'add' ? en.vocabulary.add.submit : en.vocabulary.import.action
+
+    // when the course is gone, then another press
+    await press(submit)
+    expect(chosen(), run).toBe('')
+    await press(submit)
+
+    // then no course is named until the person chooses one
+    expect(chosen(), run).toBe('')
+    expect(requested(), run).toEqual(['c1', undefined])
+    expect(titled(en.vocabulary.add.titleTerm) !== null).toBe(run === 'add')
+    choose('c2')
+    await press(submit)
+    expect(requested(), run).toEqual(['c1', undefined, 'c2'])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R12-S11] The import keeps the course after a partial result and counts it alone', async () => {
+  const partial = () => report(2, [badLine(1)])
+  const TERM_ONE = '1 term added. You can find the new terms under '
+  for (const [name, courses, path, message] of [
+    [
+      'the same course',
+      ['c1', 'c2'],
+      ['c1'],
+      '3 terms added. You can find the new terms under “Physics”.',
+    ],
+    ['to a term course', ['c1', 'c2'], ['c2'], `${TERM_ONE}“Chemistry”.`],
+    [
+      'to a word course',
+      ['c1', 'c3'],
+      ['c3'],
+      '1 word added. You can find the new words under “Other words”.',
+    ],
+    ['from a word course', ['c1', 'c3'], ['c1'], `${TERM_ONE}“Physics”.`],
+    [
+      'there and back',
+      ['c1', 'c2'],
+      ['c2', 'c1'],
+      '3 terms added. You can find the new terms under “Physics”.',
+    ],
+  ] as const) {
+    // given a partial result of the first course
+    const all = { c1: TERM_COURSE, c2: CHEMISTRY, c3: WORD_COURSE }
+    const offered = courses.map((id) => all[id])
+    inTurn(offered, offered, partial, () => report(1))
+    const view = await openDialogOn(en.vocabulary.import.action)
+    const from = name === 'from a word course' ? 'c3' : 'c1'
+    choose(from)
+    await importLines(
+      from === 'c3' ? en.vocabulary.import.text : en.vocabulary.import.textTerm,
+      'x\ny — z',
+    )
+    expect(chosen(), name).toBe(from)
+
+    // when the person changes the choice and imports again
+    for (const next of path) choose(next)
+    await press(en.vocabulary.import.action)
+
+    // then the course shown is the one sent, and the message is its own
+    expect(requested(), name).toEqual([from, path.at(-1)])
+    expect(pageSaid(), name).toContain(message)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R12-S11] A dialog that lost its last term course keeps its kind', async () => {
+  for (const run of ['add', 'import'] as const) {
+    // given the only term course, read again as a word course
+    inTurn([TERM_COURSE], [WORD_COURSE], gone)
+    const view = await openDialogOn(
+      run === 'add'
+        ? en.vocabulary.add.actionTerm
+        : en.vocabulary.import.action,
+    )
+    if (run === 'add') {
+      type(en.vocabulary.form.term, 'атом')
+      type(en.vocabulary.form.definition, 'частица')
+    } else {
+      fireEvent.change(importField(en.vocabulary.import.textTerm), {
+        target: { value: 'а — б' },
+      })
+    }
+    const title =
+      run === 'add'
+        ? en.vocabulary.add.titleTerm
+        : en.vocabulary.import.titleTerm
+
+    // when
+    await press(
+      run === 'add' ? en.vocabulary.add.submit : en.vocabulary.import.action,
+    )
+
+    // then the texts and fields of a term, with no course
+    expect(chosen(), run).toBe('')
+    expect(titled(title), run).not.toBeNull()
+    if (run === 'add') {
+      expect(FIELDS.TERM.map((label) => field(label).value)).toEqual([
+        'атом',
+        'частица',
+        '',
+      ])
+      expect(field(en.vocabulary.form.definition).tagName).toBe('TEXTAREA')
+    } else {
+      expect(importField(en.vocabulary.import.textTerm).value).toBe('а — б')
+    }
+
+    // and a word course sets the fields, not the title
+    choose('c3')
+    expect(titled(title), run).not.toBeNull()
+    if (run === 'add') {
+      expect(FIELDS.WORD.map((label) => field(label).value)).toEqual([
+        'атом',
+        'частица',
+        '',
+      ])
+      expect(field(en.vocabulary.form.translation).tagName).toBe('INPUT')
+    } else {
+      expect(importField(en.vocabulary.import.text).value).toBe('а — б')
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+const TERM_REFUSALS = [
+  badLine(1),
+  badLine(2, 'text', 'REQUIRED'),
+  badLine(3, 'translation', 'REQUIRED'),
+  badLine(4, 'text', 'TOO_LONG'),
+  badLine(5, 'translation', 'TOO_LONG'),
+  badLine(6, 'translation', 'SOMETHING_NEW'),
+]
+
+test('[web-vocabulary/R12-S15] A term refusal is said in term words', async () => {
+  const answers = [
+    problem(409, 'DUPLICATE_ENTRY'),
+    problem(409, 'VOCABULARY_LIMIT_REACHED'),
+    gone(),
+    problem(409, 'VOCABULARY_LIMIT_REACHED'),
+    report(0, TERM_REFUSALS),
+  ]
+  backend({
+    courses: () => json([TERM_COURSE]),
+    list: () => page([term('1')]),
+    words: () => page([], 0),
+    write: () => answers.shift()!,
+  })
+  open()
+  await screen.findByText('term-1')
+  await settle()
+
+  // the add dialog
+  await openDialog(en.vocabulary.add.actionTerm)
+  await press(en.vocabulary.add.submit)
+  expect(dialog().getByText(en.vocabulary.errors.duplicateTerm)).toBeTruthy()
+  await press(en.vocabulary.add.submit)
+  expect(dialog().getByText(en.vocabulary.errors.fullTerm)).toBeTruthy()
+  await press(en.vocabulary.cancel)
+
+  // the edit of a term that is gone
+  fireEvent.click(edit('term-1'))
+  await press(en.vocabulary.edit.submit)
+  expect(said()).toContain(en.vocabulary.errors.goneTerm)
+
+  // the import
+  await openDialog(en.vocabulary.import.action)
+  await importLines(en.vocabulary.import.textTerm, 'a\nb\nc\nd\ne\nf')
+  expect(dialog().getByText(en.vocabulary.import.fullTerm)).toBeTruthy()
+  await press(en.vocabulary.import.action)
+  expect(
+    dialog()
+      .getAllByRole('listitem')
+      .map((item) => plain(item.textContent).split(' “')[0]),
+  ).toEqual([
+    'Line 1: No tab and no dash with spaces around it.',
+    'Line 2: The term is missing.',
+    'Line 3: The definition is missing.',
+    'Line 4: The term is longer than 200 characters.',
+    'Line 5: The definition is longer than 500 characters.',
+    'Line 6: This line could not be imported.',
+  ])
+})
+
+test('[web-vocabulary/R12-S15] A delete of a term that is gone says so', async () => {
+  backend({
+    courses: () => json([TERM_COURSE]),
+    list: () => page([term('1')]),
+    words: () => page([], 0),
+    write: () => gone(),
+  })
+  open()
+  await screen.findByText('term-1')
+  await confirmDelete('term-1', en.vocabulary.delete.confirmTerm)
+  expect(said()).toContain('This term no longer exists.')
 })

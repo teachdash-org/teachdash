@@ -31,32 +31,21 @@ import { TextArea } from '../ui/TextArea'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { useCourseRecovery, type RefreshCourses } from './useCourseRecovery'
 import { useSubmit } from './useSubmit'
-
-// The key of the reason shown for a rejected line, by the backend's `field` and `code`.
-const REASONS: Record<string, string> = {
-  'line:INVALID_FORMAT': 'format',
-  'text:REQUIRED': 'noWord',
-  'translation:REQUIRED': 'noTranslation',
-  'text:TOO_LONG': 'longWord',
-  'translation:TOO_LONG': 'longTranslation',
-}
-
-// The texts of the dialog that the teacher's page says in its own words.
-export type ImportTexts = {
-  added: (count: number) => string
-  skipped: (count: number) => string
-  // The words would take the dictionary over its limit.
-  full: string
-}
+import {
+  courseKind,
+  useDialogKind,
+  type PageKind,
+} from './useVocabularyCourses'
+import type { ImportTexts, KindTexts } from './vocabularyTexts'
 
 // "Import words": a course and a pasted list, sent unchanged. The browser parses no line; it
 // only counts, and refuses a blank text and one over the limits. Rejected lines stay in the
 // dialog with their reasons.
 export function VocabularyImportDialog({
   courses,
-  translationLanguage,
-  deactivatedHint,
+  pageKind,
   texts,
+  translationLanguage,
   opener,
   fallbackFocus,
   onRefreshCourses,
@@ -67,11 +56,10 @@ export function VocabularyImportDialog({
 }: {
   // The courses offered now; at least one when the dialog opens.
   courses: StudentCourse[]
+  // What the courses read take.
+  pageKind: PageKind
+  texts: KindTexts
   translationLanguage: string | undefined
-  // The alert when a re-read shows that the student is deactivated.
-  deactivatedHint?: string
-  // The student's own texts where not given.
-  texts?: ImportTexts
   opener: HTMLElement
   // Takes the focus when "Import" on the page is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
@@ -97,12 +85,17 @@ export function VocabularyImportDialog({
   }>()
   // The primary reads "Try again" after a network or 5xx failure, until the next submit.
   const [failed, setFailed] = useState(false)
-  // What all answers of this dialog added and skipped.
+  // What the answers of this dialog added and skipped, and the course of the last one.
   const totals = useRef({ added: 0, skipped: 0 })
+  const lastCourse = useRef<StudentCourse>(undefined)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const bannerId = useId()
   const rejectedId = useId()
   const { error, submitting, inFlight, run, clearError } = useSubmit()
+  const course = courses.find((item) => item.id === courseId)
+  const { title, kind } = useDialogKind(pageKind, course)
+  // The alert when a re-read shows that the student is deactivated.
+  const { deactivatedHint } = texts[title]
   const { courseRef, submitRef, cancelRef, recover, reset } = useCourseRecovery(
     {
       courses,
@@ -162,7 +155,6 @@ export function VocabularyImportDialog({
     setAnnouncement((current) => (next ? current || next : ''))
   }
 
-  const course = courses.find((item) => item.id === courseId)
   // No course yet: the pair and the example come once one is chosen.
   const unchosen = !course && !!translationLanguage
   const sourceLanguage = course?.targetLanguage ?? undefined
@@ -172,38 +164,56 @@ export function VocabularyImportDialog({
     : undefined
 
   // The counts of an answer as one sentence; only "added" is said when it is zero.
-  function summary(added: number, skipped: number, rejected: number) {
+  function summary(
+    said: ImportTexts,
+    added: number,
+    skipped: number,
+    rejected: number,
+  ) {
     const parts = [
-      texts?.added(added) ?? t('vocabulary.import.added', { count: added }),
-      skipped
-        ? (texts?.skipped(skipped) ??
-          t('vocabulary.import.skipped', { count: skipped }))
-        : '',
+      said.added(added),
+      skipped ? said.skipped(skipped) : '',
       rejected ? t('vocabulary.import.rejected', { count: rejected }) : '',
     ]
     return `${parts.filter(Boolean).join(', ')}.`
   }
 
-  function rejectedLine({ line, field, code }: RejectedLine, sent: string[]) {
+  function rejectedLine(
+    said: ImportTexts,
+    { line, field, code }: RejectedLine,
+    sent: string[],
+  ) {
     return t('vocabulary.import.rejectedLine', {
       number: line,
-      reason: t(
-        `vocabulary.import.reasons.${REASONS[`${field}:${code}`] ?? 'unknown'}`,
-      ),
+      reason: said.reasons[`${field}:${code}`] ?? said.reasons.unknown,
       line: sent[line - 1] ?? '',
     })
   }
 
-  function take({ added, skipped, rejected }: ImportReport) {
+  // `into` is the course the answered request named.
+  function take(
+    { added, skipped, rejected }: ImportReport,
+    into: StudentCourse | undefined,
+    said: ImportTexts,
+  ) {
+    const last = lastCourse.current
+    // Terms and words are not counted together, nor the terms of two courses.
+    if (
+      last &&
+      into &&
+      last.id !== into.id &&
+      (courseKind(last) === 'TERM' || courseKind(into) === 'TERM')
+    ) {
+      totals.current = { added: 0, skipped: 0 }
+    }
+    lastCourse.current = into
     totals.current.added += added
     totals.current.skipped += skipped
     if (rejected.length === 0) {
       const total = totals.current
-      const message = summary(total.added, total.skipped, 0)
+      const message = summary(said, total.added, total.skipped, 0)
       onImported(
-        total.added
-          ? `${message} ${t('vocabulary.import.otherWords')}`
-          : message,
+        total.added ? `${message} ${said.under(into?.title ?? '')}` : message,
       )
       return
     }
@@ -211,14 +221,14 @@ export function VocabularyImportDialog({
     const sent = text.split(/\r?\n/)
     setText(rejected.map(({ line }) => sent[line - 1] ?? '').join('\n'))
     setResult({
-      summary: summary(added, skipped, rejected.length),
-      rejected: rejected.map((item) => rejectedLine(item, sent)),
+      summary: summary(said, added, skipped, rejected.length),
+      rejected: rejected.map((item) => rejectedLine(said, item, sent)),
     })
     onPartial()
   }
 
   // A refusal of the whole import says that nothing was added.
-  function refusal(failure: unknown) {
+  function refusal(failure: unknown, said: ImportTexts) {
     if (!(failure instanceof ApiError)) {
       return failure
     }
@@ -226,7 +236,7 @@ export function VocabularyImportDialog({
       failure.code === 'TRANSLATION_NOT_APPLICABLE'
         ? `${t('vocabulary.import.nothingAdded')} ${failure.message}`
         : failure.code === 'VOCABULARY_LIMIT_REACHED'
-          ? (texts?.full ?? t('vocabulary.import.full'))
+          ? said.full
           : undefined
     return message
       ? new ApiError({ message, status: failure.status, code: failure.code })
@@ -243,12 +253,16 @@ export function VocabularyImportDialog({
     fieldErrors.clearAll()
     setResult(undefined)
     setFailed(false)
+    const into = course
+    const said = texts[kind === 'TERM' ? 'TERM' : 'WORD'].importTexts
     void run(
       async () => {
         take(
           await send({ ...(courseId ? { courseId } : {}), text }).catch(
-            (failure: unknown) => recover(refusal(failure)),
+            (failure: unknown) => recover(refusal(failure, said)),
           ),
+          into,
+          said,
         )
       },
       (failure) => {
@@ -265,7 +279,7 @@ export function VocabularyImportDialog({
 
   return (
     <Dialog
-      title={t('vocabulary.import.title')}
+      title={texts[title].importTitle}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={courseRef}
@@ -307,7 +321,7 @@ export function VocabularyImportDialog({
           {result?.summary}
         </StatusMessage>
         <TextArea
-          label={t('vocabulary.import.text')}
+          label={texts[kind].importText}
           rows={10}
           spellCheck={false}
           value={text}
@@ -317,7 +331,7 @@ export function VocabularyImportDialog({
           hint={
             // The example needs both languages of the chosen course.
             <>
-              {t('vocabulary.import.hint')}
+              {texts[kind].importHint}
               {sample && translated ? (
                 <>
                   {' '}
