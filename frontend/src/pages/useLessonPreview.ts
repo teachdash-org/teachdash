@@ -342,7 +342,8 @@ export function useLessonPreview(
     // The content language from the course; undefined when it failed: the content then
     // takes the UI language and carries no `lang` of its own.
     contentLanguage: current?.course?.language,
-    // The course's own target language, for translation; null or undefined when it has none.
+    // The course's own target language, for translation; null when it has none, undefined
+    // while the course is not known.
     targetLanguage: current?.course?.target,
     parts: current?.parts ?? [],
     focus: current?.focus,

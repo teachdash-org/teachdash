@@ -65,6 +65,13 @@
   resize: vertical;
 }
 
+/* `autoGrow`: as high as its text, from one line of `--control-height`, with no maximum. */
+@supports (field-sizing: content) {
+  .autoGrow {
+    field-sizing: content;
+  }
+}
+
 .selectWrap {
   position: relative;
   width: 100%;

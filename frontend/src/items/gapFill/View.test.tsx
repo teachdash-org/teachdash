@@ -286,9 +286,14 @@ test('[web-content-items/R11-S2] The preview of a draft shows the muted line of 
   )
   fireEvent.click(await screen.findByRole('button', { name: en.items.add }))
   fireEvent.click(
-    within(
-      screen.getByRole('list', { name: en.items.picker.label }),
-    ).getAllByRole('button')[6],
+    within(screen.getByRole('list', { name: en.items.picker.label })).getByRole(
+      'button',
+      {
+        name: new RegExp(
+          `${en.items.types.gapFill.description}|${ru.items.types.gapFill.description}`,
+        ),
+      },
+    ),
   )
   await within(
     await screen.findByRole('region', { name: /^(Item|Элемент)$/ }),

@@ -23,6 +23,8 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ownLinkState } from './linkState'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
@@ -150,6 +152,7 @@ function Lesson({
         createVocabularyEntry({ courseId, lessonId, ...entry }),
     },
   )
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
   const heading =
     loaded.status === 'notFound'
       ? t('parts.pageTitleFallback')
@@ -160,7 +163,7 @@ function Lesson({
 
   const ready = loaded.status === 'ready' ? loaded : undefined
 
-  return (
+  const page = (
     <Page layout="lesson">
       {wide ? (
         <BackLink to={courseLink}>
@@ -255,5 +258,10 @@ function Lesson({
         />
       ) : null}
     </Page>
+  )
+  return (
+    <CourseItemTypesProvider value={courseTypes}>
+      {page}
+    </CourseItemTypesProvider>
   )
 }

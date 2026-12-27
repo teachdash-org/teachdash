@@ -291,3 +291,19 @@ test('[web-item-wordlist/R2-S5] "How students see it" and the outline row show b
     'Vocab, **bold** <b>x</b> - $x^2$ [link](https://e.com)',
   )
 })
+
+test.each([
+  { run: "the student's page", path: STUDENT, role: 'STUDENT' as const },
+  { run: 'the preview page', path: PREVIEW, role: 'TEACHER' as const },
+])(
+  '[web-item-wordlist/R2-S6] A translation of a word list keeps its look on $run',
+  async ({ path, role }) => {
+    backend(list([word('apple', 'яблоко\nплод')]), role)
+    open(path)
+    const view = await wordList()
+    const translation = within(view).getByRole('listitem').children[1]
+    expect(translation.textContent).toBe('яблоко\nплод')
+    expect(translation.hasAttribute('data-lines')).toBe(false)
+    expect(within(view).getByText('Translation: Russian')).toBeTruthy()
+  },
+)

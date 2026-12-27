@@ -1,5 +1,4 @@
 import {
-  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,7 +15,6 @@ import {
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
-import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -31,6 +29,8 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { countAnswers, nothingCounted, numberItems } from './liveAnswerCounts'
@@ -197,8 +197,8 @@ function Live({ sessionId }: { sessionId: string }) {
     [sessionId],
   )
 
-  const types = use(ItemTypesContext)
-  const numbered = numberItems(preview.parts, types)
+  const courseTypes = useCourseItemTypes(preview.targetLanguage)
+  const numbered = numberItems(preview.parts, courseTypes.types)
   const studentIds = participants.map(({ studentId }) => studentId)
   const answers = useLiveAnswers({
     courseId: lesson?.courseId ?? '',
@@ -446,7 +446,7 @@ function Live({ sessionId }: { sessionId: string }) {
     )
   }
 
-  return (
+  const page = (
     <HomeworkLayout
       head={
         <>
@@ -568,5 +568,10 @@ function Live({ sessionId }: { sessionId: string }) {
         />
       ) : null}
     </HomeworkLayout>
+  )
+  return (
+    <CourseItemTypesProvider value={courseTypes}>
+      {page}
+    </CourseItemTypesProvider>
   )
 }

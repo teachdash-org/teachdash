@@ -1454,9 +1454,9 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
     })
     fireEvent.click(add)
     const picker = await screen.findByRole('list', { name: 'Тип элемента' })
-    const [entry, image, audio, video, link, embed, gapFill] =
+    const [entry, image, audio, video, link, embed, termList, gapFill] =
       within(picker).getAllByRole('button')
-    const labelPictures = within(picker).getAllByRole('button')[16]
+    const labelPictures = within(picker).getAllByRole('button')[17]
     expect(
       within(picker)
         .getByRole('list', { name: 'Порядок и соответствие' })
@@ -1466,7 +1466,7 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
     expect(labelPictures.textContent).toContain(
       'Ученик подписывает каждую картинку.',
     )
-    const voiceRecording = within(picker).getAllByRole('button')[17]
+    const voiceRecording = within(picker).getAllByRole('button')[18]
     expect(
       within(picker)
         .getByRole('list', { name: 'Ответ записью' })
@@ -1502,6 +1502,12 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
       within(picker).getByRole('list', { name: 'Материал' }).contains(embed),
     ).toBe(true)
     expect(embed.textContent).toContain('Вставка')
+    expect(
+      within(picker).getByRole('list', { name: 'Материал' }).contains(termList),
+    ).toBe(true)
+    expect(termList.textContent).toBe(
+      'Список терминовТермины с определениями, которые ученик может добавить в словарь.',
+    )
     expect(
       within(picker).getByRole('list', { name: 'Пропуски' }).contains(gapFill),
     ).toBe(true)

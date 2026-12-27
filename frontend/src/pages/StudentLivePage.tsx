@@ -32,6 +32,8 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { useDebouncedCallback } from '../ui/useDebouncedCallback'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
 import { anchorOf, useFollowTeacher } from './useFollowTeacher'
@@ -513,6 +515,7 @@ export function StudentLivePage() {
         }),
     },
   )
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
   const heading = session?.lessonTitle || t('live.title')
   const ready = loaded.status === 'ready' ? loaded : undefined
   const again = read.status === 'ready' && !ended ? read.again : undefined
@@ -560,7 +563,7 @@ export function StudentLivePage() {
     )
   }
 
-  return (
+  const page = (
     <Page
       layout="lesson"
       ref={main}
@@ -710,5 +713,10 @@ export function StudentLivePage() {
         />
       ) : null}
     </Page>
+  )
+  return (
+    <CourseItemTypesProvider value={courseTypes}>
+      {page}
+    </CourseItemTypesProvider>
   )
 }

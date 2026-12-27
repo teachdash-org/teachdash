@@ -1322,6 +1322,11 @@
         "full": "Word list",
         "description": "Words with translations the student can add to the dictionary."
       },
+      "termList": {
+        "short": "Terms",
+        "full": "Term list",
+        "description": "Terms with definitions the student can add to the dictionary."
+      },
       "other": {
         "short": "Other",
         "full": "Other item"
@@ -2362,6 +2367,27 @@
         "notApplicable": "These words cannot be added to your dictionary for this course.",
         "failed": "The words could not be added. Try again.",
         "changed": "This list changed or is no longer available. Reload the lesson."
+      },
+      "terms": {
+        "rows": "Terms",
+        "hint": "Up to {{words}} terms. A term is up to {{word}} characters, a definition up to {{translation}}.",
+        "term": "Term",
+        "definition": "Definition",
+        "termN": "Term {{n}}",
+        "definitionN": "Definition {{n}}",
+        "remove": "Remove term",
+        "removeN": "Remove term {{n}}",
+        "add": "Add term",
+        "count": "Terms: {{n}} of {{max}}",
+        "errors": {
+          "termRequired": "Enter the term.",
+          "termTooLong": "The term is longer than {{max}} characters. Shorten it.",
+          "definitionRequired": "Enter the definition.",
+          "definitionTooLong": "The definition is longer than {{max}} characters. Shorten it.",
+          "rowsRequired": "Add at least one term.",
+          "rowsTooLong": "A list holds at most {{max}} terms. Remove some."
+        },
+        "failed": "The terms could not be added. Try again."
       }
     },
     "link": {

@@ -1,5 +1,4 @@
 import {
-  use,
   useEffect,
   useId,
   useLayoutEffect,
@@ -41,12 +40,7 @@ import {
   type Part,
 } from '../api/parts'
 import { useAuth } from '../auth/AuthProvider'
-import {
-  entryFor,
-  ItemTypesContext,
-  typeNames,
-  type EditorCheck,
-} from '../items/registry'
+import { entryFor, typeNames, type EditorCheck } from '../items/registry'
 import { catalogueRow } from '../items/catalogue'
 import { FrameBanner, OWN_QUERY_CHANGE } from '../ui/AppFrame'
 import { BuilderHeader, UnseenActions } from '../ui/BuilderHeader'
@@ -70,6 +64,8 @@ import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
 import { rowName, rowParts } from '../ui/rowParts'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { nextSurviving } from './nextSurviving'
 import { StartLiveDialog } from './StartLiveDialog'
 import { usePendingFocus } from './usePendingFocus'
@@ -284,7 +280,6 @@ function LessonView({
   lessonId: string
 }) {
   const { t, i18n } = useTranslation()
-  const itemTypes = use(ItemTypesContext)
   const location = useLocation()
   const navigate = useNavigate()
   // The address as last rendered: an answer that arrives after another choice reads this,
@@ -312,8 +307,12 @@ function LessonView({
     title?: string
     language?: string
     hasTargetLanguage?: boolean
+    // Null when the course has none, undefined while not known.
+    targetLanguage?: string | null
     failed: boolean
   }>()
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
+  const itemTypes = courseTypes.types
   const [lessons, setLessons] = useState<ListedLesson[]>()
   const [parts, setParts] = useState<Part[]>()
   const [lessonsFailed, setLessonsFailed] = useState(false)
@@ -491,7 +490,8 @@ function LessonView({
 
   // The course, the lessons and the parts load together. A 404 from any is the not-found
   // state, any other failure of the lessons or the parts is the load error, and a failure of
-  // the course alone only means the course name falls back to "Course". Only the newest load
+  // the course alone only means the course name falls back to "Course" (what an earlier answer
+  // said of its languages is kept). Only the newest load
   // may change the state, and none after unmount.
   async function load(): Promise<boolean> {
     const seq = ++loadSeq.current
@@ -505,7 +505,7 @@ function LessonView({
     if (!mounted.current || seq !== loadSeq.current) {
       return true
     }
-    setCourse(
+    setCourse((known) =>
       courseResult.status === 'fulfilled'
         ? {
             title: courseResult.value.title,
@@ -514,9 +514,16 @@ function LessonView({
               courseResult.value.targetLanguage ??
               courseResult.value.instructionLanguage,
             hasTargetLanguage: Boolean(courseResult.value.targetLanguage),
+            targetLanguage: courseResult.value.targetLanguage,
             failed: false,
           }
-        : { failed: true },
+        : // A failed re-read keeps what an answer said of the course's languages.
+          {
+            failed: true,
+            language: known?.language,
+            hasTargetLanguage: known?.hasTargetLanguage,
+            targetLanguage: known?.targetLanguage,
+          },
     )
     const results = [courseResult, lessonsResult, partsResult]
     const missing = results.some(
@@ -1534,7 +1541,7 @@ function LessonView({
             position: selection.index + 1,
             total: selection.count,
             // The content is in the course's language; the UI language stands in only when the
-            // course request failed.
+            // course request failed and never answered.
             lang: course?.language ?? i18n.resolvedLanguage ?? i18n.language,
             draft: itemDraft,
             saving: savingItem === selection.item.id,
@@ -3874,7 +3881,7 @@ function LessonView({
     )
   }
 
-  return (
+  const page = (
     <Page
       layout="builder"
       editor={
@@ -4129,7 +4136,9 @@ function LessonView({
                     const { to, title: name } = status
                     leaveItem(
                       () =>
-                        void navigate(to!, { state: { title: name, userId } }),
+                        void navigate(to!, {
+                          state: { title: name, userId },
+                        }),
                       event.currentTarget,
                     )
                   }}
@@ -4317,7 +4326,9 @@ function LessonView({
                       }
                       count={
                         partItems.status === 'ready'
-                          ? t('items.count', { count: partItems.items.length })
+                          ? t('items.count', {
+                              count: partItems.items.length,
+                            })
                           : undefined
                       }
                       title={part.title}
@@ -4342,7 +4353,10 @@ function LessonView({
                               reveal.markAction(part.id)
                               setStatus(undefined)
                               setVisibilityAlert(undefined)
-                              setDeleting({ part, opener: event.currentTarget })
+                              setDeleting({
+                                part,
+                                opener: event.currentTarget,
+                              })
                             }}
                           >
                             {t('parts.delete.action')}
@@ -4620,5 +4634,10 @@ function LessonView({
         ) : null}
       </BuilderBody>
     </Page>
+  )
+  return (
+    <CourseItemTypesProvider value={courseTypes}>
+      {page}
+    </CourseItemTypesProvider>
   )
 }
