@@ -18,7 +18,7 @@ Backend scenarios only, one test per scenario, the scenario ID at the start of t
 
 ## 4. Saving (backend)
 
-- [ ] 4.1 `PageSaver` (design.md "Saving"). Verify: R34-S6 and S7 and R35-S1 to S6 pass, and the R15 and R16 tests still pass. Prove by a break each assertion the red run did not reach
+- [x] 4.1 `PageSaver` (design.md "Saving"). Verify: R34-S6 and S7 and R35-S1 to S6 pass, and the R15 and R16 tests still pass. Prove by a break each assertion the red run did not reach
 
 ## 5. Prompts and the guard (backend)
 
