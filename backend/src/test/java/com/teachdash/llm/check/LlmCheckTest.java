@@ -229,7 +229,8 @@ class LlmCheckTest {
 
 	/**
 	 * {@code gaps} is the number of gaps the gap-fill item must have, so that it is whole; 0 is not checked. A page with
-	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}.
+	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}. With {@code layoutInvalidPasses}, a
+	 * layout answer of which no block can be kept is right too.
 	 */
 	private record Page(
 			String name,
@@ -238,14 +239,15 @@ class LlmCheckTest {
 			String target,
 			List<String> types,
 			int gaps,
-			Predicate<List<PageAnalysis.Block>> rule) {
+			Predicate<List<PageAnalysis.Block>> rule,
+			boolean layoutInvalidPasses) {
 
 		Page(String name, int number, String instruction, String target, List<String> types, int gaps) {
-			this(name, number, instruction, target, types, gaps, null);
+			this(name, number, instruction, target, types, gaps, null, false);
 		}
 
 		Page(String name, int number, String instruction, String target, Predicate<List<PageAnalysis.Block>> rule) {
-			this(name, number, instruction, target, List.of(), 0, rule);
+			this(name, number, instruction, target, List.of(), 0, rule, false);
 		}
 	}
 
@@ -310,29 +312,24 @@ class LlmCheckTest {
 		return text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip().replaceAll("\\.$", "");
 	}
 
-	/** Every block with its rectangle, title and content: the pages are invented, so this is no book's content. */
+	/** Every block with its rectangle, title and whole payload: the pages are invented, so this is no book's content. */
 	private static String described(List<PageAnalysis.Block> blocks) {
 		return blocks.stream().map(block -> {
-			String line = (block.status() == PageAnalysis.Status.EXTRACTED
-					? block.type()
-					: block.type() + " failed " + block.failureCode())
+			String line = kind(block)
 					+ " at " + rectangle(block.rect())
 					+ (block.continues() == null ? "" : " continued at " + rectangle(block.continues()))
+					+ ", answerSource " + block.answerSource()
 					+ ", title " + block.title();
-			return block.status() == PageAnalysis.Status.EXTRACTED ? line + "\n" + content(block) : line;
+			return block.status() == PageAnalysis.Status.EXTRACTED ? line + "\n" + block.payload() : line;
 		}).collect(Collectors.joining("\n"));
 	}
 
-	/** The texts of a theory block or an open task in full, of another exercise the start of its payload. */
-	private static String content(PageAnalysis.Block block) {
-		return switch (block.type()) {
-			case "theory" -> String.valueOf(block.payload().get("text"));
-			case "free-text", "voice-recording" -> "prompt:\n" + block.payload().get("prompt")
-					+ (block.payload().containsKey("text") ? "\ntext:\n" + block.payload().get("text") : "");
-			default -> {
-				String payload = String.valueOf(block.payload());
-				yield payload.length() > 300 ? payload.substring(0, 300) + "..." : payload;
-			}
+	/** The type of an extracted block or a picture, of a failed block its code too. */
+	private static String kind(PageAnalysis.Block block) {
+		return switch (block.status()) {
+			case EXTRACTED -> block.type();
+			case PICTURE -> "picture";
+			default -> block.type() + " failed " + block.failureCode();
 		};
 	}
 
@@ -341,15 +338,19 @@ class LlmCheckTest {
 				rect.x(), rect.y(), rect.width(), rect.height());
 	}
 
-	/** One run of a case: passed, a wrong answer, or an error of the server that gives no answer to judge. */
+	/**
+	 * One run of a case: passed, a wrong answer, or an error of the server that gives no answer to judge. {@code blocks}
+	 * is what a run of an import page gave, null for a translation.
+	 */
 	private record Outcome(
 			boolean passed,
 			String wrong,
 			String error,
-			String detail) {
+			String detail,
+			String blocks) {
 
 		static Outcome pass() {
-			return new Outcome(true, null, null, null);
+			return new Outcome(true, null, null, null, null);
 		}
 
 		static Outcome wrong(String answer) {
@@ -358,11 +359,15 @@ class LlmCheckTest {
 
 		/** {@code detail} is written in full beside the table. */
 		static Outcome wrong(String answer, String detail) {
-			return new Outcome(false, answer, null, detail);
+			return new Outcome(false, answer, null, detail, null);
 		}
 
 		static Outcome error(String code) {
-			return new Outcome(false, null, code, null);
+			return new Outcome(false, null, code, null, null);
+		}
+
+		Outcome with(String given) {
+			return new Outcome(passed, wrong, error, detail, given);
 		}
 	}
 
@@ -384,6 +389,7 @@ class LlmCheckTest {
 		Files.createDirectories(OUTPUT);
 		Files.deleteIfExists(OUTPUT.resolve("table.txt"));
 		Files.deleteIfExists(OUTPUT.resolve("wrong-answers.txt"));
+		Files.deleteIfExists(OUTPUT.resolve("page-answers.txt"));
 		List<byte[]> images = new ArrayList<>(List.of(
 				LlmCheckImages.twoColumns(OUTPUT.resolve("page-1.png")),
 				LlmCheckImages.beyondTheLimits(OUTPUT.resolve("page-2.png")),
@@ -399,7 +405,8 @@ class LlmCheckTest {
 			int number = images.size() + 1;
 			LlmCheckImages.Drawn drawn = open.draw().apply(OUTPUT.resolve("page-" + number + ".png"));
 			images.add(drawn.png());
-			pages.add(new Page(open.name(), number, open.instruction(), open.target(), open.ruleFor(drawn)));
+			pages.add(new Page(open.name(), number, open.instruction(), open.target(), List.of(), 0,
+					open.ruleFor(drawn), open.layoutInvalidPasses()));
 		}
 		String baseUrl = System.getenv("LLM_BASE_URL");
 		if (baseUrl == null || baseUrl.isBlank()) {
@@ -501,24 +508,27 @@ class LlmCheckTest {
 			}
 		}
 		if (analysis.failureCode() != null) {
-			return Outcome.wrong(analysis.failureCode());
+			if (page.layoutInvalidPasses() && "LAYOUT_INVALID".equals(analysis.failureCode())
+					&& analysis.blocks().isEmpty()) {
+				return Outcome.pass().with("passed by LAYOUT_INVALID, no block");
+			}
+			return Outcome.wrong(analysis.failureCode()).with("failed " + analysis.failureCode() + ", no block");
 		}
-		List<String> found = analysis.blocks()
-				.stream()
-				.map(block -> block.status() == PageAnalysis.Status.EXTRACTED
-						? block.type()
-						: block.type() + " failed " + block.failureCode())
-				.toList();
+		return judged(page, analysis.blocks()).with(described(analysis.blocks()));
+	}
+
+	private static Outcome judged(Page page, List<PageAnalysis.Block> blocks) {
+		List<String> found = blocks.stream().map(LlmCheckTest::kind).toList();
 		if (page.rule() != null) {
-			return page.rule().test(analysis.blocks())
+			return page.rule().test(blocks)
 					? Outcome.pass()
-					: Outcome.wrong(String.join(", ", found), described(analysis.blocks()));
+					: Outcome.wrong(String.join(", ", found), described(blocks));
 		}
 		if (!found.equals(page.types())) {
-			return Outcome.wrong(String.join(", ", found), described(analysis.blocks()));
+			return Outcome.wrong(String.join(", ", found), described(blocks));
 		}
-		if (page.gaps() > 0 && gaps(analysis.blocks()) != page.gaps()) {
-			return Outcome.wrong("gap-fill with " + gaps(analysis.blocks()) + " gaps", described(analysis.blocks()));
+		if (page.gaps() > 0 && gaps(blocks) != page.gaps()) {
+			return Outcome.wrong("gap-fill with " + gaps(blocks) + " gaps", described(blocks));
 		}
 		return Outcome.pass();
 	}
@@ -529,15 +539,22 @@ class LlmCheckTest {
 				.append("\n\n| Case | Passed | Errors | Expected to fail | Wrong answers |\n|---|---|---|---|---|\n");
 		// the table cuts an answer; this file holds each wrong one in full
 		StringBuilder wrongAnswers = new StringBuilder();
+		// every run of an import page, so that a page that passed only by a fallback can be named
+		StringBuilder pageAnswers = new StringBuilder();
 		int answered = 0;
 		for (Map.Entry<String, List<Future<Outcome>>> entry : runs.entrySet()) {
 			List<Outcome> outcomes = new ArrayList<>();
 			for (Future<Outcome> run : entry.getValue()) {
 				outcomes.add(run.get());
 			}
-			for (Outcome outcome : outcomes) {
+			for (int run = 0; run < outcomes.size(); run++) {
+				Outcome outcome = outcomes.get(run);
 				if (outcome.wrong() != null) {
 					wrongAnswers.append("== %s%n%s%n%n".formatted(entry.getKey(), outcome.detail()));
+				}
+				if (outcome.blocks() != null) {
+					pageAnswers.append("== %s, run %d, %s%n%s%n%n".formatted(entry.getKey(), run + 1,
+							outcome.passed() ? "passed" : "wrong", outcome.blocks()));
 				}
 			}
 			long passed = outcomes.stream().filter(Outcome::passed).count();
@@ -559,6 +576,7 @@ class LlmCheckTest {
 		try {
 			Files.writeString(OUTPUT.resolve("table.txt"), table);
 			Files.writeString(OUTPUT.resolve("wrong-answers.txt"), wrongAnswers);
+			Files.writeString(OUTPUT.resolve("page-answers.txt"), pageAnswers);
 		}
 		catch (IOException e) {
 			throw new UncheckedIOException(e);

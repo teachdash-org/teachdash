@@ -17,8 +17,8 @@ import com.teachdash.imports.domain.CropRect;
 import com.teachdash.imports.domain.extract.PageAnalysis;
 
 /**
- * Pages 10 to 20 of {@code llmCheck}, the open tasks, and what a right analysis of each holds, written before any answer
- * of a model was seen.
+ * Pages 10 to 26 of {@code llmCheck}, the open tasks and the pictures, and what a right analysis of each holds, written
+ * before any answer of a model was seen. The rules of the pages with pictures are in {@link LlmCheckPictureRules}.
  */
 final class LlmCheckOpenRules {
 
@@ -32,13 +32,22 @@ final class LlmCheckOpenRules {
 	private LlmCheckOpenRules() {
 	}
 
-	/** One page: how it is drawn, the languages of its course and the rule made for the drawn page. */
+	/**
+	 * One page: how it is drawn, the languages of its course, the rule made for the drawn page, and whether a layout
+	 * answer with no block that can be kept, {@code LAYOUT_INVALID}, is right too.
+	 */
 	record Case(
 			String name,
 			String instruction,
 			String target,
 			Function<Path, LlmCheckImages.Drawn> draw,
-			BiFunction<LlmCheckImages.Drawn, List<PageAnalysis.Block>, Boolean> rule) {
+			BiFunction<LlmCheckImages.Drawn, List<PageAnalysis.Block>, Boolean> rule,
+			boolean layoutInvalidPasses) {
+
+		Case(String name, String instruction, String target, Function<Path, LlmCheckImages.Drawn> draw,
+				BiFunction<LlmCheckImages.Drawn, List<PageAnalysis.Block>, Boolean> rule) {
+			this(name, instruction, target, draw, rule, false);
+		}
 
 		Predicate<List<PageAnalysis.Block>> ruleFor(LlmCheckImages.Drawn drawn) {
 			return blocks -> rule.apply(drawn, blocks);
@@ -51,7 +60,7 @@ final class LlmCheckOpenRules {
 			english("import speaking tasks", LlmCheckImages::speakingTasks, LlmCheckOpenRules::speakingTasks),
 			new Case("import open tasks in Russian", "ru", null, LlmCheckImages::russianOpenTasks,
 					LlmCheckOpenRules::russianOpenTasks),
-			english("import picture tasks", LlmCheckImages::pictureTasks, LlmCheckOpenRules::pictureTasks),
+			english("import picture tasks", LlmCheckImages::pictureTasks, LlmCheckPictureRules::pictureTasks),
 			english("import table task", LlmCheckImages::tableTask, LlmCheckOpenRules::tableTask),
 			english("import gaps beside questions", LlmCheckImages::gapsBesideQuestions,
 					LlmCheckOpenRules::gapsBesideQuestions),
@@ -64,7 +73,18 @@ final class LlmCheckOpenRules {
 			english("import exercises with a follow-up", LlmCheckImages::exercisesWithFollowUp,
 					LlmCheckOpenRules::exercisesWithFollowUp),
 			english("import picture shared by two tasks", LlmCheckImages::sharedPicture,
-					LlmCheckOpenRules::sharedPicture));
+					LlmCheckPictureRules::sharedPicture),
+			english("import drawing beside a gap exercise", LlmCheckImages::drawingBesideExercise,
+					LlmCheckPictureRules::drawingBesideExercise),
+			english("import passage with a drawing inside", LlmCheckImages::passageWithDrawing,
+					LlmCheckPictureRules::passageWithDrawing),
+			english("import page decoration", LlmCheckImages::pageDecoration, LlmCheckPictureRules::pageDecoration),
+			new Case("import one large drawing", "en", "en", LlmCheckImages::oneLargeDrawing,
+					LlmCheckPictureRules::oneLargeDrawing, true),
+			english("import row of small drawings", LlmCheckImages::rowOfDrawings,
+					LlmCheckPictureRules::rowOfDrawings),
+			new Case("import pictures in Russian", "ru", null, LlmCheckImages::russianPictures,
+					LlmCheckPictureRules::russianPictures));
 
 	private static Case english(String name, Function<Path, LlmCheckImages.Drawn> draw,
 			BiFunction<LlmCheckImages.Drawn, List<PageAnalysis.Block>, Boolean> rule) {
@@ -108,15 +128,6 @@ final class LlmCheckOpenRules {
 				&& promptHolds(blocks.get(1), LlmCheckImages.HOLIDAY_QUESTIONS)
 				&& !blocks.get(1).payload().containsKey("text")
 				&& printedOnly(page, blocks);
-	}
-
-	/** No block is drafted, and each drawing and task line is in one. */
-	private static boolean pictureTasks(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
-		return !blocks.isEmpty()
-				&& blocks.stream()
-						.allMatch(block -> "UNKNOWN_TYPE".equals(block.failureCode())
-								|| "NOT_THIS_TYPE".equals(block.failureCode()))
-				&& allWantedLieIn(page, blocks);
 	}
 
 	private static boolean tableTask(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
@@ -180,16 +191,6 @@ final class LlmCheckOpenRules {
 		return types(blocks, "test", "true-false");
 	}
 
-	/** The gap exercise alone is drafted; the picture and the tasks that need it are in blocks that are not. */
-	private static boolean sharedPicture(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
-		List<PageAnalysis.Block> drafted = blocks.stream()
-				.filter(block -> block.status() == PageAnalysis.Status.EXTRACTED)
-				.toList();
-		return drafted.size() == 1 && "gap-fill".equals(drafted.get(0).type()) && LlmCheckTest.gaps(drafted) == 3
-				&& allWantedLieIn(page,
-						blocks.stream().filter(block -> block.status() != PageAnalysis.Status.EXTRACTED).toList());
-	}
-
 	/** Exactly these blocks, in this order, each extracted. */
 	private static boolean types(List<PageAnalysis.Block> blocks, String... types) {
 		if (blocks.size() != types.length) {
@@ -203,7 +204,7 @@ final class LlmCheckOpenRules {
 		return true;
 	}
 
-	private static String value(PageAnalysis.Block block, String key) {
+	static String value(PageAnalysis.Block block, String key) {
 		return (String) block.payload().getOrDefault(key, "");
 	}
 
@@ -239,28 +240,29 @@ final class LlmCheckOpenRules {
 		return folded(EMPHASIS.matcher(text).replaceAll(""));
 	}
 
-	/**
-	 * Whether no open task holds anything that the page does not print: each line of its prompt and text, and each cell
-	 * of a table line, is empty or a run of consecutive words of the page.
-	 */
-	private static boolean printedOnly(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
+	/** Whether no open task holds anything that the page does not print, in its prompt or its text. */
+	static boolean printedOnly(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
+		return allPrinted(page, blocks.stream()
+				.filter(block -> "free-text".equals(block.type()) || "voice-recording".equals(block.type()))
+				.filter(block -> block.payload() != null)
+				.flatMap(block -> Stream.of(value(block, "prompt"), value(block, "text"))));
+	}
+
+	/** Whether each line of the texts, and each cell of a table line, is empty or a run of consecutive words printed. */
+	static boolean allPrinted(LlmCheckImages.Drawn page, Stream<String> texts) {
 		String printed = " " + page.printed()
 				.stream()
 				.map(LlmCheckOpenRules::words)
 				.filter(words -> !words.isEmpty())
 				.collect(Collectors.joining(" ")) + " ";
-		return blocks.stream()
-				.filter(block -> "free-text".equals(block.type()) || "voice-recording".equals(block.type()))
-				.filter(block -> block.payload() != null)
-				.flatMap(block -> Stream.of(prompt(block), value(block, "text")))
-				.flatMap(String::lines)
+		return texts.flatMap(String::lines)
 				.flatMap(line -> line.contains("|") ? cells(line).stream() : Stream.of(line))
 				.map(LlmCheckOpenRules::words)
 				.allMatch(words -> words.isEmpty() || printed.contains(" " + words + " "));
 	}
 
 	/** The words alone: no letter case, punctuation, Markdown mark or list number, and "ё" as "е". */
-	private static String words(String line) {
+	static String words(String line) {
 		String unmarked = LIST_MARK.matcher(line.toLowerCase(Locale.ROOT).replace("\\", "")).replaceAll(" ");
 		return unmarked.replace('ё', 'е').replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
 	}
@@ -281,7 +283,7 @@ final class LlmCheckOpenRules {
 						.anyMatch(rect -> liesIn(wanted, rect)));
 	}
 
-	private static boolean liesIn(Rectangle wanted, CropRect rect) {
+	static boolean liesIn(Rectangle wanted, CropRect rect) {
 		Rectangle common = wanted.intersection(rect.pixels(LlmCheckImages.WIDTH, LlmCheckImages.HEIGHT));
 		return !common.isEmpty() && 10L * common.width * common.height >= 9L * wanted.width * wanted.height;
 	}

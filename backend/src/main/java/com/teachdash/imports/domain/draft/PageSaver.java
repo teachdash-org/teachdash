@@ -31,7 +31,10 @@ public class PageSaver {
 	private static final String IMAGE = "image";
 
 	/** Block codes for which no call was sent. */
-	private static final Set<String> NOT_SENT = Set.of("UNKNOWN_TYPE", "CALL_LIMIT");
+	private static final Set<String> NOT_SENT = Set.of("UNKNOWN_TYPE", "CALL_LIMIT", "PICTURE_LIMIT");
+
+	/** The drafted types that can stand behind their pictures. */
+	private static final Set<String> OPEN_TASKS = Set.of("free-text", "voice-recording");
 
 	private final ImportCropService cropper;
 	private final ItemTypeRegistry itemTypes;
@@ -60,7 +63,8 @@ public class PageSaver {
 
 	/**
 	 * A page ready to be saved, or why it fails. {@code analysis} holds the blocks as they are saved: a block that
-	 * becomes an image is {@code FAILED} and has its crop in {@code crops} under its index. With a
+	 * becomes an image is {@code FAILED}; it and each {@code PICTURE} have their crop in {@code crops} under their index.
+	 * Not every picture is saved: see {@link PageSaver#save}. With a
 	 * {@code failureCode} nothing is saved, and {@code endsDraft} says whether the later pages fail too.
 	 */
 	public record Prepared(
@@ -108,7 +112,7 @@ public class PageSaver {
 				: analysis.blocks().stream().map(this::accepted).toList();
 		Map<Integer, byte[]> crops = new HashMap<>();
 		for (PageAnalysis.Block block : blocks) {
-			if (block.status() == PageAnalysis.Status.FAILED) {
+			if (block.status() != PageAnalysis.Status.EXTRACTED) {
 				crops.put(block.index(), image(teacherId, importId, n, block));
 				afterCrop.run();
 			}
@@ -116,9 +120,10 @@ public class PageSaver {
 		return new Prepared(null, false, new PageAnalysis(blocks, null, null, null), crops);
 	}
 
-	/** The code of the first sent block when every sent block met an outage, else null. */
+	/** The code of the first sent block when every sent block met an outage, else null. A picture is never sent. */
 	private static String outage(List<PageAnalysis.Block> blocks) {
 		List<PageAnalysis.Block> sent = blocks.stream()
+				.filter(block -> block.status() != PageAnalysis.Status.PICTURE)
 				.filter(block -> block.failureCode() == null || !NOT_SENT.contains(block.failureCode()))
 				.toList();
 		boolean lost = sent.stream()
@@ -129,7 +134,7 @@ public class PageSaver {
 
 	/** The block, or a failed one in its place when the item rules refuse its payload. */
 	private PageAnalysis.Block accepted(PageAnalysis.Block block) {
-		if (block.status() == PageAnalysis.Status.FAILED) {
+		if (block.status() != PageAnalysis.Status.EXTRACTED) {
 			return block;
 		}
 		try {
@@ -163,7 +168,10 @@ public class PageSaver {
 	}
 
 	/**
-	 * Saves the page as the hidden part "Page n" in the caller's transaction, or one of its own. No refusal of a limit is
+	 * Saves the page as the hidden part "Page n" in the caller's transaction, or one of its own. The free space goes to
+	 * the images of failed blocks first. A picture that one of those images shows is not saved apart, unless a drafted
+	 * open task stands behind it; the other pictures get what space is left, and one that does not fit counts as failed.
+	 * A saved picture counts as saved, not as an image of a block. No refusal of a limit is
 	 * caught, since it would leave the transaction rollback-only: the part count and the free space are read first. The
 	 * caller holds the locks of the user and import rows (design D-5): without the user lock a parallel add can pass
 	 * these two reads, and the refusal then rolls the page back.
@@ -181,12 +189,22 @@ public class PageSaver {
 		}
 		long free = plans.limitsOf(teacherId).mediaQuotaBytes() - media.usedBytes(teacherId);
 		Set<Integer> fitting = new HashSet<>();
+		List<PageAnalysis.Block> imaged = new ArrayList<>();
+		for (PageAnalysis.Block block : analysis.blocks()) {
+			if (block.status() == PageAnalysis.Status.FAILED && crops.get(block.index()).length <= free) {
+				free -= crops.get(block.index()).length;
+				fitting.add(block.index());
+				imaged.add(block);
+			}
+		}
+		Set<Integer> shown = shownByImages(analysis.blocks(), imaged);
 		List<PageAnalysis.Block> taken = new ArrayList<>();
 		for (PageAnalysis.Block block : analysis.blocks()) {
-			if (block.status() == PageAnalysis.Status.EXTRACTED) {
+			if (block.status() == PageAnalysis.Status.EXTRACTED || fitting.contains(block.index())) {
 				taken.add(block);
 			}
-			else if (crops.get(block.index()).length <= free) {
+			else if (block.status() == PageAnalysis.Status.PICTURE && !shown.contains(block.index())
+					&& crops.get(block.index()).length <= free) {
 				free -= crops.get(block.index()).length;
 				fitting.add(block.index());
 				taken.add(block);
@@ -209,12 +227,34 @@ public class PageSaver {
 					.createDrafted(teacherId, courseId, lessonId, part, itemType(type), image ? null : block.title(),
 							item.json(), item.mediaRefs(), suggested)
 					.id();
-			if (image) {
+			if (block.status() == PageAnalysis.Status.FAILED) {
 				images.add(id);
 			}
 		}
-		int failed = analysis.blocks().size() - taken.size();
+		int failed = analysis.blocks().size() - shown.size() - taken.size();
 		return new Saved(part, taken.size() - images.size(), images.size(), failed, List.copyOf(images),
 				failed > 0 ? "LIBRARY_FULL" : null);
+	}
+
+	/**
+	 * The indexes of the pictures that the saved image of a failed block shows, so that they are not saved apart. A
+	 * picture on the drafted open task it stands before is not among them.
+	 */
+	private static Set<Integer> shownByImages(List<PageAnalysis.Block> blocks, List<PageAnalysis.Block> imaged) {
+		Set<Integer> shown = new HashSet<>();
+		PageAnalysis.Block behind = null;
+		for (PageAnalysis.Block block : blocks.reversed()) {
+			if (block.status() != PageAnalysis.Status.PICTURE) {
+				behind = block;
+			}
+			else if (imaged.stream()
+					.anyMatch(image -> CropRect.mostlyOn(block.rect(), image.rect())
+							|| (image.continues() != null && CropRect.mostlyOn(block.rect(), image.continues())))
+					&& !(behind != null && behind.status() == PageAnalysis.Status.EXTRACTED
+							&& OPEN_TASKS.contains(behind.type()) && CropRect.mostlyOn(block.rect(), behind.rect()))) {
+				shown.add(block.index());
+			}
+		}
+		return shown;
 	}
 }

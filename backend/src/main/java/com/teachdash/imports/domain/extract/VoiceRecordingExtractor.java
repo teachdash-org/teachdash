@@ -37,6 +37,11 @@ class VoiceRecordingExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
+		return promptText("");
+	}
+
+	@Override
+	public String promptText(String places) {
 		return OpenTaskPrompts.of(
 				"This type is a task the student answers by speaking: to speak, discuss or describe aloud, alone or "
 						+ "with a partner, or to read aloud. \"text\" is only the passage the student has to read aloud, "
@@ -45,7 +50,8 @@ class VoiceRecordingExtractor implements ItemExtractor {
 						+ "notes, tables, a box of words or phrases, an example answer or model text and a passage that "
 						+ "is only to be read or talked about. Only what is named below is left out. Do not repeat the "
 						+ "passage of \"text\" in \"prompt\".",
-				"Answer \"other_type\" when the task asks to write, also when it asks to speak too.");
+				"Answer \"other_type\" when the task asks to write, also when it asks to speak too.",
+				places);
 	}
 
 	/** A blank {@code text} is left out, blank as the item validator means it: most tasks have no passage. */

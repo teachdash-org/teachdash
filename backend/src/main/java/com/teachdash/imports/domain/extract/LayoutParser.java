@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.teachdash.imports.domain.CropRect;
 
@@ -18,15 +19,29 @@ import tools.jackson.databind.JsonNode;
  * {@code continues} is optional and holds where the block goes on. The answer is untrusted text: a rejected one gives an
  * empty result, never an exception, and nothing of it is logged. Areas, overlap and order are computed in whole numbers
  * on the pixel rectangles of the page.
+ *
+ * <p>Entries of the type {@code picture} are taken out first: the rules on the other blocks run without them, and the
+ * pictures are then put in between those blocks, which they never change.
  */
 final class LayoutParser {
 
 	/** A side above this is in pixels or percent, not a fraction. */
 	private static final double MAX_SIDE = 2;
 
+	static final String PICTURE = "picture";
+
+	/** A page with more pictures than this is kept as one image of the page. */
+	private static final int MAX_PICTURES = 20;
+
 	/**
-	 * A block of the page; {@code continues} is null when it does not go on elsewhere, the type when it is no code of an
-	 * extractor.
+	 * The items one part holds, {@code teachdash.items.max-per-part} of the application: more pictures and blocks than
+	 * this cannot be saved as one page.
+	 */
+	private static final int PART_SIZE = 50;
+
+	/**
+	 * A block of the page; {@code continues} is null when it does not go on elsewhere, the type when it is neither
+	 * {@code picture} nor a code of an extractor. A picture has no {@code continues}.
 	 */
 	record Block(
 			CropRect rect,
@@ -34,9 +49,14 @@ final class LayoutParser {
 			String type) {
 	}
 
-	/** The blocks in reading order, and what became of the continuations: two numbers for the log. */
+	/**
+	 * The blocks in reading order, and numbers. {@code leftOut} is 0 unless the page has more pictures than can be kept:
+	 * then there is no picture among the blocks, and it counts them. The other two say what became of the continuations,
+	 * for the log.
+	 */
 	record Parsed(
 			List<Block> blocks,
+			int leftOut,
 			int ignoredContinuations,
 			int droppedByContinuations) {
 	}
@@ -93,6 +113,13 @@ final class LayoutParser {
 			boolean continuationSide) {
 	}
 
+	/** The blocks that are no pictures, in reading order, with their continuation counts. */
+	private record Read(
+			List<Placed> blocks,
+			int ignoredContinuations,
+			int droppedByContinuations) {
+	}
+
 	private record Overlapped(
 			List<Placed> blocks,
 			int droppedByContinuations) {
@@ -103,7 +130,9 @@ final class LayoutParser {
 
 	/**
 	 * The blocks in reading order, none for an empty list. No result when the answer is not an object with a
-	 * {@code blocks} array, or when the array has entries and none of them can be used.
+	 * {@code blocks} array, when it has entries other than pictures and none of them can be used, or when it has only
+	 * pictures and none of those can be used. With no block but pictures, they stay only if one of them covers over 90%
+	 * of the page.
 	 */
 	static Optional<Parsed> parse(
 			String answer, int pageWidth, int pageHeight, int maxBlocks, Set<String> types) {
@@ -118,6 +147,40 @@ final class LayoutParser {
 		if (!entries.isArray()) {
 			return Optional.empty();
 		}
+		List<JsonNode> others = new ArrayList<>();
+		List<JsonNode> listed = new ArrayList<>();
+		for (JsonNode entry : entries) {
+			JsonNode type = entry.path("type");
+			(type.isString() && PICTURE.equals(type.asString()) ? listed : others).add(entry);
+		}
+		List<Placed> pictures = pictures(listed, pageWidth, pageHeight);
+		Optional<Read> read = read(others, pageWidth, pageHeight, maxBlocks, types);
+		if (read.isEmpty() || (others.isEmpty() && !listed.isEmpty() && pictures.isEmpty())) {
+			return Optional.empty();
+		}
+		Read text = read.get();
+		List<Placed> kept = withoutRepeats(pictures);
+		int room = PART_SIZE - text.blocks().size();
+		if (!kept.isEmpty() && (kept.size() > MAX_PICTURES || kept.size() > room)) {
+			// one place of the part is for the image of the page
+			Read fitting = read(others, pageWidth, pageHeight, Math.min(maxBlocks, PART_SIZE - 1), types)
+					.orElse(new Read(List.of(), 0, 0));
+			return Optional.of(parsed(fitting.blocks(), kept.size(), fitting));
+		}
+		return Optional.of(parsed(withPictures(text.blocks(), kept, pageWidth, pageHeight), 0, text));
+	}
+
+	private static Parsed parsed(List<Placed> blocks, int leftOut, Read read) {
+		List<Block> found = blocks.stream()
+				.map(block -> new Block(block.rect().rect(),
+						block.continues() == null ? null : block.continues().rect(), block.type()))
+				.toList();
+		return new Parsed(found, leftOut, read.ignoredContinuations(), read.droppedByContinuations());
+	}
+
+	/** The entries that are no pictures. No result when there are some and none of them can be used. */
+	private static Optional<Read> read(
+			List<JsonNode> entries, int pageWidth, int pageHeight, int maxBlocks, Set<String> types) {
 		long pageArea = (long) pageWidth * pageHeight;
 		List<Placed> usable = new ArrayList<>();
 		int ignored = 0;
@@ -143,12 +206,101 @@ final class LayoutParser {
 			return Optional.empty();
 		}
 		Overlapped overlapped = withoutOverlaps(withoutPageSized(usable, pageArea), pageWidth, pageHeight);
-		List<Block> blocks = inReadingOrder(overlapped.blocks(), pageWidth)
-				.stream()
-				.map(block -> new Block(block.rect().rect(),
-						block.continues() == null ? null : block.continues().rect(), block.type()))
+		return Optional.of(new Read(inReadingOrder(overlapped.blocks(), pageWidth), ignored,
+				overlapped.droppedByContinuations()));
+	}
+
+	/** Each usable rectangle of a picture entry, in listing order: the two of one entry are not stacked. */
+	private static List<Placed> pictures(List<JsonNode> entries, int pageWidth, int pageHeight) {
+		List<Placed> pictures = new ArrayList<>();
+		for (JsonNode entry : entries) {
+			for (String name : List.of("rect", "continues")) {
+				Area area = area(entry.path(name), pageWidth, pageHeight);
+				if (area != null) {
+					pictures.add(new Placed(area, null, false, PICTURE));
+				}
+			}
+		}
+		return pictures;
+	}
+
+	/** Largest first, a picture goes when at least 90% of it lies on a kept one. The order stays. */
+	private static List<Placed> withoutRepeats(List<Placed> pictures) {
+		List<Placed> kept = new ArrayList<>();
+		for (Placed picture : pictures.stream()
+				.sorted(Comparator.comparingLong(Placed::listedArea).reversed())
+				.toList()) {
+			Rectangle pixels = picture.rect().pixels();
+			boolean repeat = kept.stream().anyMatch(other -> {
+				Rectangle common = pixels.intersection(other.rect().pixels());
+				return !common.isEmpty() && 10L * common.width * common.height >= 9 * picture.rect().size();
+			});
+			if (!repeat) {
+				kept.add(picture);
+			}
+		}
+		return pictures.stream().filter(picture -> kept.stream().anyMatch(other -> other == picture)).toList();
+	}
+
+	/** The blocks with each picture put before one of them, or after the last. */
+	private static List<Placed> withPictures(
+			List<Placed> blocks, List<Placed> pictures, int pageWidth, int pageHeight) {
+		if (blocks.isEmpty()) {
+			long pageArea = (long) pageWidth * pageHeight;
+			boolean wholePage = pictures.stream().anyMatch(picture -> isPageSized(picture.rect(), pageArea));
+			return wholePage ? inReadingOrder(pictures, pageWidth) : List.of();
+		}
+		Map<Integer, List<Placed>> gaps = pictures.stream()
+				.collect(Collectors.groupingBy(picture -> gap(picture, blocks, pageWidth)));
+		List<Placed> merged = new ArrayList<>();
+		for (int i = 0; i <= blocks.size(); i++) {
+			merged.addAll(inReadingOrder(gaps.getOrDefault(i, List.of()), pageWidth));
+			if (i < blocks.size()) {
+				merged.add(blocks.get(i));
+			}
+		}
+		return merged;
+	}
+
+	/** The index of the block the picture stands before; the number of blocks for the end. */
+	private static int gap(Placed picture, List<Placed> blocks, int pageWidth) {
+		Rectangle pixels = picture.rect().pixels();
+		for (int i = 0; i < blocks.size(); i++) {
+			Placed block = blocks.get(i);
+			if (block.rectangles().stream().anyMatch(rectangle -> mostlyOn(pixels, rectangle))
+					|| mostlyOn(block.rect().pixels(), pixels)) {
+				return i;
+			}
+		}
+		// the band: up to the first separator that ends below the picture's centre, from the one before it; with no
+		// such separator, the blocks after the last one
+		int start = 0;
+		int end = 0;
+		while (end < blocks.size()
+				&& !(isSeparator(blocks.get(end), pageWidth) && endsBelow(blocks.get(end), picture))) {
+			if (isSeparator(blocks.get(end), pageWidth)) {
+				start = end + 1;
+			}
+			end++;
+		}
+		List<Integer> band = IntStream.range(start, end).boxed().toList();
+		boolean left = picture.doubledCentreX() < pageWidth;
+		List<Integer> column = band.stream()
+				.filter(i -> blocks.get(i).doubledCentreX() < pageWidth == left)
 				.toList();
-		return Optional.of(new Parsed(blocks, ignored, overlapped.droppedByContinuations()));
+		List<Integer> list = isSeparator(picture, pageWidth) || column.isEmpty() ? band : column;
+		if (list.isEmpty()) {
+			return end;
+		}
+		return list.stream()
+				.filter(i -> endsBelow(blocks.get(i), picture))
+				.findFirst()
+				.orElse(list.getLast() + 1);
+	}
+
+	private static boolean endsBelow(Placed block, Placed picture) {
+		Rectangle pixels = block.rect().pixels();
+		return 2L * (pixels.y + pixels.height) > picture.doubledCentreY();
 	}
 
 	/** The rectangle clamped to the page, or null when it cannot be used. */

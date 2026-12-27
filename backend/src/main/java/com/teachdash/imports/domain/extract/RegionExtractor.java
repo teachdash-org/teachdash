@@ -57,12 +57,13 @@ class RegionExtractor {
 
 	/**
 	 * The draft of the item in the image, an accepted answer of status {@code OK} whose payload passed the item
-	 * validator; otherwise an {@link ApiException} saying why there is none.
+	 * validator; otherwise an {@link ApiException} saying why there is none. {@code places} says where kept pictures lie
+	 * on the region, empty for none.
 	 */
-	ExtractionAnswer ask(UUID teacherId, Course course, ItemExtractor extractor, byte[] jpeg) {
+	ExtractionAnswer ask(UUID teacherId, Course course, ItemExtractor extractor, byte[] jpeg, String places) {
 		LlmRequest request = new LlmRequest(
 				systemText(course, extractor),
-				userText(extractor),
+				userText(extractor, places),
 				List.of(new LlmImage(jpeg, "image/jpeg")),
 				properties.extractMaxOutputTokens(),
 				FEATURE,
@@ -129,12 +130,12 @@ class RegionExtractor {
 				extractor.asksInstruction() ? "\"instruction\": \"<task line>\", " : "");
 	}
 
-	private static String userText(ItemExtractor extractor) {
+	private static String userText(ItemExtractor extractor, String places) {
 		return """
 				Item type: %s
 				%s
 				%s"item" must have the shape %s
-				""".formatted(extractor.type(), extractor.promptText(),
+				""".formatted(extractor.type(), extractor.promptText(places),
 				extractor.asksInstruction() ? INSTRUCTION_RULE : "", extractor.answerSchema());
 	}
 

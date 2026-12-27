@@ -10,6 +10,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.font.TextLayout;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -31,7 +32,7 @@ final class LlmCheckImages {
 	private static final int LEFT = 80;
 	private static final int RIGHT = 660;
 
-	// What pages 10 to 20 print and their rules expect, fixed before a model answer was seen.
+	// What pages 10 to 26 print and their rules expect, fixed before a model answer was seen.
 	static final String WRITING_TASK = "Write about your weekend at the lake.";
 	static final List<String> WRITING_QUESTIONS = List.of(
 			"Where did you go?", "Who went with you?", "What did you like best?");
@@ -81,18 +82,57 @@ final class LlmCheckImages {
 	static final List<String> CHOSEN_QUESTIONS = List.of(
 			"What would you grow on a balcony?", "Where would you go by train?");
 
+	static final String PHOTOS_TASK = "Describe the photos to your partner.";
+	static final String STORY_TASK = "Write a story about the picture.";
+
+	static final String MARKET_TASK = "Describe the market in the picture to your partner.";
+	static final String NEXT_TASK = "Write what happens next in the picture.";
+	private static final String COMPLETE_TASK = "Complete the sentences.";
+	static final List<String> MARKET_SENTENCES = List.of(
+			"Ana ______ (sell) plums.", "Her son ______ (count) the coins.", "A dog ______ (sleep) under the table.");
+
+	private static final String HOUSE_TASK = "Complete the sentences about the house.";
+	static final List<String> HOUSE_SENTENCES = List.of("The cat ______ (sit) on the wall.",
+			"A girl ______ (water) the flowers.", "Two birds ______ (fly) over the roof.");
+
+	static final List<String> DOG_SENTENCES = List.of("Nils has a dog called Pepper.",
+			"Every morning she waits by the door.", "She likes to run along the river.",
+			"At night she sleeps in the hall.");
+	private static final String MARK_TASK = "Mark the statements true or false.";
+	static final List<String> DOG_STATEMENTS = List.of("Pepper is a cat.", "Pepper sleeps in the hall.");
+
+	private static final String DECORATION_HEADER = "Unit 4  Around the town";
+	private static final String DECORATION_LOGO = "TD";
+	static final List<String> TOWN_SENTENCES = List.of(
+			"I ______ (live) near the station.", "We ______ (walk) to school.", "The bus ______ (stop) here.");
+	private static final String QUIZ_TASK = "True or false?";
+	static final List<String> QUIZ_STATEMENTS = List.of("A week has seven days.", "Ice is hot.");
+
+	private static final String ROW_TASK = "Complete the sentences under the drawings.";
+	static final List<String> ROW_SENTENCES = List.of("The boat ______ (sail) away.",
+			"The dog ______ (bark) at night.", "The tree ______ (lose) its leaves.", "The kite ______ (fly) high.");
+
+	static final String MAP_TASK = "Напишите, как пройти от школы до библиотеки по карте.";
+	static final List<String> MAP_LABELS = List.of("Школа", "Парк", "Библиотека");
+	static final String PHOTO_CAPTION = "Старый дом у реки.";
+	static final List<String> TOWN_TEXT = List.of("Город Сосновск стоит на реке Тихой.",
+			"Весной река разливается и подходит к домам.", "Летом по ней ходят маленькие лодки.");
+
 	/**
-	 * A drawn page: the PNG, the printed strings in reading order without the exercise numbers, and the rectangles, in
-	 * pixels, of the lines and drawings that its rule wants inside a block.
+	 * A drawn page: the PNG, the printed strings in reading order without the exercise numbers, the rectangles, in
+	 * pixels, of the lines and drawings that its rule wants inside a block, and the boxes of the drawings that its rule
+	 * wants as pictures.
 	 */
 	record Drawn(
 			byte[] png,
 			List<String> printed,
-			List<Rectangle> wanted) {
+			List<Rectangle> wanted,
+			List<Rectangle> drawings) {
 	}
 
 	private final List<String> printed = new ArrayList<>();
 	private final List<Rectangle> wanted = new ArrayList<>();
+	private final List<Rectangle> drawings = new ArrayList<>();
 	private final BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 	private final Graphics2D graphics = image.createGraphics();
 
@@ -432,11 +472,15 @@ final class LlmCheckImages {
 	/** Two tasks that cannot be done without the framed drawings under them. */
 	static Drawn pictureTasks(Path file) {
 		LlmCheckImages page = new LlmCheckImages();
-		page.wanted.add(page.task(LEFT, 150, "1", "Describe the photos to your partner."));
-		page.house(page.frame(LEFT, 200, 500, 360));
-		page.boat(page.frame(660, 200, 500, 360));
-		page.wanted.add(page.task(LEFT, 800, "2", "Write a story about the picture."));
-		page.kite(page.frame(LEFT, 850, 700, 500));
+		page.wanted.add(page.task(LEFT, 150, "1", PHOTOS_TASK));
+		Rectangle left = page.frame(LEFT, 200, 500, 360);
+		page.house(left);
+		Rectangle right = page.frame(660, 200, 500, 360);
+		page.boat(right);
+		page.wanted.add(page.task(LEFT, 800, "2", STORY_TASK));
+		Rectangle below = page.frame(LEFT, 850, 700, 500);
+		page.kite(below);
+		page.drawings.addAll(List.of(left, right, below));
 		return page.drawn(file);
 	}
 
@@ -539,14 +583,195 @@ final class LlmCheckImages {
 	 */
 	static Drawn sharedPicture(Path file) {
 		LlmCheckImages page = new LlmCheckImages();
-		page.wanted.add(page.task(LEFT, 200, "1", "Describe the market in the picture to your partner."));
-		page.task(LEFT, 600, "2", "Complete the sentences.");
-		page.line(LEFT, 675, "1. Ana ______ (sell) plums.");
-		page.line(LEFT, 735, "2. Her son ______ (count) the coins.");
-		page.line(LEFT, 795, "3. A dog ______ (sleep) under the table.");
-		page.market(page.frame(700, 500, 480, 400));
-		page.wanted.add(page.task(LEFT, 1250, "3", "Write what happens next in the picture."));
+		page.wanted.add(page.task(LEFT, 200, "1", MARKET_TASK));
+		page.task(LEFT, 600, "2", COMPLETE_TASK);
+		page.numbered(LEFT, 675, 60, MARKET_SENTENCES);
+		Rectangle market = page.frame(700, 500, 480, 400);
+		page.market(market);
+		page.drawings.add(market);
+		page.wanted.add(page.task(LEFT, 1250, "3", NEXT_TASK));
 		return page.drawn(file);
+	}
+
+	/** A wide gap exercise with a framed house beside its lower half. */
+	static Drawn drawingBesideExercise(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 140, "1", HOUSE_TASK);
+		page.numbered(LEFT, 240, 180, HOUSE_SENTENCES);
+		Rectangle frame = page.frame(700, 420, 500, 180);
+		page.scaled(800, 396, 0.6, () -> page.house(new Rectangle()));
+		page.drawings.add(frame);
+		return page.drawn(file);
+	}
+
+	/** A passage in lines of their own with a framed dog beside them, and statements about it below. */
+	static Drawn passageWithDrawing(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		for (int i = 0; i < DOG_SENTENCES.size(); i++) {
+			page.line(LEFT, 180 + i * 100, DOG_SENTENCES.get(i));
+		}
+		Rectangle frame = page.frame(760, 150, 380, 260);
+		page.scaled(793, 198, 1.5, () -> page.dog(0, 0));
+		page.graphics.drawLine(785, 364, 1115, 364);
+		page.drawings.add(frame);
+		page.task(LEFT, 700, "1", MARK_TASK);
+		page.statements(LEFT, 780, DOG_STATEMENTS);
+		return page.drawn(file);
+	}
+
+	/** Two exercises on a page with a band, a logo, ornaments and icons, none of which the reader needs. */
+	static Drawn pageDecoration(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.graphics.setColor(new Color(40, 90, 160));
+		page.graphics.fillRect(0, 0, WIDTH, 110);
+		page.graphics.setColor(Color.WHITE);
+		page.graphics.fillOval(1120, 15, 80, 80);
+		page.graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 36));
+		page.graphics.drawString(DECORATION_HEADER, LEFT, 70);
+		page.graphics.setColor(new Color(40, 90, 160));
+		page.graphics.drawString(DECORATION_LOGO, 1136, 68);
+		page.graphics.setColor(Color.BLACK);
+		page.pencil(45, 232);
+		page.task(100, 260, "1", COMPLETE_TASK);
+		page.numbered(100, 340, 60, TOWN_SENTENCES);
+		page.pencil(45, 672);
+		page.task(100, 700, "2", QUIZ_TASK);
+		page.statements(100, 780, QUIZ_STATEMENTS);
+		for (int x = 100; x <= 1140; x += 80) {
+			page.filled(new Color(230, 150, 40),
+					polygon(x, 1668, x + 12, 1680, x, 1692, x - 12, 1680));
+		}
+		page.printed.add(DECORATION_HEADER);
+		page.printed.add(DECORATION_LOGO);
+		return page.drawn(file);
+	}
+
+	/** A framed drawing of a house, a boat and a kite over the whole page, without any text. */
+	static Drawn oneLargeDrawing(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.frame(20, 20, 1200, 1714);
+		page.scaled(220, -6, 1.6, () -> page.house(new Rectangle()));
+		page.scaled(220, 544, 1.6, () -> page.boat(new Rectangle()));
+		page.scaled(95, 1050, 1.5, () -> page.kite(new Rectangle()));
+		// one band for each drawing, inside the lines of the frame
+		page.drawings.addAll(List.of(page.ink(new Rectangle(40, 40, 1160, 490)),
+				page.ink(new Rectangle(40, 530, 1160, 570)),
+				page.ink(new Rectangle(40, 1100, 1160, 628))));
+		return page.drawn(file);
+	}
+
+	/** A row of four small unframed drawings between the task line and the sentences about them. */
+	static Drawn rowOfDrawings(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 140, "1", ROW_TASK);
+		page.graphics.setStroke(new BasicStroke(3));
+		page.scaled(110, 270, 1.2, () -> page.smallBoat(0, 0));
+		page.scaled(350, 270, 1.2, () -> page.dog(0, 0));
+		page.tree(680, 260);
+		page.smallKite(900, 260);
+		// one column for each drawing
+		for (int[] column : new int[][] { { 0, 320 }, { 320, 320 }, { 640, 220 }, { 860, WIDTH - 860 } }) {
+			page.drawings.add(page.ink(new Rectangle(column[0], 220, column[1], 240)));
+		}
+		page.numbered(LEFT, 540, 60, ROW_SENTENCES);
+		return page.drawn(file);
+	}
+
+	/** A writing task with a map, a captioned picture of a house and a short text, in Russian. */
+	static Drawn russianPictures(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 140, "1.", MAP_TASK);
+		Rectangle map = page.frame(LEFT, 200, 700, 450);
+		page.map(map);
+		Rectangle photo = page.frame(LEFT, 720, 500, 330);
+		page.house(photo);
+		Rectangle caption = page.line(LEFT, 1092, PHOTO_CAPTION);
+		for (int i = 0; i < TOWN_TEXT.size(); i++) {
+			page.line(LEFT, 1220 + i * 50, TOWN_TEXT.get(i));
+		}
+		page.drawings.addAll(List.of(map, photo, caption));
+		return page.drawn(file);
+	}
+
+	private void numbered(int x, int y, int step, List<String> sentences) {
+		for (int i = 0; i < sentences.size(); i++) {
+			line(x, y + i * step, (i + 1) + ". " + sentences.get(i));
+		}
+	}
+
+	/** Numbered statements, each with a blank to mark. */
+	private void statements(int x, int y, List<String> statements) {
+		for (int i = 0; i < statements.size(); i++) {
+			line(x, y + i * 60, (i + 1) + ". " + statements.get(i));
+			line(x + 620, y + i * 60, "___");
+		}
+	}
+
+	/** Draws with {@code factor} times the size, the origin moved to x and y. */
+	private void scaled(int x, int y, double factor, Runnable drawing) {
+		AffineTransform before = graphics.getTransform();
+		graphics.translate(x, y);
+		graphics.scale(factor, factor);
+		drawing.run();
+		graphics.setTransform(before);
+	}
+
+	/** The box of everything drawn in the region. */
+	private Rectangle ink(Rectangle region) {
+		Rectangle box = null;
+		for (int y = region.y; y < region.y + region.height; y++) {
+			for (int x = region.x; x < region.x + region.width; x++) {
+				if ((image.getRGB(x, y) & 0xFFFFFF) != 0xFFFFFF) {
+					Rectangle pixel = new Rectangle(x, y, 1, 1);
+					box = box == null ? pixel : box.union(pixel);
+				}
+			}
+		}
+		return box;
+	}
+
+	private void tree(int x, int y) {
+		filled(new Color(130, 80, 40), new Rectangle(x + 45, y + 85, 25, 65));
+		filled(new Color(80, 160, 70), new Ellipse2D.Double(x, y, 115, 105));
+	}
+
+	private void smallKite(int x, int y) {
+		filled(new Color(230, 70, 60), polygon(x + 60, y, x + 115, y + 55, x + 60, y + 120, x + 5, y + 55));
+		graphics.drawLine(x + 60, y, x + 60, y + 120);
+		graphics.drawLine(x + 5, y + 55, x + 115, y + 55);
+		graphics.drawLine(x + 60, y + 120, x + 95, y + 140);
+		graphics.drawLine(x + 95, y + 140, x + 75, y + 165);
+		filled(new Color(250, 200, 40), polygon(x + 82, y + 130, x + 108, y + 150, x + 108, y + 130, x + 82, y + 150));
+	}
+
+	private void pencil(int x, int y) {
+		filled(new Color(250, 200, 40), polygon(x, y + 24, x + 22, y + 2, x + 30, y + 10, x + 8, y + 32));
+		filled(new Color(250, 210, 170), polygon(x, y + 24, x + 8, y + 32, x - 6, y + 38));
+	}
+
+	/** Roads with a school, a park and a library, each named. */
+	private void map(Rectangle frame) {
+		int x = frame.x;
+		int y = frame.y;
+		graphics.setColor(new Color(190, 190, 190));
+		graphics.setStroke(new BasicStroke(30));
+		graphics.drawLine(x + 25, y + 230, x + 675, y + 230);
+		graphics.drawLine(x + 340, y + 30, x + 340, y + 420);
+		graphics.setColor(Color.BLACK);
+		graphics.setStroke(new BasicStroke(4));
+		filled(new Color(220, 110, 90), new Rectangle(x + 80, y + 70, 150, 90));
+		filled(new Color(190, 60, 50), polygon(x + 70, y + 70, x + 155, y + 25, x + 240, y + 70));
+		for (int i = 0; i < 3; i++) {
+			filled(new Color(80, 160, 70), new Ellipse2D.Double(x + 440 + i * 65, y + 60 + (i % 2) * 30, 60, 60));
+		}
+		filled(new Color(120, 160, 220), new Rectangle(x + 450, y + 290, 180, 90));
+		for (int i = 0; i < 4; i++) {
+			filled(Color.WHITE, new Rectangle(x + 468 + i * 40, y + 315, 24, 65));
+		}
+		graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 26));
+		graphics.drawString(MAP_LABELS.get(0), x + 115, y + 195);
+		graphics.drawString(MAP_LABELS.get(1), x + 505, y + 185);
+		graphics.drawString(MAP_LABELS.get(2), x + 460, y + 415);
 	}
 
 	/** A task line with its exercise number, which is not among the printed words. The box around the line. */
@@ -743,7 +968,7 @@ final class LlmCheckImages {
 	}
 
 	private Drawn drawn(Path file) {
-		return new Drawn(saved(file), List.copyOf(printed), List.copyOf(wanted));
+		return new Drawn(saved(file), List.copyOf(printed), List.copyOf(wanted), List.copyOf(drawings));
 	}
 
 	private void heading(int x, int y, String text) {

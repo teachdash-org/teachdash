@@ -167,7 +167,7 @@ The analysis of a whole page finds its exercises with one call (the layout call)
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `teachdash.import.max-blocks` | 30 | Most blocks taken from the layout answer, the rest is ignored. 1 to 50. |
+| `teachdash.import.max-blocks` | 30 | Most blocks taken from the layout answer, the rest is ignored. 1 to 50. Pictures do not count in it and have their own limits (20 a page, and 50 less the number of blocks); a page over one of them gets one image of the whole page instead of its pictures. |
 | `teachdash.import.max-calls-per-page` | 31 | Most calls for one page, the layout call included; blocks left over fail with `CALL_LIMIT`. 1 to 51. |
 | `teachdash.import.layout-max-output-tokens` | 4000 | Longest layout answer in tokens. 500 to 16000. |
 
