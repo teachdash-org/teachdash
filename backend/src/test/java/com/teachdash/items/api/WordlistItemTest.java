@@ -6,11 +6,15 @@ import static com.teachdash.items.support.WordlistPayloads.list;
 import static com.teachdash.items.support.WordlistPayloads.payload;
 import static com.teachdash.items.support.WordlistPayloads.row;
 import static com.teachdash.items.support.WordlistPayloads.rows;
+import static com.teachdash.items.support.WordlistPayloads.words;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,10 +24,14 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
+import com.teachdash.common.TokenGenerator;
+import com.teachdash.common.TokenHash;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
+import tools.jackson.databind.json.JsonMapper;
 
 /** item-wordlist R1. */
 class WordlistItemTest extends ItemApiTest {
@@ -344,6 +352,258 @@ class WordlistItemTest extends ItemApiTest {
 		}
 		// and the part has exactly those three items
 		assertEquals(3, countItems(setup.part()));
+	}
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	private static Executable labelled(String label, Executable check) {
+		return () -> assertAll(label, check);
+	}
+
+	/** A part of a new course of the teacher with no target language. */
+	private String partWithoutTarget(UUID teacher, String title, String language) {
+		UUID course = createCourse(teacher, title, language, null);
+		UUID lesson = createLesson(teacher, course, "Lesson", 1);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		return items(course, lesson, part);
+	}
+
+	private static UUID partOf(String itemsPath) {
+		String[] segments = itemsPath.split("/");
+		return UUID.fromString(segments[segments.length - 2]);
+	}
+
+	/** The id of a 201 response, a random one otherwise, so that later steps run on and fail at their assertion. */
+	private static UUID idOf(Response response) {
+		return response.statusCode() == 201 ? UUID.fromString(response.path("id")) : UUID.randomUUID();
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R1-S10] In a course without a target language the item needs no translation language")
+	void aCourseWithoutATargetNeedsNoTranslationLanguage() {
+		// given a logged-in teacher A with parts of the courses "Физика" and "Maths", both with no target language
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		String physics = partWithoutTarget(teacher, "Физика", "ru");
+		String maths = partWithoutTarget(teacher, "Maths", "en");
+		TestClient client = loggedInAs("a@example.com");
+		var force = words(row("Сила", "F = m·a\nньютон"));
+		var forceWithNull = payload(null, row("Сила", "F = m·a\nньютон"));
+		var set = words(row("set", "a collection"));
+
+		// when A adds three items, edits the first with no translation language, lists, and adds four bad languages
+		Response first = client.post(physics, wordlist(force));
+		Response second = client.post(physics, wordlist(forceWithNull));
+		Response third = client.post(maths, wordlist(set));
+		UUID firstId = idOf(first);
+		Response edited = client.patch(physics + "/" + firstId, edit(1, force));
+		Response physicsList = client.get(physics);
+		Response mathsList = client.get(maths);
+		List<Executable> bad = new ArrayList<>();
+		for (String language : List.of("", "  ", "xx", "EN")) {
+			Response response = client.post(physics, wordlist(payload(language, row("Сила", "F = m·a"))));
+			bad.add(labelled("language '" + language + "'",
+					() -> expectValidation(response, error("payload.translationLanguage", "INVALID_FORMAT"))));
+		}
+
+		// then
+		List<Executable> checks = new ArrayList<>();
+		checks.add(labelled("add with no language", () -> assertOnlyWords(first, 201, force)));
+		checks.add(labelled("add with null", () -> assertOnlyWords(second, 201, force)));
+		checks.add(labelled("add in Maths", () -> assertOnlyWords(third, 201, set)));
+		checks.add(labelled("edit", () -> {
+			assertOnlyWords(edited, 200, force);
+			assertStoredPayload(firstId, json(force));
+		}));
+		checks.add(labelled("list of Физика", () -> {
+			physicsList.then().statusCode(200);
+			assertEquals(List.of(force, force), physicsList.jsonPath().getList("payload"));
+		}));
+		checks.add(labelled("list of Maths", () -> {
+			mathsList.then().statusCode(200);
+			assertEquals(List.of(set), mathsList.jsonPath().getList("payload"));
+		}));
+		checks.addAll(bad);
+		checks.add(labelled("items", () -> {
+			assertEquals(2, countItems(partOf(physics)));
+			assertEquals(1, countItems(partOf(maths)));
+		}));
+		assertAll(checks);
+	}
+
+	/** The status, and a response and stored payload with exactly the property words, equal to the sent ones. */
+	private void assertOnlyWords(Response response, int status, Map<String, Object> sent) {
+		response.then().statusCode(status);
+		assertEquals(Set.of("words"), keys(response));
+		assertEquals(sent, response.<Map<String, Object>>path("payload"));
+		UUID id = UUID.fromString(response.path("id"));
+		assertEquals(JSON.readTree(json(sent)), JSON.readTree(readItem(id).payload()));
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R1-S11] A definition takes 500 characters and a word 100")
+	void aDefinitionTakes500CharactersAndAWord100() {
+		// given a logged-in teacher A with a part of a course with no target language, holding one stored item
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		String part = partWithoutTarget(teacher, "Физика", "ru");
+		var stored = words(row("Сила", "F = m·a"));
+		UUID item = createItem(teacher, partOf(part), "wordlist", json(stored), 1);
+		TestClient client = loggedInAs("a@example.com");
+		var at = "Ж".repeat(500);
+		var over = "Ж".repeat(501);
+		var withLanguage = payload("en", row("Масса", at));
+		var without = words(row("Масса", at));
+
+		// when A adds items at and over the limits, and edits the stored item to 501
+		Response atWith = client.post(part, wordlist(withLanguage));
+		Response atWithout = client.post(part, wordlist(without));
+		Response overWith = client.post(part, wordlist(payload("en", row("Масса", over))));
+		Response overWithout = client.post(part, wordlist(words(row("Масса", over))));
+		Response word = client.post(part, wordlist(words(row("w".repeat(101), "мера"))));
+		Response edited = client.patch(part + "/" + item, edit(1, words(row("Сила", over))));
+
+		// then the two with 500 are 201, the others TOO_LONG with no value in the body
+		var definition = error("payload.words[0].translation", "TOO_LONG");
+		assertAll(
+				labelled("500 with a language", () -> atWith.then().statusCode(201)
+						.body("payload", equalTo(withLanguage))),
+				labelled("500 without", () -> atWithout.then().statusCode(201).body("payload", equalTo(without))),
+				labelled("501 with a language", () -> {
+					expectValidation(overWith, definition);
+					overWith.then().body(not(containsString("Ж")));
+				}),
+				labelled("501 without", () -> {
+					expectValidation(overWithout, definition);
+					overWithout.then().body(not(containsString("Ж")));
+				}),
+				labelled("101 word", () -> {
+					expectValidation(word, error("payload.words[0].word", "TOO_LONG"));
+					word.then().body(not(containsString("w".repeat(101))));
+				}),
+				labelled("edit", () -> {
+					expectValidation(edited, definition);
+					edited.then().body(not(containsString("Ж")));
+					assertStoredPayload(item, json(stored));
+				}),
+				labelled("items", () -> assertEquals(3, countItems(partOf(part)))));
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R1-S12] An existing item with a translation language is read, edited and copied as before")
+	void anExistingItemWithATranslationLanguageIsKept() {
+		// given a course with no target language with a stored wordlist item with translationLanguage "en"
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		createTeacher("b@example.com", "teacher-pass-1");
+		UUID course = createCourse(teacher, "Литература", "ru", null);
+		UUID lesson = createLesson(teacher, course, "Слова", 1);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		var stored = payload("en", row("Ёлка", "fir tree"));
+		UUID item = createItem(teacher, part, "wordlist", json(stored), 1);
+		UUID student = createUser("STUDENT", "Анна", "anna@example.com", null, true, "en");
+		assignStudent(teacher, student);
+		assignCourse(course, student);
+		jdbc.sql("""
+				insert into lesson_access (course_id, student_id, lesson_id, opened_at)
+				values (:course, :student, :lesson, :now)
+				""")
+				.param("course", course)
+				.param("student", student)
+				.param("lesson", lesson)
+				.param("now", Timestamp.from(Instant.now(clock)))
+				.update();
+		String token = TokenGenerator.generate();
+		jdbc.sql("""
+				insert into share_links (id, teacher_id, course_id, lesson_id, token_hash, created_at)
+				values (:id, :teacher, :course, null, :hash, :now)
+				""")
+				.param("id", UUID.randomUUID())
+				.param("teacher", teacher)
+				.param("course", course)
+				.param("hash", TokenHash.sha256Hex(token))
+				.param("now", Timestamp.from(Instant.now(clock)))
+				.update();
+		TestClient teacherA = loggedInAs("a@example.com");
+		TestClient teacherB = loggedInAs("b@example.com");
+		TestClient anna = loggedInAs("anna@example.com");
+		String path = items(course, lesson, part);
+
+		// when A lists, edits with the same payload, copies the lesson, B copies the course, and the student reads
+		Response listed = teacherA.get(path);
+		Response edited = teacherA.patch(path + "/" + item, edit(1, stored));
+		Response lessonCopy = teacherA.post("/api/teacher/courses/" + course + "/lessons/copy",
+				Map.of("sourceLessonId", lesson.toString()));
+		Response courseCopy = teacherB.post("/api/teacher/share/copy-course",
+				Map.of("token", token, "title", "Копия"));
+		Response read = anna.get("/api/student/courses/" + course + "/lessons/" + lesson);
+
+		// then all succeed and every payload has the language and the rows unchanged
+		listed.then().statusCode(200).body("[0].payload", equalTo(stored));
+		edited.then().statusCode(200).body("payload", equalTo(stored));
+		lessonCopy.then().statusCode(201);
+		courseCopy.then().statusCode(201);
+		List<String> payloads = jdbc.sql("select payload::text from items where type = 'wordlist'")
+				.query(String.class)
+				.list();
+		// the original, the lesson copy, and both of them in the copied course
+		assertEquals(4, payloads.size());
+		for (String copy : payloads) {
+			assertEquals(JSON.readTree(json(stored)), JSON.readTree(copy));
+		}
+		read.then().statusCode(200);
+		assertEquals(stored, read.jsonPath().getMap("parts[0].items[0].content"));
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R1-S13] A foreign course is not told apart from an unknown one")
+	void aForeignCourseIsNotToldApartFromAnUnknownOne() {
+		// given teacher B, and teacher A with a part of a course with no target language
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		createTeacher("b@example.com", "teacher-pass-1");
+		UUID course = createCourse(teacher, "Физика", "ru", null);
+		UUID lesson = createLesson(teacher, course, "Lesson", 1);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		TestClient teacherB = loggedInAs("b@example.com");
+		var sent = words(row("Сила", "F = m·a"));
+
+		// when B adds a wordlist item with no translation language to A's part and to an unknown course
+		Response foreign = teacherB.post(items(course, lesson, part), wordlist(sent));
+		Response unknown = teacherB.post(items(UUID.randomUUID(), lesson, part), wordlist(sent));
+
+		// then both are 400 REQUIRED on the language, and A's part has no item
+		for (Response response : List.of(foreign, unknown)) {
+			expectValidation(response, error("payload.translationLanguage", "REQUIRED"));
+		}
+		assertEquals(0, countItems(part));
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R1-S14] In a course with a target language an edit keeps the language and the limits")
+	void anEditInACourseWithATargetKeepsTheLanguageAndTheLimits() {
+		// given a logged-in teacher A with a stored item in a course with target language "en"
+		var setup = teacherWithPart();
+		var stored = payload("ru", row("cat", "кот"));
+		UUID item = createItem(setup.teacher(), setup.part(), "wordlist", json(stored), 1);
+		String path = item(setup.course(), setup.lesson(), setup.part(), item);
+
+		// when A edits it with no, a blank language and a definition of 201, and adds with two errors
+		Response missing = setup.client().patch(path, edit(1, words(row("cat", "кот"))));
+		Response blank = setup.client().patch(path, edit(1, payload("  ", row("cat", "кот"))));
+		Response tooLong = setup.client().patch(path, edit(1, payload("ru", row("cat", "Ж".repeat(201)))));
+		Response two = post(setup, words(row("a".repeat(101), "кот")));
+
+		// then the edits are 400 and change nothing, the add has both errors and adds nothing
+		var language = error("payload.translationLanguage", "REQUIRED");
+		assertAll(
+				labelled("edit with no language", () -> expectValidation(missing, language)),
+				labelled("edit with a blank language", () -> expectValidation(blank, language)),
+				labelled("edit with 201", () -> expectValidation(tooLong,
+						error("payload.words[0].translation", "TOO_LONG"))),
+				labelled("add with two errors", () -> expectValidation(two, language,
+						error("payload.words[0].word", "TOO_LONG"))),
+				labelled("nothing changed", () -> {
+					assertStoredPayload(item, json(stored));
+					assertEquals(1, readItem(item).version());
+					assertEquals(1, countItems(setup.part()));
+				}));
 	}
 
 	private static Response post(Setup setup, Map<String, Object> payload) {

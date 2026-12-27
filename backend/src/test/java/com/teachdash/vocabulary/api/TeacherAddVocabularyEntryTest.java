@@ -218,21 +218,17 @@ class TeacherAddVocabularyEntryTest extends TeacherVocabularyApiTest {
 	@Test
 	@DisplayName("[vocabulary/R5-S4] No target language or equal languages give no translation")
 	void noTargetLanguageOrEqualLanguagesGiveNoTranslation() {
-		// given a student with native language ru, an assigned course with no target language and one with target ru
+		// given a student of teacher A with native language ru and an assigned course of A with target ru
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
-		UUID noTarget = createCourse(teacher, "No target", "ru", null);
 		UUID same = createCourse(teacher, "Russian", "en", "ru");
-		UUID student = assignedStudent(teacher, noTarget, "Anna", "anna@example.com", "ru");
-		assignCourse(same, student);
+		UUID student = assignedStudent(teacher, same, "Anna", "anna@example.com", "ru");
 		TestClient client = loggedInAs("a@example.com");
 
-		// when A adds an entry for each course
-		Response first = teacherAdd(client, student, noTarget, "apple", "яблоко");
-		Response second = teacherAdd(client, student, same, "apple", "яблоко");
+		// when A adds an entry for the course
+		Response response = teacherAdd(client, student, same, "apple", "яблоко");
 
-		// then both responses are 409 TRANSLATION_NOT_APPLICABLE with no errors and no-store, and no entry is stored
-		assertConflict(first, "TRANSLATION_NOT_APPLICABLE");
-		assertConflict(second, "TRANSLATION_NOT_APPLICABLE");
+		// then the response is 409 TRANSLATION_NOT_APPLICABLE with no errors and no-store, and no entry is stored
+		assertConflict(response, "TRANSLATION_NOT_APPLICABLE");
 		assertEquals(0, countEntries(student));
 	}
 

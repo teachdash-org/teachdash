@@ -30,7 +30,7 @@ public abstract class StudentHomeworkApiTest extends HomeworkApiTest {
 
 	protected static final Set<String> STUDENT_ITEM_KEYS = Set.of("id", "type", "title", "hint", "maxAttempts",
 			"content", "lessonId",
-			"lessonTitle", "available", "state", "locked", "answer");
+			"lessonTitle", "available", "state", "locked", "answer", "unfinished");
 
 	protected static String studentHomeworkPath() {
 		return "/api/student/homework";

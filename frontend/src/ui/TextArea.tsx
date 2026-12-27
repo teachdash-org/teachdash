@@ -7,12 +7,15 @@ import { FieldError } from './FieldError'
 // backend reports a text that is too long). The page adds no key handler: Enter and Tab stay
 // native. A `hint` stands under the control; `invalid` and `describedBy` mark it with messages
 // shown elsewhere (a `FieldErrors` list, given as `children`, which stands under the hint).
+// With `autoGrow` the field is one line when empty and grows with its text, with no maximum
+// height; a browser without `field-sizing` shows 3 rows.
 export function TextArea({
   label,
   ariaLabel,
   value,
   onChange,
-  rows = 12,
+  rows,
+  autoGrow,
   lang,
   error,
   errorIsCounter,
@@ -33,6 +36,7 @@ export function TextArea({
   value: string
   onChange: (value: string) => void
   rows?: number
+  autoGrow?: boolean
   // The language of the text when it is content, not UI (the course language).
   lang?: string
   error?: string
@@ -80,8 +84,8 @@ export function TextArea({
       <textarea
         ref={textareaRef}
         id={id}
-        className={`${styles.input} ${styles.textarea} ${marked ? styles.invalid : ''}`}
-        rows={rows}
+        className={`${styles.input} ${styles.textarea} ${autoGrow ? styles.autoGrow : ''} ${marked ? styles.invalid : ''}`}
+        rows={rows ?? (autoGrow ? 3 : 12)}
         aria-label={ariaLabel}
         value={value}
         lang={lang}

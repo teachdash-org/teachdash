@@ -7,6 +7,7 @@ import com.teachdash.vocabulary.domain.VocabularyEntry;
 
 public record VocabularyEntryResponse(
 		UUID id,
+		String kind,
 		String text,
 		String translation,
 		String context,
@@ -27,6 +28,7 @@ public record VocabularyEntryResponse(
 	public static VocabularyEntryResponse from(VocabularyEntry entry) {
 		return new VocabularyEntryResponse(
 				entry.id(),
+				entry.kind(),
 				entry.text(),
 				entry.translation(),
 				entry.context(),

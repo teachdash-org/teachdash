@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import type { ReRead } from '../ui/useRowReview'
+import { nothingCounted } from './liveAnswerCounts'
 import {
   useLiveAnswers,
   type LiveAnswersOptions,
@@ -651,4 +652,63 @@ test('A leave aborts the running read of a student with no panel and resolves it
   expect(outcome.value).toBe('ok')
   await reads[0].answer(item('i1'))
   expect(entry('b')).toBeUndefined()
+})
+
+test('[web-content-structure/R31-S6] With nothing counted an event or a reconnect reads nothing until something counts again', async () => {
+  const { store, run, change } = await loaded()
+  // 'b' has left while their panel is open: kept, but not listed.
+  act(() => {
+    store().watch('b', () => undefined)
+  })
+  await change({ studentIds: ['a'] })
+  await change({ enabled: false, nothingCounted: true })
+
+  await run(() => store().saved('a', 'i1'))
+  await run(() => store().restore())
+  expect(reads).toHaveLength(0)
+
+  // Something counts again, with a reconnect at the same time: each listed student once.
+  act(() => {
+    store().restore()
+  })
+  await change({ enabled: true, nothingCounted: false })
+  expect(students()).toEqual(['a'])
+  await reads[0].answer()
+  await change({})
+  expect(students()).toEqual(['a'])
+  await run(() => store().saved('a', 'i1'))
+  expect(students()).toEqual(['a', 'a'])
+})
+
+test('[web-content-structure/R31-S6] What counts again is read once for every listed student', async () => {
+  const { store, run, change } = await loaded()
+  await change({ enabled: false, nothingCounted: true })
+  await run(() => store().saved('a', 'i1'))
+
+  await change({ enabled: true, nothingCounted: false })
+
+  expect(students()).toEqual(['a', 'b'])
+  for (const read of [...reads]) await read.answer()
+  await change({})
+  expect(students()).toEqual(['a', 'b'])
+})
+
+test('[web-content-structure/R31-S6] While the items of a part load an event and a reconnect still read', async () => {
+  const { store, run, change } = await loaded()
+  // A part whose items still load: nothing is numbered yet.
+  const loading = [
+    {
+      part: { id: 'p1', title: '', position: 1, createdAt: '', updatedAt: '' },
+      items: { status: 'loading' as const },
+    },
+  ]
+  await change({
+    enabled: false,
+    nothingCounted: nothingCounted(loading, new Map()),
+  })
+
+  await run(() => store().saved('a', 'i1'))
+  expect(students()).toEqual(['a'])
+  await run(() => store().restore())
+  expect(students()).toEqual(['a', 'b'])
 })

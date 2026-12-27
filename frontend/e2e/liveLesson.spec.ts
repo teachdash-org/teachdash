@@ -27,6 +27,7 @@ import {
   type Seeded,
   type SeedLesson,
 } from './studentSetup'
+import { stableBox } from './layout'
 
 // The teacher's live page (web-live-lesson R2, R3, R7, R9), the start from the lesson page
 // (R1), the student's live page (R5) and following (R10, R11) where the real application or
@@ -366,6 +367,179 @@ test('[web-live-lesson/R2-S16] the arrow keys scroll thirty names on a desktop',
   // The panel scrolled, not the page.
   expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+// A teacher's live page of a stubbed session over a real lesson with one part, for the layout
+// cases: no student accounts are needed, and nothing is shown to students.
+async function openStubbedLive(
+  page: Page,
+  playwright: Parameters<typeof createTeacherAndLoginInUi>[1],
+  baseURL: string | undefined,
+  endedAt: string | null,
+) {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  const course = await post(page, 'teacher/courses', {
+    title: 'English B1',
+    instructionLanguage: 'en',
+    targetLanguage: null,
+  })
+  const lessons = `teacher/courses/${course.id}/lessons`
+  const lesson = await post(page, lessons, { title: 'Greetings' })
+  await post(page, `${lessons}/${lesson.id}/parts`, { title: 'Warm-up' })
+
+  const sessionId = '00000000-0000-4000-8000-000000000001'
+  const studentId = '00000000-0000-4000-8000-000000000100'
+  const session = `**/api/teacher/live-sessions/${sessionId}`
+  await page.route(session, (route) =>
+    route.fulfill({
+      json: {
+        id: sessionId,
+        courseId: String(course.id),
+        lessonId: String(lesson.id),
+        startedAt: '2026-03-02T09:00:00Z',
+        endedAt,
+        participants: [{ studentId, name: 'Student Sam' }],
+      },
+    }),
+  )
+  if (endedAt === null) {
+    const state = {
+      sessionId,
+      lessonId: String(lesson.id),
+      endedAt,
+      partId: null,
+      itemId: null,
+      presence: {
+        teacherConnected: true,
+        participants: [{ studentId, connected: true }],
+      },
+    }
+    await page.route(`${session}/events`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: `retry: 1000\nevent: state\ndata: ${JSON.stringify(state)}\n\n`,
+      }),
+    )
+  }
+  await page.goto(`/teacher/live/${sessionId}`)
+}
+
+// Below 64rem the title bar is a box as wide as the main area.
+async function expectBarAcrossMain(page: Page) {
+  const bar = await stableBox(
+    page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::div[2]'),
+  )
+  const main = await stableBox(page.getByRole('main'))
+  expect(bar.x, 'title bar left').toBeCloseTo(main.x, 0)
+  expect(bar.width, 'title bar width').toBeCloseTo(main.width, 0)
+}
+
+test('[web-client/R52-S1] The running live page with its panel', async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the case sets desktop window widths')
+  // given
+  await page.setViewportSize({ width: 1023, height: 800 })
+  // when
+  await openStubbedLive(page, playwright, baseURL, null)
+  await expect(page.getByText(copy.count(1, 1), { exact: true })).toBeVisible()
+  await expectLessonShown(page, 'Warm-up')
+  await expect(panelOf(page)).toBeVisible()
+
+  const started = page.getByText(/^Started: /)
+  const connected = page.getByText(copy.count(1, 1), { exact: true })
+  const end = page.getByRole('button', { name: copy.end, exact: true })
+  const localOnly = page.getByText(copy.localOnly, { exact: true })
+  const expectOneLeftEdge = async (width: number) => {
+    const column = await stableBox(localOnly)
+    expect((await stableBox(started)).x, `started at ${width}`).toBeCloseTo(
+      column.x,
+      0,
+    )
+    expect((await stableBox(end)).x, `end at ${width}`).toBeCloseTo(column.x, 0)
+  }
+  const expectPanelBeside = async (width: number) => {
+    const column = await stableBox(localOnly)
+    expect(
+      (await stableBox(panelOf(page))).x,
+      `panel beside at ${width}`,
+    ).toBeGreaterThanOrEqual(column.x + column.width - 0.5)
+  }
+
+  // then
+  await expectOneLeftEdge(1023)
+  await expectPanelBeside(1023)
+  const column = await stableBox(localOnly)
+  for (const line of [started, connected]) {
+    const box = await stableBox(line)
+    expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5)
+  }
+  await expectBarAcrossMain(page)
+  for (const width of [943, 944, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expectOneLeftEdge(width)
+    if (width === 943) {
+      const text = await stableBox(localOnly)
+      expect(
+        (await stableBox(panelOf(page))).y,
+        'panel under the text at 943',
+      ).toBeGreaterThanOrEqual(text.y + text.height - 0.5)
+    }
+    if (width === 944) await expectPanelBeside(width)
+  }
+})
+
+test('[web-client/R52-S2] The ended live page with no panel', async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the case sets desktop window widths')
+  // given
+  await page.setViewportSize({ width: 1023, height: 800 })
+  // when
+  await openStubbedLive(page, playwright, baseURL, '2026-03-02T10:00:00Z')
+  const link = page.getByRole('link', { name: en.live.toLesson })
+  await expect(link).toBeVisible()
+  await expect(panelOf(page)).toHaveCount(0)
+
+  // the banner's box, not its text, which stands after the icon
+  const banner = page
+    .getByRole('status')
+    .locator('p')
+    .filter({ hasText: copy.ended })
+  const started = page.getByText(/^Started: /)
+  const expectOneLeftEdge = async (width: number) => {
+    const left = (await stableBox(link)).x
+    expect((await stableBox(banner)).x, `banner at ${width}`).toBeCloseTo(
+      left,
+      0,
+    )
+    expect((await stableBox(started)).x, `started at ${width}`).toBeCloseTo(
+      left,
+      0,
+    )
+  }
+
+  // then
+  await expectOneLeftEdge(1023)
+  // The paragraph of the link spans the text column.
+  const column = await stableBox(link.locator('xpath=..'))
+  expect(column.width).toBeCloseTo(640, 0)
+  const notice = await stableBox(banner)
+  expect(notice.x + notice.width).toBeLessThanOrEqual(
+    column.x + column.width + 0.5,
+  )
+  await expectBarAcrossMain(page)
+  for (const width of [943, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expectOneLeftEdge(width)
+  }
 })
 
 test('[web-live-lesson/R3-S14] ending by keyboard', async ({

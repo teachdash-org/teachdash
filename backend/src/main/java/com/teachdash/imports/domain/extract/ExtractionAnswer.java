@@ -10,11 +10,12 @@ public record ExtractionAnswer(
 		Status status,
 		String answerSource,
 		Map<String, Object> payload,
-		int valuesCut) {
+		int valuesCut,
+		String title) {
 
-	/** An answer with no value cut. */
+	/** An answer with no value cut and no title. */
 	public ExtractionAnswer(Status status, String answerSource, Map<String, Object> payload) {
-		this(status, answerSource, payload, 0);
+		this(status, answerSource, payload, 0, null);
 	}
 
 	public enum Status {

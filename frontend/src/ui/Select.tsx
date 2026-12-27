@@ -101,6 +101,13 @@ export function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedIds || undefined}
           onChange={(event) => onChange(event.target.value)}
+          // On macOS, Chromium (and Safari, by its source) submits the form on the keypress
+          // of Enter in a closed select; only a button or a field sends. The price: Chromium
+          // on Linux and Windows opens the list on that keypress, so there Enter no longer
+          // opens it; Space still does. The keydown stays untouched.
+          onKeyPress={(event) => {
+            if (event.key === 'Enter') event.preventDefault()
+          }}
         >
           {placeholder === undefined ? null : (
             <option value="" disabled hidden>

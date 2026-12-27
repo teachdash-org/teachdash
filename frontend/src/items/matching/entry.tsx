@@ -58,15 +58,33 @@ function completePairs(payload: unknown): Pair[] {
   return kept
 }
 
-// `{left, right}`: the lefts in the stored order and the rights shuffled by the texts alone
-// (the same texts give the same order), rotated by one position when the shuffle equals the
-// stored order of the rights, so a student never gets the pairs in line (D8, R3-S5).
+// The extra right items the student is offered: texts that are not blank and repeat no kept
+// right and no earlier extra. Total over `null` and unknown data.
+function keptExtras(payload: unknown, rights: readonly string[]): string[] {
+  const extras =
+    typeof payload === 'object' && payload !== null
+      ? (payload as { extraRights?: unknown }).extraRights
+      : undefined
+  if (!Array.isArray(extras)) return []
+  const texts = extras.filter(
+    (extra): extra is string =>
+      typeof extra === 'string' && !isBlank(extra) && !rights.includes(extra),
+  )
+  return [...new Set(texts)]
+}
+
+// `{left, right}`: the lefts in the stored order and the rights with the extras, shuffled by
+// the texts alone (the same texts give the same order), rotated by one position when every
+// pair's right would stand at its own left index, so a student never gets the pairs in line,
+// whatever stands after them (D8, R3-S5, R7-S10). With no complete pair both lists are empty,
+// whatever extras there are.
 function project(payload: MatchingPayload | null): MatchingContent {
   const kept = completePairs(payload)
+  if (kept.length === 0) return { left: [], right: [] }
   const left = kept.map((pair) => pair.left)
   const stored = kept.map((pair) => pair.right)
-  let right = shuffledRights(left, stored)
-  if (right.length > 1 && right.every((value, at) => value === stored[at])) {
+  let right = shuffledRights(left, [...stored, ...keptExtras(payload, stored)])
+  if (right.length > 1 && stored.every((value, at) => right[at] === value)) {
     right = [...right.slice(1), right[0]]
   }
   return { left, right }

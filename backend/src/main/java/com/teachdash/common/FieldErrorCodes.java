@@ -56,8 +56,8 @@ public final class FieldErrorCodes {
 		if (constraint == MaxUtf8Bytes.class || constraint == MaxNonBlankLines.class) {
 			return TOO_LONG;
 		}
-		if (constraint == NativeLanguage.class && violation.getInvalidValue() instanceof String text
-				&& text.isBlank()) {
+		if (violation.getConstraintDescriptor().getAnnotation() instanceof NativeLanguage language
+				&& language.blankIsRequired() && violation.getInvalidValue() instanceof String text && text.isBlank()) {
 			return REQUIRED;
 		}
 		if (constraint == ContentLanguage.class) {

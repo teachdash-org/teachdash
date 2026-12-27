@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.function.Executable;
 import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
+import com.teachdash.answers.support.AnswersApiTest;
 import com.teachdash.items.support.GapFillPayloads;
 import com.teachdash.items.support.TrueFalsePayloads;
 import com.teachdash.live.support.LiveAnswerChangeApiTest;
@@ -59,7 +62,7 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 
 	@Test
 	@DisplayName("[answers/R19-S2] A submit after the last attempt is refused and changes nothing")
-	void aSubmitAfterTheLastAttemptIsRefused() {
+	void aSubmitAfterTheLastAttemptChangesNothing() {
 		// given a Russian item with a limit of 2, answered wrong twice with a comment and a kept review, and open streams
 		UUID teacherId = teacher("Teacher A", "a@example.com");
 		UUID course = createCourse(teacherId, "Русский язык", "ru", null);
@@ -71,7 +74,7 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		setAttempts(anna, item, 2);
 		storeComment(anna, item, "Ещё раз");
 		jdbc.sql("""
-				update answers set previous_result = 'wrong', previous_checked_at = submitted_at,
+				update answers set unit_attempts = '{"0": {"n": 2, "ok": false}}', previous_result = 'wrong', previous_checked_at = submitted_at,
 				    previous_comment = 'Подумай', previous_commented_at = submitted_at,
 				    previous_submitted_at = submitted_at
 				""").update();
@@ -83,19 +86,23 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		teacherStream.awaitEvent("state");
 		annaStream.awaitEvent("state");
 		List<String> rows = wholeAnswerRows();
+		Instant submittedAt = submittedAtOf(anna, item);
 
 		// when the student submits ["кот"], and then ["кит"]
 		List<Response> responses = List.of(
 				submitAnswer(student, russian, item, "{\"answer\": [\"кот\"]}"),
 				submitAnswer(student, russian, item, "{\"answer\": [\"кит\"]}"));
 
-		// then both are refused, the row is unchanged and no stream receives an event
+		// then both are 200 wrong with the stored time, the row is unchanged and no stream receives an event
 		List<Executable> checks = new ArrayList<>();
 		for (Response response : responses) {
 			checks.add(() -> {
-				assertEquals(409, response.statusCode(), response.asString());
-				assertEquals("NO_ATTEMPTS_LEFT", json(response).get("code").asString(), response.asString());
-				assertFalse(json(response).has("errors"), response.asString());
+				assertEquals(200, response.statusCode(), response.asString());
+				assertEquals("wrong", json(response).get("result").asString(), response.asString());
+				assertEquals(submittedAt,
+						OffsetDateTime.parse(json(response).get("submittedAt").asString()).toInstant()
+								.truncatedTo(ChronoUnit.MILLIS),
+						response.asString());
 			});
 		}
 		checks.add(() -> assertEquals(rows, wholeAnswerRows()));
@@ -116,9 +123,8 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		assignCourse(course, anna);
 		createAccess(course, anna, russian.lesson());
 		UUID facts = createItem(teacherId, createPart(teacherId, english.lesson(), "Facts", 1), "true-false",
-				TrueFalsePayloads.json(TrueFalsePayloads.payload(
-						TrueFalsePayloads.statement("The sun is a star.", "true"),
-						TrueFalsePayloads.statement("Cats can fly.", "false"))),
+				TrueFalsePayloads.json(TrueFalsePayloads.payloadWith(true,
+						TrueFalsePayloads.statement("Cats live on the Moon.", "not-stated"))),
 				1);
 		UUID tree = russianGapFill(teacherId, russian.lesson(), "ёлка");
 		setMaxAttempts(facts, 3);
@@ -133,7 +139,7 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 
 		// when the student submits a wrong answer to each and reads everything, and teacher A comments each answer
 		List<Response> submits = List.of(
-				submitAnswer(student, english, facts, "{\"answer\": [\"false\", \"true\"]}"),
+				submitAnswer(student, english, facts, "{\"answer\": [\"false\"]}"),
 				submitAnswer(student, russian, tree, "{\"answer\": [\"пень\"]}"));
 		List<Response> entryReads = new ArrayList<>();
 		List<Response> otherEnglish = new ArrayList<>();
@@ -162,27 +168,35 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		List<Event> events = new ArrayList<>(List.of(annaStream.awaitEvent()));
 		events.addAll(eventsOf(readQuiet(annaStream)));
 
-		// then the submit responses have exactly the three properties
+		// then the submit responses have exactly the five properties, with no accepted answer anywhere
 		List<Executable> checks = new ArrayList<>();
-		for (Response response : submits) {
+		List<Integer> limits = List.of(2, 3);
+		List<String> secrets = List.of("not-stated", "ёлка");
+		for (int i = 0; i < submits.size(); i++) {
+			Response response = submits.get(i);
+			int attemptsMax = limits.get(i);
+			String secret = secrets.get(i);
 			checks.add(() -> {
 				assertEquals(200, response.statusCode(), response.asString());
-				assertEquals(Set.of("itemId", "result", "submittedAt"), keys(json(response)));
+				assertEquals(Set.of("itemId", "result", "submittedAt", "complete", "units"), keys(json(response)));
 			});
+			checks.add(() -> AnswersApiTest.assertUnit(json(response), "0", "wrong", 1, attemptsMax, false, null));
+			checks.add(() -> assertFalse(json(response).toString().contains(secret), response.asString()));
 		}
 		// and every entry and homework answer hides both and carries the count and the limit
 		for (Response response : entryReads) {
 			checks.add(() -> {
 				assertEquals(200, response.statusCode(), response.asString());
 				assertEquals(1, json(response).size(), response.asString());
-				assertHidden(json(response).get(0));
+				assertHidden(json(response).get(0), response == entryReads.get(0) ? 2 : 3);
 			});
 		}
 		for (Response response : homeworkReads) {
 			checks.add(() -> {
 				assertEquals(200, response.statusCode(), response.asString());
 				assertEquals(1, json(response).get("items").size(), response.asString());
-				assertHidden(json(response).get("items").get(0).get("answer"));
+				assertHidden(json(response).get("items").get(0).get("answer"),
+						response == homeworkReads.get(0) ? 2 : 3);
 			});
 		}
 		// and no lesson, homework or progress response has a value of either, the Russian ones not the accepted word
@@ -215,7 +229,8 @@ class AnswerAttemptsLiveTest extends LiveAnswerChangeApiTest {
 		return both;
 	}
 
-	private static void assertHidden(JsonNode entry) {
+	private static void assertHidden(JsonNode entry, int attemptsMax) {
+		AnswersApiTest.assertUnit(entry, "0", "wrong", 1, attemptsMax, false, null);
 		assertTrue(entry.has("acceptedAnswers") && entry.get("acceptedAnswers").isNull(), entry.toString());
 		assertTrue(entry.has("marks") && entry.get("marks").isNull(), entry.toString());
 		assertTrue(entry.has("attempts"), entry.toString());

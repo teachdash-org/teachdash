@@ -149,6 +149,7 @@ public class PartService {
 		if (parts.updateHidden(partId, lessonId, teacherId, false, now) == 0) {
 			throw ApiException.notFound();
 		}
+		events.publishEvent(new LessonContentChanged(lessonId));
 		log.info("Part hidden set: teacher={} part={} value={}", teacherId, partId, false);
 		return parts.findInLesson(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
 	}
@@ -158,6 +159,9 @@ public class PartService {
 		lockForWrite(teacherId, courseId, lessonId);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		int shown = parts.showAllInLesson(lessonId, teacherId, now);
+		if (shown > 0) {
+			events.publishEvent(new LessonContentChanged(lessonId));
+		}
 		log.info("Parts shown: teacher={} lesson={} count={}", teacherId, lessonId, shown);
 		return parts.findByLesson(lessonId, teacherId);
 	}

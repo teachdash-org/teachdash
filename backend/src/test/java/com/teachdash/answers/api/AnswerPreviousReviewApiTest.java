@@ -256,13 +256,16 @@ class AnswerPreviousReviewApiTest extends AnswerReviewApiTest {
 	@Test
 	@DisplayName("[answers/R21-S3] An auto-checked answer with a comment keeps the comment, and the system's result is never kept")
 	void anAutoCheckedAnswerWithACommentKeepsTheCommentAndTheSystemsResultIsNeverKept() {
-		// given a gap-fill item answered ["cat"] (correct, checked_at null) at T1 with the comment "Good", and a second gap-fill item answered ["dog"] (wrong) with no comment
+		// given a gap-fill item answered ["cat"] (correct, checked_at null) at T1 with the comment "Good" and to redo in a returned homework, and a second gap-fill item answered ["dog"] (wrong) with no comment
 		Open open = openGapFill("Anna Smith", "anna@example.com", gap("cat"));
 		UUID second = createGapFillItem(open.teacher(), open.part(), "Dogs", 2, 1, gap("cat"));
 		createAnswer(open.student(), open.item(), "correct", "[\"cat\"]");
 		createAnswer(open.student(), second, "wrong", "[\"dog\"]");
 		Instant t1 = now();
 		setComment(open.student(), open.item(), "Good", t1.plus(MINUTE));
+		UUID homework = createHomework(open.teacher(), open.course(), open.student(), null, null, null, "returned", t1,
+				open.item());
+		setItemState(homework, open.item(), "redo");
 		testClock().advance(MINUTE.multipliedBy(2));
 		TestClient anna = loggedInAs("anna@example.com");
 

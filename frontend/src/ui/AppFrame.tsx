@@ -23,6 +23,10 @@ import { LiveBarShown } from './liveBarShown'
 import { MAIN_ID } from './Page'
 import { Rail } from './Rail'
 import { StatusMessage } from './StatusMessage'
+import {
+  useDictionaryEntry,
+  type DictionaryEntryState,
+} from './useDictionaryEntry'
 import { useIsWide } from './useIsWide'
 
 // The banner text, read in the language active when the request failed: an error already on
@@ -42,7 +46,9 @@ export function FrameBanner() {
 export const OWN_QUERY_CHANGE = { ownQueryChange: true } as const
 
 // After a view change the new page's h1 gets focus. Not on the first render, and not on
-// REPLACE: redirects, signing in and first loads are not a view change the person made.
+// REPLACE: redirects and first loads are not a view change the person made. A sign-in is one,
+// but it replaces the entry too, so this hook ignores it and the sign-in pages ask for the
+// focus themselves (`focusNextTitle`).
 // Not either when only the query string changed and that was a Back or Forward or the page's
 // own push; a link to the same path with another query is still a view change.
 // A change from one signed-in role to another (a 403 found it) is the exception to REPLACE:
@@ -76,8 +82,17 @@ function useFocusHeadingOnNavigation(
   }, [location.key, location.pathname, navigationType, ownQuery, column, role])
 }
 
+// A frame rendered on its own, without the app, has nowhere to keep the answer.
+const NO_DICTIONARY_ENTRY: DictionaryEntryState = [undefined, () => undefined]
+
 // `banner` is the student's live lesson bar: a page calls the API, the frame only places it.
-export function AppFrame({ banner }: { banner?: ReactNode }) {
+export function AppFrame({
+  banner,
+  dictionaryEntry = NO_DICTIONARY_ENTRY,
+}: {
+  banner?: ReactNode
+  dictionaryEntry?: DictionaryEntryState
+}) {
   const { state, logout, loggingOut, watchLogoutFailure } = useAuth()
   const departingControlHadFocus = useRef(false)
   const captureFocus = useCallback(() => {
@@ -128,6 +143,25 @@ export function AppFrame({ banner }: { banner?: ReactNode }) {
   }, [logout])
 
   const user = state.status === 'user' ? state.user : undefined
+  // On a phone the arriving "Dictionary" entry moves a link under "More" and removes it from
+  // the bar: focus that was on it goes to "More", not to the body (web-client R36).
+  const focusedInNavigation = useRef<Element | null>(null)
+  const noteFocus = useCallback(() => {
+    const focused = document.activeElement
+    focusedInNavigation.current = focused?.closest('[data-frame-layout]')
+      ? focused
+      : null
+  }, [])
+  const showDictionary = useDictionaryEntry(user, dictionaryEntry, noteFocus)
+  useLayoutEffect(() => {
+    const focused = focusedInNavigation.current
+    focusedInNavigation.current = null
+    if (focused && !focused.isConnected) {
+      document
+        .querySelector<HTMLElement>('[data-frame-layout] [data-item="more"]')
+        ?.focus({ preventScroll: true })
+    }
+  }, [showDictionary])
   // A student's focused control stays clear of the live lesson bar (web-live-lesson R4-S22,
   // S29). Presses are recorded all the time, so that one that began before the bar appeared
   // is known; only the focus handler waits for the bar.
@@ -144,6 +178,7 @@ export function AppFrame({ banner }: { banner?: ReactNode }) {
       profileButton={profileButton}
       loggingOut={loggingOut}
       onLogout={onLogout}
+      hideDictionary={!showDictionary}
     />
   ) : null
 

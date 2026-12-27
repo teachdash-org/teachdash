@@ -20,7 +20,7 @@ class GapFillShippedConfigTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("de", null, gap("елка"), gap("Moskau"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits ["ЕЛКА", "moskau"] and ["ёлка", "moskau"]
+		// when the student submits ["ЕЛКА", "moskau"] and ["ёлка", "moskau"], each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("ЕЛКА", "moskau"),
 				answer("ёлка", "moskau"));

@@ -66,6 +66,7 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 				items.valueStream().map(i -> i.get("state").asString()).toList());
 		for (JsonNode item : items) {
 			assertEquals(HOMEWORK_READ_ITEM_KEYS, keysOf(item));
+			assertTrue(item.get("unfinished").isNull());
 		}
 		assertEquals(List.of(cats, dogs, sayHi, untitled).stream().map(UUID::toString).toList(),
 				items.valueStream().map(i -> i.get("itemId").asString()).toList());
@@ -85,6 +86,9 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 			assertEquals(TEACHER_ENTRY, names(items.get(i).get("answer")));
 			assertFalse(items.get(i).get("answer").has("locked"));
 		}
+		assertCompleteAndUnits(items.get(0).get("answer"), completeUnits(1));
+		assertCompleteAndUnits(items.get(2).get("answer"), NOT_CHECKED);
+		assertCompleteAndUnits(items.get(3).get("answer"), completeUnits(1));
 		// and the one of "Cats" has the result wrong and a previous holding the comment, and the answer of "Dogs" is null
 		assertEquals("wrong", items.get(0).get("answer").get("result").asString());
 		assertEquals("Add the article", items.get(0).get("answer").get("previous").get("comment").asString());
@@ -147,7 +151,9 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 		testClock().advance(Duration.ofHours(1));
 		postJson(client, homeworkPath(setup.course(), anna), "{\"itemIds\": [\"%s\"]}".formatted(x)).then()
 				.statusCode(201);
-		// and the student answering "X" again with a different answer
+		// and teacher A then editing the gap of "X", and the student answering "X" again with a wrong answer
+		client.patch(itemUrl(setup.course(), setup.lesson(), setup.part(), x),
+				editBody(1, "X", gapFillPayload(gap("wolf")))).then().statusCode(200);
 		TestClient annaClient = loggedInAs("anna@example.com");
 		succeeds(submit(annaClient, setup.course(), setup.lesson(), x, "bird"));
 

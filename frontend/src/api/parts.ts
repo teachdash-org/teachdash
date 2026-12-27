@@ -5,6 +5,8 @@ export type Part = {
   id: string
   title: string
   position: number
+  // Hidden from students. An answer without the field reads as visible.
+  hidden?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -23,6 +25,7 @@ function toPart(raw: unknown): Part {
     id,
     title: item.title,
     position: item.position,
+    hidden: item.hidden === true,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
   }
@@ -87,6 +90,35 @@ export async function movePart(
     { method: 'PATCH', body: { position } },
   )
   return toPart(await response.json())
+}
+
+export async function setPartHidden(
+  courseId: string,
+  lessonId: string,
+  partId: string,
+  hidden: boolean,
+): Promise<Part> {
+  const response = await apiRequest(
+    `${partPath(courseId, lessonId, partId)}/hidden`,
+    { method: hidden ? 'PUT' : 'DELETE' },
+  )
+  return toPart(await response.json())
+}
+
+// Answers all parts of the lesson.
+export async function showAllParts(
+  courseId: string,
+  lessonId: string,
+): Promise<Part[]> {
+  const response = await apiRequest(
+    `${partsPath(courseId, lessonId)}/show-all`,
+    { method: 'POST' },
+  )
+  const body = (await response.json()) as unknown
+  if (!Array.isArray(body)) {
+    throw new Error('Response is not a list')
+  }
+  return body.map(toPart)
 }
 
 export async function deletePart(

@@ -49,6 +49,12 @@ public interface LiveEventHub {
 	void answerUpdated(UUID studentId, UUID lessonId, UUID itemId);
 
 	/**
+	 * On the hub executor: finds the active session of the student on the lesson and tells its teacher streams that
+	 * the unfinished answer changed; with {@code tellStudent} also the streams of the student, to re-read the item.
+	 */
+	void unfinishedChanged(UUID studentId, UUID lessonId, UUID itemId, boolean tellStudent);
+
+	/**
 	 * On the hub executor: reads the stored state of the session and, when it differs from the last state sent
 	 * to the session, sends state-changed to every stream.
 	 */

@@ -1,7 +1,7 @@
 # web-import Specification
 
 ## Purpose
-Lets a teacher bring a photo or PDF of a textbook page into the web client: upload it, see and delete the imported files, view their pages as stored pixels, draw a region around one exercise, get a draft item of it from the recognition service, check, edit and save that draft as an item of a lesson, and save the region itself as an image item, alone or together with its exercise; or draft whole chosen pages into a lesson, added page by page as parts and items, with progress, a stop and a way to convert what was kept as an image by region.
+Lets a teacher bring a photo or PDF of a textbook page into the web client: upload it, see and delete the imported files, view their pages as stored pixels, draw a region around one exercise, get a draft item of it from the recognition service, titled with the task line read from the page, check, edit and save that draft as an item of a lesson, and save the region itself as an image item, alone or together with its exercise; or draft whole chosen pages into a lesson, added page by page as parts and items, with progress, a stop and a way to convert what was kept as an image by region.
 
 ## Requirements
 
@@ -142,7 +142,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 #### Scenario: web-import/R2-S1 The rows
 - **GIVEN** the list answers, newest first, a processing PDF with `pageCount` null, a ready PDF of 12 pages, a ready JPEG and a failed PDF, two of them uploaded within one minute, in `en` and in `ru`
 - **WHEN** the page is shown on `?courseId=c1&lessonId=l1`
-- **THEN** the rows keep that order; each has a link with the upload date and time to `/teacher/imports/{id}?courseId=c1&lessonId=l1`, under it "PDF", "PDF, 12 pages", "Image, 1 page" and "PDF", a badge with icon and word "Processing", "Ready" or "Failed", "Deleted on <date>" and a button named "Delete: file of <date and time>"
+- **THEN** the rows keep that order; each has a link with the upload date and time to `/teacher/imports/{id}?courseId=c1&lessonId=l1`, under it "PDF", "PDF, 12 pages", "Image, 1 page" and "PDF", a badge with icon and word "Processing", "Ready" or "Failed", "Will be deleted on <date>" and a button named "Delete: file of <date and time>"
 - **AND** the time shows seconds, so the two links of one minute, and their "Delete" names, differ
 - **AND** in `ru` the badges read «Обрабатывается», «Готово», «Ошибка» and the page counts use Russian plural forms
 
@@ -211,7 +211,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 #### Scenario: web-import/R3-S1 A ready import of several pages
 - **GIVEN** a ready import of 3 pages, one of 1240 by 1754 pixels
 - **WHEN** the teacher opens it
-- **THEN** the h1 reads "Imported file", "Back to imports" leads to the list, the page shows "Deleted on <date>", thumbnail buttons "Page 1" to "Page 3" with the first marked current, a pager "Page 1 of 3" and the image "Page 1 of 3"
+- **THEN** the h1 reads "Imported file", "Back to imports" leads to the list, the page shows "Will be deleted on <date>", thumbnail buttons "Page 1" to "Page 3" with the first marked current, a pager "Page 1 of 3" and the image "Page 1 of 3"
 - **AND** the image's address is `/api/teacher/imports/{id}/pages/1/image`, it has the stored width and height as attributes, `image-orientation: none` and no upscaling, and thumbnails load lazily
 
 #### Scenario: web-import/R3-S2 One page
@@ -422,7 +422,7 @@ An answer SHALL open as an unsaved draft in the type's item editor, beside the p
 
 #### Scenario: web-import/R6-S1 The draft opens in the editor
 - **GIVEN** a course with target language `ru`, type `theory` and a held request, in `en` and in a second run in `ru`
-- **WHEN** the answer arrives with the payload text «Мой дом стоит у реки.» and `answerSource` null
+- **WHEN** the answer arrives with the payload text «Мой дом стоит у реки.», `answerSource` null and `title` null
 - **THEN** the editor of "Theory" shows that text with `lang="ru"`, an empty Title field, "Save", "Discard" and "Not saved yet" («Ещё не сохранено»), no position line, no suggestion banner, and "The draft is ready." is announced
 - **AND** focus is on the editor's heading, and the page image stays with the region drawn and no handles
 - **AND** the lesson and part selects stand in the editor, under its head
@@ -558,7 +558,7 @@ A failed draft request SHALL show a translated text of its own for its cause, in
 
 ### Requirement: R8 The teacher chooses pages and starts drafting them into a lesson
 
-The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pages that are not yet drafted, a course and a lesson, and start one page draft. A drafted page SHALL be marked and not selectable. A lesson with no free part SHALL send nothing. The dialog SHALL say that students with the lesson open see each page as it is added. A refused or unanswered start SHALL be said, and no second draft made of the same press.
+The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pages that are not yet drafted, a course and a lesson, and start one page draft. A drafted page SHALL be marked and not selectable. A lesson with no free part SHALL send nothing. The dialog SHALL say that added pages are hidden from students until the teacher shows them. A refused or unanswered start SHALL be said, and no second draft made of the same press.
 
 #### Scenario: web-import/R8-S1 The select mode marks the pages
 - **GIVEN** a ready import of 4 pages whose drafts list is empty with `draftedPages` [2]
@@ -588,7 +588,7 @@ The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pa
 #### Scenario: web-import/R8-S4 The dialog offers a course and a lesson
 - **GIVEN** courses "English B1" (`c1`, target `en`) and "Russian A2" (`c2`, target `ru`), a lesson of `c2` with 20 parts and one with 18, the address naming `c2` and the second, and in further runs 2 pages ticked, one course with one lesson, no course, a course with no lesson, and a failing course read
 - **WHEN** the dialog is opened with 3 pages ticked, "Add pages" pressed with nothing chosen and with the full lesson chosen, and "Check again" or "Try again" pressed where offered, the read then answering
-- **THEN** the address's course and lesson are chosen, an only course and lesson too, titles carry the course's `lang`, and the notice "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers." is shown
+- **THEN** the address's course and lesson are chosen, an only course and lesson too, titles carry the course's `lang`, and the notice "Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers." is shown (Russian «Добавленные страницы скрыты от учеников. Проверьте их и откройте на странице урока. Упражнения, которые не удалось распознать, добавляются картинками, на них могут быть напечатаны ответы.»), for a lesson with parts and for one with none
 - **AND** the lesson with 18 parts shows "This lesson has room for 2 more parts. Later pages will not be added.", and with 2 pages ticked no such line
 - **AND** "Choose a course." or "Choose a lesson." stands at a missing select, the full lesson shows "This lesson already has 20 parts. Choose another lesson.", no POST is sent, and focus is on the first such select, which the message describes
 - **AND** no course, no lesson (with its link and "Check again") and the failed read ("Try again") each say so
@@ -664,7 +664,7 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 - **THEN** one DELETE is sent, the draft is read at once after the 204, the held answer changes nothing, and the button reads "Stopping…" until a read succeeds
 - **AND** then focus is on the panel heading and the banner reads "Stopped. Added pages stay in the lesson. Page 2 is still being read and may still be added."
 - **AND** page 3 reads "Not added" and its thumbnail has no mark, there is no "Open the lesson", "Convert by region" or "Close", and "Add pages to a lesson" is disabled and described by "Page 2 is still being read."
-- **AND** when page 2 has ended the banner loses that sentence; "Open the lesson", "Check the new items and their answers before students use them.", "Convert by region" for page 1 and "Close" appear, and the button is enabled and, pressed, gives page 3 a checkbox
+- **AND** when page 2 has ended the banner loses that sentence; "Open the lesson", "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.", "Convert by region" for page 1 and "Close" appear, and the button is enabled and, pressed, gives page 3 a checkbox
 - **AND** the second run shows "Pages added:" with its counts, not "Stopped", with focus on the panel heading
 
 #### Scenario: web-import/R9-S5 A stop that fails
@@ -684,7 +684,7 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 - **WHEN** the end is read
 - **THEN** one alert reads "You have used today's recognition limit. Try again tomorrow.", pages 3 and 4 read "Not added" with no text of their own, and page 2 keeps its text
 - **AND** the alert is the only announcement of the end, and focus does not move unless it was on "Stop adding pages", which hands it to the heading
-- **AND** the panel has "Open the lesson", "Check the new items and their answers before students use them." and "Convert by region" for page 1, and only page 1's thumbnail keeps a mark, "Added"
+- **AND** the panel has "Open the lesson", "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them." and "Convert by region" for page 1, and only page 1's thumbnail keeps a mark, "Added"
 
 #### Scenario: web-import/R9-S8 The lesson of the draft is gone
 - **GIVEN** a shown draft whose lesson or course is no longer listed or whose page failed `LESSON_DELETED`, in a second run a failing lesson read, and in a third a draft that ends `failed` with `LESSON_DELETED`
@@ -708,12 +708,12 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 
 ### Requirement: R10 A page draft's result leads to the lesson and to "Convert by region"
 
-An ended page draft SHALL stay until "Close", a new start, or a running draft found by a 409 replaces it, with a link to its lesson and, for each page with image items, "Convert by region". That link, `select=1`, SHALL start the region mode on the page with that course, lesson and part, the parameter removed; a link without `select=1` SHALL NOT start it, as before. The image items SHALL be kept.
+An ended page draft SHALL stay until "Close", a new start, or a running draft found by a 409 replaces it, with a link to its lesson and, for each page with image items, "Convert by region". It SHALL say to check the items and answers, then show the pages. That link, `select=1`, SHALL start the region mode on the page with that course, lesson and part, the parameter removed; a link without `select=1` SHALL NOT start it, as before. The image items SHALL be kept.
 
 #### Scenario: web-import/R10-S1 The summary of a finished draft
 - **GIVEN** a draft of 3 pages that ends `done`: page 1 `done` `{saved: 3, asImage: 1, failed: 0}`, page 2 `failed` `LIBRARY_FULL` with a `partId` and `{saved: 2, asImage: 0, failed: 1}`, page 3 `failed` with nothing saved; and in a second run all failed with nothing saved
 - **WHEN** the end is read
-- **THEN** the heading is "Pages for “Unit 1”" and a banner reads "Pages added: 2 of 3." and "Items: 5, as images: 1, not saved: 1", "Open the lesson" leads to the lesson, and "Check the new items and their answers before students use them." is shown
+- **THEN** the heading is "Pages for “Unit 1”" and a banner reads "Pages added: 2 of 3." and "Items: 5, as images: 1, not saved: 1", "Open the lesson" leads to the lesson, and "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them." (Russian «Проверьте новые элементы и ответы, затем откройте страницы ученикам. До этого страницы можно переименовать.») is shown
 - **AND** only the banner announces the end, focus does not move, and page 3 has no thumbnail mark and can be ticked again
 - **AND** with all failed the banner is neutral and there is no "Open the lesson"
 
@@ -1075,3 +1075,31 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 - **THEN** the alert or note of R13-S11 and R13-S12 stays at the top of the page, although the viewer no longer has a page 2
 - **AND** "Item saved." of a draft, shown before the import is read as 404, stays too
 - **AND** "Image saved." with "Open the item" stays too
+
+### Requirement: R14 The draft opens with the title of the answer
+
+The draft of an answer SHALL open with that answer's `title` in the Title field, as it is, for the teacher to edit or clear. A `title` that is null, missing or not a string SHALL leave the field empty, and the draft SHALL still open. "Save" SHALL send what the field holds, and no `title` when the field is empty.
+
+#### Scenario: web-import/R14-S1 The returned title is in the field and is saved
+- **GIVEN** a course with target language `ru` and an answer whose `title` is a Russian line with Markdown marks and whose `answerSource` is `suggested`, and in a second run a course in `en` with no target language, an English title and `answerSource` null
+- **WHEN** the draft is shown and "Save" is pressed, in one run unedited and in another after the title is edited
+- **THEN** the Title field holds the returned string exactly, with the course's content language as `lang`, and the create request's `title` is what the field holds
+- **AND** focus, the announcement and the banner are as in R6-S1 and R6-S2, with no mark on the title
+- **AND** "Discard" on the untouched draft asks "Discard changes?" as on any draft
+- **AND** with "Also save the region as an image" checked, the image's create request has no `title`
+- **AND** a returned title of 201 UTF-16 units is shown whole and sent as it is
+
+#### Scenario: web-import/R14-S2 No usable title opens an empty field
+- **GIVEN** answers whose `title` is, in separate runs, null, missing, a number, an object, an array and a boolean
+- **WHEN** each arrives
+- **THEN** the draft opens with its payload and an empty Title field
+
+#### Scenario: web-import/R14-S3 A cleared title stays cleared
+- **GIVEN** a draft opened with a returned title, whose first create request fails
+- **WHEN** the teacher clears the field, presses "Save", and after the failure presses it again
+- **THEN** the field stays empty, and neither create request has a `title`
+
+#### Scenario: web-import/R14-S4 The next draft has its own title
+- **GIVEN** a draft whose returned title was edited
+- **WHEN** it ends, in separate runs, by "Discard changes" and by a successful save, and the next answer has another title, and in further runs `title` null
+- **THEN** the new draft's field holds the new answer's title, or is empty, and nothing of the earlier title

@@ -119,7 +119,7 @@ export function useRegionDraft({
       number: drafts.current,
       course,
       type: extracted.type,
-      title: '',
+      title: extracted.title ?? '',
       payload: extracted.payload,
       suggested: extracted.answerSource === 'suggested',
       answersPrinted: extracted.answerSource === 'page',

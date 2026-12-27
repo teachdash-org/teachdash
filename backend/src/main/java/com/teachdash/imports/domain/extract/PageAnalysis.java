@@ -17,12 +17,13 @@ public record PageAnalysis(
 		String causeCode) {
 
 	public enum Status {
-		EXTRACTED, FAILED
+		EXTRACTED, FAILED, PICTURE
 	}
 
 	/**
 	 * One block; {@code continues} is where it goes on elsewhere on the page, null for most. A failed one has no payload
-	 * and no answer source, one of an unknown type no type.
+	 * and no answer source, one of an unknown type no type. A picture is of the type {@code picture}, was sent to no
+	 * extractor and has nothing but its index and rectangle.
 	 */
 	public record Block(
 			int index,
@@ -32,7 +33,21 @@ public record PageAnalysis(
 			Status status,
 			Map<String, Object> payload,
 			String answerSource,
-			String failureCode) {
+			String failureCode,
+			String title) {
+
+		/** A block without a title. */
+		public Block(
+				int index,
+				CropRect rect,
+				CropRect continues,
+				String type,
+				Status status,
+				Map<String, Object> payload,
+				String answerSource,
+				String failureCode) {
+			this(index, rect, continues, type, status, payload, answerSource, failureCode, null);
+		}
 
 		@Override
 		public String toString() {

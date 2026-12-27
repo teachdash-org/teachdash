@@ -16,8 +16,8 @@ import en from '../../i18n/en.json'
 import ru from '../../i18n/ru.json'
 import { setWide } from '../../test-viewport'
 
-// The gap-fill Editor over the application's registry (web-content-items R9-S4 to R9-S6, R9-S9
-// and R10): the lesson page with the backend answered by `fetch` stubs.
+// The gap-fill Editor over the application's registry (web-content-items R9-S4 to R9-S6, R9-S9,
+// R10, R30 and R31-S1): the lesson page with the backend answered by `fetch` stubs.
 
 const fetchMock = vi.fn()
 
@@ -172,7 +172,11 @@ async function openDraft() {
   fireEvent.click(
     within(
       screen.getByRole('list', { name: bundle().items.picker.label }),
-    ).getAllByRole('button')[6],
+    ).getByRole('button', {
+      name: new RegExp(
+        `${en.items.types.gapFill.description}|${ru.items.types.gapFill.description}`,
+      ),
+    }),
   )
   await within(
     await screen.findByRole('region', { name: /^(Item|Элемент)$/ }),
@@ -821,3 +825,606 @@ test.each([
     expect(textArea().value).toBe(markup)
   },
 )
+
+// "Ignore punctuation" (web-content-items R30, R31). `flag` `undefined` is no key.
+
+function flagged(
+  flag: boolean | null | undefined,
+  { segments = kitty as unknown[], id = 'g1', position = 1, version = 1 } = {},
+) {
+  return {
+    ...itemOf(segments, version),
+    id,
+    position,
+    payload:
+      flag === undefined ? { segments } : { segments, ignorePunctuation: flag },
+  }
+}
+
+async function openItems(
+  items: unknown[],
+  routes: Record<string, Route> = {},
+  targetLanguage: string | null = null,
+  id = 'g1',
+) {
+  backend(items, routes, targetLanguage)
+  open(`?item=${id}`)
+  await within(
+    await screen.findByRole('region', { name: /^(Item|Элемент)$/ }),
+  ).findByRole('textbox', { name: bundle().items.gapFill.label })
+}
+
+const punctuation = () =>
+  within(pane()).getByRole('checkbox', {
+    name: bundle().items.gapFill.ignorePunctuation,
+  }) as HTMLInputElement
+const described = (element: Element) =>
+  document.getElementById(element.getAttribute('aria-describedby')!)!
+const tabbable = () =>
+  Array.from(
+    pane().querySelectorAll<HTMLElement>(
+      'input, textarea, button, select, [tabindex]',
+    ),
+  ).filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0)
+const follows = (first: Element, second: Element) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+const bodyOf = (index: number) =>
+  bodies[index] as {
+    version?: number
+    title?: string | null
+    payload: Record<string, unknown>
+  }
+const echo =
+  (version: number): Route =>
+  (init) =>
+    json({
+      ...itemOf([], version),
+      payload: JSON.parse(String(init?.body)).payload,
+    })
+
+const HINT =
+  'Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.'
+
+test.each([
+  { flag: undefined, wide: true, checked: false },
+  { flag: undefined, wide: false, checked: false },
+  { flag: false, wide: true, checked: false },
+  { flag: null, wide: true, checked: false },
+  { flag: true, wide: true, checked: true },
+])(
+  '[web-content-items/R30-S1] The checkbox stands between the text area and the footer (flag $flag, wide $wide)',
+  async ({ flag, wide, checked }) => {
+    // given a saved gap-fill item
+    setWide(wide)
+
+    // when the editor is shown
+    await openItems([flagged(flag)])
+
+    // then a native checkbox stands between the text area with its hint and the footer
+    const box = punctuation()
+    expect(box.tagName).toBe('INPUT')
+    expect(box.type).toBe('checkbox')
+    expect(box.getAttribute('role')).toBeNull()
+    expect(within(pane()).queryByRole('switch')).toBeNull()
+    expect(box.checked).toBe(checked)
+    expect(box.disabled).toBe(false)
+    const areaHint = document.getElementById(
+      textArea().getAttribute('aria-describedby')!,
+    )!
+    expect(follows(areaHint, box)).toBe(true)
+    expect(follows(box, saveButton().closest('footer')!)).toBe(true)
+
+    // and its hint is directly under it, describes it, and neither has a content language
+    const hint = described(box)
+    expect(hint.textContent).toBe(HINT)
+    expect(box.closest('label')!.nextElementSibling).toBe(hint)
+    expect(hint.getAttribute('lang')).toBeNull()
+    expect(box.closest('label')!.querySelector('[lang]')).toBeNull()
+    expect(box.closest('label')!.getAttribute('lang')).toBeNull()
+
+    // and Tab goes from the text area to the checkbox and then to "Save"
+    const order = tabbable()
+    const at = order.indexOf(textArea())
+    expect(order[at + 1]).toBe(box)
+    expect(order[at + 2]).toBe(saveButton())
+  },
+)
+
+test('[web-content-items/R30-S1] A markup error list stays under the text area hint and above the checkbox', async () => {
+  // given a saved item and a Save with a gap that is not closed
+  await openItems([flagged(undefined)])
+  type('I have a [kitty')
+  fireEvent.click(saveButton())
+
+  // when the list is shown
+  await waitFor(() => expect(messages()).toHaveLength(1))
+
+  // then it stands under the text area's hint, the checkbox below it and not marked
+  const hint = document.getElementById(
+    textArea().getAttribute('aria-describedby')!.split(' ')[0],
+  )!
+  expect(hint.nextElementSibling).toBe(list())
+  expect(follows(list()!, punctuation())).toBe(true)
+  expect(punctuation().getAttribute('aria-invalid')).toBeNull()
+})
+
+test('[web-content-items/R30-S2] Ticking makes an unsaved change and Save sends the flag', async () => {
+  // given the item of the version 3 with no title and the PATCH held
+  const held = { release: () => {} }
+  const gate = new Promise<void>((resolve) => (held.release = resolve))
+  await openItems([flagged(undefined, { version: 3 })], {
+    [`PATCH ${itemsPath}/g1`]: async () => {
+      await gate
+      return json(flagged(true, { version: 4 }))
+    },
+  })
+
+  // when the teacher ticks the checkbox
+  fireEvent.click(punctuation())
+
+  // then no request is sent and there is an unsaved change
+  expect(writes()).toEqual([])
+  expect(note().textContent).toBe(en.items.editor.note.unsaved)
+  expect(discardButton().disabled).toBe(false)
+
+  // and "Save" sends exactly one PATCH with the flag and the stored segments
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(writes()).toEqual([`PATCH ${itemsPath}/g1`]))
+  expect(bodies).toStrictEqual([
+    {
+      version: 3,
+      title: null,
+      payload: { segments: kitty, ignorePunctuation: true },
+    },
+  ])
+  expect(punctuation().disabled).toBe(false)
+
+  // and after the answer the box stays ticked and the state is saved
+  held.release()
+  await waitFor(() =>
+    expect(note().textContent).toBe(en.items.editor.note.saved),
+  )
+  expect(punctuation().checked).toBe(true)
+  expect(discardButton().disabled).toBe(true)
+  expect(writes()).toHaveLength(1)
+})
+
+test('[web-content-items/R30-S2] A tick is asked about before another row is chosen', async () => {
+  // given two items and a tick on the first
+  await openItems([
+    flagged(undefined),
+    flagged(undefined, { id: 'g2', position: 2 }),
+  ])
+  fireEvent.click(punctuation())
+
+  // when another row is chosen
+  fireEvent.click(rows()[1])
+
+  // then "Discard changes?" is asked
+  expect(
+    await screen.findByRole('dialog', { name: en.items.discard.title }),
+  ).toBeTruthy()
+})
+
+test('[web-content-items/R30-S2] The checkbox stays enabled for an item found gone', async () => {
+  // given an item whose PATCH answers 404 and whose list no longer holds it
+  let reads = 0
+  await openItems([], {
+    [`GET ${itemsPath}`]: () => json(reads++ === 0 ? [flagged(undefined)] : []),
+    [`PATCH ${itemsPath}/g1`]: () => problem(404, 'NOT_FOUND'),
+  })
+  fireEvent.click(punctuation())
+
+  // when the teacher saves and the item is found gone
+  fireEvent.click(saveButton())
+  await within(pane()).findByText(en.items.editor.gone.message)
+
+  // then the checkbox stays enabled, as the text area does
+  expect(textArea().disabled).toBe(false)
+  expect(punctuation().disabled).toBe(false)
+  expect(punctuation().checked).toBe(true)
+})
+
+test.each([
+  { name: 'no property', flag: undefined, ui: 'en' },
+  { name: 'null', flag: null, ui: 'en' },
+  { name: 'false', flag: false, ui: 'en' },
+  { name: 'true', flag: true, ui: 'en' },
+  { name: 'true, Russian', flag: true, ui: 'ru' },
+])(
+  '[web-content-items/R30-S4] A text edit keeps the property as the payload has it ($name)',
+  async ({ flag, ui }) => {
+    // given a gap-fill item stored with that property
+    await i18next.changeLanguage(ui)
+    const russian = ui === 'ru'
+    const segments = russian
+      ? [text('Я иду в '), gap('школу'), text('.')]
+      : kitty
+    await openItems(
+      [flagged(flag, { segments })],
+      { [`PATCH ${itemsPath}/g1`]: echo(2) },
+      russian ? 'ru' : null,
+    )
+    expect(punctuation().checked).toBe(flag === true)
+
+    // when the teacher changes the text and presses "Save"
+    type(russian ? 'Я иду в [театр].' : 'I have a [dog].')
+    expect(punctuation().checked).toBe(flag === true)
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+
+    // then the payload holds the new segments and the property as stored
+    const sent = russian
+      ? [text('Я иду в '), gap('театр'), text('.')]
+      : [text('I have a '), gap('dog'), text('.')]
+    expect(bodyOf(0).payload).toStrictEqual(
+      flag === undefined
+        ? { segments: sent }
+        : { segments: sent, ignorePunctuation: flag },
+    )
+  },
+)
+
+const spaced = [text('I '), gap(' go ', 'GO')]
+
+test.each([
+  { name: 'no property', flag: undefined },
+  { name: 'null', flag: null },
+  { name: 'false', flag: false },
+  { name: 'true', flag: true },
+])(
+  '[web-content-items/R30-S5] Toggling twice returns to the saved state ($name)',
+  async ({ flag }) => {
+    // given an item whose gap holds answers with edge spaces
+    const stored = flagged(flag, { segments: spaced })
+    await openItems([stored], { [`PATCH ${itemsPath}/g1`]: echo(2) })
+
+    // when the checkbox is toggled once
+    fireEvent.click(punctuation())
+    expect(note().textContent).toBe(en.items.editor.note.unsaved)
+
+    // and again, then the state is saved and nothing was sent
+    fireEvent.click(punctuation())
+    expect(note().textContent).toBe(en.items.editor.note.saved)
+    expect(discardButton().disabled).toBe(true)
+    expect(writes()).toEqual([])
+
+    // and "Save" sends the stored payload exactly
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodyOf(0).payload).toStrictEqual(stored.payload)
+  },
+)
+
+test('[web-content-items/R30-S5] A stored false ticked, edited and unticked sends false', async () => {
+  await openItems([flagged(false)], { [`PATCH ${itemsPath}/g1`]: echo(2) })
+  fireEvent.click(punctuation())
+  type('I have a [dog].')
+  fireEvent.click(punctuation())
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(bodies).toHaveLength(1))
+  expect(bodyOf(0).payload).toStrictEqual({
+    segments: [text('I have a '), gap('dog'), text('.')],
+    ignorePunctuation: false,
+  })
+})
+
+test('[web-content-items/R30-S5] A stored null whose Save answer has no property, ticked and unticked, is saved', async () => {
+  // given a stored null, the text edited and saved, the answer without the property
+  const segments = [text('I have a '), gap('dog'), text('.')]
+  await openItems([flagged(null)], {
+    [`PATCH ${itemsPath}/g1`]: () => json(itemOf(segments, 2)),
+  })
+  type('I have a [dog].')
+  fireEvent.click(saveButton())
+  await waitFor(() =>
+    expect(note().textContent).toBe(en.items.editor.note.saved),
+  )
+
+  // when the teacher ticks and unticks
+  fireEvent.click(punctuation())
+  expect(note().textContent).toBe(en.items.editor.note.unsaved)
+  fireEvent.click(punctuation())
+
+  // then the state is the saved one, without the property
+  expect(note().textContent).toBe(en.items.editor.note.saved)
+  expect(discardButton().disabled).toBe(true)
+  expect(writes()).toHaveLength(1)
+})
+
+test.each([
+  {
+    act: 'toggle',
+    run: () => fireEvent.click(punctuation()),
+    sent: { segments: [], ignorePunctuation: true },
+  },
+  {
+    act: 'text edit',
+    run: () => type('[a]'),
+    sent: { segments: [gap('a')] },
+  },
+])(
+  '[web-content-items/R9-S9] A null payload opens empty and unticked and a $act sends segments',
+  async ({ run, sent }) => {
+    // given an item whose payload is null
+    await openItems([{ ...itemOf([]), payload: null }], {
+      [`PATCH ${itemsPath}/g1`]: echo(2),
+    })
+    expect(textArea().value).toBe('')
+    expect(punctuation().checked).toBe(false)
+
+    // when it is changed and saved
+    run()
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+
+    // then the payload is an object with a segments array
+    expect(bodyOf(0).payload).toStrictEqual(sent)
+  },
+)
+
+test('[web-content-items/R30-S5] A stored true unticked and saved sends no property', async () => {
+  await openItems([flagged(true)], { [`PATCH ${itemsPath}/g1`]: echo(2) })
+  fireEvent.click(punctuation())
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(bodies).toHaveLength(1))
+  expect(bodyOf(0).payload).toStrictEqual({ segments: kitty })
+})
+
+const rows = () =>
+  within(
+    screen.getByRole('list', { name: 'Items in “Vocabulary”' }),
+  ).getAllByRole('button')
+const confirmDiscard = async () =>
+  fireEvent.click(
+    await screen.findByRole('button', { name: en.items.discard.confirm }),
+  )
+const pair = () => [
+  flagged(true),
+  flagged(undefined, { id: 'g2', position: 2 }),
+]
+
+test('[web-content-items/R30-S6] "Discard changes" resets the checkbox', async () => {
+  await openItems(pair())
+  fireEvent.click(punctuation())
+  expect(punctuation().checked).toBe(false)
+  fireEvent.click(discardButton())
+  await confirmDiscard()
+  await waitFor(() => expect(punctuation().checked).toBe(true))
+  expect(note().textContent).toBe(en.items.editor.note.saved)
+})
+
+test('[web-content-items/R30-S6] "Load saved version" resets the checkbox', async () => {
+  let reads = 0
+  await openItems(
+    [],
+    {
+      [`GET ${itemsPath}`]: () =>
+        json(
+          reads++ === 0
+            ? pair()
+            : [
+                flagged(true),
+                flagged(undefined, { id: 'g2', position: 2, version: 4 }),
+              ],
+        ),
+      [`PATCH ${itemsPath}/g2`]: () => problem(409, 'VERSION_CONFLICT'),
+    },
+    null,
+    'g2',
+  )
+  fireEvent.click(punctuation())
+  fireEvent.click(saveButton())
+  const load = await screen.findByRole('button', {
+    name: en.items.editor.conflict.load,
+  })
+  expect(punctuation().checked).toBe(true)
+  // the press counts once the list is read after the 409
+  await waitFor(() => {
+    fireEvent.click(load)
+    expect(
+      screen.getByRole('button', { name: en.items.discard.confirm }),
+    ).toBeTruthy()
+  })
+  await confirmDiscard()
+  await waitFor(() => expect(punctuation().checked).toBe(false))
+  expect(note().textContent).toBe(en.items.editor.note.saved)
+})
+
+test('[web-content-items/R30-S6] Another item shows its own checkbox, and the first is reset', async () => {
+  await openItems(pair())
+  fireEvent.click(punctuation())
+  fireEvent.click(rows()[1])
+  await confirmDiscard()
+  await waitFor(() =>
+    expect(rows()[1].getAttribute('aria-current')).toBe('true'),
+  )
+  expect(punctuation().checked).toBe(false)
+  fireEvent.click(rows()[0])
+  await waitFor(() =>
+    expect(rows()[0].getAttribute('aria-current')).toBe('true'),
+  )
+  expect(punctuation().checked).toBe(true)
+})
+
+test.each([
+  { name: 'never ticked', clicks: 0 },
+  { name: 'ticked', clicks: 1 },
+  { name: 'ticked and unticked', clicks: 2 },
+])(
+  '[web-content-items/R30-S7] A draft creates the item with the flag only when ticked ($name)',
+  async ({ clicks }) => {
+    // given a new gap-fill draft with a gap
+    backend([], {
+      [`POST ${itemsPath}`]: (init) =>
+        json(
+          {
+            ...itemOf([], 1),
+            payload: JSON.parse(String(init?.body)).payload,
+          },
+          201,
+        ),
+    })
+    open('')
+    fireEvent.click(await screen.findByRole('button', { name: en.items.add }))
+    fireEvent.click(
+      within(
+        screen.getByRole('list', { name: en.items.picker.label }),
+      ).getByRole('button', {
+        name: new RegExp(
+          `${en.items.types.gapFill.description}|${ru.items.types.gapFill.description}`,
+        ),
+      }),
+    )
+    await within(
+      await screen.findByRole('region', { name: en.items.editor.label }),
+    ).findByRole('textbox', { name: en.items.gapFill.label })
+    type('I have a [kitty/cat].')
+
+    // then the checkbox is unticked with the note "Not saved yet"
+    expect(punctuation().checked).toBe(false)
+    expect(note().textContent).toBe(en.items.draft.notSaved)
+    for (let click = 0; click < clicks; click++) {
+      fireEvent.click(punctuation())
+    }
+    expect(writes()).toEqual([])
+
+    // when the teacher presses "Save"
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(bodies).toHaveLength(1))
+
+    // then the POST holds the flag only when ticked
+    const segments = [text('I have a '), gap('kitty', 'cat'), text('.')]
+    expect(bodies[0]).toStrictEqual({
+      type: 'gap-fill',
+      payload:
+        clicks === 1 ? { segments, ignorePunctuation: true } : { segments },
+    })
+    await waitFor(() =>
+      expect(note().textContent).toBe(en.items.editor.note.saved),
+    )
+    expect(punctuation().checked).toBe(clicks === 1)
+  },
+)
+
+test('[web-content-items/R30-S10] Toggling keeps the typed text', async () => {
+  await openItems([flagged(undefined)])
+  type('I have a [kitty / cat].')
+  fireEvent.click(punctuation())
+  expect(punctuation().checked).toBe(true)
+  expect(textArea().value).toBe('I have a [kitty / cat].')
+})
+
+test('[web-content-items/R30-S10] Toggling keeps the shown messages and the mark', async () => {
+  await openItems([flagged(undefined)])
+  type('I have a [kitty/cat. Go now.')
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(messages()).toHaveLength(1))
+  const before = messages()
+  const described = textArea().getAttribute('aria-describedby')
+  fireEvent.click(punctuation())
+  expect(punctuation().checked).toBe(true)
+  expect(messages()).toEqual(before)
+  expect(textArea().getAttribute('aria-invalid')).toBe('true')
+  expect(textArea().getAttribute('aria-describedby')).toBe(described)
+  expect(textArea().value).toBe('I have a [kitty/cat. Go now.')
+})
+
+test('[web-content-items/R30-S11] A 400 at the flag shows the footer banner only', async () => {
+  await openItems([flagged(true)], {
+    [`PATCH ${itemsPath}/g1`]: () =>
+      invalid([{ field: 'payload.ignorePunctuation', code: 'INVALID_TYPE' }]),
+  })
+  fireEvent.click(saveButton())
+  const banner = await within(pane()).findByRole('alert')
+  expect(banner.textContent).toBe(en.errors.VALIDATION_FAILED)
+  expect(textArea().getAttribute('aria-invalid')).toBeNull()
+  expect(list()).toBeNull()
+  expect(punctuation().getAttribute('aria-invalid')).toBeNull()
+  expect(
+    punctuation().getAttribute('aria-describedby')!.split(' '),
+  ).toHaveLength(1)
+  expect(described(punctuation()).textContent).toBe(HINT)
+  expect(within(pane()).queryByText(en.fieldErrors.INVALID_TYPE)).toBeNull()
+  expect(punctuation().checked).toBe(true)
+})
+
+test('[web-content-items/R30-S12] An untick while the tick is saved is an unsaved change', async () => {
+  // given the PATCH held for the first Save
+  const held = { release: () => {} }
+  const gate = new Promise<void>((resolve) => (held.release = resolve))
+  let patches = 0
+  await openItems([flagged(undefined, { version: 3 })], {
+    [`PATCH ${itemsPath}/g1`]: async () => {
+      if (patches++ > 0) return json(flagged(undefined, { version: 5 }))
+      await gate
+      return json(flagged(true, { version: 4 }))
+    },
+  })
+
+  // when the teacher ticks, saves and unticks while the request is held
+  fireEvent.click(punctuation())
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  fireEvent.click(punctuation())
+  held.release()
+
+  // then after the answer the box is unticked and the change is unsaved
+  await waitFor(() => expect(saveButton().disabled).toBe(false))
+  expect(punctuation().checked).toBe(false)
+  expect(note().textContent).toBe(en.items.editor.note.unsaved)
+  expect(discardButton().disabled).toBe(false)
+
+  // and the second PATCH sends the version 4 and no property
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(bodies).toHaveLength(2))
+  expect(bodyOf(1).version).toBe(4)
+  expect(bodyOf(1).payload).toStrictEqual({ segments: kitty })
+})
+
+test('[web-content-items/R30-S12] An untick after a saved tick sends no property', async () => {
+  let patches = 0
+  await openItems([flagged(undefined, { version: 3 })], {
+    [`PATCH ${itemsPath}/g1`]: () =>
+      json(
+        patches++ === 0
+          ? flagged(true, { version: 4 })
+          : flagged(undefined, { version: 5 }),
+      ),
+  })
+  fireEvent.click(punctuation())
+  fireEvent.click(saveButton())
+  await waitFor(() =>
+    expect(note().textContent).toBe(en.items.editor.note.saved),
+  )
+  fireEvent.click(punctuation())
+  expect(note().textContent).toBe(en.items.editor.note.unsaved)
+  fireEvent.click(saveButton())
+  await waitFor(() => expect(bodies).toHaveLength(2))
+  expect(bodyOf(1).version).toBe(4)
+  expect(bodyOf(1).payload).toStrictEqual({ segments: kitty })
+  await waitFor(() =>
+    expect(note().textContent).toBe(en.items.editor.note.saved),
+  )
+})
+
+test('[web-content-items/R31-S1] The Russian label and hint', async () => {
+  await i18next.changeLanguage('ru')
+  await openItems(
+    [
+      flagged(undefined, {
+        segments: [text('У меня есть '), gap('котёнок', 'кот'), text('.')],
+      }),
+    ],
+    {},
+    'ru',
+  )
+  const box = within(pane()).getByRole('checkbox', {
+    name: 'Не учитывать знаки препинания',
+  })
+  expect(described(box).textContent).toBe(
+    'Запятые, кавычки, тире и другие знаки препинания в ответах не учитываются. Дефис и апостроф внутри слова и знаки в числах, например -5 или 0,5, учитываются.',
+  )
+})

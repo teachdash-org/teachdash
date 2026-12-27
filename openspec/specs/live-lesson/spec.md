@@ -1,7 +1,7 @@
 # live-lesson Specification
 
 ## Purpose
-Lets a teacher start a live session on one lesson of one own course with 1 to 30 own students who have the lesson open, read the current session or one by id, and end it; one active session per teacher, and a session older than the max duration (4 h) counts as ended. A student reads the active session they take part in. Participants are removed with their lesson access, and deleting the lesson or the course deletes the session.
+Lets a teacher start a live session on one lesson of one own course with 1 to 30 own students who have the lesson open, read the current session or one by id, and end it; one active session per teacher, and a session older than the max duration (4 h) counts as ended. A student reads the active session they take part in. Participants are removed with their lesson access, and deleting the lesson or the course deletes the session. The open streams of a session are told, with ids only, when a participant's answer is stored or deleted and when their unfinished answer changes.
 
 ## Requirements
 
@@ -173,7 +173,7 @@ Lets a teacher start a live session on one lesson of one own course with 1 to 30
 - **THEN** the first event of "Вера"'s stream is `state` whose `presence` is exactly `teacherConnected` false and holds no `studentId`, no `participants` and no name, and the first event of teacher A's stream is `state` whose `presence` has `teacherConnected` true and `participants` with "Anna" false, "Boris" true and "Вера" true, each with exactly `studentId` and `connected`
 
 ### Requirement: R5 A saved answer is announced to the teacher's streams after commit
-`AnswerService.submit` SHALL, after its transaction commits, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher on the session, only when the student takes part in an active session on that lesson. A student's stream never gets `answer-saved` (it gets `answer-updated`, `live-lesson` R15), a rejected or rolled-back submit or a repeat (`answers` R24) sends nothing, and the event holds ids only, no answer text, name or result.
+A submit SHALL after commit send `answer-saved` `{studentId, itemId}` to every stream of the owning teacher, not to a student (R15), only for a participant of an active session on that lesson; one that is rejected, rolled back or writes nothing (`answers` R31) sends none. An unfinished answer (`answers` R25) stored or removed with no answer write sends `unfinished-changed` with those ids in the same way. Ids only, no text, name or result. `answer-saved` means: read both again.
 
 #### Scenario: live-lesson/R5-S1 A participant's saved answer reaches the teacher after commit
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", open streams of teacher A, "Anna" and "Boris", and a gap-fill item "I ___ to school yesterday."
@@ -211,9 +211,49 @@ Lets a teacher start a live session on one lesson of one own course with 1 to 30
 - **THEN** no answer of the rolled-back submit is stored, the teacher's stream receives no `answer-saved` for it, and it receives exactly one `answer-saved` for the committed submit
 
 #### Scenario: live-lesson/R5-S8 A repeated submit is announced to nobody
-- **GIVEN** an active session of teacher A with the student "Anna", who has answered a gap-fill item, and open streams of teacher A and "Anna"
+- **GIVEN** an active session of teacher A with the student "Anna", who has answered a gap-fill item wrongly, and open streams of teacher A and "Anna"
 - **WHEN** "Anna" submits the stored answer again, and then a different one
 - **THEN** both are 200, and each stream receives exactly one event for the item, after the second submit: `answer-saved` for the teacher and `answer-updated` for "Anna"
+
+#### Scenario: live-lesson/R5-S9 A save and a delete tell the teacher that the unfinished answer changed
+- **GIVEN** an active session of teacher A with the student "Анна", two teacher streams and a student stream, and teacher B with a stream of another session
+- **WHEN** "Анна" saves "родительный" to a text item and then deletes it
+- **THEN** each teacher A stream gets `unfinished-changed` twice with exactly `studentId` and `itemId`, the value is readable when the first arrives, no event text holds "родительный" or "Анна", and the student stream and teacher B get nothing
+
+#### Scenario: live-lesson/R5-S10 A save or delete that changes nothing sends nothing
+- **GIVEN** an active session with a student, a teacher stream and an item with no unfinished row, and items locked by homework and used up
+- **WHEN** the student saves a value with nothing filled, saves the stored answer of an item with no row, deletes with no row and is refused with 400, `HOMEWORK_LOCKED` and `NO_ATTEMPTS_LEFT`
+- **THEN** no stream receives anything but `ping`
+
+#### Scenario: live-lesson/R5-S11 A submit that writes no answer but changes the unfinished one tells the teacher
+- **GIVEN** a participant with an open teacher stream and student stream, a stored answer to an item and an unfinished row, and another item with a row
+- **WHEN** the student submits the stored value to the first and a new value to the second
+- **THEN** for the first the teacher gets `unfinished-changed` and no `answer-saved`, for the second `answer-saved` and no `unfinished-changed`; the student stream gets nothing for the first and one `answer-updated` for the second
+
+#### Scenario: live-lesson/R5-S12 A restart or reset that removes only an unfinished answer tells teacher and student
+- **GIVEN** a participant with an open teacher stream and student stream, items with a row and no answer, one of them teacher-only
+- **WHEN** the student restarts one item, teacher A resets another and the teacher-only one; then, with a row on each of the three again, the student restarts the lesson; then, with a row on each again, teacher A resets the lesson
+- **THEN** each time the teacher gets one `unfinished-changed` for each removed row and no `answer-saved`, and the student one `answer-updated` for each removed row but the teacher-only one's; the lesson restart keeps the teacher-only row and sends nothing for it
+
+#### Scenario: live-lesson/R5-S13 A restart or reset that removes an answer sends today's events only
+- **GIVEN** a participant with an item that has an answer and a row
+- **WHEN** teacher A resets it, and after the student answers and saves again the student restarts it
+- **THEN** each time the teacher gets one `answer-saved` and no `unfinished-changed`, and the student one `answer-updated`
+
+#### Scenario: live-lesson/R5-S14 Only a participant of an active session on the lesson is announced
+- **GIVEN** a student not in the session, a participant saving in another lesson, an ended session and a session past the max duration
+- **WHEN** each saves and deletes an unfinished answer
+- **THEN** no teacher stream receives `unfinished-changed`
+
+#### Scenario: live-lesson/R5-S15 A lesson restart or reset that removes an answer sends today's events only
+- **GIVEN** a participant with an open teacher stream and student stream and an item that has an answer and a row
+- **WHEN** teacher A resets the lesson, and with an answer and a row there again the student restarts the lesson
+- **THEN** each time the answer and the row are gone, the teacher gets one `answer-saved` and no `unfinished-changed`, and the student one `answer-updated`
+
+#### Scenario: live-lesson/R5-S16 A send that writes no answer but removes the unfinished one tells the teacher only
+- **GIVEN** a participant with an open teacher stream and student stream and a `new` homework with one item with no attempt limit, a stored wrong answer ["x"] and an unfinished row ["x"]
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the answer is unchanged with its attempts and the row is gone, the teacher gets one `unfinished-changed` and no `answer-saved`, and the student stream no `answer-updated`
 
 ### Requirement: R6 Streams close when access ends, are capped per user and start from the current state
 Each tick SHALL just close a stream whose user is deactivated, version changed or HTTP session gone; else send `ended` then close if its session is deleted, ended or expired; else just close it if the participant is removed. Max 5 streams per user, checked after access; a sixth is 429 `RATE_LIMITED`. A client close frees a slot within two heartbeats. Shutdown SHALL close all streams, no `ended`, before the graceful wait. Events after the hub stopped SHALL be dropped without error.
@@ -496,7 +536,7 @@ A user's first stream (none open, no grace pending) SHALL send `presence-changed
 - **THEN** each remaining stream received `ended` and then closed, no stream received `presence-changed` after the end, the teacher presence read and the student presence read are 404 `NOT_FOUND`, and a new session of teacher A opened afterwards with the same students shows "Anna" false and receives no `presence-changed` for her
 
 ### Requirement: R11 A deleted answer is announced to the teacher's streams after commit
-A student's restart (`answers` R15) and a teacher's reset (`answers` R16) of an item or a lesson SHALL, after commit, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher, one event per deleted answer (locked ones too for a reset), in any order, only when the student takes part in an active session on that lesson (as R5). A delete that removes nothing, a locked item the student's lesson restart skips, a refused or rolled-back call sends nothing. Ids only.
+A student's restart (`answers` R15) and a teacher's reset (`answers` R16) of an item or a lesson SHALL, after commit, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher, one event per deleted answer (locked ones too for a reset), in any order, only when the student takes part in an active session on that lesson (as R5). A call deleting no answer, a skipped locked item, a refused or rolled-back call sends none. Ids only. An unfinished answer removed alone: R5.
 
 #### Scenario: live-lesson/R11-S1 A student's restart of an item reaches the teacher
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", open streams of teacher A, "Anna" and "Boris", and a gap-fill item "I ___ to school yesterday." that "Anna" has answered
@@ -630,7 +670,7 @@ A teacher's verdict/comment set or removed, or reset (`answers` R10, R12, R16) S
 - **THEN** both are the identical 404 `NOT_FOUND`, and the teacher reads no draft
 
 ### Requirement: R14 The teacher reads drafts, and a change is announced, throttled and dropped by rule
-`GET /api/teacher/live-sessions/{id}/drafts?studentId=` SHALL return 200 `[{itemId, answer, updatedAt}]` for a participant of own session. A change sends `draft-changed {studentId, itemId}` to the teacher's streams at most once a second per student and item, a drop at once. A draft is dropped, with `draft-changed`, on submit (no repeat), a restart or reset that deleted an answer, item delete or hide, part delete, removal and 30 min idle; silently at end or expiry. Students never get drafts.
+`GET /api/teacher/live-sessions/{id}/drafts?studentId=` SHALL return 200 `[{itemId, answer, updatedAt}]` for a participant of own session. A change sends `draft-changed {studentId, itemId}` to the teacher's streams at most once a second per student and item, a drop at once. A draft is dropped, with `draft-changed`, on a submit that writes, a restart or reset that deleted an answer, item delete or hide, part delete, removal and 30 min idle; silently at end or expiry. Students never get drafts.
 
 #### Scenario: live-lesson/R14-S1 The teacher reads the drafts of one student, newest first, and an empty list
 - **GIVEN** an active session of the teacher "Мария Петрова" with the students "Анна Иванова" and "Boris", three text items, drafts of "Анна Иванова" for the first item (sent at 10:00:00), the second and the third (both sent at 10:00:05) with the text "дательный падеж" in the third, and no draft of "Boris"
@@ -698,7 +738,7 @@ A teacher's verdict/comment set or removed, or reset (`answers` R10, R12, R16) S
 - **THEN** the response is 200, the stream receives no `draft-changed` and the teacher's read still holds the draft
 
 ### Requirement: R15 A student's own submit or restart is announced to the student's own streams after commit
-A student's own submit and item or lesson restart (`answers` R15) SHALL, after commit, send `answer-updated` `{itemId}` (ids only) to every open stream of that student on the lesson's active session, the calling tab included, one per stored or deleted answer; one for an item hidden just after the commit may still arrive. No other student or teacher gets it. A repeat (`answers` R24), a refused or rolled-back call, a restart that deletes nothing and a student with no session send nothing.
+A student's submit and item or lesson restart (`answers` R15) SHALL, after commit, send `answer-updated` `{itemId}` to every stream of that student on the lesson's active session, the calling tab too, one per stored or deleted answer, or unfinished answer a restart removes alone (R5); one for an item hidden just after may still arrive. Nobody else gets it. A submit writing no answer, a refused or rolled-back call, a restart deleting neither and a student with no session send none.
 
 #### Scenario: live-lesson/R15-S1 A submit reaches every tab of the student and nobody else
 - **GIVEN** an active session of teacher A on the lesson "Past simple" with the students "Anna" and "Boris", two open streams of "Anna", one of "Boris" and one of teacher A, and a gap-fill item "I ___ to school yesterday."
@@ -744,7 +784,7 @@ Each `teachdash.live.heartbeat` (20 s) every open stream SHALL get the event `pi
 - **THEN** on each stream `state` came before the first `ping`, `ended` follows, nothing comes after `ended`, not even a `ping`, and the server closes the stream
 
 ### Requirement: R19 A change of lesson content is announced after commit
-A committed lesson or part rename, part create, move or delete, item create, edit, move, delete, teacher-only or hint change, or import draft save SHALL send `content-changed` `{}` to the lesson's active session's streams (a move between lessons: both), even if unchanged. None for refused/rolled-back writes, copies, lesson create/move/delete, course rename or attempt limits. A stream queues at most one; one follows the last change. With none queued, a write's `state-changed` precedes it.
+A committed lesson or part rename, part or item create, move or delete, part hide or show, item edit, teacher-only, hint or attempt-limit change, or import draft save SHALL send `content-changed` `{}` to the lesson's active session's streams (a move between lessons: both), even if unchanged. None if nothing is stored, nor for copies, lesson create/move/delete, course rename or `items` R16. A stream queues at most one; one follows the last change. With none queued, `state-changed` precedes it.
 
 #### Scenario: live-lesson/R19-S1 Lesson and part writes reach every stream of the session
 - **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two open teacher streams and one open student stream
@@ -772,8 +812,8 @@ A committed lesson or part rename, part create, move or delete, item create, edi
 - **THEN** each stream has received at least one `content-changed` with data `{}` and no other event besides `ping`, and the lesson read, made after the last event, shows the new part with all its items
 
 #### Scenario: live-lesson/R19-S6 Writes that do not change the lesson send nothing
-- **GIVEN** an active session of teacher A on the lesson "Past simple" with "Anna", the open streams of both, a gap-fill item of the lesson, and teacher B with a share link to the lesson
-- **WHEN** a part rename with a blank title, an item edit with a stale version and a delete of an unknown item are refused; an item create runs inside a transaction that is rolled back; teacher A creates, moves and deletes another lesson, copies this lesson, renames the course, sets and clears the item's attempt limit; teacher B copies the shared lesson; and teacher A then renames the session's lesson
+- **GIVEN** an active session of teacher A on the lesson "Past simple" with "Anna", the open streams of both, a gap-fill item and a theory item of the lesson, no part hidden, and teacher B with a share link to the lesson
+- **WHEN** a part rename with a blank title, an item edit with a stale version and a delete of an unknown item are refused; an item create runs inside a transaction that is rolled back; teacher A creates, moves and deletes another lesson, copies this lesson, renames the course, sends the `DELETE` of the limit of the theory item and a limit `PUT` on it that is refused, shows all parts, and confirms the answers of the gap-fill item (`items` R16); teacher B copies the shared lesson; and teacher A then renames the session's lesson
 - **THEN** each stream receives exactly one `content-changed`, that of the last rename, and no other event
 
 #### Scenario: live-lesson/R19-S7 Only the active session of the lesson is told
@@ -800,6 +840,21 @@ A committed lesson or part rename, part create, move or delete, item create, edi
 - **GIVEN** an application context of its own with a heartbeat of 1 hour, `teachdash.live.max-duration` of 4 hours, an active session of teacher A started at T on the lesson "Past simple" with "Anna", and the open streams of both
 - **WHEN** teacher A renames the lesson at T plus 3 hours 59 minutes and, after the event was received, again at T plus 4 hours, with no heartbeat run since the clock moved
 - **THEN** each stream receives one `content-changed` for the first rename and no event for the second, and both streams are still open
+
+#### Scenario: live-lesson/R19-S12 Hide and show of a part are announced
+- **GIVEN** an active session of teacher A on the English lesson "Past simple" with "Anna", following the part "Reading", and the open streams of both
+- **WHEN** teacher A hides "Reading", shows it and shows it again, each after the previous events were read
+- **THEN** the hide gives each stream `state-changed` with both ids null and then one `content-changed`; each show gives each stream one `content-changed` and no other event; the student lesson read made after the event lacks the part after the hide and has it after each show
+
+#### Scenario: live-lesson/R19-S13 Show-all announces once, and nothing when no part is hidden
+- **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two hidden parts and the open streams of both
+- **WHEN** the teacher shows all parts, after the event was read shows all parts again, and renames the lesson only after each stream was read for a few heartbeats following the repeat
+- **THEN** the first show-all gives each stream exactly one `content-changed`, and the student lesson read made after it has both parts; after the repeat each stream receives only keepalive comments for those heartbeats; then the rename gives each stream exactly one `content-changed`
+
+#### Scenario: live-lesson/R19-S14 A change of an attempt limit is announced
+- **GIVEN** an active session of teacher A with "Anna", the open streams of both, and a gap-fill item of the lesson
+- **WHEN** teacher A sets a limit on the item, sets the same value again and clears the limit, each after the previous event was read
+- **THEN** each of the three writes gives each stream exactly one `content-changed`, and the student lesson read made after the event shows the `maxAttempts` of that write
 
 ### Requirement: R16 A teacher adds students to a running session
 `POST /api/teacher/live-sessions/{id}/participants` `{studentIds}` SHALL add own students to the caller's running session and return 200 as R1 with all participants; ids already in are ignored. Order: roles as `course-assignment` R1, session 404, ended/expired 409, body 400, student 404, `LESSON_NOT_OPEN` 409, over 30 in all 400. A refused call adds nobody. Each added student is announced after commit to the teacher's streams only, as `participant-added` `{studentId}`, and loses any held draft.

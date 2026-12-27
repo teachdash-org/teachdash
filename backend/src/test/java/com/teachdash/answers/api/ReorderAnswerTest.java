@@ -4,8 +4,6 @@ import static com.teachdash.answers.support.AnswerJson.jsonArray;
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.ReorderPayloads.entry;
 import static com.teachdash.items.support.ReorderPayloads.entryWithHint;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +21,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.reorder.ReorderItemType;
 import com.teachdash.items.support.ReorderPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -55,14 +54,13 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the reorder type is checked automatically
 		assertTrue(new ReorderItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no unit or hint in the body
-		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("apples"))).body(not(containsString("reads")))
-				.body(not(containsString("Я люблю")));
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no unit or hint outside the units
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(2));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "apples", "reads", "Я люблю");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", SENTENCES_ANSWER, false, SENTENCES_ANSWER,
-				"[\"correct\", \"correct\"]");
+				"[\"correct\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test
@@ -74,12 +72,13 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 		String she = "[\"She\", \"reads\", \"books\"]";
 
 		// when Anna submits four answers, reading after each
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"like\", \"I\", \"green\", \"apples\"], " + she + "]"));
+		String swapped = "[\"like\", \"I\", \"green\", \"apples\"]";
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, " + she + "]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, " + she + "]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[" + swapped + ", null]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
+		testClock().advance(Duration.ofMinutes(1));
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, null]"));
 		Response thirdRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
@@ -87,22 +86,23 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 		Response fourthRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the four submits are 200 with the results wrong, wrong, wrong and correct
-		assertResults(List.of(first, second, third, fourth), open.item(), "wrong", "wrong", "wrong", "correct");
-		// and the first read has the result wrong, its marks and accepted answers
+		assertResults(List.of(first, second, third, fourth), open.item(),
+				List.of(partialUnits(2), completeUnits(2), completeUnits(2), completeUnits(2)), "wrong", "wrong",
+				"wrong", "correct");
+		// and the first read has the result wrong, the answer as sent, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong",
-				"[[\"like\", \"I\", \"green\", \"apples\"], " + she + "]", false, SENTENCES_ANSWER,
-				"[\"wrong\", \"correct\"]");
-		// and the second read has the answer as sent and its marks
-		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[null, " + she + "]", false,
-				SENTENCES_ANSWER, "[\"wrong\", \"correct\"]");
-		// and the third read has the answer [null, null] and its marks
-		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "wrong", "[null, null]", false,
-				SENTENCES_ANSWER, "[\"wrong\", \"wrong\"]");
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[null, " + she + "]", false,
+				SENTENCES_ANSWER, "[\"wrong\", \"correct\"]", partialUnits(2));
+		// and the second read keeps the second entry and has its marks
+		JsonNode secondEntry = okEntries(secondRead, 1).get(0);
+		assertStudentChoiceEntry(secondEntry, open.item(), "wrong", "[" + swapped + ", " + she + "]", false,
+				SENTENCES_ANSWER, "[\"wrong\", \"correct\"]", completeUnits(2));
+		// and the third read is the same as the second, submittedAt included
+		assertEquals(secondEntry, okEntries(thirdRead, 1).get(0));
 		// and the fourth read has the result correct, its marks and a later submittedAt
 		JsonNode fourthEntries = okEntries(fourthRead, 1);
 		assertStudentChoiceEntry(fourthEntries.get(0), open.item(), "correct", SENTENCES_ANSWER, false,
-				SENTENCES_ANSWER, "[\"correct\", \"correct\"]");
+				SENTENCES_ANSWER, "[\"correct\", \"correct\"]", completeUnits(2));
 		assertTrue(submittedAt(fourthEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -128,16 +128,16 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 		Response read = studentReads(anna, open.course(), open.lesson());
 
 		// then the first submit is 200 wrong
-		assertSubmitted(first, open.item(), "wrong");
+		assertSubmitted(first, open.item(), "wrong", completeUnits(2));
 		// and the second and the third are 400 at their entry
 		assertErrors(second, errors("answer[1]", "INVALID_FORMAT"));
 		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"));
 		// and the fourth is 200 correct
-		assertSubmitted(fourth, open.item(), "correct");
+		assertSubmitted(fourth, open.item(), "correct", completeUnits(2));
 		// and the read has the fourth answer with its marks and accepted answers
 		String answer = "[[\"Ё\", \"ж\"], [\"е\", \"л\", \"к\", \"а\"]]";
 		assertStudentChoiceEntry(okEntries(read, 1).get(0), open.item(), "correct", answer, false, answer,
-				"[\"correct\", \"correct\"]");
+				"[\"correct\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test
@@ -232,12 +232,12 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 					errors("answer[1]", "INVALID_FORMAT"),
 					errors("answer[1]", "INVALID_FORMAT")), "Maybe", "yes");
 			// and the fifth is 200 wrong and the sixth is 200 correct
-			assertSubmitted(responses.get(4), open.item(), "wrong");
-			assertSubmitted(responses.get(5), open.item(), "correct");
+			assertSubmitted(responses.get(4), open.item(), "wrong", completeUnits(2));
+			assertSubmitted(responses.get(5), open.item(), "correct", completeUnits(2));
 			// and the read has the marks and accepted answers
 			String answer = jsonArray(hamlet, jsonStrings("Yes", "No"));
 			assertStudentChoiceEntry(okEntries(read, 1).get(0), open.item(), "correct", answer, false, answer,
-					"[\"correct\", \"correct\"]");
+					"[\"correct\", \"correct\"]", completeUnits(2));
 			// and no captured log output contains a sent value, and answers has one row
 			assertFalse(capture.text().contains("Maybe"), "The log holds Maybe");
 			assertFalse(capture.text().contains("yes"), "The log holds yes");
@@ -265,10 +265,11 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the teacher's entry has the exact properties and the item as answered
 		assertTeacherChoiceEntry(okEntries(teacherRead, 1).get(0), open.item(), "wrong", answer, true,
-				SENTENCES_ANSWER, "[\"correct\", \"wrong\"]", "reorder", "Sentences", json(SENTENCES));
+				SENTENCES_ANSWER, "[\"correct\", \"wrong\"]", "reorder", "Sentences", json(SENTENCES),
+				completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		assertStudentChoiceEntry(okEntries(studentRead, 1).get(0), open.item(), "wrong", answer, true,
-				SENTENCES_ANSWER, "[\"correct\", \"wrong\"]");
+				SENTENCES_ANSWER, "[\"correct\", \"wrong\"]", completeUnits(2));
 	}
 
 	@Test
@@ -318,13 +319,14 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 		Response read = studentReads(anna, open.course(), open.lesson());
 
 		// then the submit is 200 with the result correct
-		assertSubmitted(submitted, open.item(), "correct");
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(20));
 		// and the read has one entry with the result correct, 20 marks "correct" and the accepted answers equal to the stored units
 		JsonNode readEntries = okEntries(read, 1);
 		String plain = "[" + String.join(", ", java.util.Collections.nCopies(20,
 				"[\"" + "Я".repeat(250) + "\", \"" + "Ю".repeat(250) + "\"]")) + "]";
 		String marks = "[" + String.join(", ", java.util.Collections.nCopies(20, "\"correct\"")) + "]";
-		assertStudentChoiceEntry(readEntries.get(0), open.item(), "correct", answer, false, plain, marks);
+		assertStudentChoiceEntry(readEntries.get(0), open.item(), "correct", answer, false, plain, marks,
+				completeUnits(20));
 	}
 
 	@Test
@@ -358,7 +360,7 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 			assertEquals(25, entry.get("units").size());
 		}
 		// and the submit is 200 with the result wrong
-		assertSubmitted(submitted, open.item(), "wrong");
+		assertSubmitted(submitted, open.item(), "wrong", partialUnits(8));
 		// and the edit is 400 with payload.entries TOO_LONG
 		assertErrors(edited, errors("payload.entries", "TOO_LONG"));
 		// and the item keeps its title, payload and version 1

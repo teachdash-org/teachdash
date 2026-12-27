@@ -228,6 +228,8 @@ test('[web-import/R9-S10] The flow fits a phone and a wide screen', async ({
     await expect(
       dialog.getByRole('combobox', { name: copy.items.moveTo.lesson }),
     ).toHaveValue(String(lesson.id))
+    // the notice says that the added pages are hidden from students
+    await expect(dialog.getByText(copy.imports.pages.notice)).toBeVisible()
     // and neither does the dialog, which stands inside the window
     await fits()
     const shown = await stableBox(dialog)
@@ -273,6 +275,8 @@ test('[web-import/R9-S10] The flow fits a phone and a wide screen', async ({
     })
     // The draft is read every 3 seconds.
     await expect(convert).toBeVisible({ timeout: 10_000 })
+    // and the result says to show the pages after the check
+    await expect(main.getByText(copy.imports.pages.checkItems)).toBeVisible()
     await fits()
     if (width === 360) {
       await expectMarksOnOneLine(strip)

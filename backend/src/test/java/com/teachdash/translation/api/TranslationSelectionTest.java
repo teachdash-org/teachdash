@@ -380,6 +380,15 @@ class TranslationSelectionTest extends TranslationApiTest {
 		assertTranslated(words);
 	}
 
+	/** A request that must be refused; the label names the case in a failure. */
+	private record Refusal(
+			String label,
+			TestClient client,
+			String path,
+			String selection,
+			String context) {
+	}
+
 	@Test
 	@DisplayName("[translation/R1-S8] A context that is not in one string of the item is refused")
 	void aContextThatIsNotInOneStringOfTheItemIsRefused() {
@@ -387,30 +396,51 @@ class TranslationSelectionTest extends TranslationApiTest {
 		Scene scene = scene(null, "true-false", "{\"allowNotStated\":false,\"statements\":["
 				+ "{\"text\":\"The cat sits.\",\"answer\":\"true\"},{\"text\":\"The dog runs.\",\"answer\":\"false\"}]}");
 		Item statements = scene.item();
-		Item entities = sibling(statements, "theory", null, theory("caf&eacute; un*break*able"));
+		Item marked = sibling(statements, "theory", null, theory("un*break*able [home](https://zqaddress.example) "
+				+ "![pic](https://zqimage.example/p.png) snake_case 2*3"));
+		Item audio = sibling(statements, "audio", "Listen", "{\"mediaId\":\"" + AUDIO_MEDIA_ID
+				+ "\",\"script\":\"Se*cre*t narration\",\"scriptHidden\":true}");
+		Item gapFill = sibling(statements, "gap-fill", "Fill",
+				"{\"segments\":[{\"type\":\"text\",\"text\":\"We go to \"},"
+						+ "{\"type\":\"gap\",\"answers\":[\"**sch**ool\"]}]}");
 		TestClient student = scene.student();
-		willAnswer(3);
-		seedCache("cat", "The cat sits. The dog runs.");
-		seedCache("cat", "sits cat The");
-		seedCache("cat", "The cat sits quietly.");
-		seedCache("caf\u00E9", "caf\u00E9");
-		seedCache("unbreakable", "unbreakable");
+		List<Refusal> refusals = List.of(
+				new Refusal("two statements", student, statements.studentPath(), "cat", "The cat sits. The dog runs."),
+				new Refusal("wrong order", student, statements.studentPath(), "cat", "sits cat The"),
+				new Refusal("extra word", student, statements.studentPath(), "cat", "The cat sits quietly."),
+				new Refusal("hidden script", student, audio.studentPath(), "Secret", "Secret narration"),
+				new Refusal("gap answer", student, gapFill.studentPath(), "school", "school"),
+				new Refusal("link address", student, marked.studentPath(), "unbreakable", "unbreakable zqaddress"),
+				new Refusal("image address", student, marked.studentPath(), "unbreakable", "unbreakable zqimage"),
+				new Refusal("underscore", student, marked.studentPath(), "snakecase", "snakecase"),
+				new Refusal("digits", student, marked.studentPath(), "23", "23"),
+				new Refusal("hidden script, teacher", scene.teacher(), audio.teacherPath(), "Secret",
+						"Secret narration"));
+		willAnswer(2);
+		refusals.stream()
+				.map(refusal -> List.of(refusal.selection(), refusal.context()))
+				.distinct()
+				.forEach(pair -> seedCache(pair.get(0), pair.get(1)));
 
 		// when
-		List<Response> refused = List.of(
-				translate(student, statements.studentPath(), "cat", "The cat sits. The dog runs."),
-				translate(student, statements.studentPath(), "cat", "sits cat The"),
-				translate(student, statements.studentPath(), "cat", "The cat sits quietly."),
-				translate(student, entities.studentPath(), "caf\u00E9", "caf\u00E9"),
-				translate(student, entities.studentPath(), "unbreakable", "unbreakable"));
+		List<Response> refused = refusals.stream()
+				.map(refusal -> translate(refusal.client(), refusal.path(), refusal.selection(), refusal.context()))
+				.toList();
 		int callsOfRefused = llm.requests().size();
 		List<Response> accepted = List.of(
 				translate(student, statements.studentPath(), "cat", "The cat sits."),
-				translate(student, statements.studentPath(), "dog", "The dog runs."),
-				translate(student, entities.studentPath(), "break", "un break able"));
+				translate(student, statements.studentPath(), "dog", "The dog runs."));
 
 		// then
-		refused.forEach(response -> assertInvalid(response, error("context", "NOT_IN_ITEM")));
+		assertAll(IntStream.range(0, refusals.size()).mapToObj(i -> () -> {
+			String label = refusals.get(i).label();
+			Response response = refused.get(i);
+			assertAll(label,
+					() -> assertEquals(400, response.statusCode(), label + ": " + response.asString()),
+					() -> assertEquals("VALIDATION_FAILED", response.jsonPath().getString("code"), label),
+					() -> assertEquals(List.of(error("context", "NOT_IN_ITEM")),
+							response.jsonPath().getList("errors"), label));
+		}));
 		assertEquals(0, callsOfRefused);
 		accepted.forEach(TranslationSelectionTest::assertTranslated);
 	}

@@ -25,6 +25,7 @@ import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
+import com.teachdash.courses.persistence.CourseRepository;
 import com.teachdash.items.persistence.ItemRepository;
 import com.teachdash.lessons.persistence.LessonRepository;
 import com.teachdash.media.domain.MediaLookup;
@@ -42,6 +43,8 @@ public class ItemService {
 	private final UserRepository users;
 
 	private final PartRepository parts;
+
+	private final CourseRepository courses;
 
 	private final LessonRepository lessons;
 
@@ -70,6 +73,7 @@ public class ItemService {
 	ItemService(
 			UserRepository users,
 			PartRepository parts,
+			CourseRepository courses,
 			LessonRepository lessons,
 			ItemAnswerCleanup answerCleanup,
 			ItemLiveFocus liveFocus,
@@ -84,6 +88,7 @@ public class ItemService {
 			@Value("${teachdash.items.max-per-part}") int maxPerPart) {
 		this.users = users;
 		this.parts = parts;
+		this.courses = courses;
 		this.lessons = lessons;
 		this.answerCleanup = answerCleanup;
 		this.liveFocus = liveFocus;
@@ -108,6 +113,44 @@ public class ItemService {
 			String title,
 			String payloadJson,
 			List<MediaRef> mediaRefs) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, false);
+	}
+
+	/** An item of a page draft, which nobody has read yet: it says whether the model proposed its answers. */
+	@Transactional
+	public Item createDrafted(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, answersSuggested);
+	}
+
+	/**
+	 * Which item rules hold in the course. An unknown course and one of another teacher count as one with a target
+	 * language, so the answer tells nothing about them. The languages of a course never change, so no lock is needed.
+	 */
+	public boolean hasTargetLanguage(UUID teacherId, UUID courseId) {
+		return courses.findByIdAndTeacher(courseId, teacherId)
+				.map(course -> course.targetLanguage() != null)
+				.orElse(true);
+	}
+
+	private Item add(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
 		lockForWrite(teacherId, courseId, lessonId, partId);
 		if (items.countInPart(partId, teacherId) >= maxPerPart) {
 			throw new ApiException(HttpStatus.CONFLICT, "ITEM_LIMIT_REACHED");
@@ -117,11 +160,11 @@ public class ItemService {
 		UUID id = UUID.randomUUID();
 		Integer maxAttempts = autoChecked(type, id, payloadJson) ? DEFAULT_MAX_ATTEMPTS : null;
 		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson,
-				maxAttempts, now);
+				maxAttempts, answersSuggested, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
 		events.publishEvent(new LessonContentChanged(lessonId));
-		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, stored.position(),
-				1, now, now);
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, answersSuggested,
+				stored.position(), 1, now, now);
 	}
 
 	@Transactional
@@ -284,6 +327,22 @@ public class ItemService {
 		return updated;
 	}
 
+	/** The teacher confirms the proposed answers. Nothing a student sees changes, so no live event is sent. */
+	@Transactional
+	public Item clearAnswersSuggested(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			UUID itemId) {
+		lockForWrite(teacherId, courseId, lessonId, partId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		Item updated = items.clearAnswersSuggested(itemId, partId, teacherId, now)
+				.orElseThrow(ApiException::notFound);
+		log.info("Item suggested answers confirmed: teacher={} item={}", teacherId, itemId);
+		return updated;
+	}
+
 	/** A null limit clears it. An item that is not checked automatically has no limit to set or to clear. */
 	@Transactional
 	public Item setMaxAttempts(
@@ -304,6 +363,7 @@ public class ItemService {
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		Item updated = items.setMaxAttempts(itemId, partId, teacherId, maxAttempts, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
 		log.info("Item attempt limit {}: teacher={} item={}", maxAttempts == null ? "cleared" : "set", teacherId,
 				itemId);
 		return updated;
@@ -365,7 +425,8 @@ public class ItemService {
 				.orElseThrow(ApiException::notFound);
 		ItemType<?> type = registry.find(locked.type())
 				.orElseThrow(() -> new IllegalStateException("Unknown item type: " + locked.type()));
-		ItemPayloadValidator.Validated validated = validator.validated(type, payload);
+		ItemPayloadValidator.Validated validated = validator.validated(type, payload,
+				hasTargetLanguage(teacherId, courseId));
 		if (locked.version() != version) {
 			throw new ApiException(HttpStatus.CONFLICT, "VERSION_CONFLICT");
 		}

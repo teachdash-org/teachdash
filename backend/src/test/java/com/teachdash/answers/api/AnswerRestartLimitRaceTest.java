@@ -37,7 +37,7 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 	/** A submit held back by a lock and a restart sent after it, and what was seen before the lock was released. */
 	private record Held(
 			boolean submitWaited,
-			boolean restartAnsweredFirst,
+			boolean restartWaited,
 			Response submit,
 			Response restart) {
 	}
@@ -50,7 +50,7 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 		return () -> assertConflict(response, "RESTART_NOT_ALLOWED");
 	}
 
-	/** Sends the submit, sees it wait, sends the restart, and releases once that ended or is seen waiting too. */
+	/** Sends the submit, sees it wait, sends the restart, and releases once that is seen waiting too or has ended. */
 	private Held submitHeld(HeldLock lock, TestClient student, Open open, Placed placed, boolean wholeLesson,
 			TestClient other) throws Exception {
 		ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -62,9 +62,9 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 			Future<Response> restart = pool.submit(() -> other.delete(wholeLesson
 					? studentAnswersPath(open.course(), placed.lesson())
 					: answerPath(open.course(), placed.lesson(), placed.item())));
-			boolean restartAnsweredFirst = !waits(lock, waiting, "the restart", restart) && restart.isDone();
+			boolean restartWaited = waits(lock, waiting, "the restart", restart);
 			lock.release();
-			return new Held(submitWaited, restartAnsweredFirst,
+			return new Held(submitWaited, restartWaited,
 					submit.get(REQUEST_LIMIT_SECONDS, TimeUnit.SECONDS),
 					restart.get(REQUEST_LIMIT_SECONDS, TimeUnit.SECONDS));
 		}
@@ -100,8 +100,8 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 		Placed freshLesson = openLesson(open, "Четвёртый урок", 4);
 		List<Placed> all = List.of(storedItem, storedLesson, freshItem, freshLesson);
 		all.forEach(placed -> setMaxAttempts(placed.item(), 3));
-		used(open.student(), storedItem.item(), 1);
-		used(open.student(), storedLesson.item(), 1);
+		usedUnit(open.student(), storedItem.item(), 1);
+		usedUnit(open.student(), storedLesson.item(), 1);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient other = student.snapshot();
 		List<Held> runs = new ArrayList<>();
@@ -120,7 +120,7 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 			runs.add(submitHeld(lock, student, open, freshLesson, true, other));
 		}
 
-		// then each restart answers while its submit waits, each submit is stored and counted
+		// then each restart waits behind its submit, each submit is stored and counted
 		List<Executable> checks = new ArrayList<>();
 		for (int i = 0; i < runs.size(); i++) {
 			Held run = runs.get(i);
@@ -128,10 +128,9 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 			String name = "run " + i;
 			int attempts = i < 2 ? 2 : 1;
 			checks.add(() -> assertEquals(true, run.submitWaited(), name + ": the submit waits"));
-			checks.add(() -> assertEquals(true, run.restartAnsweredFirst(),
-					name + ": the restart answers while the submit waits"));
+			checks.add(() -> assertEquals(true, run.restartWaited(), name + ": the restart waits"));
 			checks.add(status(run.submit(), 200));
-			checks.add(i == 0 ? restartNotAllowed(run.restart()) : status(run.restart(), 204));
+			checks.add(i % 2 == 0 ? restartNotAllowed(run.restart()) : status(run.restart(), 204));
 			checks.add(() -> {
 				assertNotNull(readAnswer(open.student(), placed.item()), name + ": the answer is stored");
 				assertEquals(json("[\"cow\"]"), answerOf(readAnswer(open.student(), placed.item())), name);

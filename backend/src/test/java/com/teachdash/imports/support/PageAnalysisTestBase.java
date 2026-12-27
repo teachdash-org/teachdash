@@ -64,6 +64,11 @@ public abstract class PageAnalysisTestBase extends ImportExtractApiTest {
 		return entry("theory", rect);
 	}
 
+	/** A picture entry of the layout answer (content-import R34). */
+	protected static String pictureBlock(String rect) {
+		return entry("picture", rect);
+	}
+
 	/** As {@link #entry}, with the JSON of the type as given; null leaves the type out. */
 	protected static String entryOfType(String typeJson, String rect) {
 		String[] r = rect.split(",");
@@ -213,6 +218,11 @@ public abstract class PageAnalysisTestBase extends ImportExtractApiTest {
 		assertEquals(stoppedBy, result.stoppedBy(), "stoppedBy");
 		assertEquals(failureCode, result.failureCode(), "failureCode");
 		assertEquals(causeCode, result.causeCode(), "causeCode");
+	}
+
+	/** The block as "type STATUS rect"; the status by name, so that tests of a new status compile without it. */
+	protected static String placed(PageAnalysis.Block block) {
+		return block.type() + " " + block.status().name() + " " + rectText(block.rect());
 	}
 
 	/** Each block as "index type status failureCode". */

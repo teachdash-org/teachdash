@@ -56,6 +56,7 @@ class WordlistAddTest extends WordlistAddApiTest {
 		for (int i = 0; i < 2; i++) {
 			Map<String, Object> entry = response.jsonPath().getMap("added[" + i + "]");
 			assertEquals(ENTRY_PROPERTIES, entry.keySet());
+			assertEquals("WORD", entry.get("kind"));
 			assertNull(entry.get("context"));
 			assertEquals("en", entry.get("sourceLanguage"));
 			assertEquals("de", entry.get("translationLanguage"));
@@ -193,34 +194,30 @@ class WordlistAddTest extends WordlistAddApiTest {
 	@Test
 	@DisplayName("[item-wordlist/R3-S5] Without a usable language pair the add is 409 TRANSLATION_NOT_APPLICABLE and nothing is added")
 	void withoutAUsableLanguagePairTheAddIs409() {
-		// given a student with native language "en" assigned to three courses with a wordlist item each
+		// given a student with native language "en" assigned to two courses with a wordlist item each
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
-		UUID noTarget = createCourse(teacher, "Литература 9 класс", "ru", null);
 		UUID english = createCourse(teacher, "English B1", "en", "en");
 		UUID russian = createCourse(teacher, "Русский язык", "ru", "ru");
 		UUID student = student(teacher, "Anna", "anna@example.com", "en");
-		assignCourse(noTarget, student);
 		assignCourse(english, student);
 		assignCourse(russian, student);
-		var a = wordlistLesson(teacher, noTarget, student, "A", 1, "en", List.of(row("Ёлка", "fir tree")));
 		var b = wordlistLesson(teacher, english, student, "B", 1, "ru", List.of(row("apple", "яблоко")));
 		var c = wordlistLesson(teacher, russian, student, "C", 1, "ru", List.of(row("дом", "дом")));
 		TestClient client = loggedInAs("anna@example.com");
 
-		// when the student posts {"all": true} to each item and then {} to the item of (a)
+		// when the student posts {"all": true} to each item and then {} to the item of (b)
 		List<Response> conflicts = List.of(
-				postWords(client, a, "{\"all\": true}"),
 				postWords(client, b, "{\"all\": true}"),
 				postWords(client, c, "{\"all\": true}"));
-		Response invalid = postWords(client, a, "{}");
+		Response invalid = postWords(client, b, "{}");
 
-		// then the first three responses are 409 TRANSLATION_NOT_APPLICABLE with no errors and no word
+		// then the first two responses are 409 TRANSLATION_NOT_APPLICABLE with no errors and no word
 		for (Response response : conflicts) {
 			assertConflict(response, "TRANSLATION_NOT_APPLICABLE");
 			response.then().body(not(containsString("Ёлка"))).body(not(containsString("apple")))
 					.body(not(containsString("дом")));
 		}
-		// and the fourth is 400 REQUIRED on words
+		// and the third is 400 REQUIRED on words
 		assertValidationFailed(invalid, error("words", "REQUIRED"));
 		// and the student has no entry
 		assertEquals(0, countEntries(student));

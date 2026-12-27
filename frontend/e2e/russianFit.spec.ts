@@ -517,7 +517,8 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
   // on macOS, about 1027 on Linux; ui-item-embed: the fourteenth, raised by 70 from 1080; with the
   // banner it is 1043 px on macOS, about 1094 on Linux; ui-item-label-pictures: the fifteenth, 49 px,
   // raised by 70 from 1150; ui-image: the sixteenth entry, raised by 80 to 1300; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1380; ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1480)
-  await page.setViewportSize({ width: 360, height: 1480 })
+  // ui-term-list: the twentieth entry, "Term list", so both heights are raised by 70
+  await page.setViewportSize({ width: 360, height: 1550 })
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Анна')
   await useRussian(page)
   await page.route('**/api/teacher/courses/c1/students', (route) =>
@@ -550,7 +551,7 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
 
   for (const width of [360, 1280]) {
     // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1640
-    await page.setViewportSize({ width, height: 1640 })
+    await page.setViewportSize({ width, height: 1710 })
     const add = page.getByRole('button', { name: ru.items.add })
     await expect(add).toBeVisible()
     await add.click()
@@ -569,58 +570,63 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
     await expect(entries.nth(4)).toContainText(ru.items.types.link.description)
     await expect(entries.nth(5)).toContainText(ru.items.types.embed.full)
     await expect(entries.nth(5)).toContainText(ru.items.types.embed.description)
-    await expect(entries.nth(6)).toContainText(ru.items.types.gapFill.full)
+    // a course with no target language: "Term list" closes the group "Material"
+    await expect(entries.nth(6)).toContainText(ru.items.types.termList.full)
     await expect(entries.nth(6)).toContainText(
+      ru.items.types.termList.description,
+    )
+    await expect(entries.nth(7)).toContainText(ru.items.types.gapFill.full)
+    await expect(entries.nth(7)).toContainText(
       ru.items.types.gapFill.description,
     )
-    await expect(entries.nth(7)).toContainText(ru.items.types.dropdown.full)
-    await expect(entries.nth(7)).toContainText(
+    await expect(entries.nth(8)).toContainText(ru.items.types.dropdown.full)
+    await expect(entries.nth(8)).toContainText(
       ru.items.types.dropdown.description,
     )
-    await expect(entries.nth(8)).toContainText(
+    await expect(entries.nth(9)).toContainText(
       ru.items.types.gapFillWordBox.full,
     )
-    await expect(entries.nth(8)).toContainText(
+    await expect(entries.nth(9)).toContainText(
       ru.items.types.gapFillWordBox.description,
     )
-    await expect(entries.nth(9)).toContainText(ru.items.types.test.full)
-    await expect(entries.nth(9)).toContainText(ru.items.types.test.description)
-    await expect(entries.nth(10)).toContainText(ru.items.types.trueFalse.full)
-    await expect(entries.nth(10)).toContainText(
+    await expect(entries.nth(10)).toContainText(ru.items.types.test.full)
+    await expect(entries.nth(10)).toContainText(ru.items.types.test.description)
+    await expect(entries.nth(11)).toContainText(ru.items.types.trueFalse.full)
+    await expect(entries.nth(11)).toContainText(
       ru.items.types.trueFalse.description,
     )
-    await expect(entries.nth(11)).toContainText(ru.items.types.numeric.full)
-    await expect(entries.nth(11)).toContainText(
+    await expect(entries.nth(12)).toContainText(ru.items.types.numeric.full)
+    await expect(entries.nth(12)).toContainText(
       ru.items.types.numeric.description,
     )
-    await expect(entries.nth(12)).toContainText(ru.items.types.freeText.full)
-    await expect(entries.nth(12)).toContainText(
+    await expect(entries.nth(13)).toContainText(ru.items.types.freeText.full)
+    await expect(entries.nth(13)).toContainText(
       ru.items.types.freeText.description,
     )
-    await expect(entries.nth(13)).toContainText(ru.items.types.matching.full)
-    await expect(entries.nth(13)).toContainText(
+    await expect(entries.nth(14)).toContainText(ru.items.types.matching.full)
+    await expect(entries.nth(14)).toContainText(
       ru.items.types.matching.description,
     )
-    await expect(entries.nth(14)).toContainText(ru.items.types.reorder.full)
-    await expect(entries.nth(14)).toContainText(
+    await expect(entries.nth(15)).toContainText(ru.items.types.reorder.full)
+    await expect(entries.nth(15)).toContainText(
       ru.items.types.reorder.description,
     )
-    await expect(entries.nth(15)).toContainText(ru.items.types.sort.full)
-    await expect(entries.nth(15)).toContainText(ru.items.types.sort.description)
-    await expect(entries.nth(16)).toContainText(
+    await expect(entries.nth(16)).toContainText(ru.items.types.sort.full)
+    await expect(entries.nth(16)).toContainText(ru.items.types.sort.description)
+    await expect(entries.nth(17)).toContainText(
       ru.items.types.labelPictures.full,
     )
-    await expect(entries.nth(16)).toContainText(
+    await expect(entries.nth(17)).toContainText(
       ru.items.types.labelPictures.description,
     )
-    await expect(entries.nth(17)).toContainText(
+    await expect(entries.nth(18)).toContainText(
       ru.items.types.voiceRecording.full,
     )
-    await expect(entries.nth(17)).toContainText(
+    await expect(entries.nth(18)).toContainText(
       ru.items.types.voiceRecording.description,
     )
-    await expect(entries.nth(18)).toContainText(ru.items.types.photoAnswer.full)
-    await expect(entries.nth(18)).toContainText(
+    await expect(entries.nth(19)).toContainText(ru.items.types.photoAnswer.full)
+    await expect(entries.nth(19)).toContainText(
       ru.items.types.photoAnswer.description,
     )
     // the group labels are there, each naming its list, and are not clipped
@@ -670,6 +676,7 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
       entries.nth(16),
       entries.nth(17),
       entries.nth(18),
+      entries.nth(19),
       banner,
     ]) {
       const cut = await cell.evaluate((el) => el.scrollWidth - el.clientWidth)
@@ -880,6 +887,7 @@ test('[web-content-items/R1-S27] At 1280 px and 1024 px the Russian page is reac
     `${ru.parts.delete.action}: Лексика`,
     `${ru.parts.rename.action}: Лексика`,
     `${ru.parts.move.down}: Лексика`,
+    ru.parts.visibility.hideFor.replace('{{title}}', 'Лексика'),
     ...RU_TEXTS.slice(0, 2).map((text) => `${short}, ${text}`),
     ru.items.editor.skip,
     ...RU_TEXTS.slice(2).map((text) => `${short}, ${text}`),
@@ -887,6 +895,7 @@ test('[web-content-items/R1-S27] At 1280 px and 1024 px the Russian page is reac
     `${ru.parts.delete.action}: Диалоги`,
     `${ru.parts.rename.action}: Диалоги`,
     `${ru.parts.move.up}: Диалоги`,
+    ru.parts.visibility.hideFor.replace('{{title}}', 'Диалоги'),
     ru.items.add,
     ru.parts.add,
     ru.items.move.upFor.replace('{{title}}', short),

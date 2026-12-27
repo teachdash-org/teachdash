@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Item } from '../api/items'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -25,8 +25,9 @@ export function LessonParts({
   // Each part's `h2`, for the page that moves focus to it.
   headingRef: (partId: string, element: HTMLHeadingElement | null) => void
   onRetryPart: (partId: string) => void
-  // Under a part's heading, and as a sibling directly before an item's block.
-  partExtra?: (partId: string) => ReactNode
+  // Under a part's heading, and as a sibling directly before an item's block. A hidden part
+  // has only its heading and `partExtra`, which is then given the id that describes the heading.
+  partExtra?: (partId: string, hiddenMarkId?: string) => ReactNode
   itemBefore?: (item: Item, partId: string) => ReactNode
   // A block of the page's own under an item's title.
   itemExtra?: (item: Item, partId: string) => ReactNode
@@ -35,6 +36,7 @@ export function LessonParts({
   currentItemId?: string | null
 }) {
   const { t } = useTranslation()
+  const id = useId()
 
   return parts.map(({ part, items }) => {
     // Students never see a hidden item.
@@ -42,15 +44,17 @@ export function LessonParts({
       items.status === 'ready'
         ? items.items.filter((item) => !item.teacherOnly)
         : []
+    const markId = part.hidden ? `${id}-${part.id}` : undefined
     return (
       <Section
         key={part.id}
+        describedBy={markId}
         title={part.title}
         headingRef={(element) => headingRef(part.id, element)}
         current={part.id === currentPartId}
       >
-        {partExtra?.(part.id)}
-        {items.status === 'loading' ? (
+        {partExtra?.(part.id, markId)}
+        {part.hidden ? null : items.status === 'loading' ? (
           <Text>{t('ui.loading')}</Text>
         ) : items.status === 'failed' ? (
           <ErrorWithRetry

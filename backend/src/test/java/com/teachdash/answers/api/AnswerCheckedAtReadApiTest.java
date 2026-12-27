@@ -92,9 +92,9 @@ class AnswerCheckedAtReadApiTest extends AnswersReadApiTest {
 		// then both entries are correct with the time of the second verdict and the submit time unchanged
 		JsonNode studentEntry = okEntries(studentRead, 1).get(0);
 		JsonNode teacherEntry = okEntries(teacherRead, 1).get(0);
-		assertStudentEntry(studentEntry, voice, "correct", voiceAnswer(recording), false, null, null);
+		assertStudentEntry(studentEntry, voice, "correct", voiceAnswer(recording), false, null, null, NOT_CHECKED);
 		assertTeacherEntry(teacherEntry, voice, "correct", voiceAnswer(recording), false, null, null,
-				"voice-recording", null, json(VOICE_NO_TEXT));
+				"voice-recording", null, json(VOICE_NO_TEXT), NOT_CHECKED);
 		assertCheckedAt(studentEntry, verdictTime);
 		assertCheckedAt(teacherEntry, verdictTime);
 		assertEquals(submittedAt, submittedAt(studentEntry));
@@ -131,9 +131,9 @@ class AnswerCheckedAtReadApiTest extends AnswersReadApiTest {
 		// then both entries are wrong with the time of the verdict and itemChanged true
 		JsonNode studentEntry = okEntries(studentRead, 1).get(0);
 		JsonNode teacherEntry = okEntries(teacherRead, 1).get(0);
-		assertStudentEntry(studentEntry, photo, "wrong", photoAnswer(photos), true, null, null);
+		assertStudentEntry(studentEntry, photo, "wrong", photoAnswer(photos), true, null, null, NOT_CHECKED);
 		assertTeacherEntry(teacherEntry, photo, "wrong", photoAnswer(photos), true, null, null, "photo-answer",
-				"Фото тетради", asAnswered);
+				"Фото тетради", asAnswered, NOT_CHECKED);
 		assertCheckedAt(studentEntry, verdictTime);
 		assertCheckedAt(teacherEntry, verdictTime);
 	}

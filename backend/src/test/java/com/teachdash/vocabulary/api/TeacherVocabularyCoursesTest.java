@@ -2,8 +2,10 @@ package com.teachdash.vocabulary.api;
 
 import static com.teachdash.support.EchoCheck.assertAbsent;
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -107,5 +109,72 @@ class TeacherVocabularyCoursesTest extends TeacherVocabularyApiTest {
 		assertForbidden(studentResponse);
 		assertUnauthenticated(deactivatedResponse);
 		assertUnauthenticated(visitorResponse);
+	}
+
+	private static Response courses(TestClient client, Object studentId, String kind) {
+		return client.getWithQuery(teacherPath(studentId) + "/courses", "kind", kind);
+	}
+
+	/** 200 with exactly these courses in this order, each with id, title and targetLanguage. */
+	private static void assertCourses(Response response, List<UUID> ids, List<String> titles, List<String> targets) {
+		response.then().statusCode(200).header("Cache-Control", containsString("no-store"));
+		assertEquals("ru", response.jsonPath().getString("nativeLanguage"));
+		assertEquals(titles, response.jsonPath().getList("courses.title"));
+		assertEquals(ids.stream().map(UUID::toString).toList(), response.jsonPath().getList("courses.id"));
+		assertEquals(targets, response.jsonPath().getList("courses.targetLanguage"));
+		for (Map<String, Object> course : response.jsonPath().<Map<String, Object>>getList("courses")) {
+			assertEquals(Set.of("id", "title", "targetLanguage"), course.keySet());
+		}
+	}
+
+	@Test
+	@DisplayName("[vocabulary/R9-S4] The kind parameter lists the courses for terms, for words or for both")
+	void theKindParameterListsTheCoursesForTermsForWordsOrForBoth() {
+		// given a student of teacher A with native language ru and the courses of the scenario
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID teacherB = createTeacher("b@example.com", TEACHER_PASSWORD);
+		UUID student = student(teacher, "Anna", "anna@example.com", "ru");
+		UUID english = createCourse(teacher, "English B1", "ru", "en");
+		UUID russian = createCourse(teacher, "Русский", "en", "ru");
+		UUID physics = createCourse(teacher, "Физика", "ru", null);
+		UUID maths = createCourse(teacher, "Maths", "en", null);
+		for (UUID course : List.of(english, russian, physics, maths)) {
+			assignCourse(course, student);
+		}
+		createCourse(teacher, "Excluded Not Assigned", "ru", null);
+		UUID foreign = createCourse(teacherB, "Excluded Foreign", "ru", null);
+		UUID studentOfB = assignedStudent(teacherB, foreign, "Boris", "boris@example.com", "ru");
+		TestClient client = loggedInAs("a@example.com");
+
+		// when A reads the courses with each kind, and with "x" for the student of B
+		Response none = teacherCourses(client, student);
+		Response blank = courses(client, student, "");
+		Response word = courses(client, student, "WORD");
+		Response term = courses(client, student, "TERM");
+		Response all = courses(client, student, "ALL");
+		Response lowerCase = courses(client, student, "term");
+		Response secret = courses(client, student, "секрет");
+		Response ofB = courses(client, studentOfB, "x");
+
+		List<UUID> wordIds = List.of(english);
+		List<String> wordTitles = List.of("English B1");
+		List<String> wordTargets = List.of("en");
+		assertAll(
+				// then no kind, "" and "WORD" give "English B1" only
+				() -> assertAll("no kind", () -> assertCourses(none, wordIds, wordTitles, wordTargets)),
+				() -> assertAll("blank", () -> assertCourses(blank, wordIds, wordTitles, wordTargets)),
+				() -> assertAll("WORD", () -> assertCourses(word, wordIds, wordTitles, wordTargets)),
+				// and "TERM" gives "Maths" and "Физика" with targetLanguage null
+				() -> assertAll("TERM", () -> assertCourses(term, List.of(maths, physics), List.of("Maths", "Физика"),
+						Arrays.asList(null, null))),
+				// and "ALL" gives the three
+				() -> assertAll("ALL", () -> assertCourses(all, List.of(english, maths, physics),
+						List.of("English B1", "Maths", "Физика"), Arrays.asList("en", null, null))),
+				// and "term" and "секрет" are 400 INVALID_FORMAT on kind
+				() -> assertAll("term", () -> assertValidationFailed(lowerCase, error("kind", "INVALID_FORMAT"))),
+				() -> assertAll("секрет", () -> assertValidationFailed(secret, error("kind", "INVALID_FORMAT")),
+						() -> assertAbsent(secret, "секрет")),
+				// and the student of B is 404, not 400
+				() -> assertAll("student of B", () -> assertNotFound(ofB)));
 	}
 }

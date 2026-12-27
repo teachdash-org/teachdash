@@ -9,6 +9,13 @@ vi.mock('./api/liveSessions', async (importActual) => ({
   getStudentLiveSession: () => Promise.resolve(null),
 }))
 
+// Every signed-in student page reads whether the navigation shows "Dictionary" (web-client
+// R36): by default it does, so a test need not answer it. A test of that read calls
+// `vi.unmock`.
+vi.mock('./api/dictionaryEntry', () => ({
+  readDictionaryEntry: () => Promise.resolve(true),
+}))
+
 // jsdom does not implement the modal methods of <dialog>; this stub is enough for the
 // components: showModal opens it, close closes it and fires "close" like a browser.
 if (typeof HTMLDialogElement !== 'undefined') {

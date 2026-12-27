@@ -23,6 +23,7 @@ import com.teachdash.vocabulary.api.dto.UpdateVocabularyRequest;
 import com.teachdash.vocabulary.api.dto.VocabularyEntryResponse;
 import com.teachdash.vocabulary.api.dto.VocabularyImportResponse;
 import com.teachdash.vocabulary.api.dto.VocabularyListItemResponse;
+import com.teachdash.vocabulary.domain.KindFilter;
 import com.teachdash.vocabulary.domain.ListedVocabularyEntry;
 import com.teachdash.vocabulary.domain.VocabularyEntry;
 import com.teachdash.vocabulary.domain.VocabularyImportService;
@@ -83,9 +84,11 @@ class StudentVocabularyController {
 			@RequestParam(required = false) @Size(max = 200) String q,
 			@RequestParam(required = false) UUID courseId,
 			@RequestParam(required = false) UUID lessonId,
+			@RequestParam(required = false) String kind,
 			Principal principal) {
 		UUID studentId = UUID.fromString(principal.getName());
-		PagedResponse<ListedVocabularyEntry> result = vocabulary.list(studentId, q, courseId, lessonId, page, size);
+		PagedResponse<ListedVocabularyEntry> result = vocabulary.list(studentId, q, courseId, lessonId,
+				KindFilter.parse(kind), page, size);
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
 				.body(new PagedResponse<>(

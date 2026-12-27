@@ -948,8 +948,8 @@ variant SHALL be used only by a submit of the public pages (R43) and "Join {teac
 #### Scenario: web-client/R27-S8 The icon prop takes any icon and insets an icon-led button
 - **GIVEN** `Button` rendered with `icon` set to the plus and to other icons of the shared set (a unit test), and `Button.module.css` read as text
 - **WHEN** the markup and the rules are read
-- **THEN** each icon is the first child, `aria-hidden="true"` and `focusable="false"`, with its own path from the icon table, and the button has the icon-led class; a button without an icon has no such class
-- **AND** the icon-led rule has `padding-inline-start: calc(var(--space-group) - var(--button-icon-inset))`, written with logical properties and without `:has`, and the gap stays `--space-inline`
+- **THEN** each icon is first in the button's content, which is the button itself or, for a quiet row button that keeps width for its busy label (R29-S10), its inner face; it is `aria-hidden="true"` and `focusable="false"`, with its own path from the icon table, and the button has the icon-led class; a button without an icon has no such class
+- **AND** the icon-led rule has `padding-inline-start: calc(var(--space-group) - var(--button-icon-inset))`, written with logical properties and without `:has`, and the gap stays `--space-inline`; where there is a face, the face has this icon-led start inset and that gap
 - **AND** "Add teacher" has the icon-led class and "Create teacher" does not
 
 #### Scenario: web-client/R27-S9 The full-width variant is for the lone submit on phones
@@ -991,11 +991,7 @@ pointer.
 
 ### Requirement: R29 Busy button
 
-A button whose request is in flight SHALL be natively disabled, with `aria-busy="true"`,
-its own busy label, no spinner and an unchanged width. This covers form submits, the
-deactivate dialog's "Deactivate", the pressed row button, a
-mailed-link notice's "Send again", a found student's "Send password link", no other; Log out has its own state (R36-S30). A busy label ends with "…"; in Russian it is a noun. Login, set-password and "Add teacher" fields SHALL be
-disabled while their request runs.
+A button whose request runs SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (not Log out: R36-S30). A busy label ends with "…" (Russian: a noun). Outside forced colours, a quiet row button keeping width for its busy label SHALL ring and fill only its shown icon and label.
 
 #### Scenario: web-client/R29-S1 A busy button is disabled, marked busy and named by its busy label
 - **GIVEN** a `Button` with an idle label and a busy label, rendered idle and then busy (a unit test)
@@ -1057,6 +1053,16 @@ disabled while their request runs.
 - **AND** a click on blank space of a dialog while the request runs, which focuses the dialog itself, is not such a move: focus still returns as above
 - **AND** while the request runs, the fields of the login, set-password and "Add teacher" forms are disabled, with the "Show" buttons of the password fields
 - **AND** where another scenario names a target for a failure, that target wins (web-auth/R2-S12)
+
+#### Scenario: web-client/R29-S10 A quiet row button's focus ring and fills hug its shown icon and label
+- **GIVEN** `Button.module.css`, read as text, a `quiet` `Button` with `rowAction`, an icon and a `busyLabel` longer than its idle label (a unit test), and `/admin` in `en` and in `ru` with a "New invite link" row button whose request is held, forced colours off
+- **WHEN** the button gets keyboard focus, is hovered (where hover exists) and is pressed, then is pressed in the width kept for its busy label and is read while busy
+- **THEN** one ring of the common look (2px solid, at an offset of 2px, `--color-focus-ring`) is visible, drawn around one box that holds the icon and the shown label, and the width kept for the busy label is outside it
+- **AND** the space before the icon's drawing equals the space after the label within 1 CSS px: the first is measured from that box's left edge to the icon box's left edge, plus the icon box's empty inset (`--button-icon-inset`, 3px); the second from the right edge of the shown label's text to that box's right edge
+- **AND** the hover fill (`--color-surface` in a hovered data row, `--color-surface-sunken` elsewhere) and the pressed fill (`--color-neutral-background`) cover that same box, and the rest of the button paints no ring, fill or border
+- **AND** the button's box, its icon's left edge and its label's left edge are the same idle, focused and busy (within 0.5 CSS px), and a press in the kept width activates the button
+- **AND** a row action without a busy label, a row action of a variant other than `quiet`, a form submit and a button with `reserveLabel` keep the ring on the button itself
+- **AND** a busy (disabled) button shows no fill
 
 ### Requirement: R30 Field focus, error and states
 
@@ -1337,12 +1343,12 @@ A shared menu SHALL have a native opener and be named by its noninteractive head
 
 ### Requirement: R36 Desktop rail and Profile menu
 
-A signed-in page SHALL show a sticky rail at 64rem and wider, else a fixed bottom tab
-bar and an in-flow title bar, both with the role's links (R47) and one Profile menu, around a
-`main` size container. A view change the user makes SHALL focus the destination h1. Log
-out SHALL focus the Profile button while pending, then the login h1 once the session
-ends; while pending it SHALL NOT be sent again. A failure SHALL show an alert under the
-h1 of the open signed-in page, except as web-auth R6 says.
+A signed-in page SHALL show a sticky rail at 64rem and wider, else a fixed bottom tab bar
+and in-flow title bar, with the role's links (R47) and a Profile menu. A user view change
+SHALL focus the new h1; Log out follows R36-S10, S11 and S30-S33. A student's Dictionary
+link SHALL show only with a target-language course or a saved word: not until known, yes
+if a read fails; once shown it stays until a sign-in or reload. Unless they say otherwise,
+all specs assume it shown and ignore its reads.
 
 #### Scenario: web-client/R36-S1 The rail shows the wordmark, the role's item and the Profile button
 - **GIVEN** a logged-in admin, teacher and student, one at a time, at 64rem and wider
@@ -1470,10 +1476,12 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **THEN** the page is shown and focus is not moved by the app
 - **AND** the page is mounted once and sends each of its requests once, even though signed-in navigation appears after the startup check
 
-#### Scenario: web-client/R36-S20 Signing in does not move focus
-- **GIVEN** an anonymous person on the login page, at 64rem and wider and in a separate run below 64rem
-- **WHEN** the person signs in and the cabinet is shown
-- **THEN** focus is not moved to the cabinet's h1 by the app
+#### Scenario: web-client/R36-S20 Signing in moves focus to the new page's h1
+- **GIVEN** a person, anonymous unless a run says otherwise, at 64rem and wider and in separate runs below 64rem; each of these starts in its own run: on the login page opened by its URL; on the login page after a session end on a page of the role's cabinet (web-auth R6); on the login page after a student's session ended on a signed-in not-found page under `/student/`; on `/set-password` with a valid link; on `/set-password` with a valid link while signed in (web-auth R5); on the login page after a session end on `/profile` (web-auth R6); on the login page reached from a student's "Sign in" link of `/join` (web-auth R15)
+- **WHEN** the person logs in, or submits the new password, and the next page opens
+- **THEN** in every run but the `/join` one, focus is on the h1 of the page that opened (the cabinet, the page that sent the 401, or the link account's cabinet), also while its data loads, after it has loaded and after it has failed to load
+- **AND** a later reload of that page moves no focus
+- **AND** in the `/join` run, when the student, back on `/join`, then opens `/admin` and is redirected to `/student`, focus is not on its h1
 
 #### Scenario: web-client/R36-S21 The header's readings are checked below 64rem
 - **GIVEN** the UI language is `ru` and a logged-in teacher named "Анна"
@@ -1586,11 +1594,69 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **AND** a language chosen after the banner is shown does not change its text (R20-S7)
 
 #### Scenario: web-client/R36-S34 Dictionary is current on the student's dictionary page
-- **GIVEN** (Playwright against the real backend) a logged-in student at 64rem and wider, and in a second run at 360 CSS px
+- **GIVEN** (Playwright against the real backend) a logged-in student with a course that has a target language, at 64rem and wider, and in a second run at 360 CSS px
 - **WHEN** the student activates "Dictionary" from `/student`, on the rail in the first run and in the "More" menu in the second
 - **THEN** `/student/vocabulary` is shown without a page reload and its h1 is focused
 - **AND** "Dictionary" follows "Teachers" in the list, has the `book` icon and has `aria-current="page"`, and Home, Homework, Teachers and the Profile button have none
 - **AND** at 360 CSS px "More" has `aria-current="page"` too and the open menu holds "Teachers" then "Dictionary"
+
+#### Scenario: web-client/R36-S35 The entry is hidden without a language course and without words
+- **GIVEN** a signed-in student on `/profile` whose dictionary read answers `total` 0, with no course in one run and one course with `targetLanguage` null in another
+- **AND** in R36-S35 to R36-S43 the navigation's courses read is `GET /api/student/courses`, its dictionary read is `GET /api/student/vocabulary?page=0&size=1`, these scenarios count them, and the pages named send neither themselves, except that in R36-S36 the page reads the courses itself
+- **WHEN** both reads have been answered, at 64rem and wider, and below 64rem at 360 CSS px in `en` and `ru`
+- **THEN** the rail holds the Home, Homework and Teachers links with Profile directly below Teachers, with no gap or placeholder
+- **AND** the tab bar holds Home, Homework, Teachers and Profile in four columns, with no "More"
+
+#### Scenario: web-client/R36-S36 The dictionary page opens by its address without the entry
+- **GIVEN** a signed-in student with no course and no words
+- **WHEN** the student opens `/student/vocabulary` by its address, at 64rem and wider and at 360 CSS px, and both of the navigation's reads are answered
+- **THEN** the dictionary page is shown
+- **AND** no link of the navigation and not the Profile button has `aria-current`, and the Dictionary entry stays hidden
+
+#### Scenario: web-client/R36-S37 A course with a target language shows the entry and it stays
+- **GIVEN** a signed-in student on `/profile` with a course that has a target language
+- **WHEN** the courses read is answered
+- **THEN** the Dictionary link is shown after Teachers, and no dictionary read is sent
+- **AND** it stays shown through page changes among `/profile`, `/student/homework` and `/student/teachers`, a crossing of 64rem in both directions, and a visit to `/join` and back, also when the reads are held or would answer no course and no word after that
+- **AND** the navigation sends no further read
+
+#### Scenario: web-client/R36-S38 A saved word shows the entry
+- **GIVEN** a signed-in student on `/profile` whose dictionary read answers `total` 1, in separate runs with no course (also a student whose course was unassigned) and with a course whose `targetLanguage` is null
+- **WHEN** the courses read is answered
+- **THEN** exactly one `GET /api/student/vocabulary?page=0&size=1` is sent
+- **AND** the Dictionary link is shown
+
+#### Scenario: web-client/R36-S39 A failed read shows the entry
+- **GIVEN** a signed-in student on `/profile`, in separate runs: the courses read fails with a network error or a 500; or the courses read answers no course with a target language and the dictionary read fails with a network error or a 500
+- **WHEN** the failure arrives
+- **THEN** the Dictionary link is shown
+- **AND** after a failed courses read no dictionary read is sent
+
+#### Scenario: web-client/R36-S40 A 401 at the entry's reads ends the session
+- **GIVEN** a signed-in student on `/profile`, in separate runs where the courses read or the dictionary read answers 401
+- **WHEN** the answer arrives
+- **THEN** the session ends as web-auth R6 says for any other read
+
+#### Scenario: web-client/R36-S41 The entry arrives without losing focus
+- **GIVEN** a signed-in student on `/profile` with a course that has a target language, whose courses read is held, below 64rem and in a second run at 64rem and wider
+- **WHEN** the courses read is answered
+- **THEN** before the answer there was no Dictionary entry and no placeholder for it
+- **AND** below 64rem, focus that was on the "Teachers" link of the tab bar, which moves under "More", is on "More" and never on `<body>`
+- **AND** below 64rem, focus on any other control stays on that control
+- **AND** at 64rem and wider, focus on "Teachers" stays on it
+
+#### Scenario: web-client/R36-S42 A new sign-in starts anew
+- **GIVEN** a student who uses Log out while the Dictionary entry is shown; in the late-answer runs, instead, while the student's courses read is held and no entry is shown
+- **WHEN** in the same tab, a second student signs in, or, after a shown entry only, the first student signs in again, in separate runs
+- **THEN** after a shown entry, the Dictionary entry is not shown while the new sign-in's reads are held
+- **AND** after a shown entry, when they answer no course with a target language and no word, it stays hidden
+- **AND** in the late-answer runs, when the first student's read is answered after the second one has signed in, with a course that has a target language, the second student's entry stays hidden, both while that student's reads are held and, in another run, after they have answered no course with a target language and no word
+- **AND** in a late-answer run where the second student's entry is shown before that answer arrives, it stays shown and the navigation sends no further read
+
+#### Scenario: web-client/R36-S43 Teachers, admins and public pages send no read
+- **GIVEN** in separate runs: a signed-in teacher and a signed-in admin, each on their cabinet and on `/profile`; a signed-in student whose first page is `/join` or `/verify-email`; an anonymous visitor on `/login`
+- **WHEN** the page is rendered
+- **THEN** no courses read and no dictionary read of the student is sent
 
 ### Requirement: R37 Data table semantics
 
@@ -2205,3 +2271,29 @@ An API request SHALL have 30 seconds (translate and region extraction: 150) for 
 - **GIVEN** a request answered 403 `FORBIDDEN` after 25 seconds, and the current-user read that follows answered 8 seconds later
 - **WHEN** that read answers
 - **THEN** the request fails with the 403 `FORBIDDEN` error, not with the text of R51-S1
+
+### Requirement: R52 One left edge on pages with a side panel
+
+On a page with the homework layout (the teacher's live page and the student's homework page) the content under the title bar and the text column SHALL start at one left edge at every width, with and without a side panel. Below 64rem the title bar SHALL stay as wide as the main area. On the teacher's live page the head under the title bar SHALL end no further right than the text column.
+
+#### Scenario: web-client/R52-S1 The running live page with its panel
+- **GIVEN** the teacher's page of a running live lesson, with its participants panel, a lesson with a part and no part or exercise shown to students, in a window of 1023x800 with no classic scrollbar
+- **WHEN** the page has loaded
+- **THEN** the "Started: …" line, the "End live lesson" button and the line "Students do not see what you enter here." start at the same left edge
+- **AND** the "Started: …" and "Connected: …" lines end no further right than the text column of the lesson
+- **AND** the title bar starts at the left edge of the main area and is as wide as it
+- **AND** the three left edges are also equal in windows 943 px wide, with the panel under the text, 944 px wide, the first with the panel beside the text, and 1024 and 1280 px wide, where the title is not a bar
+
+#### Scenario: web-client/R52-S2 The ended live page with no panel
+- **GIVEN** the teacher's page of a live lesson that had already ended when the page was opened, so it has no side panel, in a window of 1023x800
+- **WHEN** the page has loaded
+- **THEN** the banner of the notice "The live lesson has ended." (its box, not its text), the "Started: …" line and the link "Go to the lesson" start at the same left edge
+- **AND** the banner ends no further right than the text column, which is 40rem wide
+- **AND** the title bar starts at the left edge of the main area and is as wide as it
+- **AND** the three left edges are also equal in windows 943 and 1280 px wide
+
+#### Scenario: web-client/R52-S3 The student's homework page
+- **GIVEN** a student's homework with an instruction, opened in a window of 1023x800, in one run with questions and in a second with none
+- **WHEN** the page has loaded
+- **THEN** the title bar starts at the left edge of the main area and is as wide as it
+- **AND** the course line and the instruction start at the same left edge as the first question's number, or as the text of the empty homework

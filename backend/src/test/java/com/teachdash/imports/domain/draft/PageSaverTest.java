@@ -18,14 +18,16 @@ import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.teachdash.imports.domain.CropRect;
 import com.teachdash.imports.domain.extract.PageAnalysis;
 import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.ImportDraftSaveTestBase;
 
 /**
- * The page saver on a built analysis (design D-6 steps 4 to 7, D-7), for the saving scenarios of content-import R15.
- * The display names start with "PageSaver", so the scenario coverage check does not count them: the scenario tests are
- * those of the api package.
+ * The page saver on a built analysis (design D-6 steps 4 to 7, D-7), for the saving scenarios of content-import R15
+ * and for R35-S3, whose refused payload no request can produce. The R15 display names start with "PageSaver", so the
+ * scenario coverage check does not count them: their scenario tests are those of the api package. R35-S3 starts with
+ * its scenario ID, as this is its only test.
  */
 class PageSaverTest extends ImportDraftSaveTestBase {
 
@@ -313,5 +315,47 @@ class PageSaverTest extends ImportDraftSaveTestBase {
 		assertImage(items.get(0), a.teacher(), 400, 200, Color.RED);
 		assertEquals(visible("theory", BAKERY_THEORY), seen(part).get(1));
 		assertEquals(savedAs(part, 1, 1, 0, List.of(items.get(0).id()), null), saved.get());
+	}
+
+	/** A picture block; the status by name, so that the test compiles without it. Call it inside the captured call. */
+	private static PageAnalysis.Block pictureOf(int index, CropRect rect) {
+		return new PageAnalysis.Block(index, rect, null, "picture", PageAnalysis.Status.valueOf("PICTURE"), null, null,
+				null);
+	}
+
+	@Test
+	@DisplayName("[content-import/R35-S3] A refused payload takes the pictures on its block, and each crop runs the "
+			+ "callback")
+	void aRefusedPayloadTakesThePicturesOnItsBlock() {
+		// given a theory block over the upper half with a payload the item rules refuse, a picture inside it and one
+		// below on no block
+		BufferedImage page = CropFixtures.solid(400, 400, Color.WHITE);
+		CropFixtures.fill(page, Color.RED, 0, 0, 400, 200);
+		CropFixtures.fill(page, Color.GREEN, 100, 40, 100, 80);
+		CropFixtures.fill(page, Color.BLUE, 0, 240, 100, 100);
+		Desk a = deskWithPages("a@example.com", CropFixtures.jpegOf(page));
+		AtomicInteger afterCrop = new AtomicInteger();
+
+		// when the page is prepared and saved
+		Supplier<PageSaver.Saved> saved = attempt(() -> {
+			PageAnalysis analysis = analysisOf(
+					pictureOf(0, new CropRect(0.25, 0.1, 0.25, 0.2)),
+					extractedBlock(1, cropRect(0, 0.5), "theory", Map.of("text", "")),
+					pictureOf(2, new CropRect(0, 0.6, 0.25, 0.25)));
+			PageSaver.Prepared ready = saver.prepare(a.teacher(), a.importId(), 1, analysis,
+					afterCrop::incrementAndGet);
+			return saver.save(a.teacher(), a.course(), a.lesson(), 1, ready.analysis(), ready.crops());
+		});
+
+		// then
+		UUID part = saved.get().partId();
+		assertEquals(3, afterCrop.get(), "runs after a crop");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("image", "image"), typesOf(part));
+		assertEquals("400x200 RED GREEN", storedPicture(items.get(0), new int[] { 20, 20 }, new int[] { 150, 80 }),
+				"the block");
+		assertImage(items.get(1), a.teacher(), 100, 100, Color.BLUE);
+		assertEquals(savedAs(part, 1, 1, 0, List.of(items.get(0).id()), null), saved.get());
+		assertEquals(2, mediaFiles().size(), "stored files");
 	}
 }

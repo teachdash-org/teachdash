@@ -487,7 +487,15 @@
       "timeZone": "Time zone",
       "actions": "Actions"
     },
-    "empty": "No students yet. Use the button above to add the first one.",
+    "empty": "No students yet. Use “Add student” above to add the first one.",
+    "search": {
+      "label": "Search students by name or email",
+      "noMatch": "Nothing found.",
+      "clear": "Clear search",
+      "found_one": "{{count, number}} student found",
+      "found_other": "{{count, number}} students found",
+      "noMatchStatus": "Nothing found"
+    },
     "loadFailed": "The students could not be loaded.",
     "justAdded": "Just added",
     "inviteNotUsed": "Invite not used",
@@ -741,7 +749,7 @@
       "pdf": "PDF",
       "pages_one": "{{count, number}}\u00a0page",
       "pages_other": "{{count, number}}\u00a0pages",
-      "expires": "Deleted on {{date}}",
+      "expires": "Will be deleted on {{date}}",
       "statusChanged": "File of {{date}}: {{status}}",
       "deleted": "File deleted.",
       "gone": "This file no longer exists."
@@ -875,7 +883,7 @@
       "dialogTitle": "Add pages to a lesson",
       "submit": "Add pages",
       "submitting": "Starting…",
-      "notice": "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers.",
+      "notice": "Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers.",
       "lessonFull": "This lesson already has 20 parts. Choose another lesson.",
       "room_one": "This lesson has room for {{count, number}} more part. Later pages will not be added.",
       "room_other": "This lesson has room for {{count, number}} more parts. Later pages will not be added.",
@@ -898,7 +906,7 @@
       "stopped": "Stopped. Added pages stay in the lesson.",
       "stillReading": "Page {{n}} is still being read and may still be added.",
       "summary": "Pages added: {{done}} of {{total}}.",
-      "checkItems": "Check the new items and their answers before students use them.",
+      "checkItems": "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.",
       "images": "Page {{n}}: images: {{images}}",
       "convert": "Convert by region",
       "convertName": "Convert by region: page {{n}}",
@@ -1002,7 +1010,8 @@
     "action": "Preview",
     "actionFor": "Preview: {{title}}",
     "back": "Back: {{lesson}}",
-    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent."
+    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent.",
+    "hiddenParts": "Hidden parts are not shown here."
   },
   "studentLesson": {
     "back": "Back: {{course}}",
@@ -1160,6 +1169,21 @@
       "down": "Down",
       "downFor": "Down: {{title}}"
     },
+    "hidden": {
+      "mark": "Hidden from students"
+    },
+    "visibility": {
+      "show": "Show to students",
+      "showFor": "Show to students: {{title}}",
+      "hide": "Hide from students",
+      "hideFor": "Hide from students: {{title}}",
+      "shown": "Part “{{title}}” is shown to students.",
+      "hiddenDone": "Part “{{title}}” is hidden from students.",
+      "inHomework": "An item of this part is in a homework that is not finished.",
+      "showAll": "Show all hidden parts",
+      "showingAll": "Showing…",
+      "allShown": "All parts are shown to students."
+    },
     "delete": {
       "action": "Delete",
       "actionFor": "Delete: {{title}}",
@@ -1298,6 +1322,11 @@
         "full": "Word list",
         "description": "Words with translations the student can add to the dictionary."
       },
+      "termList": {
+        "short": "Terms",
+        "full": "Term list",
+        "description": "Terms with definitions the student can add to the dictionary."
+      },
       "other": {
         "short": "Other",
         "full": "Other item"
@@ -1389,6 +1418,7 @@
       "impact_one": "The lesson is open for {{count, number}} student. Their answers to this item will be deleted.",
       "impact_other": "The lesson is open for {{count, number}} students. Their answers to this item will be deleted.",
       "limit": "“{{part}}” has reached the item limit. Choose another part or delete an item there.",
+      "inHomework": "An item in a homework that is not finished cannot be moved into a hidden part.",
       "gone": "This item is no longer in this part. It may have been moved or deleted.",
       "targetGone": "That choice no longer exists. The list has been updated.",
       "loadFailed": "Lessons and parts could not be loaded.",
@@ -1500,7 +1530,7 @@
     },
     "matching": {
       "label": "Pairs",
-      "hint": "Each row is one pair. Students see the left items in this order and the right items shuffled. Use {{min}} to {{max}} pairs, each side up to {{length}} characters.",
+      "hint": "Each row is one pair. Students see the left items in this order and the right items shuffled. Use {{min}} to {{max}} pairs. Left items can have up to {{left}} characters, right items up to {{right}}.",
       "counter": "Pairs: {{count}} of {{max}}",
       "leftHeading": "Left item",
       "rightHeading": "Right item",
@@ -1509,7 +1539,21 @@
       "pairName": "Pair {{number}}",
       "add": "Add pair",
       "remove": "Remove pair",
+      "extra": {
+        "label": "Extra right items (optional)",
+        "hint": "They belong to no left item and are shuffled in with the right items. Up to {{length}} characters each.",
+        "item": "Extra right item {{number}}",
+        "add": "Add extra item",
+        "remove": "Remove extra item",
+        "counter": "Extra right items: {{count}} of {{max}}"
+      },
       "errors": {
+        "extra": {
+          "REQUIRED": "Enter the extra item or remove it.",
+          "TOO_LONG": "The extra item is longer than {{max}} characters. Shorten it.",
+          "INVALID_FORMAT": "This extra item repeats a right item or an earlier extra one. Each must differ.",
+          "tooMany": "Use at most {{max}} extra items."
+        },
         "left": {
           "REQUIRED": "Enter the left item.",
           "TOO_LONG": "The left item is longer than {{max}} characters. Shorten it.",
@@ -2085,6 +2129,8 @@
     "gapFill": {
       "label": "Text with gaps",
       "hint": "Write each gap in square brackets and separate its accepted answers with a slash, for example: I have a [kitty/cat]. To use [ ] / or \\ as plain text, put a backslash before it.",
+      "ignorePunctuation": "Ignore punctuation",
+      "ignorePunctuationHint": "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.",
       "gapLabel": "Gap {{number}}",
       "unitErrors": {
         "TOO_LONG": "Gap {{number}}: the answer is too long: at most {{max}} characters.",
@@ -2335,6 +2381,27 @@
         "notApplicable": "These words cannot be added to your dictionary for this course.",
         "failed": "The words could not be added. Try again.",
         "changed": "This list changed or is no longer available. Reload the lesson."
+      },
+      "terms": {
+        "rows": "Terms",
+        "hint": "Up to {{words}} terms. A term is up to {{word}} characters, a definition up to {{translation}}.",
+        "term": "Term",
+        "definition": "Definition",
+        "termN": "Term {{n}}",
+        "definitionN": "Definition {{n}}",
+        "remove": "Remove term",
+        "removeN": "Remove term {{n}}",
+        "add": "Add term",
+        "count": "Terms: {{n}} of {{max}}",
+        "errors": {
+          "termRequired": "Enter the term.",
+          "termTooLong": "The term is longer than {{max}} characters. Shorten it.",
+          "definitionRequired": "Enter the definition.",
+          "definitionTooLong": "The definition is longer than {{max}} characters. Shorten it.",
+          "rowsRequired": "Add at least one term.",
+          "rowsTooLong": "A list holds at most {{max}} terms. Remove some."
+        },
+        "failed": "The terms could not be added. Try again."
       }
     },
     "link": {
@@ -2585,6 +2652,7 @@
       "homeworkLimit": "This student already has 100 homework assignments that are not completed.",
       "itemLimit": "A homework can hold no more than 50 items.",
       "locked": "This homework can no longer be changed. Choose another one.",
+      "hidden": "The item is hidden from students. Show it, or the part it is in, to students first.",
       "other": "This item cannot be added ({{code}}).",
       "gone": "The student, the homework or an item is no longer available. Check your choice."
     },
@@ -2789,7 +2857,8 @@
       "moved": "Your teacher moved to: {{place}}",
       "sent": "Students were brought to: {{place}}",
       "changed": "That part or item has changed. Reload the page.",
-      "failed": "The change could not be sent. Try again."
+      "failed": "The change could not be sent. Try again.",
+      "partHidden": "This part is hidden from students."
     },
     "answers": {
       "item": "Item {{n, number}}",

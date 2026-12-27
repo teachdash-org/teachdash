@@ -187,6 +187,16 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 			boolean teacherOnly) {
 	}
 
+	/** An "ok" answer with this item and this {@code instruction}. */
+	protected void willExtract(Map<String, ?> item, String answerSource, String instruction) {
+		llm.willAnswer(ImportExtractApiTest.instructed(item, answerSource, instruction), 10, 5);
+	}
+
+	/** A visible item with this title. */
+	protected static Seen titled(String type, String title, Map<String, Object> payload) {
+		return new Seen(type, title, payload, false);
+	}
+
 	/** A visible item without a title. */
 	protected static Seen visible(String type, Map<String, Object> payload) {
 		return new Seen(type, null, payload, false);

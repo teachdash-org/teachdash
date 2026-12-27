@@ -60,7 +60,7 @@ A change which alters a behaviour stated in a `.agents/design/` file updates tha
 | Rail, phone tab bar, and occupied-height clearance | `design-code.md#Components/Rail and phone tab bar`, `design-code.md#Tokens/Layout`, `design-code.md#Accessibility` |
 | Page header | `design-code.md#Components/Page header` |
 | Data table (including the join-link panel and `Panel`) | `design-code.md#Components/Data table` |
-| Search field, pager, live status (admin teacher list) | `design-code.md#Components/Data table`, `design-code.md#Components/Fields` |
+| Search field, pager, live status (admin teacher list, teacher Students page) | `design-code.md#Components/Data table`, `design-code.md#Components/Fields` |
 | Short link list | `design-code.md#Components/Short link list` |
 | Tree (lesson tree) | `design-code.md#Components/Tree (lesson tree)` |
 | Builder | `design-code.md#Components/Builder` |

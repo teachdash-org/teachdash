@@ -297,3 +297,222 @@ test('ariaDescribedBy names the text that describes the button', () => {
       .hasAttribute('aria-describedby'),
   ).toBe(false)
 })
+
+const faced = {
+  variant: 'quiet',
+  rowAction: true,
+  icon: 'link',
+  busyLabel: 'Creating invite link…',
+} as const
+
+test('[web-client/R29-S10] a quiet row button with a busy label holds its icon and shown label in a face, the other label outside it', () => {
+  const { rerender } = render(<Button {...faced}>New invite link</Button>)
+  const button = screen.getByRole('button', { name: 'New invite link' })
+  const parts = () => {
+    const [face, ghost] = button.children
+    return { face, ghost }
+  }
+  expect(button.hasAttribute('data-faced')).toBe(true)
+  expect(button.children).toHaveLength(2)
+  expect(parts().face.className).toContain('face')
+  expect(parts().face.firstElementChild?.tagName).toBe('svg')
+  expect(parts().face.textContent).toBe('New invite link')
+  // the shown label keeps the wrapper of the other row actions (web-teacher-students/R7-S1)
+  const shownLabel = () => {
+    const label = button.querySelector('svg + span > span')!
+    expect(label.parentElement?.parentElement).toBe(parts().face)
+    expect(label.parentElement?.className).toContain('labels')
+    expect(label.className).toContain('label')
+    return label.textContent
+  }
+  expect(shownLabel()).toBe('New invite link')
+  expect(parts().face.querySelector('[data-label]')).toBeNull()
+  expect(parts().ghost.getAttribute('aria-hidden')).toBe('true')
+  expect(
+    parts().ghost.querySelector('[data-label]')?.getAttribute('data-label'),
+  ).toBe('Creating invite link…')
+  expect(button.querySelectorAll(':scope > span > span')).toHaveLength(2)
+  expect(button.textContent).toBe('New invite link')
+
+  rerender(
+    <Button {...faced} busy>
+      New invite link
+    </Button>,
+  )
+  expect(screen.getByRole('button', { name: 'Creating invite link…' })).toBe(
+    button,
+  )
+  expect(parts().face.firstElementChild?.tagName).toBe('svg')
+  expect(shownLabel()).toBe('Creating invite link…')
+  expect(parts().face.textContent).toBe('Creating invite link…')
+  expect(parts().ghost.getAttribute('aria-hidden')).toBe('true')
+  expect(parts().ghost.textContent).toBe('New invite link')
+  expect(button.querySelectorAll(':scope > span > span')).toHaveLength(2)
+
+  rerender(
+    <Button {...faced} ariaDisabled>
+      New invite link
+    </Button>,
+  )
+  expect(button.querySelector('svg + span > span')?.className).toContain(
+    'dimmed',
+  )
+})
+
+test('[web-client/R29-S10] a faced button without an icon has no icon in its face and no icon-led class', () => {
+  render(
+    <Button variant="quiet" rowAction busyLabel="Creating invite link…">
+      New invite link
+    </Button>,
+  )
+  const button = screen.getByRole('button', { name: 'New invite link' })
+  expect(button.hasAttribute('data-faced')).toBe(true)
+  expect(button.querySelector('svg')).toBeNull()
+  expect(button.className).not.toContain('withIcon')
+})
+
+test('[web-client/R29-S10] other buttons have no face', () => {
+  render(
+    <>
+      <Button variant="quiet" rowAction icon="userOff">
+        Row without busy label
+      </Button>
+      <Button variant="muted" rowAction icon="link" busyLabel="Working…">
+        Row of another variant
+      </Button>
+      <Button type="submit" variant="quiet" busyLabel="Working…">
+        Submit
+      </Button>
+      <Button variant="quiet" reserveLabel="Hide">
+        Reserve
+      </Button>
+    </>,
+  )
+  const buttons = screen.getAllByRole('button')
+  expect(buttons).toHaveLength(4)
+  for (const button of buttons) {
+    expect(button.hasAttribute('data-faced')).toBe(false)
+    expect(button.querySelector('[class*="face"]')).toBeNull()
+  }
+})
+
+// The leaf rules of Button.module.css in source order, with whether one is in the hover block.
+function buttonRules() {
+  const css = readFileSync(`${import.meta.dirname}/Button.module.css`, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+  const media = [
+    ...css.matchAll(/@media ([^{]+)\{((?:[^{}]*\{[^{}]*\})*) ?\}/g),
+  ]
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+    selectors: match[1].split(',').map((selector) => selector.trim()),
+    body: match[2].trim(),
+    media:
+      media
+        .find(
+          (block) =>
+            match.index >= block.index &&
+            match.index < block.index + block[0].length,
+        )?.[1]
+        .trim() ?? '',
+  }))
+}
+
+function ruleIndex(selector: string, media = '') {
+  const index = buttonRules().findIndex(
+    (rule) => rule.media === media && rule.selectors.includes(selector),
+  )
+  expect(index, `rule ${selector} in "${media}"`).toBeGreaterThanOrEqual(0)
+  return index
+}
+
+// Every declaration written for the selector under that media query.
+const body = (selector: string, media = '') => {
+  ruleIndex(selector, media)
+  return buttonRules()
+    .filter((rule) => rule.media === media && rule.selectors.includes(selector))
+    .map((rule) => rule.body)
+    .join(' ')
+}
+
+test('[web-client/R29-S10] the face draws the focus ring and the button outline is transparent, never removed', () => {
+  expect(body('.button[data-faced]:focus-visible')).toContain(
+    'outline-color: transparent;',
+  )
+  const ring = body('[data-faced]:focus-visible > .face')
+  expect(ring).toContain(
+    'outline: var(--border-width-strong) solid var(--color-focus-ring);',
+  )
+  expect(ring).toContain('outline-offset: var(--focus-offset);')
+  for (const rule of buttonRules()) {
+    expect(rule.body).not.toMatch(/outline(-style|-width)?: (none|0)\b/)
+  }
+})
+
+test('[web-client/R29-S10] the hover and pressed fills are on the face, and the faced button paints none', () => {
+  const hover = '(hover: hover)'
+  const enabled = ":not(:disabled):not([aria-disabled='true']) > .face"
+  const plain = `[data-faced]:hover${enabled}`
+  const inRow = `:where([data-hover-row]) [data-faced]:hover${enabled}`
+  const pressed = `[data-faced]:active${enabled}`
+  expect(body(plain, hover)).toBe('background: var(--color-surface-sunken);')
+  expect(body(inRow, hover)).toBe('background: var(--color-surface);')
+  expect(body(pressed)).toBe('background: var(--color-neutral-background);')
+  expect(ruleIndex(inRow, hover)).toBeGreaterThan(ruleIndex(plain, hover))
+  expect(ruleIndex(pressed)).toBeGreaterThan(ruleIndex(inRow, hover))
+
+  // the reset has the specificity of the quiet fills and follows them, so it wins
+  const reset = '.button.quiet.rowAction[data-faced]'
+  expect(body(reset)).toContain('background: transparent;')
+  expect(body(reset)).toContain('border: 0;')
+  expect(body(reset)).toContain('padding: 0;')
+  for (const [selector, media] of [
+    [
+      ":where([data-hover-row]) .quiet:hover:not(:disabled):not([aria-disabled='true'])",
+      hover,
+    ],
+    [".quiet:active:not(:disabled):not([aria-disabled='true'])", ''],
+  ]) {
+    expect(ruleIndex(reset)).toBeGreaterThan(ruleIndex(selector, media))
+  }
+
+  // no rule fills the face of a disabled button
+  for (const rule of buttonRules()) {
+    if (!/background: var/.test(rule.body)) continue
+    for (const selector of rule.selectors.filter((s) => /\.face/.test(s))) {
+      expect(selector).toContain(':not(:disabled)')
+    }
+  }
+})
+
+test('[web-client/R29-S10] the face has the icon-led inset, the gap and the transition, and its icon keeps the colour and the dimming', () => {
+  const face = body('.face')
+  const iconLed = body('.withIcon .face')
+  expect(iconLed).toContain(
+    'padding-inline-start: calc(var(--space-group) - var(--button-icon-inset));',
+  )
+  expect(iconLed).toContain('gap: var(--space-inline);')
+  // without an icon: the plain padding on both sides, in the face and in the ghost
+  expect(face).toContain('padding-inline: var(--space-group);')
+  expect(face).not.toMatch(/gap:|--button-icon-inset|--icon-size/)
+  const ghost = body('.ghost')
+  // the face's own border, not padding: only a border is rounded to device pixels
+  expect(ghost).toContain('border: var(--border-width) solid transparent;')
+  expect(ghost).toContain('padding-inline: var(--space-group);')
+  expect(ghost).not.toContain('padding-block')
+  expect(ghost).not.toMatch(/--button-icon-inset|--icon-size|--space-inline/)
+  expect(body('.withIcon .ghost')).toContain(
+    'padding-inline-start: calc( var(--space-group) - var(--button-icon-inset) + var(--icon-size) + var(--space-inline) );',
+  )
+  expect(body('.face > .labels')).toContain('align-self: baseline;')
+  expect(body('.withIcon .face > .labels')).toContain('margin-block-start:')
+  const transition = /transition: [^;]+;/.exec(body('.button'))![0]
+  expect(face).toContain(transition)
+  expect(body('.face', '(prefers-reduced-motion: reduce)')).toBe(
+    'transition: none;',
+  )
+  expect(body('.face > svg')).toBe('color: var(--color-text-muted);')
+  expect(body(".quiet[aria-disabled='true'] > .face > svg")).toBe(
+    'opacity: var(--opacity-disabled);',
+  )
+})

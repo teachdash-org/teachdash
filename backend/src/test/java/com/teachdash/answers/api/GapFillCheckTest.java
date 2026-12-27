@@ -1,6 +1,7 @@
 package com.teachdash.answers.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,11 +31,11 @@ class GapFillCheckTest extends AnswersApiTest {
 				gap("mat", "rug", "carpet"));
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student submits ["cat", "mat"], ["kitty", "carpet"], and ["kitty", "rug"]
+		// when the student submits ["cat", "mat"], ["kitty", "carpet"], and ["kitty", "rug"], each as a first answer
 		List<Response> responses = List.of(
-				submit(student, open.course(), open.lesson(), open.item(), "cat", "mat"),
-				submit(student, open.course(), open.lesson(), open.item(), "kitty", "carpet"),
-				submit(student, open.course(), open.lesson(), open.item(), "kitty", "rug"));
+				submitFirstAnswer(student, open, "cat", "mat"),
+				submitFirstAnswer(student, open, "kitty", "carpet"),
+				submitFirstAnswer(student, open, "kitty", "rug"));
 
 		// then all three responses are 200 with the result "correct"
 		for (Response response : responses) {
@@ -50,18 +51,21 @@ class GapFillCheckTest extends AnswersApiTest {
 				"Anna", "anna@example.com", "The ___ sat on the ___.", gap("cat", "kitty"), gap("mat", "rug"));
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student submits ["cat", "dog"], ["mat", "cat"], ["cat", ""], ["", ""] and ["cat", "   "]
-		List<Response> responses = List.of(
-				submit(student, open.course(), open.lesson(), open.item(), "cat", "dog"),
-				submit(student, open.course(), open.lesson(), open.item(), "mat", "cat"),
-				submit(student, open.course(), open.lesson(), open.item(), "cat", ""),
-				submit(student, open.course(), open.lesson(), open.item(), "", ""),
-				submit(student, open.course(), open.lesson(), open.item(), "cat", "   "));
+		// when the student submits ["cat", "dog"], ["mat", "cat"], ["cat", ""], ["", ""] and ["cat", "   "], each as a first answer
+		Response oneWrong = submitFirstAnswer(student, open, "cat", "dog");
+		Response swapped = submitFirstAnswer(student, open, "mat", "cat");
+		Response oneEmpty = submitFirstAnswer(student, open, "cat", "");
+		Response allEmpty = submitFirstAnswer(student, open, "", "");
+		AnswerRow afterAllEmpty = readAnswer(open.student(), open.item());
+		Response oneBlank = submitFirstAnswer(student, open, "cat", "   ");
 
-		// then all five responses are 200 with the result "wrong"
-		for (Response response : responses) {
+		// then the responses to ["cat", "dog"], ["mat", "cat"], ["cat", ""] and ["cat", "   "] are 200 with the result "wrong"
+		for (Response response : List.of(oneWrong, swapped, oneEmpty, oneBlank)) {
 			assertEquals("wrong", resultOf(response));
 		}
+		// and the response to ["", ""] is 200 with the result null and leaves no row
+		assertNothingStored(allEmpty);
+		assertNull(afterAllEmpty);
 		// and the stored answer of the last submit is ["cat", "   "] with the result wrong
 		AnswerRow row = readAnswer(open.student(), open.item());
 		assertEquals(json("[\"cat\", \"   \"]"), answerOf(row));
@@ -75,10 +79,10 @@ class GapFillCheckTest extends AnswersApiTest {
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student submits ["Cat"], ["CAT"], [" cat"], ["cat "], ["c at"] and ["cat"]
+		// when the student submits ["Cat"], ["CAT"], [" cat"], ["cat "], ["c at"] and ["cat"], each as a first answer
 		List<Response> responses = new ArrayList<>();
 		for (String text : List.of("Cat", "CAT", " cat", "cat ", "c at", "cat")) {
-			responses.add(submit(student, open.course(), open.lesson(), open.item(), text));
+			responses.add(submitFirstAnswer(student, open, text));
 		}
 
 		// then the responses to the first four and to the last are 200 with the result "correct" and the response to ["c at"] is 200 with the result "wrong"
@@ -96,14 +100,14 @@ class GapFillCheckTest extends AnswersApiTest {
 				"Анна Иванова", "anna@example.com", "В лесу выросла ___ и ___", gap("ёлка"), gap("Ёж", "ёж"));
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when "Анна Иванова" submits ["ёлка", "ёж"], ["елка", "ёж"], ["Ёлка", "еж"], ["ёлка ", "Ёж"], ["ЕЛКА", "ЕЖ"] and ["ёлки", "ёж"]
+		// when "Анна Иванова" submits ["ёлка", "ёж"], ["елка", "ёж"], ["Ёлка", "еж"], ["ёлка ", "Ёж"], ["ЕЛКА", "ЕЖ"] and ["ёлки", "ёж"], each as a first answer
 		List<Response> responses = List.of(
-				submit(student, open.course(), open.lesson(), open.item(), "ёлка", "ёж"),
-				submit(student, open.course(), open.lesson(), open.item(), "елка", "ёж"),
-				submit(student, open.course(), open.lesson(), open.item(), "Ёлка", "еж"),
-				submit(student, open.course(), open.lesson(), open.item(), "ёлка ", "Ёж"),
-				submit(student, open.course(), open.lesson(), open.item(), "ЕЛКА", "ЕЖ"),
-				submit(student, open.course(), open.lesson(), open.item(), "ёлки", "ёж"));
+				submitFirstAnswer(student, open, "ёлка", "ёж"),
+				submitFirstAnswer(student, open, "елка", "ёж"),
+				submitFirstAnswer(student, open, "Ёлка", "еж"),
+				submitFirstAnswer(student, open, "ёлка ", "Ёж"),
+				submitFirstAnswer(student, open, "ЕЛКА", "ЕЖ"),
+				submitFirstAnswer(student, open, "ёлки", "ёж"));
 
 		// then the first five responses are 200 with the result "correct" and the last is 200 with the result "wrong"
 		List<String> expected = List.of("correct", "correct", "correct", "correct", "correct", "wrong");

@@ -599,3 +599,33 @@ test('[web-item-label-pictures/R5-S8] A corrupt item with no picture shows the f
   await waitFor(() => expect(puts()).toHaveLength(1))
   expect(bodyOf(puts()[0])).toEqual({ answer: [] })
 })
+
+test('[web-item-label-pictures/R5-S10] Enter on a closed select does not send, the click on Check does', async () => {
+  backend(content('pick'))
+  open()
+  await ready()
+  fill('pick', sentAnswer)
+  const choices = () => selects().map((s) => s.selectedOptions[0].textContent)
+
+  for (const select of selects()) {
+    select.focus()
+    expect(fireEvent.keyDown(select, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyPress(select, { key: 'Enter', charCode: 13 })).toBe(
+      false,
+    )
+  }
+  await act(async () => {})
+  expect(puts()).toHaveLength(0)
+  expect(marked()).toEqual([])
+  expect(choices()).toEqual(sentAnswer)
+
+  send().focus()
+  expect(fireEvent.keyPress(send(), { key: 'Enter', charCode: 13 })).toBe(true)
+  fireEvent.click(send())
+  await waitFor(() => expect(puts()).toHaveLength(1))
+  expect(bodyOf(puts()[0])).toEqual({ answer: sentAnswer })
+  // the re-read after the answer ends before the test does
+  await waitFor(() =>
+    expect(selects().every((select) => !select.disabled)).toBe(true),
+  )
+})

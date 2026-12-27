@@ -11,7 +11,7 @@ lesson outline, in English and Russian, on desktop and phones, and by keyboard.
 
 ### Requirement: R1 The Matching type and its pairs editor
 
-The client SHALL register the item type `matching` ("Matching", short name "Match") as the fourth registry entry, in the picker group "Order and match". Its `Editor` is a list of 2 to 25 rows of a left and a right text input with "Up", "Down" and Remove, "Add pair" and a counter "Pairs: n of 25"; it emits `{pairs}` on each change, never on mount, and stores texts as typed. A new item opens as a draft: `initialPayload` returns `null`, `draftPayload` two empty pairs.
+The client SHALL register the item type `matching` ("Matching", short name "Match") as the fourth registry entry, in the picker group "Order and match". Its `Editor` is a list of 2 to 25 rows of a left and a right text input with "Up", "Down" and Remove, "Add pair" and a counter "Pairs: n of 25"; it emits `{pairs}`, plus `extraRights` (R7), on each change, never on mount, and stores texts as typed. A new item opens as a draft: `initialPayload` returns `null`, `draftPayload` two empty pairs.
 
 #### Scenario: web-item-matching/R1-S1 The matching entry
 - **GIVEN** the application's registry, the UI language `en` and in a second run `ru` (unit tests of the entry)
@@ -23,7 +23,7 @@ The client SHALL register the item type `matching` ("Matching", short name "Matc
 #### Scenario: web-item-matching/R1-S2 The editor is a labelled group of pairs with a hint, named inputs and named buttons
 - **GIVEN** a selected matching item with the pairs `{"apple", "яблоко"}`, `{"dog", "собака"}` and `{"house", "дом"}`, UI language `en`, in a second run a Russian course and the UI language `ru` with the pairs `{"Москва", "Russia"}` and `{"Париж", "France"}` (a component test)
 - **WHEN** the editor is shown
-- **THEN** below the Title field there is a group named "Pairs" («Пары»), a muted `--text-small` hint above the rows that reads "Each row is one pair. Students see the left items in this order and the right items shuffled. Use 2 to 25 pairs, each side up to 100 characters." (Russian «Каждая строка задаёт одну пару. Ученики видят левые элементы в этом порядке, а правые перемешанными. Нужно от 2 до 25 пар, в каждой части не больше 100 символов.»), and the group is described by the hint
+- **THEN** below the Title field there is a group named "Pairs" («Пары»), a muted `--text-small` hint above the rows that reads "Each row is one pair. Students see the left items in this order and the right items shuffled. Use 2 to 25 pairs. Left items can have up to 100 characters, right items up to 500." (Russian «Каждая строка задаёт одну пару. Ученики видят левые элементы в этом порядке, а правые перемешанными. Нужно от 2 до 25 пар. В левом элементе не больше 100 символов, в правом не больше 500.»), and the group is described by the hint
 - **AND** the rows are the items of one ordered list, in the stored order; each row has two native single-line text inputs named "Pair 1, left item" and "Pair 1, right item" (Russian «Пара 1, левый элемент» and «Пара 1, правый элемент»), holding the stored texts, carrying the content language as `lang`, with no `maxlength` and no key handler of the page, and the buttons "Up: Pair 1", "Down: Pair 1" («Вверх: Пара 1», «Вниз: Пара 1») and an icon button `close` named "Remove pair: apple" («Удалить пару: apple»), whose tooltip reads "Remove pair" («Удалить пару»)
 - **AND** a row whose left text is empty or blank has the Remove name "Remove pair: Pair 2" (Russian «Удалить пару: Пара 2»), the row's number in place of the text
 - **AND** under the list stand the quiet button "Add pair" («Добавить пару») with the `plus` icon and the counter "Pairs: 3 of 25" («Пар: 3 из 25»), and the Title field, the footer and the preview area are those of the Theory editor
@@ -92,7 +92,7 @@ The client SHALL register the item type `matching` ("Matching", short name "Matc
 
 ### Requirement: R2 Errors: the check before Save and the backend 400 at the row's input
 
-The Editor's check (web-content-items R7-S15) SHALL stop Save, before any request, on fewer than 2 pairs, a blank left or right text and a repeated left or right text. One mapper turns the check's errors and a backend 400 at `payload.pairs` paths into one message under the input of its row, or under the Add row for the list, built once and kept with its row. The first marked input takes focus. The limits of 100 characters and 25 pairs are the backend's.
+The Editor's check (web-content-items R7-S15) SHALL stop Save, before any request, on fewer than 2 pairs, a blank left or right text and a repeated left or right text. One mapper turns its errors and a backend 400 at `payload.pairs` and `payload.extraRights` (R7) paths into one message under its input, or under the Add row of its list. The first marked input takes focus. The limits of 100 (left) and 500 (right) characters and of 25 pairs are the backend's.
 
 #### Scenario: web-item-matching/R2-S1 Blank sides stop the Save, with a message under each blank input
 - **GIVEN** the untouched draft of R1-S10 (two empty pairs), UI language `en`, in a second run the first Save of a draft with pair 1 `{"", "x"}` and pair 2 `{"   ", "y"}` (spaces), in a third run a saved item with unsaved changes whose pairs are `{"a", "b"}` and `{"c", "\t"}` (a tab), in a fourth run the first draft with the UI language `ru`, and in a fifth run the first Save of a draft with pair 1 `{U+001F, "x"}` (the unit separator alone, a whitespace character of `Character.isWhitespace`) and pair 2 `{"y", "z"}` (a component test)
@@ -107,7 +107,7 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 - **WHEN** the teacher presses "Save"
 - **THEN** no request is sent, and the check returns `payload.pairs[2].left` `["INVALID_FORMAT"]` for (a), `payload.pairs[1].right` for (b), `payload.pairs[1].left` and `payload.pairs[1].right` for (c), `payload.pairs[1].left` and `payload.pairs[2].left` for (d), `payload.pairs[1].left` and `payload.pairs[2].left` each `["REQUIRED"]` and no `INVALID_FORMAT` for (e), and `payload.pairs[1].left` `["INVALID_FORMAT"]` with `payload.pairs[1].right` `["REQUIRED"]` for (f)
 - **AND** the messages are "This left item repeats an earlier one. Each left item must differ." and "This right item repeats an earlier one. Each right item must differ." (Russian «Этот левый элемент уже есть выше. Левые элементы не должны повторяться.» and «Этот правый элемент уже есть выше. Правые элементы не должны повторяться.»), each under the later of the two inputs only, never under the earlier one
-- **AND** a left and a right are compared separately, so a repeat is only ever a repeat on its own side, and a value with its own error (blank, or longer than 100 UTF-16 code units) is neither compared nor kept for a later comparison
+- **AND** a left and a right are compared separately, so a repeat is only ever a repeat on its own side, and a value with its own error (blank, or longer than its side's limit, 100 UTF-16 code units for a left and 500 for a right) is neither compared nor kept for a later comparison
 
 #### Scenario: web-item-matching/R2-S3 Only an exact repeat is a repeat, a left may equal a right, and a no-break space, a figure space and a byte-order mark are not blank
 - **GIVEN** a matching item with unsaved changes, UI language `en`, and one run for each of the pair lists (each pair written as {left, right}): (a) `[{Go, ёлка}, {go, елка}, {" go", Ёлка}, {"go ", "Ёлка "}]`; (b) `[{go, went}, {went, go}]`; (c) `[{no, no}, {ok, ok}]`; (d) `[{" ", a}, {b, c}]`; (e) the "e" followed by U+0301 and the composed "é" (U+00E9) as two lefts with the rights `e1` and `e2`; (f) `[{U+2007, a}, {U+FEFF, b}, {U+202F, c}]` (a figure space, a byte-order mark and a narrow no-break space, each alone as a left) (a component test)
@@ -125,16 +125,16 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 #### Scenario: web-item-matching/R2-S5 A backend 400 is mapped to the row's input and a message
 - **GIVEN** a matching item with the pairs `{"a", "b"}`, `{"c", "d"}` and `{"e", "f"}` and unsaved changes, a component test with the `PATCH` answered by a stubbed 400 `VALIDATION_FAILED` with one error in turn (a state the client's own check never lets through, except where scenario R2-S6 says it comes from the real backend), UI language `en`, and each again in `ru`
 - **WHEN** the teacher presses "Save" and the `PATCH` is answered with one error of those named below, one run for each
-- **THEN** `payload.pairs[1].left` `REQUIRED` shows "Enter the left item." under the left input of pair 2, `payload.pairs[2].right` `REQUIRED` shows "Enter the right item." under the right input of pair 3, `payload.pairs[0].left` `TOO_LONG` shows "The left item is longer than 100 characters. Shorten it." and `payload.pairs[0].right` `TOO_LONG` shows "The right item is longer than 100 characters. Shorten it." (Russian «Левый элемент длиннее 100 символов. Сократите его.» and «Правый элемент длиннее 100 символов. Сократите его.»), and `payload.pairs[1].left` and `.right` `INVALID_FORMAT` show the two repeat messages of R2-S2
+- **THEN** `payload.pairs[1].left` `REQUIRED` shows "Enter the left item." under the left input of pair 2, `payload.pairs[2].right` `REQUIRED` shows "Enter the right item." under the right input of pair 3, `payload.pairs[0].left` `TOO_LONG` shows "The left item is longer than 100 characters. Shorten it." and `payload.pairs[0].right` `TOO_LONG` shows "The right item is longer than 500 characters. Shorten it." (Russian «Левый элемент длиннее 100 символов. Сократите его.» and «Правый элемент длиннее 500 символов. Сократите его.»), and `payload.pairs[1].left` and `.right` `INVALID_FORMAT` show the two repeat messages of R2-S2
 - **AND** `payload.pairs` `TOO_LONG` shows "Use at most 25 pairs." (Russian «Допускается не больше 25 пар.») and `payload.pairs` `REQUIRED` and `TOO_SHORT` show "Add at least 2 pairs." under the "Add pair" row, as R2-S4 says, and the footer banner is added as R2-S4 says (no input marked)
 - **AND** `payload.pairs[1]` `REQUIRED` (a null pair) and `INVALID_TYPE` show the generic message `fieldErrors.<code>` (the text of the bundle keys `fieldErrors.REQUIRED` and `fieldErrors.INVALID_TYPE`, read through the key and not hard-coded; today "Fill this in." and "This value is not valid. Check it." as an example only) under the left input of pair 2, `payload.pairs[1].right` `INVALID_TYPE` shows `fieldErrors.INVALID_TYPE` under that right input, and `payload.pairs` `INVALID_TYPE` shows it under the "Add pair" row; a code with no message of its own at a known path always falls back to `fieldErrors.<code>`
 - **AND** in every run the typed texts stay, the row of the key is found from the payload the Editor snapshotted when the check ran at the Save press, and the input of the message is marked and, when it is the first marked one, focused
 
 #### Scenario: web-item-matching/R2-S6 A limit the client does not check comes back from the real backend
-- **GIVEN** the real backend, the draft of R1-S10 open, UI language `en`, one run for each of three fillings: pair 1 with a left of 101 letters "a" and the right "x", pair 2 `{"b", "y"}`; the two pairs with the same left of 101 letters "a" and the rights "x" and "y"; pair 1 with a right of 101 letters "я" (Cyrillic) and the left "a", pair 2 `{"b", "y"}`; each run on `desktop-chromium` (1280 CSS px), `phone-chrome` and `phone-safari` (360 CSS px)
+- **GIVEN** the real backend, the draft of R1-S10 open, UI language `en`, one run for each of three fillings: pair 1 with a left of 101 letters "a" and the right "x", pair 2 `{"b", "y"}`; the two pairs with the same left of 101 letters "a" and the rights "x" and "y"; pair 1 with a right of 501 letters "я" (Cyrillic) and the left "a", pair 2 `{"b", "y"}`; each run on `desktop-chromium` (1280 CSS px), `phone-chrome` and `phone-safari` (360 CSS px)
 - **WHEN** the teacher presses "Save"
-- **THEN** the check finds no error (the client shows no length message, an over-long text is compared for no repeat, so two equal over-long values are not a repeat, and the inputs have no `maxlength`, so all 101 letters are in the input) and one `POST` is sent, and the answer 400 `VALIDATION_FAILED` gives `payload.pairs[0].left` `TOO_LONG` in the first run, `payload.pairs[0].left` and `payload.pairs[1].left` `TOO_LONG` and no `INVALID_FORMAT` in the second, and `payload.pairs[0].right` `TOO_LONG` in the third
-- **AND** the message "The left item is longer than 100 characters. Shorten it." (or the right one) shows under the input of its row, which is marked and focused, no row with an id is added, the typed text stays, and no footer banner is shown
+- **THEN** the check finds no error (the client shows no length message, an over-long text is compared for no repeat, so two equal over-long values are not a repeat, and the inputs have no `maxlength`, so all 101 letters, 501 in the third run, are in the input) and one `POST` is sent, and the answer 400 `VALIDATION_FAILED` gives `payload.pairs[0].left` `TOO_LONG` in the first run, `payload.pairs[0].left` and `payload.pairs[1].left` `TOO_LONG` and no `INVALID_FORMAT` in the second, and `payload.pairs[0].right` `TOO_LONG` in the third
+- **AND** the message "The left item is longer than 100 characters. Shorten it." (in the third run "The right item is longer than 500 characters. Shorten it.") shows under the input of its row, which is marked and focused, no row with an id is added, the typed text stays, and no footer banner is shown
 - **AND** at 360 CSS px the page has no horizontal scroll, the message wraps inside its row, and the focused input is not hidden by the sticky footer or the tab bar
 
 #### Scenario: web-item-matching/R2-S7 The check and a 400 read the same
@@ -226,7 +226,7 @@ The `View` of `matching` SHALL show the student's shape `{left, right}` as two l
 #### Scenario: web-item-matching/R3-S8 Keyboard order, native keys and the announcements
 - **GIVEN** the item of R3-S1 in the editor at 1280 CSS px, and in a second run at 360 CSS px, in `en` and in `ru`
 - **WHEN** the teacher tabs from the Title field, and then presses Enter on one item and Space on another
-- **THEN** the order is the Title field, the editor's rows (row by row: the left input, the right input, "Up", "Down" and "Remove pair", the disabled ones skipped), "Add pair", "Save", "Discard" when enabled, then the items of the first list in stored order and then those of the second list, which is also the visual order stacked and side by side, and each item is one tab stop
+- **THEN** the order is the Title field, the editor's rows (row by row: the left input, the right input, "Up", "Down" and "Remove pair", the disabled ones skipped), "Add pair", "Add extra item", "Save", "Discard" when enabled, then the items of the first list in stored order and then those of the second list, which is also the visual order stacked and side by side, and each item is one tab stop
 - **AND** Enter and Space on a button act as a press (the native button's own behaviour, with no key handler of the page), and Escape does nothing of the page's: no dialog, no request, no submit, since the preview is outside the editor form
 - **AND** the `View` has exactly one visually hidden polite live region, inside it and outside the lists, which holds the messages of R3-S2 to R3-S4 in the UI language with the item texts in the content language, and each message is announced once
 
@@ -449,3 +449,138 @@ After a send and after a reload the matching item SHALL show its stored pairs in
 - **WHEN** each is shown
 - **THEN** no button has a mark, mark icon, hidden word or right answer
 - **AND** the preview shows no result, and the results page shows the rows of R6-S8
+
+### Requirement: R7 Extra right items in the editor and the views
+
+The matching `Editor` SHALL let the teacher add and remove up to 10 extra right items, listed after the pairs, and SHALL keep them as `extraRights` through every edit. The check before Save and a backend 400 mark an extra at its input, or the list under its Add row. `project` SHALL offer the extras among the shuffled rights in both previews; the student view shows the backend's list; neither marks an extra. A student may choose an extra.
+
+#### Scenario: web-item-matching/R7-S1 The block of extra right items, its parts, names and empty state
+- **GIVEN** a selected matching item with two pairs and no `extraRights`, in a second run with `"extraRights": ["cycling", "  "]`, and in a third run a Russian course with `"extraRights": ["бег"]`, UI language `en` (a component test)
+- **WHEN** the editor is shown
+- **THEN** after the "Pairs" group (after "Add pair" and its counter, outside that group) stands a group named "Extra right items (optional)", described by the hint "They belong to no left item and are shuffled in with the right items. Up to 500 characters each."
+- **AND** in the first run the group holds the hint, a quiet button "Add extra item" with the `plus` icon and the counter "Extra right items: 0 of 10", with no list and no input
+- **AND** in the other runs the extras are the items of one ordered list in the stored order, each with a native single-line input named "Extra right item 1", "Extra right item 2" with that text as its visible label, holding the stored text, carrying the content language as `lang`, with no `maxlength` and no key handler of the page, and an icon button `close` whose tooltip reads "Remove extra item" and whose name is "Remove extra item: cycling", or "Remove extra item: Extra right item 2" for a blank text
+- **AND** there is no "Up" or "Down" on an extra
+
+#### Scenario: web-item-matching/R7-S2 Extras are added up to 10 and removed at every count
+- **GIVEN** the editor of R7-S1 over an item with two pairs and no extras (a component test)
+- **WHEN** the teacher presses "Add extra item" until there are 10 extras, then removes them one by one until none is left
+- **THEN** each "Add extra item" appends one empty input last, calls `onChange` once and raises the counter from "Extra right items: 1 of 10" upwards
+- **AND** at "Extra right items: 10 of 10" the button "Add extra item" is natively `disabled` with the disabled opacity, and it is enabled again after a removal
+- **AND** every "Remove extra item" is enabled at every count, down to the last, and after the last removal the list is gone and the counter reads "Extra right items: 0 of 10"
+- **AND** the counter is in tabular figures, is no live region and has no `role`, and no confirmation is asked and no request is sent
+
+#### Scenario: web-item-matching/R7-S3 The emitted payload keeps the extras and leaves out an empty list
+- **GIVEN** the editor over saved items (a component test): (a) with `"extraRights": ["cycling", "cooking"]`, (b) with no `extraRights`, (c) with `"extraRights": []`
+- **WHEN** in each run the teacher types into a left text, moves a pair, adds a pair and removes a pair, then in (a) edits the first extra and removes both extras
+- **THEN** in (a) every `onChange` for a pair holds `extraRights` `["cycling", "cooking"]` beside `pairs`, an edit of an extra emits the new list as typed, and after the last removal the emitted payload has no `extraRights` key
+- **AND** in (b) every emitted payload has `pairs` alone, and in (c) every one holds `"extraRights": []`
+
+#### Scenario: web-item-matching/R7-S4 Opening emits nothing, and add and undo is not dirty
+- **GIVEN** three saved items with no unsaved changes: with no `extraRights`, with `[]` and with `["cycling"]` (a component test with the item pane)
+- **WHEN** each is opened, then "Add extra item" is pressed and the new extra is removed
+- **THEN** opening calls no `onChange` and the note reads "Saved" with "Discard" disabled
+- **AND** after the add the note reads "Unsaved changes", and after the removal the payload equals the saved one, the note reads "Saved" and "Discard" is disabled again
+- **AND** removing the stored extra "cycling" reads "Unsaved changes"
+- **AND** after a list reload changes a clean item's stored payload from no `extraRights` key to `[]`, and in a further run from `[]` to no key, an add and a removal read "Saved" again
+
+#### Scenario: web-item-matching/R7-S5 The extra rows follow the payload on Discard and Load saved version
+- **GIVEN** a saved item with `"extraRights": ["cycling"]` whose extra the teacher has removed and two new ones added and typed (a component test)
+- **WHEN** the teacher confirms "Discard changes", and in a second run the draft is reset by "Load saved version" (web-content-items R8-S17)
+- **THEN** the extras show the saved list alone, "cycling", with the counter "Extra right items: 1 of 10", and the messages of an earlier Save are gone
+- **AND** the next edit emits the saved list, not the discarded one
+
+#### Scenario: web-item-matching/R7-S6 A malformed `extraRights` does not break the editor
+- **GIVEN** stored payloads with two valid pairs and `extraRights` (a) `"cycling"`, (b) `["a", 5, null]` (stubbed, a component test)
+- **WHEN** the editor is shown and then a left text is edited
+- **THEN** in (a) there is no extra row, and in (b) there are three rows "a", "" and ""
+- **AND** nothing is emitted on mount, and nothing throws
+- **AND** the edit emits, in (a), no `extraRights` key, and in (b) `["a", "", ""]`
+
+#### Scenario: web-item-matching/R7-S7 The check before Save reaches the extras
+- **GIVEN** items with unsaved changes, UI language `en`, over pairs `{"go", "идти"}` and `{"walk", "ходить"}` unless said (a component test): (a) extras `["", "идти", "ехать", "ехать", "go"]`; (b) both rights the same 101 letters "a"; (c) one right of 101 letters "a" and an extra equal to it; (d) two equal extras of 501 letters "b", and a right of 501 letters with an extra equal to it; (e) a blank right in pair 2 and a blank extra; (f) one pair and a blank extra
+- **WHEN** the teacher presses "Save"
+- **THEN** in (a) no request is sent, `payload.extraRights[0]` is `REQUIRED` with "Enter the extra item or remove it.", `[1]` and `[3]` are `INVALID_FORMAT` with "This extra item repeats a right item or an earlier extra one. Each must differ.", and "go", equal to a left, is accepted
+- **AND** in (b) pair 2's right is marked `INVALID_FORMAT`, and in (c) `payload.extraRights[0]` is marked `INVALID_FORMAT`
+- **AND** in (d) the check reports nothing for these texts and the request is sent
+- **AND** in (e) focus is on the right input of pair 2, the first marked input in document order, and in (f) the check returns `payload.pairs` alone
+- **AND** each marked extra input has `aria-invalid="true"`, its message under it with the alert icon and no `role="alert"`
+
+#### Scenario: web-item-matching/R7-S8 A backend 400 at the extras is shown at its place
+- **GIVEN** an item with unsaved changes and the extras `["x", "y", "z"]`, UI language `en`, and a `PATCH` answered by a stubbed 400 `VALIDATION_FAILED` with one error per run, held in one further run (a component test)
+- **WHEN** the teacher presses "Save"
+- **THEN** `payload.extraRights[1]` shows under the second extra: `REQUIRED` "Enter the extra item or remove it.", `TOO_LONG` "The extra item is longer than 500 characters. Shorten it.", `INVALID_FORMAT` the repeat message of R7-S7, and `INVALID_TYPE` the text of `fieldErrors.INVALID_TYPE`
+- **AND** `payload.extraRights` shows under the "Add extra item" row, with no input marked and the footer banner added as in R2-S4: `TOO_LONG` "Use at most 10 extra items." and `INVALID_TYPE` the text of `fieldErrors.INVALID_TYPE`
+- **AND** an index the sent payload does not have, `payload.extraRights[9]`, shows no message and only the banner
+- **AND** in the held run, where "x" is removed while the `PATCH` is in flight, an error at `payload.extraRights[1]` stands under "y", found by the row id of the Save press
+
+#### Scenario: web-item-matching/R7-S9 Extras are saved and still there after a reload, against the real backend
+- **GIVEN** the real backend, a teacher with a course and a saved matching item, in an `en` and a `ru` run
+- **WHEN** the teacher adds two extra items, presses "Save" and reloads the page, then removes both, saves and reloads again
+- **THEN** after the first reload the two extras stand in their order with the counter "Extra right items: 2 of 10" and the note "Saved"
+- **AND** after the second reload there is no extra row and the counter reads "Extra right items: 0 of 10"
+
+#### Scenario: web-item-matching/R7-S10 `project` offers the extras among the rights
+- **GIVEN** the `matching` entry and the four pairs of R3-S5 (a unit test) with `extraRights` `["cycling", "", "  ", "яблоко", "cycling", 5, t]`, where `t` is 501 letters "a"; a payload whose only pair is blank with `extraRights` `["x"]`; `extraRights` that is not a list; and payloads built so that the shuffle would put every pair's right at its own left index while the extras are elsewhere or swapped
+- **WHEN** `project` is called with each, twice with the first
+- **THEN** the first result has exactly the keys `left` and `right`, `right` being the four rights, "cycling" and `t` alone, in the same order in both calls
+- **AND** with no complete pair the result is `{"left": [], "right": []}`, and a non-list `extraRights` counts as none
+- **AND** where each pair's right would stand at its own left index, the rights are rotated by one position, whatever stands after the last pair, so no result has every pair in line
+
+#### Scenario: web-item-matching/R7-S11 The student view and both previews offer the extras with nothing that marks them
+- **GIVEN** an item with three pairs and two extras (component tests): the student's page over the backend's content with five rights, the editor's "How students see it" box and the lesson preview page
+- **WHEN** each is shown
+- **THEN** "Items" holds three buttons and "Matches" five, on the student's page in exactly the order received
+- **AND** no button, attribute, class or text tells an extra from a right, and no new hint or line is shown
+
+#### Scenario: web-item-matching/R7-S12 Matches left over do not stop Send, and a chosen extra is sent
+- **GIVEN** the student's page of R7-S11 (a component test over stubbed requests)
+- **WHEN** the student pairs every left item, one of them with an extra, and presses "Send"
+- **THEN** no item is marked "Pair this item.", and one `PUT` is sent whose `answer` holds the chosen right text of each left item in the left order, the extra among them
+- **AND** the matches left over stay unpaired, with no badge and no message
+
+#### Scenario: web-item-matching/R7-S13 A chosen extra comes back paired and is marked wrong, against the real backend
+- **GIVEN** the real backend, a matching item with an extra and no attempt limit, in an `en` and a `ru` content run
+- **WHEN** the student pairs one left item with the extra and the others correctly, presses "Send" and reloads the page
+- **THEN** the pair with the extra is shown paired with its number
+- **AND** that left item is marked wrong with "Right answer: " and its right text, and the others are marked correct
+
+### Requirement: R8 Extra right items in Russian, on phones and by keyboard
+
+The controls and messages of the extra right items SHALL be in English and Russian, fit 360 and 320 CSS px with no side scroll and work by keyboard. A match of up to 500 characters SHALL show whole and wrapped, with its pair number visible, on the student page and in the previews.
+
+#### Scenario: web-item-matching/R8-S1 The names and messages are in Russian
+- **GIVEN** the editor over an item with extras `["бег", "", "бег"]` in a Russian course, UI language `ru` (a component test)
+- **WHEN** it is shown, "Save" is pressed, and in further runs a stubbed 400 answers `payload.extraRights[0]` `TOO_LONG` and `payload.extraRights` `TOO_LONG`
+- **THEN** the group is «Лишние правые элементы (необязательно)», the hint «Они не относятся ни к одному левому элементу и перемешиваются с правыми. Каждый не длиннее 500 символов.», the inputs «Лишний правый элемент 1», the button «Добавить лишний элемент», the Remove name «Удалить лишний элемент: бег» with the tooltip «Удалить лишний элемент», and the counter «Лишних правых элементов: 3 из 10»
+- **AND** the messages are «Введите лишний элемент или удалите строку.», «Такой элемент уже есть среди правых или лишних. Они не должны повторяться.», «Лишний элемент длиннее 500 символов. Сократите его.» and «Допускается не больше 10 лишних элементов.»
+
+#### Scenario: web-item-matching/R8-S2 The block fits a phone
+- **GIVEN** an item with 10 extras, one of 500 characters and one a word of 500 letters without spaces, at 360 and at 320 CSS px, in `en` and in `ru` (a browser test)
+- **WHEN** the editor is shown and "Save" is pressed with one extra blank
+- **THEN** the page has no horizontal scroll, each remove button stands beside its input and inside the screen
+- **AND** the hint, the message and the Add row with its counter wrap and none is clipped
+
+#### Scenario: web-item-matching/R8-S3 A long match is shown whole and wrapped, with its number
+- **GIVEN** an item with a match of 500 characters and one word of 500 letters without spaces among its extras, on the student page, the lesson preview page and the editor's "How students see it" box at 1280, 360 and 320 CSS px, with `en` and `ru` content and UI (a browser test)
+- **WHEN** the page is shown and each long match is paired
+- **THEN** the whole text is shown on as many lines as it needs, with no clamp and no ellipsis, side by side at 1280 and stacked at 360 and 320 on the two pages, and in the box as its own width decides (stacked under 28rem)
+- **AND** the pair number stays visible beside the first line, and the page has no horizontal scroll
+
+#### Scenario: web-item-matching/R8-S4 The Tab order runs through the extras
+- **GIVEN** the editor over an item with two pairs and two extras, in `en` and in `ru` (a component test)
+- **WHEN** the teacher tabs from the Title field and presses Enter in an extra input
+- **THEN** the order is the Title field, the rows of the pairs (R3-S8), "Add pair", then for each extra its input and its Remove button, "Add extra item" (skipped when disabled), "Save" and "Discard" when enabled
+- **AND** Enter in an extra input submits the editor form as in a pair input (R2-S1)
+
+#### Scenario: web-item-matching/R8-S5 Add and Remove of an extra put focus on a named control
+- **GIVEN** the editor over an item with the extras "a", "b" and "c" (a component test)
+- **WHEN** the teacher presses "Add extra item", then removes the second extra, then the last one, then every one that is left
+- **THEN** after the add focus is on the new input
+- **AND** after a removal focus is on the input that took the removed one's place, else on the previous input, and after the only one left on "Add extra item"
+- **AND** focus is never on `<body>`, and no confirmation is asked
+
+#### Scenario: web-item-matching/R8-S6 A focused extra input is clear of the sticky footer and the tab bar
+- **GIVEN** an item with 9 extras at 360 CSS px (a browser test)
+- **WHEN** the teacher presses "Add extra item", and in a second run presses "Save" with only that last extra blank
+- **THEN** the focused input is scrolled into view and hidden neither by the sticky footer nor by the tab bar, and its focus ring is whole

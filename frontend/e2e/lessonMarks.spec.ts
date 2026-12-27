@@ -1552,10 +1552,12 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Delete: Vocabulary',
     'Rename: Vocabulary',
     'Down: Vocabulary',
+    'Hide from students: Vocabulary',
     en.items.add,
     'Delete: Dialogues',
     'Rename: Dialogues',
     'Up: Dialogues',
+    'Hide from students: Dialogues',
     en.items.add,
     en.parts.add,
   ]

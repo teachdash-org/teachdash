@@ -11,6 +11,11 @@ import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
+import {
+  expectListsPlaced,
+  expectWholeBesideNumber,
+  longMatches,
+} from './longMatch'
 import { lessonUrl, seedStudent } from './studentSetup'
 
 // The Matching item type (web-item-matching R1 and R2) against the real backend: the draft
@@ -828,9 +833,9 @@ const limitCases = [
     side: 'left',
   },
   {
-    name: 'a right of 101 Cyrillic letters',
+    name: 'a right of 501 Cyrillic letters',
     pairs: [
-      ['a', 'я'.repeat(101)],
+      ['a', 'я'.repeat(501)],
       ['b', 'y'],
     ],
     errors: [{ field: 'payload.pairs[0].right', code: 'TOO_LONG' }],
@@ -854,7 +859,7 @@ for (const limit of limitCases) {
       page,
       limit.pairs.map((pair) => [...pair]),
     )
-    // all 101 letters are in the input: it has no maxlength
+    // all the letters are in the input (101, or 501 for the right): it has no maxlength
     const long = limit.side === 'left' ? limit.pairs[0][0] : limit.pairs[0][1]
     await expect(side(page, 1, limit.side)).toHaveValue(long)
     await expect(side(page, 1, limit.side)).not.toHaveAttribute(
@@ -889,10 +894,11 @@ for (const limit of limitCases) {
       limit.side === 'left'
         ? en.items.matching.errors.left.TOO_LONG
         : en.items.matching.errors.right.TOO_LONG
+    const max = limit.side === 'left' ? '100' : '500'
     for (const [number, which] of limit.marked) {
       await expectMessage(
         side(page, number, which),
-        message.replace('{{max}}', '100'),
+        message.replace('{{max}}', max),
       )
     }
     await expect(
@@ -1647,14 +1653,15 @@ for (const run of keyRuns) {
     }
     order.push(
       addButton(page, lang),
+      button(text.items.matching.extra.add),
       saveButton(page, lang),
       button(text.items.editor.discard),
       ...settingsStops(pane(page, lang), { autoChecked: true, lang }),
     )
     for (const index of [0, 1, 2, 3, 4, 5]) order.push(items.nth(index))
 
-    // then the order is the rows, "Add pair", "Save", "Discard", then the items of the first
-    // list and the items of the second, one tab stop each
+    // then the order is the rows, "Add pair", "Add extra item", "Save", "Discard", then the
+    // items of the first list and the items of the second, one tab stop each
     for (const next of order.slice(1)) {
       await page.keyboard.press(tab)
       await expect(next).toBeFocused()
@@ -2021,3 +2028,389 @@ test('[web-item-matching/R4-S5] The lesson preview page shows the lists and send
   expect(around).toEqual({ buttons: 6, anyData: false })
   await noSideScroll(page)
 })
+
+// ---- The extra right items (groups R7 and R8) ----
+
+const pairsGroup = (page: Page, lang: Lang = 'en') =>
+  pane(page, lang).getByRole('group', {
+    name: copy(lang).items.matching.label,
+    exact: true,
+  })
+const extrasGroup = (page: Page, lang: Lang = 'en') =>
+  pane(page, lang).getByRole('group', {
+    name: copy(lang).items.matching.extra.label,
+    exact: true,
+  })
+const extraRows = (page: Page, lang: Lang = 'en') =>
+  extrasGroup(page, lang).locator('ol > li')
+const extraInput = (page: Page, number: number, lang: Lang = 'en') =>
+  extrasGroup(page, lang).getByRole('textbox', {
+    name: copy(lang).items.matching.extra.item.replace(
+      '{{number}}',
+      String(number),
+    ),
+    exact: true,
+  })
+const extraRemoves = (page: Page, lang: Lang = 'en') =>
+  extrasGroup(page, lang).getByRole('button', {
+    name: new RegExp(`^${copy(lang).items.matching.extra.remove}:`),
+  })
+const addExtraButton = (page: Page, lang: Lang = 'en') =>
+  extrasGroup(page, lang).getByRole('button', {
+    name: copy(lang).items.matching.extra.add,
+    exact: true,
+  })
+const extraCounter = (page: Page, count: number, lang: Lang = 'en') =>
+  extrasGroup(page, lang).getByText(
+    copy(lang)
+      .items.matching.extra.counter.replace('{{count}}', String(count))
+      .replace('{{max}}', '10'),
+    { exact: true },
+  )
+
+const patchItem = (page: Page) =>
+  page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      /\/items\/[^/]+$/.test(response.url()),
+  )
+
+const extraRuns = [
+  { lang: 'en', words: ['велосипед', 'cycling'] },
+  { lang: 'ru', words: ['бег', 'плавание'] },
+] as const
+
+for (const run of extraRuns) {
+  test(`[web-item-matching/R7-S9] Extras are saved and still there after a reload (${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const lang: Lang = run.lang
+    const text = copy(lang).items
+    // given a saved matching item open in the editor
+    const lesson = await setup(page, playwright, baseURL, lang)
+    const item = await post(page, lesson.itemsPath, {
+      type: 'matching',
+      payload: { pairs: threePairs },
+    })
+    await lesson.open(`?item=${item.id}`)
+    await expect(pairsGroup(page, lang).locator('ol > li')).toHaveCount(3)
+    await expect(extraRows(page, lang)).toHaveCount(0)
+
+    // when the teacher adds two extra items, saves and reloads
+    for (const [index, word] of run.words.entries()) {
+      await addExtraButton(page, lang).click()
+      await extraInput(page, index + 1, lang).fill(word)
+    }
+    const [saved] = await Promise.all([
+      patchItem(page),
+      saveButton(page, lang).click(),
+    ])
+    expect(saved.status()).toBe(200)
+    await page.reload()
+
+    // then both stand in their order, with the counter and the note "Saved"
+    await expect(extraRows(page, lang)).toHaveCount(2)
+    for (const [index, word] of run.words.entries()) {
+      await expect(extraInput(page, index + 1, lang)).toHaveValue(word)
+    }
+    await expect(extraCounter(page, 2, lang)).toBeVisible()
+    await expect(
+      pane(page, lang).getByText(text.editor.note.saved, { exact: true }),
+    ).toBeVisible()
+
+    // and when both are removed, saved and the page reloaded
+    await extraRemoves(page, lang).first().click()
+    await extraRemoves(page, lang).first().click()
+    await expect(extraRows(page, lang)).toHaveCount(0)
+    const [emptied] = await Promise.all([
+      patchItem(page),
+      saveButton(page, lang).click(),
+    ])
+    expect(emptied.status()).toBe(200)
+    await page.reload()
+
+    // then there is no extra row and the counter reads 0 of 10
+    await expect(pairsGroup(page, lang).locator('ol > li')).toHaveCount(3)
+    await expect(extraCounter(page, 0, lang)).toBeVisible()
+    await expect(extraRows(page, lang)).toHaveCount(0)
+  })
+}
+
+// A text of the block lies inside the group and nothing of it is cut.
+async function expectUnclipped(locator: Locator, group: Locator) {
+  const outer = (await group.boundingBox())!
+  const box = (await locator.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5)
+  expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5)
+  const cut = await locator.evaluate((el) => ({
+    across: el.scrollWidth - el.clientWidth,
+    down: el.scrollHeight - el.clientHeight,
+  }))
+  expect(cut.across).toBeLessThanOrEqual(0)
+  expect(cut.down).toBeLessThanOrEqual(1)
+}
+
+const linesOf = (locator: Locator) =>
+  locator.evaluate(
+    (el) =>
+      el.getBoundingClientRect().height /
+      parseFloat(getComputedStyle(el).lineHeight),
+  )
+
+const phoneRuns = [
+  { lang: 'en', width: 360 },
+  { lang: 'en', width: 320 },
+  { lang: 'ru', width: 360 },
+  { lang: 'ru', width: 320 },
+] as const
+
+for (const run of phoneRuns) {
+  test(`[web-item-matching/R8-S2] The block of ten extras fits a phone (${run.width} in ${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(!phone, 'a phone run')
+    const lang: Lang = run.lang
+    const text = copy(lang).items.matching
+    // given an item with 10 extras, one of 500 characters and one a word of 500 letters
+    const lesson = await setup(page, playwright, baseURL, lang, run.width)
+    const long = longMatches(run.lang)
+    const extraRights = [
+      long.sentence,
+      long.word,
+      ...Array.from({ length: 8 }, (_, index) => `extra ${index + 1}`),
+    ]
+    const item = await post(page, lesson.itemsPath, {
+      type: 'matching',
+      payload: { pairs: threePairs, extraRights },
+    })
+    await lesson.open(`?item=${item.id}`)
+    const group = extrasGroup(page, lang)
+    await expect(extraRows(page, lang)).toHaveCount(10)
+    await expect(extraRemoves(page, lang)).toHaveCount(10)
+    await noSideScroll(page)
+
+    // when "Save" is pressed with one extra blank
+    await extraInput(page, 3, lang).fill('')
+    const sent = recordRequests(page)
+    await saveButton(page, lang).click()
+    await expectMessage(extraInput(page, 3, lang), text.errors.extra.REQUIRED)
+    await settle(page)
+    expect(writes(sent)).toEqual([])
+
+    // then the page has no horizontal scroll and each Remove stands beside its input, inside
+    // the screen
+    await noSideScroll(page)
+    for (let number = 1; number <= 10; number++) {
+      const input = (await extraInput(page, number, lang).boundingBox())!
+      const remove = (await extraRemoves(page, lang)
+        .nth(number - 1)
+        .boundingBox())!
+      expect(remove.x).toBeGreaterThanOrEqual(input.x + input.width)
+      expect(remove.x + remove.width).toBeLessThanOrEqual(run.width)
+      expect(
+        Math.abs(remove.y + remove.height / 2 - (input.y + input.height / 2)),
+      ).toBeLessThanOrEqual(2)
+    }
+
+    // and the hint, the message and the Add row with its counter wrap and none is clipped
+    const hint = group.getByText(text.extra.hint.replace('{{length}}', '500'), {
+      exact: true,
+    })
+    await expectUnclipped(hint, group)
+    expect(await linesOf(hint)).toBeGreaterThan(1.5)
+    const id = await extraInput(page, 3, lang).getAttribute('aria-describedby')
+    const message = page.locator(`[id="${id}"]`)
+    await expect(message).toHaveText(text.errors.extra.REQUIRED)
+    await expectUnclipped(message, group)
+    // the Russian message is longer than the input is wide at 320
+    if (lang === 'ru' && run.width === 320)
+      expect(await linesOf(message)).toBeGreaterThan(1.5)
+    const add = addExtraButton(page, lang)
+    const counter = extraCounter(page, 10, lang)
+    await expectUnclipped(add, group)
+    await expectUnclipped(counter, group)
+    const addBox = (await add.boundingBox())!
+    const counterBox = (await counter.boundingBox())!
+    const under = counterBox.y >= addBox.y + addBox.height - 0.5
+    const beside = counterBox.x >= addBox.x + addBox.width
+    expect(under || beside).toBe(true)
+    // at 320 the two do not fit one line
+    if (run.width === 320) expect(under).toBe(true)
+  })
+}
+
+const boxRuns = [
+  { lang: 'en', width: 1280, desktop: true },
+  { lang: 'en', width: 360, desktop: false },
+  { lang: 'en', width: 320, desktop: false },
+  { lang: 'ru', width: 1280, desktop: true },
+  { lang: 'ru', width: 360, desktop: false },
+  { lang: 'ru', width: 320, desktop: false },
+] as const
+
+for (const run of boxRuns) {
+  test(`[web-item-matching/R8-S3] A long match is whole in the editor's box and on the lesson preview page (${run.width} in ${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(
+      run.desktop === phone,
+      run.desktop ? 'a desktop run' : 'a phone run',
+    )
+    const lang: Lang = run.lang
+    const text = copy(lang).items.matching.view
+    // given an item with a 500-character match and a 500-letter word among its extras
+    const lesson = await setup(page, playwright, baseURL, lang, run.width)
+    const long = longMatches(run.lang)
+    const pairs =
+      lang === 'ru'
+        ? [
+            { left: 'кот', right: 'мяукает' },
+            { left: 'пёс', right: 'лает' },
+          ]
+        : threePairs.slice(0, 2)
+    const item = await post(page, lesson.itemsPath, {
+      type: 'matching',
+      payload: {
+        pairs,
+        extraRights: [long.sentence, long.word],
+      },
+    })
+    const surfaces = [
+      {
+        open: () => lesson.open(`?item=${item.id}`),
+        view: () => viewIn(pane(page, lang), lang),
+      },
+      {
+        open: () => page.goto(`${lesson.url}/preview`),
+        view: () => viewIn(page, lang),
+      },
+    ]
+
+    for (const surface of surfaces) {
+      // when the page is shown and each long match is paired
+      await surface.open()
+      const view = surface.view()
+      await expect(itemsOf(view)).toHaveCount(6)
+      const matches = [long.sentence, long.word]
+      for (const [index, match] of matches.entries()) {
+        await view
+          .getByRole('button', {
+            name: pairs[index].left,
+            exact: true,
+          })
+          .press('Enter')
+        await view
+          .getByRole('button', { name: match, exact: true })
+          .press('Enter')
+      }
+
+      // then each shows whole and wrapped beside its number, the lists stand side by side at
+      // 1280 and stacked on a phone, and the page has no side scroll
+      for (const [index, match] of matches.entries()) {
+        await expectWholeBesideNumber(
+          view.getByRole('button', {
+            name: `${match}${text.pairSuffix.replace('{{number}}', String(index + 1))}`,
+            exact: true,
+          }),
+          match,
+          index + 1,
+        )
+      }
+      await expectListsPlaced(
+        view.getByRole('list', { name: text.itemsHeading, exact: true }),
+        view.getByRole('list', { name: text.matchesHeading, exact: true }),
+        run.width === 1280,
+      )
+      await noSideScroll(page)
+    }
+  })
+}
+
+// The focused input is in the window with its whole focus ring, under neither the sticky
+// footer nor the tab bar.
+async function expectRingClear(page: Page, input: Locator) {
+  await expect(input).toBeFocused()
+  await expect(input).toBeInViewport({ ratio: 1 })
+  await settle(page)
+  expect(await notHidden(input)).toBe(true)
+  const ring = await input.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const grow =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+    const box = el.getBoundingClientRect()
+    return {
+      style: style.outlineStyle,
+      left: box.left - grow,
+      right: box.right + grow,
+      top: box.top - grow,
+      bottom: box.bottom + grow,
+      width: document.documentElement.clientWidth,
+    }
+  })
+  expect(ring.style).toBe('solid')
+  expect(ring.left).toBeGreaterThanOrEqual(0)
+  expect(ring.right).toBeLessThanOrEqual(ring.width)
+  expect(ring.top).toBeGreaterThanOrEqual(0)
+  for (const bar of [
+    pane(page).locator('footer'),
+    page.getByRole('navigation', { name: en.rail.label }),
+  ]) {
+    // one pixel for a whole-pixel scroll position
+    expect(ring.bottom).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1)
+  }
+}
+
+for (const run of ['Add extra item', 'Save'] as const) {
+  test(`[web-item-matching/R8-S6] A focused extra input is clear of the sticky footer and the tab bar (after "${run}")`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(!phone, 'a phone run')
+    // given an item with 9 extras at 360, in the second run with a blank tenth
+    const lesson = await setup(page, playwright, baseURL)
+    const item = await post(page, lesson.itemsPath, {
+      type: 'matching',
+      payload: {
+        pairs: threePairs,
+        extraRights: Array.from(
+          { length: 9 },
+          (_, index) => `extra ${index + 1}`,
+        ),
+      },
+    })
+    await lesson.open(`?item=${item.id}`)
+    await expect(extraRows(page)).toHaveCount(9)
+    // "Add extra item" at the lowest clear place, so the new input starts under the footer
+    await addExtraButton(page).evaluate((el) =>
+      el.scrollIntoView({ block: 'end' }),
+    )
+
+    // when the teacher presses "Add extra item"
+    await addExtraButton(page).click()
+    await expect(extraRows(page)).toHaveCount(10)
+
+    if (run === 'Save') {
+      // and, away from it, "Save" with only that last extra blank
+      await page.evaluate(() => {
+        ;(document.activeElement as HTMLElement).blur()
+        window.scrollTo(0, 0)
+      })
+      await expect(extraInput(page, 10)).not.toBeInViewport()
+      await saveButton(page).click()
+      await expectMessage(
+        extraInput(page, 10),
+        en.items.matching.errors.extra.REQUIRED,
+      )
+    }
+
+    // then the focused input is scrolled into view, clear of both bars, its ring whole
+    await expectRingClear(page, extraInput(page, 10))
+  })
+}

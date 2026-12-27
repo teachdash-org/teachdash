@@ -35,6 +35,7 @@ import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
 import com.teachdash.answers.support.AnswersApiTest;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 /** answers R2: the submit endpoint. */
@@ -70,17 +71,23 @@ class SubmitAnswerTest extends AnswersApiTest {
 		// when "Анна Иванова" submits ["кот", "лежит"] to the item
 		Response response = submit(student, open.course(), open.lesson(), open.item(), "кот", "лежит");
 
-		// then the response is 200 with exactly the properties itemId, result and submittedAt
+		// then the response is 200 with exactly the properties itemId, result, submittedAt, complete and units
 		response.then().statusCode(200);
-		assertEquals(Set.of("itemId", "result", "submittedAt"), response.jsonPath().getMap("$").keySet());
+		assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet());
 		// and itemId is the item, result is "correct", submittedAt equals the fixed clock at millisecond precision
 		assertEquals(open.item().toString(), response.jsonPath().getString("itemId"));
 		assertEquals("correct", response.jsonPath().getString("result"));
 		assertEquals(java.time.Instant.now(clock), timeOf(response));
-		// and the body contains none of "кот", "сидит", "лежит", answer, snapshot, version or courseId
-		for (String text : List.of("кот", "сидит", "лежит", "answer", "snapshot", "version", "courseId")) {
-			response.then().body(not(containsString(text)));
-		}
+		// and complete is true and the units give the accepted answers, with no limit
+		JsonNode submitted = tree(response);
+		assertCompleteAndUnits(submitted, completeUnits(2));
+		assertEquals(json("true"), submitted.get("complete"));
+		assertEquals(2, submitted.get("units").size());
+		assertUnit(submitted, "0", "correct", 1, null, true, List.of("кот"));
+		assertUnit(submitted, "1", "correct", 1, null, true, List.of("сидит", "лежит"));
+		// and outside them the body contains none of "кот", "сидит", "лежит", answer, snapshot, version or courseId
+		EchoCheck.assertAbsent(bodyOutsideUnits(response, "acceptedAnswers"), "кот", "сидит", "лежит", "answer",
+				"snapshot", "version", "courseId");
 	}
 
 	@Test
@@ -332,8 +339,10 @@ class SubmitAnswerTest extends AnswersApiTest {
 		}
 		assertNotNull(afterAccepted);
 		assertEquals(afterAccepted, afterRefused);
-		// and the stored answer is the blank string "   " exactly
-		assertEquals(json("[\"   \"]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the stored answer stays the string of 100 emoji: a blank string is empty and replaces nothing
+		AnswerRow afterBlank = readAnswer(open.student(), open.item());
+		assertEquals(json("[\"" + emoji.repeat(100) + "\"]"), answerOf(afterBlank));
+		assertEquals(afterAccepted, afterBlank);
 	}
 
 	@Test
@@ -662,7 +671,7 @@ class SubmitAnswerTest extends AnswersApiTest {
 		UUID anna = assignedStudent(teacher, course, "Anna Smith", "anna@example.com");
 		UUID russian = createCourse(teacher, "Литература 9 класс", "ru", null);
 		assignCourse(russian, anna);
-		// and the lesson "Greetings" open for her holding the answered gap-fill items "One" to "Six", the unanswered "Eight", and the closed lesson "Shut" holding the answered "Seven"
+		// and the lesson "Greetings" open for her holding the wrongly answered gap-fill items "One" to "Six", the unanswered "Eight", and the closed lesson "Shut" holding the answered "Seven"
 		UUID greetings = createLesson(teacher, course, "Greetings", 1);
 		createAccess(course, anna, greetings);
 		UUID part = createPart(teacher, greetings, "Hello", 1);
@@ -730,7 +739,7 @@ class SubmitAnswerTest extends AnswersApiTest {
 
 	private UUID answeredGapFill(UUID teacher, UUID part, UUID student, String title, int position, String accepted) {
 		UUID item = createGapFillItem(teacher, part, title, position, 1, gap(accepted));
-		createAnswer(student, item, "correct", "[\"" + accepted + "\"]");
+		createAnswer(student, item, "wrong", "[\"cow\"]");
 		return item;
 	}
 

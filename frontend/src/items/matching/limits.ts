@@ -4,4 +4,6 @@
 // no text length either, since a limit is checked by the backend alone.
 export const MAX_PAIRS = 25
 export const MIN_PAIRS = 2
-export const MAX_TEXT_LENGTH = 100
+export const MAX_LEFT_LENGTH = 100
+export const MAX_RIGHT_LENGTH = 500
+export const MAX_EXTRA_RIGHTS = 10

@@ -28,17 +28,20 @@ type Loaded<Item> = { items: Item[]; total: number; q: string; page: number }
 // A searched and paged dictionary list kept in the URL, with the rules of the admin teacher
 // list (web-admin-teachers R6): debounce, stale answers, past-the-end page, pager focus,
 // announcements. `loadPage` must keep its identity across renders. The import list uses it
-// without the search, with `options`.
+// without the search, with `options`; the Students page uses it with `found` and `retryTarget`.
 export function useVocabularyList<Item extends { id: string }>(
   loadPage: LoadPage<Item>,
   // A search, a page change, Back or Forward, not the past-the-end replace. Must keep its
   // identity across renders.
   onViewChange: () => void,
   options?: {
-    // The announcement of a response that is not a page of several.
-    found: (total: number) => string
-    // Takes the focus where the search field did, and from a row that a read drops.
-    focusTarget: () => HTMLElement | null
+    // The announcement of a response that is not a page of several; `q` is its search.
+    found?: (total: number, q: string) => string
+    // Takes the focus where the search field did, so also from a row that a read drops.
+    focusTarget?: () => HTMLElement | null
+    // Takes the focus after a successful "Try again", where that is not the field. A page that
+    // gives it has its own rules for focus that leaves with its rows: none is held for it.
+    retryTarget?: () => HTMLElement | null
   },
 ) {
   const { t, i18n } = useTranslation()
@@ -66,7 +69,8 @@ export function useVocabularyList<Item extends { id: string }>(
   const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
   const optionsRef = useRef(options)
-  // The element of a row that had focus when a read's answer replaced the rows.
+  // The element of the list area that had focus when a read answered or failed; if the rows or
+  // the load error then remove it, the search field (or `focusTarget`) takes the focus.
   const heldRow = useRef<Element | null>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
@@ -97,16 +101,19 @@ export function useVocabularyList<Item extends { id: string }>(
   })
 
   const focusHome = useCallback((focusOptions?: FocusOptions) => {
-    const target = optionsRef.current
-      ? optionsRef.current.focusTarget()
-      : searchField.current
+    const own = optionsRef.current?.focusTarget
+    const target = own ? own() : searchField.current
     target?.focus(focusOptions)
   }, [])
 
   const holdRowFocus = useCallback(() => {
     const active = document.activeElement
+    // Off for the Students page, the one with `retryTarget`: it moves focus itself
+    // (web-teacher-students R3-S14 and R3-S20), and a held row would fight that.
     heldRow.current =
-      optionsRef.current && listArea.current?.contains(active) ? active : null
+      !optionsRef.current?.retryTarget && listArea.current?.contains(active)
+        ? active
+        : null
   }, [])
 
   // Only the newest load may change the state, and none after unmount. A retry keeps the
@@ -154,6 +161,17 @@ export function useVocabularyList<Item extends { id: string }>(
         ) {
           // Past the end: "Loading…" until the replace to the last page (or page 1) has loaded.
           const last = Math.ceil(result.total / PAGE_SIZE)
+          // A pressed "Try again" leaves with this view: hand its focus on now, before the
+          // page takes a removed button's focus to the search field.
+          const target = optionsRef.current?.retryTarget
+          if (
+            retryPressed.current &&
+            target &&
+            focusUnmoved(retryButton.current)
+          ) {
+            retryPressed.current = false
+            target()?.focus()
+          }
           holdRowFocus()
           setLoaded(undefined)
           ownChange.current = true
@@ -184,8 +202,8 @@ export function useVocabularyList<Item extends { id: string }>(
                   page: format.format(view.page),
                   pages: format.format(pages),
                 })
-              : optionsRef.current
-                ? optionsRef.current.found(result.total)
+              : optionsRef.current?.found
+                ? optionsRef.current.found(result.total, view.q)
                 : result.total === 0 && view.q !== ''
                   ? t('vocabulary.search.noMatchStatus')
                   : t('vocabulary.search.found', { count: result.total }),
@@ -196,7 +214,12 @@ export function useVocabularyList<Item extends { id: string }>(
           retryPressed.current = false
           // Checked before the render that removes the button.
           if (focusUnmoved(retryButton.current)) {
-            focusHome()
+            const target = optionsRef.current?.retryTarget
+            if (target) {
+              target()?.focus()
+            } else {
+              focusHome()
+            }
           }
         }
       } catch (error) {
@@ -232,7 +255,7 @@ export function useVocabularyList<Item extends { id: string }>(
     if (!held.isConnected) {
       focusHome()
     }
-  }, [loaded, focusHome])
+  }, [loaded, loadError, focusHome])
 
   useEffect(() => {
     mounted.current = true
@@ -488,15 +511,21 @@ export function useVocabularyList<Item extends { id: string }>(
         void load()
       }
     },
-    // The row of a deleted or gone entry goes at once; the last count stays until a reload.
-    drop(id: string) {
-      setLoaded(
-        (previous) =>
-          previous && {
-            ...previous,
-            items: previous.items.filter((item) => item.id !== id),
-          },
-      )
+    // The row of a deleted or gone entry goes at once; the last count stays until a reload,
+    // unless `lowerTotal`: then it loses one for a row that was here, never below 0.
+    drop(id: string, lowerTotal = false) {
+      setLoaded((previous) => {
+        if (!previous) {
+          return previous
+        }
+        const items = previous.items.filter((item) => item.id !== id)
+        const gone = lowerTotal && items.length < previous.items.length
+        return {
+          ...previous,
+          items,
+          total: gone ? Math.max(0, previous.total - 1) : previous.total,
+        }
+      })
     },
     retry() {
       retryPressed.current = true

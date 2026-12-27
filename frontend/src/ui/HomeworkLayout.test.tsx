@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import type { ReactElement } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { HomeworkLayout } from './HomeworkLayout'
@@ -179,3 +180,48 @@ test.each(['sticky', 'fixed'])(
     expect(scroll).not.toHaveBeenCalled()
   },
 )
+
+// A module's CSS on one line, without comments: jsdom computes no layout, so the rule text is
+// all that can be checked here; the positions are the e2e cases of web-client R52.
+const css = (name: string) =>
+  readFileSync(`${import.meta.dirname}/${name}.module.css`, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+
+// What stands between the braces of each block that `opening` starts.
+function blocks(text: string, opening: string) {
+  return text
+    .split(`${opening} {`)
+    .slice(1)
+    .map((rest) => {
+      let depth = 1
+      let end = 0
+      while (depth > 0 && end < rest.length) {
+        if (rest[end] === '{') depth++
+        if (rest[end] === '}') depth--
+        end++
+      }
+      return rest.slice(0, end - 1)
+    })
+}
+
+test('with the panel beside the text and a window below 64rem, the head has the gutter of the text and is no wider than it', () => {
+  const [beside] = blocks(
+    css('HomeworkLayout'),
+    '@container main (min-width: 59rem)',
+  )
+  const narrow = blocks(beside, '@media (max-width: 63.999rem)')
+  const rule = '.head, .noPanel > .head'
+
+  const [declarations] = narrow.flatMap((block) => blocks(block, rule))
+  expect(declarations?.trim()).toBe(
+    'margin-inline-end: 0; padding-inline: var(--space-page);',
+  )
+  // after the no-panel rule, which has the same weight
+  expect(beside.indexOf(`${rule} {`)).toBeGreaterThan(
+    beside.indexOf('.noPanel > .head, .noPanel > .text {'),
+  )
+  expect(css('LiveHead')).toContain(
+    '.head { max-inline-size: var(--reading-width); }',
+  )
+})

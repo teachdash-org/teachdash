@@ -26,7 +26,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("café"), gap("cooperate"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the five answers
+		// when the student submits the five answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("café", "cooperate"),
 				answer("café", "co­operate"),
@@ -45,7 +45,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("ice cream"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits NBSP, thin space, narrow NBSP, runs with a tab, a line break and no space
+		// when the student submits NBSP, thin space, narrow NBSP, runs with a tab, a line break and no space, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("ice cream"),
 				answer("ice cream"),
@@ -65,7 +65,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("don't"), gap("\"yes\""), gap("well-known"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the five variants of the table
+		// when the student submits the five variants of the table, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("don’t", "«yes»", "well–known"),
 				answer("don‘t", "“yes”", "well—known"),
@@ -84,7 +84,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("cat"), gap("etc."), gap("Mr. Smith"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the seven answers
+		// when the student submits the seven answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("cat.", "etc", "Mr. Smith!"),
 				answer("cat!", "etc.", "mr. smith?"),
@@ -105,7 +105,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("!"), gap("?"), gap("…"), gap(" "), gap("cat"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the five answers
+		// when the student submits the five answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("!", "?", "…", " ", "Cat."),
 				answer("?", "!", "…", " ", "cat"),
@@ -124,7 +124,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("en", null, gap("0.5"), gap("3,14"), gap("pi is 2.72"), gap("-0.5"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the four answers
+		// when the student submits the four answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("0,5", "3.14", "pi is 2,72", "-0,5"),
 				answer("0.5", "3,14", "pi is 2.72", "−0,5"),
@@ -142,7 +142,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("en", null, gap("1,000"), gap("12,345,678"), gap("0,500"), gap("-1,000"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the five answers
+		// when the student submits the five answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("1,000", "12,345,678", "0.500", "-1,000"),
 				answer("1.000", "12,345,678", "0,500", "-1,000"),
@@ -162,7 +162,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 				"Анна Иванова", ANNA, "Числа", gap("9,807"), gap("1,000"), gap("-1,000"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when "Анна Иванова" submits the three answers
+		// when "Анна Иванова" submits the three answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("9.807", "1.000", "-1.000"),
 				answer("9,807", "1,000", "-1,000"),
@@ -199,7 +199,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 				"Анна Иванова", ANNA, "Ударение", gap("замок"), gap("Всё"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when "Анна Иванова" submits the three answers
+		// when "Анна Иванова" submits the three answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("за́мок", "все"),
 				answer("замо́к", "ВСЁ"),
@@ -216,7 +216,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("en", null, gap("ёлка"), gap("замок"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the three answers
+		// when the student submits the three answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("елка", "замок"),
 				answer("ёлка", "за́мок"),
@@ -234,11 +234,11 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open ruEn = anotherCourseItem(enRu, "ru", "en", gap("замок"), gap("Tree"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits ["ЕЛКА", "tree."] to the first item and ["за́мок", "tree."] and ["замки", "tree."] to the second
+		// when the student submits ["ЕЛКА", "tree."] to the first item and ["за́мок", "tree."] and ["замки", "tree."] to the second, restarting the second item between its two submits
 		List<Response> responses = List.of(
 				submit(student, enRu.course(), enRu.lesson(), enRu.item(), "ЕЛКА", "tree."),
 				submit(student, ruEn.course(), ruEn.lesson(), ruEn.item(), "за́мок", "tree."),
-				submit(student, ruEn.course(), ruEn.lesson(), ruEn.item(), "замки", "tree."));
+				submitFirstAnswer(student, ruEn, "замки", "tree."));
 
 		// then the first two responses are "correct" and the last is "wrong"
 		assertResults(responses, "correct", "correct", "wrong");
@@ -251,7 +251,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = englishItem(gap("cat"), gap("well-known"), gap("don't"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the five answers
+		// when the student submits the five answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("сat", "well-known", "don't"),
 				answer("ｃａｔ", "well-known", "don't"),
@@ -270,7 +270,7 @@ class GapFillNormalisationTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("en", null, gap("Straße"), gap("strasse"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits the three answers
+		// when the student submits the three answers, each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("STRASSE", "Straße"),
 				answer("strasse.", "Straße"),

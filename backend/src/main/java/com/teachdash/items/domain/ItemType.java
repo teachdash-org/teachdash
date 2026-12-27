@@ -1,11 +1,18 @@
 package com.teachdash.items.domain;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import com.teachdash.common.FieldErrorDetail;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 public interface ItemType<P> {
 
@@ -16,6 +23,14 @@ public interface ItemType<P> {
 	Object studentView(P payload);
 
 	default List<FieldErrorDetail> extraChecks(P payload) {
+		return List.of();
+	}
+
+	/**
+	 * Checks that depend on the course of the item; {@code targetCourse} says that it has a target language. Unlike
+	 * {@link #extraChecks} they are reported together with the bean violations, so {@code payload} may break those.
+	 */
+	default List<FieldErrorDetail> courseChecks(P payload, boolean targetCourse) {
 		return List.of();
 	}
 
@@ -33,10 +48,7 @@ public interface ItemType<P> {
 		return false;
 	}
 
-	/**
-	 * Whether an answer of this type links answer files, so the submit takes the student row lock besides the teacher
-	 * row lock of every submit.
-	 */
+	/** Whether an answer of this type links answer files. */
 	default boolean linksFiles() {
 		return false;
 	}
@@ -89,5 +101,75 @@ public interface ItemType<P> {
 	 */
 	default List<AnswerResult> marks(P payload, JsonNode answer, AnswerContext context) {
 		return null;
+	}
+
+	/** The unit key of each of the {@code count} elements of {@link #marks} of this answer. */
+	default List<String> markedKeys(P payload, JsonNode answer, int count) {
+		return IntStream.range(0, count).mapToObj(Integer::toString).toList();
+	}
+
+	/**
+	 * All units of an answer, a null answer being one with every unit empty, or null where
+	 * {@link #acceptedAnswers} is null. The default serves the types whose answer is one element per unit.
+	 */
+	default List<Unit> units(P payload, JsonNode answer, AnswerContext context) {
+		List<List<String>> accepted = acceptedAnswers(payload,
+				answer != null ? answer : JsonNodeFactory.instance.arrayNode());
+		if (accepted == null) {
+			return null;
+		}
+		JsonNode values = answer;
+		if (values == null) {
+			ArrayNode empty = JsonNodeFactory.instance.arrayNode();
+			accepted.forEach(unit -> empty.addNull());
+			values = empty;
+		}
+		List<AnswerResult> marks = marks(payload, values, context);
+		List<Unit> units = new ArrayList<>();
+		for (int i = 0; i < accepted.size(); i++) {
+			JsonNode value = ChoiceAnswerBody.element(values, i);
+			if (value != null && emptyUnit(payload, i, value, marks.get(i))) {
+				value = null;
+			}
+			units.add(new Unit(Integer.toString(i), value, marks.get(i), accepted.get(i), unitOptions(payload, i)));
+		}
+		return units;
+	}
+
+	/** {@link Unit#options} of the unit at this index. */
+	default int unitOptions(P payload, int unit) {
+		return 0;
+	}
+
+	/** Whether an element that is not null leaves the unit empty: blank text, unless the check accepts it. */
+	default boolean emptyUnit(P payload, int unit, JsonNode value, AnswerResult mark) {
+		return value.isString() && AnswerText.isBlank(value.asString()) && mark != AnswerResult.CORRECT;
+	}
+
+	/** Whether two values of one unit, both not empty, are the same answer. */
+	default boolean sameValue(JsonNode sent, JsonNode stored) {
+		return sent.equals(stored);
+	}
+
+	/** The sent value of an answer with the value of each unit named in {@code instead} replaced. */
+	default JsonNode merge(P payload, JsonNode sent, Map<String, JsonNode> instead) {
+		ArrayNode merged = (ArrayNode) sent.deepCopy();
+		instead.forEach((key, value) -> merged.set(Integer.parseInt(key), value));
+		return merged;
+	}
+
+	/** A copy of the value of an answer, well formed or not, with the units of these keys left empty. */
+	default JsonNode emptied(JsonNode value, Set<String> units) {
+		ArrayNode result = (ArrayNode) value.deepCopy();
+		units.forEach(key -> result.setNull(Integer.parseInt(key)));
+		return result;
+	}
+
+	/**
+	 * The errors of values that may be used only once: {@code values} by unit key, {@code held} the values that
+	 * other units keep.
+	 */
+	default List<FieldErrorDetail> usedOnceErrors(Map<String, JsonNode> values, Collection<JsonNode> held) {
+		return List.of();
 	}
 }

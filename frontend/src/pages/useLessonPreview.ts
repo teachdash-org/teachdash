@@ -184,6 +184,29 @@ export function useLessonPreview(
     setPart(partId, { status: 'failed', retrying: false }, gen)
   }
 
+  // Reads the parts again and takes over only which of them are hidden from students; the rest
+  // of the page stays as it was read (web-live-lesson R10).
+  async function rereadHidden(signal: AbortSignal) {
+    const gen = generation.current
+    const list = await listParts(courseId, lessonId, signal)
+    const hidden = new Map(list.map((part) => [part.id, part.hidden]))
+    patch(
+      (state) => ({
+        ...state,
+        parts: state.parts.map((entry) =>
+          hidden.has(entry.part.id)
+            ? {
+                ...entry,
+                part: { ...entry.part, hidden: hidden.get(entry.part.id) },
+              }
+            : entry,
+        ),
+      }),
+      gen,
+    )
+    return list
+  }
+
   // The course, the lessons and the parts load together. Returns the page state it reached.
   async function load(moveFocus: boolean) {
     if (idle) return
@@ -319,11 +342,13 @@ export function useLessonPreview(
     // The content language from the course; undefined when it failed: the content then
     // takes the UI language and carries no `lang` of its own.
     contentLanguage: current?.course?.language,
-    // The course's own target language, for translation; null or undefined when it has none.
+    // The course's own target language, for translation; null when it has none, undefined
+    // while the course is not known.
     targetLanguage: current?.course?.target,
     parts: current?.parts ?? [],
     focus: current?.focus,
     retry,
     retryPart,
+    rereadHidden,
   }
 }

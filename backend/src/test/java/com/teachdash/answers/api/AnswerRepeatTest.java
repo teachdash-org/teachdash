@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +32,8 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 
 	private static final Duration LATER = Duration.ofMinutes(1);
 
-	private static final Set<String> SUBMIT_PROPERTIES = Set.of("itemId", "result", "submittedAt");
+	private static final Set<String> SUBMIT_PROPERTIES = Set.of("itemId", "result", "submittedAt", "complete",
+			"units");
 
 	/** A stored answer to repeat: where it is and what is stored. */
 	private record Stored(
@@ -53,7 +55,7 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		};
 	}
 
-	/** A 200 submit response of exactly the three properties with the given result and time. */
+	/** A 200 submit response of exactly the five properties, complete, with the given result and time. */
 	private static Executable stored(Response response, UUID item, String result, Instant submittedAt) {
 		return () -> {
 			assertEquals(200, response.statusCode(), response.asString());
@@ -61,6 +63,7 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 			assertEquals(item.toString(), response.jsonPath().getString("itemId"));
 			assertEquals(result, response.jsonPath().getString("result"), response.asString());
 			assertEquals(submittedAt, timeOf(response), response.asString());
+			assertEquals(json("true"), tree(response).get("complete"), response.asString());
 		};
 	}
 
@@ -138,7 +141,7 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		// given a wrong answer with 3 attempts to an item with a limit of 3
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		setMaxAttempts(open.item(), 3);
-		used(open.student(), open.item(), 3);
+		usedUnit(open.student(), open.item(), 3);
 		Instant submittedAt = readAnswer(open.student(), open.item()).submittedAt();
 		testClock().advance(LATER);
 		TestClient student = loggedInAs("anna@example.com");
@@ -148,44 +151,65 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		Response repeat = submit(student, open.course(), open.lesson(), open.item(), "dog");
 		Response other = submit(student, open.course(), open.lesson(), open.item(), "cow");
 
-		// then the first is 200 wrong, the second is refused and the row is unchanged
+		// then both are 200 wrong and the row is unchanged
 		assertAll(
 				stored(repeat, open.item(), "wrong", submittedAt),
-				refused(other, 409, "NO_ATTEMPTS_LEFT"),
+				stored(other, open.item(), "wrong", submittedAt),
 				() -> assertEquals(rows, wholeAnswerRows()));
 	}
 
 	@Test
 	@DisplayName("[answers/R24-S3] A new item version makes the same answer a new submit")
 	void aNewItemVersionMakesTheSameAnswerANewSubmit() {
-		// given a wrong answer with 1 attempt and a correct answer to items with a limit of 3
+		// given a wrong answer with 2 attempts and a correct answer to items with a limit of 3
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID second = createGapFillItem(open.teacher(), open.part(), "Dogs", 2, 1, gap("dog"));
 		setMaxAttempts(open.item(), 3);
 		setMaxAttempts(second, 3);
-		used(open.student(), open.item(), 1);
-		createAnswer(open.student(), second, "correct", "[\"dog\"]");
-		Instant before = readAnswer(open.student(), open.item()).submittedAt();
+		usedUnit(open.student(), open.item(), 2);
+		createUnitAnswer(open.student(), second, "correct", "[\"dog\"]", "{\"0\": {\"n\": 1, \"ok\": true}}", true, 1);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
-		editGapFill(teacher, open, 1, gap("cat")).then().statusCode(200);
+		JsonNode firstPayload = storedPayload(open.item());
+		JsonNode secondPayload = storedPayload(second);
+		teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), open.item()),
+				Map.of("version", 1, "title", "New cats", "payload", gapFillPayload(gap("cat"))))
+				.then().statusCode(200);
 		teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), second),
-				Map.of("version", 1, "payload", gapFillPayload(gap("dog")))).then().statusCode(200);
+				Map.of("version", 1, "title", "New dogs", "payload", gapFillPayload(gap("dog"))))
+				.then().statusCode(200);
+		assertEquals(firstPayload, storedPayload(open.item()));
+		assertEquals(secondPayload, storedPayload(second));
 		testClock().advance(LATER);
-		List<String> secondRow = answerRowOf(open.student(), second);
+		List<String> rows = wholeAnswerRows();
 
-		// when the student submits the stored answers
-		Response first = submit(student, open.course(), open.lesson(), open.item(), "dog");
-		Response correct = submit(student, open.course(), open.lesson(), second, "dog");
+		// when the student submits the stored answers, then teacher A changes both payloads and they submit again
+		Response titleFirst = submit(student, open.course(), open.lesson(), open.item(), "dog");
+		Response titleSecond = submit(student, open.course(), open.lesson(), second, "dog");
+		List<String> afterTitle = wholeAnswerRows();
+		editGapFill(teacher, open, 2, gap("cat", "kitten")).then().statusCode(200);
+		teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), second),
+				Map.of("version", 2, "payload", gapFillPayload(gap("dog", "hound")))).then().statusCode(200);
+		testClock().advance(LATER);
+		Instant later = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
+		Response payloadFirst = submit(student, open.course(), open.lesson(), open.item(), "dog");
+		Response payloadSecond = submit(student, open.course(), open.lesson(), second, "dog");
 
-		// then the first is counted on the new version, the correct one is refused and unchanged
+		// then after the title the rows are unchanged, after the payload each is written anew with one attempt
 		assertAll(
-				status(first, 200),
-				() -> assertEquals(2, storedAttempts(open.student(), open.item())),
-				() -> assertEquals(2, readAnswer(open.student(), open.item()).itemVersion()),
-				() -> assertEquals(before.plus(LATER), readAnswer(open.student(), open.item()).submittedAt()),
-				refused(correct, 409, "NO_ATTEMPTS_LEFT"),
-				() -> assertEquals(secondRow, answerRowOf(open.student(), second)));
+				status(titleFirst, 200),
+				status(titleSecond, 200),
+				() -> assertEquals(rows, afterTitle),
+				stored(payloadFirst, open.item(), "wrong", later),
+				stored(payloadSecond, second, "correct", later),
+				() -> assertEquals(1, storedAttempts(open.student(), open.item())),
+				() -> assertEquals(1, storedAttempts(open.student(), second)),
+				() -> assertEquals(3, readAnswer(open.student(), open.item()).itemVersion()),
+				() -> assertEquals(3, readAnswer(open.student(), second).itemVersion()),
+				() -> assertEquals(later,
+						readAnswer(open.student(), open.item()).submittedAt().truncatedTo(ChronoUnit.MILLIS)),
+				() -> assertEquals(later,
+						readAnswer(open.student(), second).submittedAt().truncatedTo(ChronoUnit.MILLIS)));
 	}
 
 	@Test
@@ -211,12 +235,12 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 				.map(item -> submit(student, open.course(), open.lesson(), item, "dog"))
 				.toList();
 
-		// then both are 200, counted again, with a new time and the comment moved to previous
+		// then both are 200, not counted, with a new time and the comment moved to previous
 		List<Executable> checks = new ArrayList<>();
 		for (int i = 0; i < items.size(); i++) {
 			UUID item = items.get(i);
 			checks.add(stored(responses.get(i), item, "wrong", before.plus(LATER)));
-			checks.add(() -> assertEquals(2, storedAttempts(open.student(), item)));
+			checks.add(() -> assertEquals(1, storedAttempts(open.student(), item)));
 			checks.add(() -> assertEquals(before.plus(LATER), readAnswer(open.student(), item).submittedAt()));
 			checks.add(() -> assertEquals("Ещё раз", previousComment(open.student(), item)));
 			checks.add(() -> assertEquals("null", currentComment(open.student(), item)));
@@ -245,14 +269,14 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		Response second = submit(student, open.course(), open.lesson(), unchecked, "cat");
 		Response third = submit(student, open.course(), open.lesson(), correct, "dog");
 
-		// then the first two are stored as correct with 2 attempts, the third is correct and unchanged
+		// then the first two are stored as correct with 1 attempt, the third is correct and unchanged
 		assertAll(
 				stored(first, open.item(), "correct", before.plus(LATER)),
 				stored(second, unchecked, "correct", before.plus(LATER)),
 				() -> assertEquals("correct", readAnswer(open.student(), open.item()).result()),
 				() -> assertEquals("correct", readAnswer(open.student(), unchecked).result()),
-				() -> assertEquals(2, storedAttempts(open.student(), open.item())),
-				() -> assertEquals(2, storedAttempts(open.student(), unchecked)),
+				() -> assertEquals(1, storedAttempts(open.student(), open.item())),
+				() -> assertEquals(1, storedAttempts(open.student(), unchecked)),
 				stored(third, correct, "correct", before),
 				() -> assertEquals(correctRow, answerRowOf(open.student(), correct)));
 	}
@@ -280,6 +304,8 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		assertAll(
 				stored(textAgain, text, "unchecked", before.plus(LATER)),
 				stored(testAgain, test, "unchecked", before.plus(LATER)),
+				() -> assertEquals(json("null"), tree(textAgain).get("units"), textAgain.asString()),
+				() -> assertEquals(json("null"), tree(testAgain).get("units"), testAgain.asString()),
 				() -> assertEquals(2, storedAttempts(open.student(), text)),
 				() -> assertEquals(2, storedAttempts(open.student(), test)),
 				() -> assertEquals(before.plus(LATER), readAnswer(open.student(), text).submittedAt()),
@@ -322,7 +348,8 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		Open open = openGapFillFor(teacher, "Русский язык", "ru", null, "Анна", "anna@example.com", "Ёлка",
 				gap("ёлка"));
 		setMaxAttempts(open.item(), 3);
-		createAnswer(open.student(), open.item(), "wrong", "[\"пень\"]");
+		createUnitAnswer(open.student(), open.item(), "wrong", "[\"пень\"]", "{\"0\": {\"n\": 1, \"ok\": false}}", true,
+				1);
 		UUID homework = homeworkOf(teacher, open.course(), open.student(), "new", open.item());
 		testClock().advance(LATER);
 		TestClient student = loggedInAs("anna@example.com");
@@ -338,6 +365,7 @@ class AnswerRepeatTest extends HomeworkReviewApiTest {
 		List<Executable> checks = new ArrayList<>();
 		checks.add(status(repeat, 200));
 		checks.add(() -> assertEquals(SUBMIT_PROPERTIES, names(tree(repeat))));
+		checks.add(() -> assertUnit(tree(repeat), "0", "wrong", 1, 3, false, null));
 		for (JsonNode seen : List.of(entry, homeworkAnswer)) {
 			checks.add(() -> assertEquals(json("null"), seen.get("acceptedAnswers")));
 			checks.add(() -> assertEquals(json("null"), seen.get("marks")));

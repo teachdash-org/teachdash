@@ -130,6 +130,14 @@ function sentBodies(page: Page) {
 
 const ANSWER_PUT = '**/api/student/courses/*/lessons/*/items/*/answer'
 
+// The read of the stored answers that follows a 200; call it before the press.
+const nextRead = (page: Page) =>
+  page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/answers'),
+  )
+
 // Holds every answer `PUT` until the returned function is called.
 async function holdPut(page: Page) {
   await page.unroute(ANSWER_PUT)
@@ -221,11 +229,16 @@ test('[web-item-label-pictures/R5-S2] Check sends one text per picture in the pi
   await picks.nth(2).focus()
   await page.keyboard.press(tabKey(browserName))
   await expect(sendButton(page, 'en', 1)).toBeFocused()
+  let read = nextRead(page)
   await page.keyboard.press('Space')
-  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  await read
+  // the right picture keeps its label on the server: still "Correct", and the choice differs
+  await expect(sendButton(page, 'en', 1)).toBeEnabled()
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 1),
+  ).toBeVisible()
   expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
-  await expect(previous(page, 1)).toHaveCount(0)
-  await expect(sendButton(page, 'en', 1)).toBeVisible()
+  await expect(previous(page, 1)).toBeVisible()
 
   // the type item: an edit brings "Check" back, and Enter in an input submits the form as
   // "Check" does, with focus staying in the input
@@ -233,10 +246,16 @@ test('[web-item-label-pictures/R5-S2] Check sends one text per picture in the pi
   await expect(sendButton(page, 'en', 0)).toBeVisible()
   await expect(previous(page, 0)).toBeVisible()
   await boxes.nth(1).focus()
+  read = nextRead(page)
   await page.keyboard.press('Enter')
-  await expect.poll(() => bodies.length).toBe(4)
+  await read
+  await expect(sendButton(page, 'en', 0)).toBeEnabled()
+  expect(bodies).toHaveLength(4)
   expect(bodies.at(-1)).toEqual({ answer: [' CAT ', 'dog', 'x'] })
-  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 0),
+  ).toBeVisible()
+  await expect(previous(page, 0)).toBeVisible()
   await expect(boxes.nth(1)).toBeFocused()
 })
 
@@ -334,9 +353,12 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   ])
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
-  for (const [at, text] of cat3.entries()) {
-    await inputs(page, 0).nth(at).fill(text)
+  // one wrong label in each item: a picture once right stays right, so wrong comes first
+  for (const [at, text] of ['cat', 'dog', 'bird'].entries()) {
     await selects(page, 1).nth(at).selectOption({ label: text })
+  }
+  for (const [at, text] of ['cat', 'dog', 'x'].entries()) {
+    await inputs(page, 0).nth(at).fill(text)
   }
   const disabledOpacity = await page.evaluate(() => {
     const probe = document.createElement('div')
@@ -355,8 +377,8 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
     }
   }
 
-  // A right result by the button (the pick item): the button reads "Checking…", and after the
-  // request "Check" is gone and the result line has focus
+  // A wrong result by the button (the pick item): the button reads "Checking…", and after the
+  // request focus is back on "Check"
   let release = await holdPut(page)
   await send(page, 'en', 1)
   await expect(selects(page, 1).nth(0)).toBeDisabled()
@@ -368,7 +390,19 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
     en.studentLesson.checking,
   )
   // one PUT only, held
-  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'bird'] }])
+  release()
+  await expect(selects(page, 1).nth(0)).toBeEnabled()
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  await expect(sendButton(page, 'en', 1)).toBeFocused()
+  expect(bodies).toHaveLength(1)
+
+  // A right result by the button (the pick item, corrected): "Check" is gone and the result
+  // line has focus
+  await selects(page, 1).nth(2).selectOption({ label: 'Fox' })
+  release = await holdPut(page)
+  await send(page, 'en', 1)
+  await expect(selects(page, 1).nth(0)).toBeDisabled()
   release()
   await expect(selects(page, 1).nth(0)).toBeEnabled()
   await expect(
@@ -376,9 +410,10 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   ).toBeVisible()
   await expect(sendButton(page, 'en', 1)).toHaveCount(0)
   await expect(resultLine(page, 1)).toBeFocused()
-  expect(bodies).toHaveLength(1)
+  expect(bodies).toHaveLength(2)
+  expect(bodies[1]).toEqual({ answer: ['cat', 'dog', 'Fox'] })
 
-  // A right result by Enter in an input (the type item): focus stays in the input
+  // A wrong result by Enter in an input (the type item): focus is back on the input, "Check" shown
   release = await holdPut(page)
   await inputs(page, 0).nth(1).focus()
   await page.keyboard.press('Enter')
@@ -386,29 +421,14 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await expect(inputs(page, 0).nth(1)).toHaveValue('dog')
   release()
   await expect(inputs(page, 0).nth(1)).toBeEnabled()
-  await expect(
-    resultWord(page, en.studentLesson.result.correct, 0),
-  ).toBeVisible()
-  await expect(sendButton(page, 'en', 0)).toHaveCount(0)
+  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
+  await expect(sendButton(page, 'en', 0)).toBeVisible()
   await expect(inputs(page, 0).nth(1)).toBeFocused()
-  expect(bodies).toHaveLength(2)
-  expect(bodies[1]).toEqual({ answer: ['cat', 'dog', 'Fox'] })
-
-  // A wrong result by the button (the pick item, edited): focus is back on "Check"
-  await selects(page, 1).nth(2).selectOption({ label: 'bird' })
-  await expect(sendButton(page, 'en', 1)).toBeVisible()
-  release = await holdPut(page)
-  await send(page, 'en', 1)
-  await expect(selects(page, 1).nth(0)).toBeDisabled()
-  release()
-  await expect(selects(page, 1).nth(0)).toBeEnabled()
-  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
-  await expect(sendButton(page, 'en', 1)).toBeFocused()
   expect(bodies).toHaveLength(3)
-  expect(bodies[2]).toEqual({ answer: ['cat', 'dog', 'bird'] })
+  expect(bodies[2]).toEqual({ answer: ['cat', 'dog', 'x'] })
 
-  // A wrong result by Enter (the type item, edited): focus is back on the input, "Check" shown
-  await inputs(page, 0).nth(2).fill('x')
+  // A right result by Enter (the type item, corrected): focus stays in the input
+  await inputs(page, 0).nth(2).fill('Fox')
   await expect(sendButton(page, 'en', 0)).toBeVisible()
   release = await holdPut(page)
   await inputs(page, 0).nth(1).focus()
@@ -416,11 +436,13 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await expectDisabled(inputs(page, 0))
   release()
   await expect(inputs(page, 0).nth(1)).toBeEnabled()
-  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
-  await expect(sendButton(page, 'en', 0)).toBeVisible()
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 0),
+  ).toBeVisible()
+  await expect(sendButton(page, 'en', 0)).toHaveCount(0)
   await expect(inputs(page, 0).nth(1)).toBeFocused()
   expect(bodies).toHaveLength(4)
-  expect(bodies[3]).toEqual({ answer: ['cat', 'dog', 'x'] })
+  expect(bodies[3]).toEqual({ answer: ['cat', 'dog', 'Fox'] })
 })
 
 // 12 pictures with labels of 100 letters, one with no space.
@@ -626,13 +648,18 @@ test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent 
   ).toHaveCount(2)
   expect(bodies).toHaveLength(1)
 
-  // placing the wrong "bird" on picture 3 (and "dog" on 2) and pressing "Check" reads "Not correct"
+  // placing the wrong "bird" on picture 3 (and "dog" on 2) and pressing "Check" reads
+  // "Correct", as the right picture keeps its label on the server
   await place(page, 'dog', 2)
   await place(page, 'bird', 3)
+  const read = nextRead(page)
   await send(page)
-  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  await read
+  await expect(sendButton(page)).toBeEnabled()
+  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
-  await expect(previous(page)).toHaveCount(0)
+  await expect(placedOn(page, 'bird', 3)).toBeVisible()
+  await expect(previous(page)).toBeVisible()
 })
 
 test('[web-item-label-pictures/R6-S4] A stubbed 400 at answer[1] marks picture 2 and a 400 at the answer is the banner, drag', async ({

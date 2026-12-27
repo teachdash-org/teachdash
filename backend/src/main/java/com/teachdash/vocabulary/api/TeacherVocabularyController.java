@@ -32,6 +32,7 @@ import com.teachdash.vocabulary.api.dto.UpdateVocabularyRequest;
 import com.teachdash.vocabulary.api.dto.VocabularyEntryResponse;
 import com.teachdash.vocabulary.api.dto.VocabularyImportResponse;
 import com.teachdash.vocabulary.api.dto.VocabularyListItemResponse;
+import com.teachdash.vocabulary.domain.KindFilter;
 import com.teachdash.vocabulary.domain.ListedVocabularyEntry;
 import com.teachdash.vocabulary.domain.VocabularyEntry;
 import com.teachdash.vocabulary.domain.VocabularyImportService;
@@ -83,6 +84,7 @@ class TeacherVocabularyController {
 			@RequestParam(required = false) String q,
 			@RequestParam(required = false) String courseId,
 			@RequestParam(required = false) String lessonId,
+			@RequestParam(required = false) String kind,
 			Principal principal) {
 		UUID teacherId = teacherId(principal);
 		students.studentOfTeacher(teacherId, studentId);
@@ -100,11 +102,12 @@ class TeacherVocabularyController {
 		}
 		UUID course = optionalUuid("courseId", courseId, errors);
 		UUID lesson = optionalUuid("lessonId", lessonId, errors);
+		KindFilter filter = KindFilter.parse(kind, errors);
 		if (!errors.isEmpty()) {
 			throw ApiException.fields(errors);
 		}
 		PagedResponse<ListedVocabularyEntry> result = vocabulary.listForTeacher(teacherId, studentId, q, course, lesson,
-				pageNumber, pageSize);
+				filter, pageNumber, pageSize);
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
 				.body(new PagedResponse<>(
@@ -113,14 +116,18 @@ class TeacherVocabularyController {
 	}
 
 	@GetMapping(BASE + "/courses")
-	ResponseEntity<TeacherVocabularyCoursesResponse> courses(@PathVariable UUID studentId, Principal principal) {
+	ResponseEntity<TeacherVocabularyCoursesResponse> courses(
+			@PathVariable UUID studentId,
+			@RequestParam(required = false) String kind,
+			Principal principal) {
 		UUID teacherId = teacherId(principal);
 		UserSummary student = students.studentOfTeacher(teacherId, studentId);
+		KindFilter filter = KindFilter.parse(kind);
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
 				.body(TeacherVocabularyCoursesResponse.from(
 						student.nativeLanguage(),
-						vocabulary.coursesForTeacher(teacherId, studentId, student.nativeLanguage())));
+						vocabulary.coursesForTeacher(teacherId, studentId, student.nativeLanguage(), filter)));
 	}
 
 	@PostMapping(BASE)

@@ -7,6 +7,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.teachdash.answers.domain.AnswerReset;
 import com.teachdash.answers.domain.AnswerSaved;
 import com.teachdash.answers.domain.AnswerUpdated;
+import com.teachdash.answers.domain.UnfinishedChanged;
 import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
 
@@ -37,6 +38,11 @@ class LiveEventListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onAnswerUpdated(AnswerUpdated event) {
 		hub.answerUpdated(event.studentId(), event.lessonId(), event.itemId());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onUnfinishedChanged(UnfinishedChanged event) {
+		hub.unfinishedChanged(event.studentId(), event.lessonId(), event.itemId(), event.tellStudent());
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

@@ -63,7 +63,8 @@ class ItemController {
 		UUID teacherId = UUID.fromString(principal.getName());
 		String title = titles.normalise(request.title());
 		ItemType<?> type = validateEnvelope(request, title);
-		ItemPayloadValidator.Validated payload = validator.validated(type, request.payload());
+		ItemPayloadValidator.Validated payload = validator.validated(type, request.payload(),
+				items.hasTargetLanguage(teacherId, courseId));
 		return ItemResponse.from(items.create(
 				teacherId,
 				courseId,
@@ -171,6 +172,17 @@ class ItemController {
 			Principal principal) {
 		UUID teacherId = UUID.fromString(principal.getName());
 		return ItemResponse.from(items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, null));
+	}
+
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/answers-suggested")
+	ItemResponse clearAnswersSuggested(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.clearAnswersSuggested(teacherId, courseId, lessonId, partId, itemId));
 	}
 
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
@@ -7,16 +7,18 @@ import {
   createTeacherAndLoginInUi,
   csrfHeaders,
   loginContext,
+  loginInUi,
   tabKey,
 } from './accounts'
 import { post } from './itemSetup'
 import { settle } from './layout'
-import { seedStudent } from './studentSetup'
+import { seedStudent, type Seeded } from './studentSetup'
 
-// The "Word list" item type (web-item-wordlist R1 to R3) against the real backend: the picker's
-// entry and the editor by keyboard with 50 rows, in Russian, and the student's view of the
-// longest list. An editor run is 1280 CSS px wide on desktop-chromium and 360 on the two
-// phone projects; a test that is for a width sets it.
+// The "Word list" item type (web-item-wordlist R1 to R4) against the real backend: the picker's
+// entry and the editor by keyboard with 50 rows, in Russian, the student's view of the longest
+// list, and the list of terms of a course with no target language. An editor run is 1280 CSS px
+// wide on desktop-chromium and 360 on the two phone projects; a test that is for a width sets
+// it.
 
 let phone = false
 // eslint-disable-next-line no-empty-pattern
@@ -503,3 +505,234 @@ test('[web-item-wordlist/R3-S9] A student adds words by keyboard, in Russian, on
     expect(await places(page), `at ${width}`).toEqual(before)
   }
 })
+
+// Every node of `locator` keeps its content inside its box and cuts nothing with an ellipsis or
+// a clamp. A line box may be 1px taller than the box it is measured against.
+const cut = (locator: Locator) =>
+  locator.evaluate((el) =>
+    [el, ...el.querySelectorAll('*')]
+      .filter((node) => {
+        const style = getComputedStyle(node)
+        return (
+          style.textOverflow === 'ellipsis' ||
+          style.webkitLineClamp !== 'none' ||
+          (node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1) ||
+          (node.clientHeight > 0 && node.scrollHeight > node.clientHeight + 1)
+        )
+      })
+      .map((node) => `${node.tagName} ${node.textContent?.slice(0, 20)}`),
+  )
+
+// The buttons of the page's content that something else covers, each scrolled to the middle of
+// the window first.
+const covered = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('main button')]
+      .filter((button) => button.checkVisibility({ visibilityProperty: true }))
+      .filter((button) => {
+        button.scrollIntoView({ block: 'center' })
+        const box = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        )
+        return !button.contains(hit)
+      })
+      .map((button) => button.ariaLabel ?? button.textContent),
+  )
+
+for (const [lang, texts] of [
+  ['en', en],
+  ['ru', ru],
+] as const) {
+  test(`[web-item-wordlist/R4-S14] A list of terms at 360 by keyboard, whole for the student, a word list's line break as a space (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+    browserName,
+  }) => {
+    test.slow()
+    const lesson = (wordItems: { type: string; payload: unknown }[]) => [
+      {
+        title: 'Greetings',
+        open: true,
+        parts: [{ title: 'Vocabulary', items: wordItems }],
+      },
+    ]
+    const lessonUrlOf = (area: string, seeded: Seeded) =>
+      `/${area}/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`
+    const terms = texts.items.wordlist.terms
+    const view = texts.items.wordlist.view
+
+    // a word list of a course with the target language `en`: its line break reads as a space
+    const words = await seedStudent(
+      page,
+      playwright,
+      baseURL,
+      lesson([
+        {
+          type: 'wordlist',
+          payload: {
+            translationLanguage: 'ru',
+            words: [{ word: 'river', translation: 'река\nбольшой поток' }],
+          },
+        },
+      ]),
+      { targetLanguage: 'en' },
+    )
+    await chooseLanguage(page, lang)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(lessonUrlOf('student', words))
+    const translation = page.getByText(/большой поток/)
+    await expect(translation).toBeVisible()
+    await settle(page)
+    expect(await translation.innerText()).toBe('река большой поток')
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+    // a course with no target language: the teacher adds a term list by keyboard
+    await page.evaluate(() => localStorage.clear())
+    await page.context().clearCookies()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const seeded = await seedStudent(page, playwright, baseURL, lesson([]), {
+      instructionLanguage: 'ru',
+      targetLanguage: null,
+    })
+    await page.evaluate(() => localStorage.clear())
+    await page.context().clearCookies()
+    await loginInUi(page, seeded.teacher, /\/teacher/)
+    await chooseLanguage(page, lang)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(lessonUrlOf('teacher', seeded))
+    await page
+      .getByRole('button', { name: texts.items.add })
+      .first()
+      .press('Enter')
+    await page
+      .getByRole('list', { name: texts.items.picker.label })
+      .getByRole('button', {
+        name: new RegExp(texts.items.types.termList.full),
+      })
+      .press('Enter')
+
+    const pane = page.getByRole('region', { name: texts.items.editor.label })
+    const title = pane.getByRole('textbox', {
+      name: texts.items.editor.titleLabel,
+    })
+    const field = (template: string, n: number) =>
+      pane.getByRole('textbox', { name: named(template, n), exact: true })
+    const term = (n: number) => field(terms.termN, n)
+    const definition = (n: number) => field(terms.definitionN, n)
+    const remove = (n: number) =>
+      pane.getByRole('button', { name: named(terms.removeN, n), exact: true })
+    const add = pane.getByRole('button', { name: terms.add, exact: true })
+    const tab = () => page.keyboard.press(tabKey(browserName))
+
+    const longTerm = 'т'.repeat(100)
+    const last = 'Единица: ньютон.'
+    const first = 'мера взаимодействия тел '
+      .repeat(30)
+      .slice(0, 500 - last.length - 1)
+    await expect(title).toBeFocused()
+    await tab()
+    await expect(term(1)).toBeFocused()
+    await page.keyboard.type(longTerm)
+    await tab()
+    await expect(definition(1)).toBeFocused()
+    // Enter in the definition makes a line
+    await page.keyboard.insertText(first)
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText(last)
+    await expect(definition(1)).toHaveValue(`${first}\n${last}`)
+    // the only row's "Remove term" is disabled, so Tab passes it
+    await tab()
+    await expect(add).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(term(2)).toBeFocused()
+    await page.keyboard.type('g')
+    await tab()
+    await expect(definition(2)).toBeFocused()
+    await page.keyboard.insertText('ускорение свободного падения')
+
+    await title.focus()
+    for (const control of [
+      term(1),
+      definition(1),
+      remove(1),
+      term(2),
+      definition(2),
+      remove(2),
+      add,
+    ]) {
+      await tab()
+      await expect(control).toBeFocused()
+    }
+    await tab()
+    expect(
+      await page.evaluate(() => !!document.activeElement?.closest('footer')),
+    ).toBe(true)
+
+    // no inner scroll where the field grows with its text
+    if (await page.evaluate(() => CSS.supports('field-sizing', 'content'))) {
+      expect(
+        await definition(1).evaluate((el) => el.scrollHeight - el.clientHeight),
+      ).toBeLessThanOrEqual(1)
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    expect(await covered(page)).toEqual([])
+
+    // Enter in a term saves and adds no row
+    const created = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/items'),
+    )
+    await term(2).focus()
+    await page.keyboard.press('Enter')
+    expect((await created).status()).toBe(201)
+    await expect(
+      pane.getByText(texts.items.editor.note.saved, { exact: true }),
+    ).toBeVisible()
+    await page.reload()
+    await expect(term(1)).toHaveValue(longTerm)
+    await expect(definition(1)).toHaveValue(`${first}\n${last}`)
+    await expect(term(2)).toHaveValue('g')
+    await expect(definition(2)).toHaveValue('ускорение свободного падения')
+    await expect(pane.getByRole('textbox', { name: /3$/ })).toHaveCount(0)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+    // the student reads both terms whole and adds one with Enter, then all with Space
+    await page.evaluate(() => localStorage.clear())
+    await page.context().clearCookies()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginInUi(page, seeded.student, /\/student$/)
+    await chooseLanguage(page, lang)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(lessonUrlOf('student', seeded))
+    const addAll = page.getByRole('button', { name: view.addAll })
+    await expect(addAll).toBeVisible()
+    const rows = page
+      .getByRole('listitem')
+      .filter({ has: page.locator('[data-lines]') })
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toContainText(longTerm)
+    await expect(rows.nth(1)).toContainText('ускорение свободного падения')
+    await settle(page)
+    const rendered = await rows.nth(0).locator('[data-lines]').innerText()
+    expect(rendered).toContain('\n')
+    expect(rendered.endsWith(`\n${last}`)).toBe(true)
+    for (const row of await rows.all()) expect(await cut(row)).toEqual([])
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    expect(await covered(page)).toEqual([])
+
+    await rows.nth(0).getByRole('button').press('Enter')
+    await expect(rows.nth(0).locator('[tabindex="-1"]')).toHaveText(view.added)
+    await expect(addAll).toBeEnabled()
+    await addAll.press('Space')
+    await expect(addAll).toHaveAttribute('aria-disabled', 'true')
+    for (const row of await rows.all()) {
+      await expect(row.locator('[tabindex="-1"]')).toHaveText(view.added)
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    expect(await covered(page)).toEqual([])
+  })
+}

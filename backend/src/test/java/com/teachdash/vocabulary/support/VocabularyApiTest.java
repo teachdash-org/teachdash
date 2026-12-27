@@ -32,7 +32,7 @@ public abstract class VocabularyApiTest extends StudentContentApiTest {
 	protected static final String NUL = String.valueOf((char) 0);
 
 	/** The properties of every entry response. */
-	protected static final Set<String> ENTRY_PROPERTIES = Set.of("id", "text", "translation", "context",
+	protected static final Set<String> ENTRY_PROPERTIES = Set.of("id", "kind", "text", "translation", "context",
 			"sourceLanguage", "translationLanguage", "course", "lesson", "itemId", "addedBy", "createdAt",
 			"updatedAt");
 
@@ -148,6 +148,58 @@ public abstract class VocabularyApiTest extends StudentContentApiTest {
 			String translationLanguage) {
 		return insertEntry(studentId, teacherId, null, null, null, text, translation, null, sourceLanguage,
 				translationLanguage, Instant.now(clock));
+	}
+
+	/**
+	 * Inserts a term directly, added by STUDENT, created and updated at the given time. {@code courseId} is null for a
+	 * term of a deleted course; {@code termCourseId} is the course it was added for.
+	 */
+	protected UUID insertTerm(
+			UUID studentId,
+			UUID teacherId,
+			UUID courseId,
+			UUID termCourseId,
+			UUID lessonId,
+			UUID itemId,
+			String text,
+			String definition,
+			String context,
+			String sourceLanguage,
+			Instant createdAt) {
+		UUID id = UUID.randomUUID();
+		jdbc.sql("""
+				insert into vocabulary_entries (id, student_id, teacher_id, course_id, lesson_id, item_id, text,
+				    translation, context, source_language, translation_language, added_by, created_at, updated_at,
+				    kind, term_course_id)
+				values (:id, :student, :teacher, :course, :lesson, :item, :text, :definition, :context, :source,
+				    null, 'STUDENT', :created, :created, 'term', :termCourse)
+				""")
+				.param("id", id)
+				.param("student", studentId)
+				.param("teacher", teacherId)
+				.param("course", courseId)
+				.param("lesson", lessonId)
+				.param("item", itemId)
+				.param("text", text)
+				.param("definition", definition)
+				.param("context", context)
+				.param("source", sourceLanguage)
+				.param("created", Timestamp.from(createdAt))
+				.param("termCourse", termCourseId)
+				.update();
+		return id;
+	}
+
+	/** A term of the course with no source and no context, created at the clock time. */
+	protected UUID insertTerm(
+			UUID studentId,
+			UUID teacherId,
+			UUID courseId,
+			String text,
+			String definition,
+			String sourceLanguage) {
+		return insertTerm(studentId, teacherId, courseId, courseId, null, null, text, definition, null,
+				sourceLanguage, Instant.now(clock));
 	}
 
 	protected long countEntries(UUID studentId) {

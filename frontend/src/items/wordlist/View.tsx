@@ -1,3 +1,4 @@
+import { use } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ErrorWithRetry } from '../../ui/ErrorWithRetry'
@@ -7,6 +8,7 @@ import { Translatable } from '../../ui/Translatable'
 import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
 import type { Word } from './Editor'
+import { TermListContext } from './TermListContext'
 import { useWordlistAdd, type Target } from './useWordlistAdd'
 import styles from './View.module.css'
 
@@ -14,7 +16,8 @@ export type WordlistContent = { translationLanguage: string; words: Word[] }
 
 // The View of a word list: the translation language and the words in stored order, each with
 // its translation, as plain text. The student's page also gets the add buttons
-// (web-item-wordlist R3).
+// (web-item-wordlist R3). In a course known to have no target language it is a list of terms:
+// no language line, and a definition keeps its line breaks (R4).
 export function WordlistView({
   content,
   lang,
@@ -33,8 +36,14 @@ export function WordlistView({
     reload,
   } = useWordlistAdd()
   const ui = i18n.resolvedLanguage ?? i18n.language
+  const termList = use(TermListContext) === 'terms'
   const words = Array.isArray(content?.words) ? content.words : []
   const language = content?.translationLanguage ?? ''
+  // A stored language of a list of terms is never shown as text.
+  const named = termList ? '' : language
+  // A definition with no stored language is in the course's.
+  const translationLang = language || (termList && lang) || undefined
+  const listClass = offered ? styles.wordsWithActions : styles.words
 
   if (words.length === 0) {
     return (
@@ -64,13 +73,13 @@ export function WordlistView({
 
   return (
     <div className={styles.view} ref={view}>
-      {language === '' && !offered ? null : (
+      {named === '' && !offered ? null : (
         <div className={styles.header} lang={ui}>
-          {language === '' ? null : (
+          {named === '' ? null : (
             <p className={styles.muted}>
               {t('items.wordlist.view.translation', {
-                language: t(`languages.${language}`, {
-                  defaultValue: language,
+                language: t(`languages.${named}`, {
+                  defaultValue: named,
                 }),
               })}
             </p>
@@ -107,7 +116,11 @@ export function WordlistView({
         <div key={failure.kind} lang={ui}>
           {failure.kind === 'failed' ? (
             <ErrorWithRetry
-              message={t('items.wordlist.view.failed')}
+              message={t(
+                termList
+                  ? 'items.wordlist.terms.failed'
+                  : 'items.wordlist.view.failed',
+              )}
               retryVariant="secondary"
               busy={pending?.retry === true}
               retryRef={retryButton}
@@ -131,7 +144,7 @@ export function WordlistView({
           )}
         </div>
       ) : null}
-      <ul className={offered ? styles.wordsWithActions : styles.words}>
+      <ul className={termList ? `${listClass} ${styles.terms}` : listClass}>
         {words.map((row, index) => (
           <li key={index} className={styles.row}>
             <span className={styles.word}>
@@ -139,8 +152,11 @@ export function WordlistView({
                 <PlainText text={row.word} lang={lang || undefined} />
               </Translatable>
             </span>
-            <span className={styles.translation}>
-              <PlainText text={row.translation} lang={language || undefined} />
+            <span
+              className={styles.translation}
+              data-lines={termList ? '' : undefined}
+            >
+              <PlainText text={row.translation} lang={translationLang} />
             </span>
             {offered ? (
               <div className={styles.action} lang={ui} data-target={index}>

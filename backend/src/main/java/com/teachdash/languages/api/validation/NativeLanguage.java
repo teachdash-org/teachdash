@@ -24,4 +24,7 @@ public @interface NativeLanguage {
 	Class<?>[] groups() default {};
 
 	Class<? extends Payload>[] payload() default {};
+
+	/** Whether a blank value is reported as a missing one and not as a badly formed one. */
+	boolean blankIsRequired() default true;
 }

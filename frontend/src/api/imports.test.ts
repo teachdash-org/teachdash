@@ -63,6 +63,7 @@ function stubBrowserImaging() {
   vi.stubGlobal('createImageBitmap', decode)
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     drawImage: () => {},
+    fillRect: () => {},
   } as unknown as CanvasRenderingContext2D)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
     this: HTMLCanvasElement,
@@ -358,12 +359,14 @@ test('[web-import/R5-S6] a region is posted to its page and the draft is read, a
   const fetchMock = answering({
     type: 'theory',
     payload,
+    title: 'Read the text.',
     answerSource: 'suggested',
   })
 
   await expect(extractDraft('i 1', 2, request)).resolves.toEqual({
     type: 'theory',
     payload,
+    title: 'Read the text.',
     answerSource: 'suggested',
   })
   expect(fetchMock).toHaveBeenCalledWith(
@@ -383,6 +386,7 @@ test('[web-import/R5-S6] a region is posted to its page and the draft is read, a
     await expect(extractDraft('i1', 1, request)).resolves.toEqual({
       type: 'theory',
       payload,
+      title: null,
       answerSource: read,
     })
   }

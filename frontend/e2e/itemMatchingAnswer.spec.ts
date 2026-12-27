@@ -18,6 +18,11 @@ import {
 } from './accounts'
 import { settle } from './layout'
 import {
+  expectListsPlaced,
+  expectWholeBesideNumber,
+  longMatches,
+} from './longMatch'
+import {
   expectNoSideScroll,
   lessonUrl,
   notHidden,
@@ -1255,14 +1260,27 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   // and the frame's live region reads the new result word after the re-read
   await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 
-  // and, the right answer having no button, a changed answer is sent and is wrong
+  // and, the right answer having no button, a changed answer is sent; the right pairs keep
+  // theirs on the server, so the result stays right and the changed items have no mark
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
   await left.getByRole('button', { name: /^apple/ }).click()
   await left.getByRole('button', { name: /^house/ }).click()
   await pair(page, 'apple', 'дом')
   await pair(page, 'house', 'яблоко')
+  const reread = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/answers'),
+  )
   await send(page)
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+  await reread
+  await expect(sendButton(page)).toBeEnabled()
+  expect(bodies.at(-1)).toEqual({ answer: ['дом', 'собака', 'яблоко'] })
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
+  await expect(page.getByText(en.studentLesson.previousResult)).toBeVisible()
+  await unmarked('apple')
+  await unmarked('house')
+  await described(correct, 'dog')
 
   // and a send with the same result clears the region and reads the word again
   const again = await hold(page, ANSWER_PUT, 'PUT')
@@ -1273,7 +1291,7 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   await expect(frameStatus(page)).toHaveText('')
   again.release()
   await again.stop()
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 })
 
 test('[web-item-matching/R6-S5] A reload shows the stored pairs with numbers in left order and the result', async ({
@@ -1847,4 +1865,159 @@ for (const width of [360, 320]) {
       }
     })
   }
+}
+
+// --- R7 and R8: the extra right items ---------------------------------------------------------
+
+const extraContents = [
+  {
+    lang: 'en',
+    pairs: threePairs,
+    extra: 'велосипед',
+  },
+  {
+    lang: 'ru',
+    pairs: [
+      { left: 'кот', right: 'мяукает' },
+      { left: 'пёс', right: 'лает' },
+      { left: 'дом', right: 'стоит' },
+    ],
+    extra: 'летает',
+  },
+] as const
+
+// A student of a course in the content language, the UI in the same language.
+async function seedContent(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  lang: Lang,
+  item: SeedItem,
+  width = runWidth(),
+) {
+  await page.setViewportSize({ width, height: 800 })
+  const seeded = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [
+      {
+        title: 'Greetings',
+        open: true,
+        parts: [{ title: 'Vocabulary', items: [item] }],
+      },
+    ],
+    {
+      instructionLanguage: lang,
+      targetLanguage: lang === 'en' ? 'en' : null,
+    },
+  )
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  return seeded
+}
+
+for (const { lang, pairs, extra } of extraContents) {
+  test(`[web-item-matching/R7-S13] A chosen extra comes back paired and is marked wrong (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const t = copy(lang)
+    // given a matching item with an extra and no attempt limit
+    const seeded = await seedContent(page, playwright, baseURL, lang, {
+      type: 'matching',
+      title: 'Extra',
+      payload: { pairs, extraRights: [extra] },
+    })
+    await openLesson(page, seeded, lang)
+    await expect(rightList(page, lang).getByRole('button')).toHaveCount(4)
+    const bodies = sentBodies(page)
+    const [first, second, third] = pairs
+
+    // when the student pairs one left item with the extra and the others correctly, sends
+    // and reloads the page
+    await pair(page, first.left, extra, lang)
+    await pair(page, second.left, second.right, lang)
+    await pair(page, third.left, third.right, lang)
+    await send(page, lang)
+    await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
+    expect(bodies).toEqual([{ answer: [extra, second.right, third.right] }])
+    await page.reload()
+
+    // then the pair with the extra is shown paired with its number
+    await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
+    await expect(
+      paired(leftList(page, lang), first.left, 1, lang),
+    ).toBeVisible()
+    await expect(paired(rightList(page, lang), extra, 1, lang)).toBeVisible()
+
+    // and that left item is marked wrong with its right text, the others correct
+    await expect(leftItem(page, first.left, lang)).toHaveAccessibleDescription(
+      `${t.studentLesson.result.wrong} ${rightLine(lang, first.right)}`,
+    )
+    for (const one of [second, third]) {
+      await expect(leftItem(page, one.left, lang)).toHaveAccessibleDescription(
+        t.studentLesson.result.correct,
+      )
+    }
+  })
+}
+
+for (const run of [
+  { lang: 'en', width: 1280, desktop: true },
+  { lang: 'en', width: 360, desktop: false },
+  { lang: 'en', width: 320, desktop: false },
+  { lang: 'ru', width: 1280, desktop: true },
+  { lang: 'ru', width: 360, desktop: false },
+  { lang: 'ru', width: 320, desktop: false },
+] as const) {
+  test(`[web-item-matching/R8-S3] A long match is whole on the student page (${run.width} in ${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(
+      run.desktop === phone,
+      run.desktop ? 'a desktop run' : 'a phone run',
+    )
+    const lang: Lang = run.lang
+    // given an item with a 500-character match and a 500-letter word among its extras
+    const pairs = extraContents.find((one) => one.lang === lang)!.pairs
+    const long = longMatches(lang)
+    const matches = [long.sentence, long.word]
+    const seeded = await seedContent(
+      page,
+      playwright,
+      baseURL,
+      lang,
+      {
+        type: 'matching',
+        title: 'Long',
+        payload: { pairs: pairs.slice(0, 2), extraRights: matches },
+      },
+      run.width,
+    )
+    await openLesson(page, seeded, lang)
+    const left = leftList(page, lang)
+    const right = rightList(page, lang)
+    await expect(right.getByRole('button')).toHaveCount(4)
+
+    // when each long match is paired
+    for (const [index, match] of matches.entries()) {
+      await unpaired(left, pairs[index].left).press('Enter')
+      await unpaired(right, match).press('Enter')
+    }
+
+    // then each shows whole and wrapped beside its number, the lists stand side by side at
+    // 1280 and stacked on a phone, and the page has no side scroll
+    for (const [index, match] of matches.entries()) {
+      await expectWholeBesideNumber(
+        paired(right, match, index + 1, lang),
+        match,
+        index + 1,
+      )
+    }
+    await expectListsPlaced(left, right, run.width === 1280)
+    await expectNoSideScroll(page, `${run.width} ${lang}`)
+  })
 }

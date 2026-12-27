@@ -182,6 +182,7 @@ describe('a ready import', () => {
     expect(
       screen.getByText(en.imports.list.expires.replace('{{date}}', date)),
     ).toBeTruthy()
+    expect(screen.getByText(`Will be deleted on ${date}`)).toBeTruthy()
     const strip = screen.getByRole('list', {
       name: en.imports.viewer.thumbnails,
     })

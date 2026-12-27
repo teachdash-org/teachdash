@@ -101,7 +101,7 @@ function tabKey(browserName: string) {
 }
 
 async function tabTo(page: Page, key: string, control: Locator) {
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < 60; step++) {
     await page.keyboard.press(key)
     if (await control.evaluate((el) => el === document.activeElement)) break
   }
@@ -579,9 +579,16 @@ test('[web-content-structure/R9-S16] A revealed head shows the name line with th
   expect(down.y).toBe(rename.y)
   expect(up.x).toBeGreaterThan(rename.x + rename.width)
   expect(down.x).toBeGreaterThan(up.x + up.width)
-  // and the tab order of the head is Delete, Rename, Up, Down
+  // and "Hide from students" ends the second line, wrapping under it where it does not fit
+  const hide = (await headButton(
+    page,
+    'Hide from students',
+    'Dialogues',
+  ).boundingBox())!
+  expect(hide.y).toBeGreaterThanOrEqual(rename.y)
+  // and the tab order of the head is Delete, Rename, Up, Down, Hide from students
   await headButton(page, 'Delete', 'Dialogues').focus()
-  for (const word of ['Rename', 'Up', 'Down']) {
+  for (const word of ['Rename', 'Up', 'Down', 'Hide from students']) {
     await page.keyboard.press('Tab')
     await expect(headButton(page, word, 'Dialogues')).toBeFocused()
   }
@@ -594,11 +601,11 @@ test('[web-content-structure/R9-S17] A head that is not revealed keeps the space
   // given three parts with items, nothing selected, focused or acted on, at 1280
   await openParts(page, three)
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
-  const words = ['Delete', 'Rename', 'Up', 'Down']
+  const words = ['Delete', 'Rename', 'Up', 'Down', 'Hide from students']
 
   // then no head has a button in the accessibility tree
   expect(await shownHeads(page, titles)).toEqual([])
-  for (const word of ['Up', 'Down']) {
+  for (const word of ['Up', 'Down', 'Hide from students']) {
     await expect(
       page.getByRole('button', { name: new RegExp(`^${word}: `) }),
     ).toHaveCount(0)
@@ -694,10 +701,11 @@ test.describe('a touch screen', () => {
         copy.parts.rename.actionFor,
         copy.parts.move.upFor,
         copy.parts.move.downFor,
+        copy.parts.visibility.hideFor,
       ]
       await openParts(page, parts, 360, '', lang)
 
-      // then every head shows its four buttons and the page does not scroll sideways
+      // then every head shows its five buttons and the page does not scroll sideways
       for (const title of titles) {
         for (const action of actions) {
           await expect(button(action, title)).toBeVisible()
@@ -754,6 +762,23 @@ test.describe('a touch screen', () => {
           if (order < 2 || (order === 2 && index === 0)) continue
           if (order === 3 && index === titles.length - 1) continue
           await openParts(page, parts, 360, '', lang)
+          if (order === 4) {
+            // "Hide from students" sends its PUT
+            await page.route(/\/parts\/[^/]+\/hidden$/, (route) =>
+              route.fulfill({
+                json: {
+                  id: parts[index].id,
+                  title,
+                  position: index + 1,
+                  hidden: true,
+                },
+              }),
+            )
+            const sent = page.waitForRequest(/\/parts\/[^/]+\/hidden$/)
+            await button(action, title).tap()
+            expect((await sent).method()).toBe('PUT')
+            continue
+          }
           const moved = page.waitForRequest(/\/parts\/[^/]+\/position$/)
           await button(action, title).tap()
           await moved
@@ -806,9 +831,10 @@ test('[web-content-structure/R9-S50] Part actions are reachable by keyboard from
   // when Tab enters the first row of the third part and Shift+Tab goes up
   await tabTo(page, tabKey(browserName), firstRowOf(page, 'Quiz'))
 
-  // then "Up" and "Rename" are reached in turn ("Down" of the last part is disabled)
+  // then "Hide from students", "Up" and "Rename" are reached in turn ("Down" of the last
+  // part is disabled)
   await expect(headButton(page, 'Down', 'Quiz')).toBeDisabled()
-  for (const word of ['Up', 'Rename']) {
+  for (const word of ['Hide from students', 'Up', 'Rename']) {
     await page.keyboard.press(shiftTab)
     await expect(headButton(page, word, 'Quiz')).toBeFocused()
   }
@@ -856,8 +882,9 @@ test('[web-content-structure/R9-S23] Keyboard focus in a part shows its actions 
 
   // then its head shows both lines (the first part's head, entered earlier, is hidden)
   expect(await shownHeads(page, titles)).toEqual(['Dialogues'])
-  // and Shift+Tab reaches Down, Up, Rename and Delete in turn; the heading is no tab stop
-  for (const word of ['Down', 'Up', 'Rename', 'Delete']) {
+  // and Shift+Tab reaches Hide from students, Down, Up, Rename and Delete in turn; the
+  // heading is no tab stop
+  for (const word of ['Hide from students', 'Down', 'Up', 'Rename', 'Delete']) {
     await page.keyboard.press(shiftTab)
     await expect(headButton(page, word, 'Dialogues')).toBeFocused()
   }
@@ -944,8 +971,9 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
   browserName,
 }) => {
   await openParts(page, three)
-  // 852 px tall: the third part's name, pressed below, is under the outline head's three rows
-  await page.setViewportSize({ width: 1280, height: 852 })
+  // 1000 px tall: the third part's name, pressed below, is under the outline head's three
+  // rows and under part heads whose second line may wrap
+  await page.setViewportSize({ width: 1280, height: 1000 })
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
 
   // when the mouse is pressed on a row of the second part and held
@@ -983,7 +1011,7 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
 
   // in a further run the first head is shown only by keyboard focus on its row
   await openParts(page, three)
-  await page.setViewportSize({ width: 1280, height: 852 })
+  await page.setViewportSize({ width: 1280, height: 1000 })
   await tabTo(page, tabKey(browserName), firstRowOf(page, 'Vocabulary'))
   await expect.poll(() => shownHeads(page, titles)).toEqual(['Vocabulary'])
   const other = (await firstRowOf(page, 'Dialogues').boundingBox())!
@@ -1025,6 +1053,7 @@ test('[web-content-structure/R9-S29] At most three parts show their actions, an 
   // action (its rename dialog was opened), and keyboard focus is in the second part
   await firstRowOf(page, 'Vocabulary').click()
   await tabTo(page, tab, firstRowOf(page, 'Quiz'))
+  await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
@@ -1328,7 +1357,7 @@ test('[web-content-structure/R9-S37] Tab out of a revealed part keeps the focuse
 
   // and when Shift+Tab goes back (through the third part's own head, shown by the focus; its "Down" is disabled)
   // to the second part's "Add item", the control it reaches stays within 1 CSS px too
-  for (const word of ['Up', 'Rename', 'Delete']) {
+  for (const word of ['Hide from students', 'Up', 'Rename', 'Delete']) {
     await page.keyboard.press('Shift+Tab')
     await expect(headButton(page, word, 'Quiz')).toBeFocused()
   }
@@ -1371,9 +1400,10 @@ test('[web-content-structure/R9-S38] At the ends of the document no row or head 
   // given the window scrolled to 0, the first part's head shown by the selection and the
   // second part's by its last action
   await openParts(page, tall, 1280, '?item=p1-i1')
-  // 1000 px tall, so that the clicked row (below the outline head's three rows of actions) is
-  // wholly in view at scroll 0 and Playwright does not scroll the window before the click
-  await page.setViewportSize({ width: 1280, height: 1000 })
+  // 1150 px tall, so that the clicked row (below the outline head's three rows of actions and
+  // part heads whose second line may wrap) is wholly in view at scroll 0 and Playwright does
+  // not scroll the window before the click
+  await page.setViewportSize({ width: 1280, height: 1150 })
   await actInPart(page, 'Dialogues')
   await expect
     .poll(() => shownHeads(page, tallTitles))
@@ -1423,7 +1453,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
 
   // when Tab is pressed repeatedly
   const order: string[] = []
-  for (let step = 0; step < 13; step++) {
+  for (let step = 0; step < 14; step++) {
     await page.keyboard.press('Tab')
     order.push(
       await page.evaluate(() => {
@@ -1437,7 +1467,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
     )
   }
 
-  // then focus goes through the first part's "Add item", the second part's four actions,
+  // then focus goes through the first part's "Add item", the second part's five actions,
   // rows and "Add item", the third part's rows (its head is hidden until focus enters it,
   // and it is hidden again by the time Tab has moved on), "Add item" and "Add part"
   expect(order).toEqual([
@@ -1446,6 +1476,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
     'Rename: Dialogues',
     'Up: Dialogues',
     'Down: Dialogues',
+    'Hide from students: Dialogues',
     'Theory, Text of Dialogues 1',
     // the second skip link, right after the selected row (web-content-items/R14)
     'Go to the item editor',
@@ -1633,7 +1664,7 @@ test('[web-content-structure/R9-S49] At the ends of the document a row below a d
     // given the draft open and the window at or near an end of the document
     await openParts(page, tall)
     // tall enough for a row of the second part to be wholly in view at scroll 0
-    await page.setViewportSize({ width: 1280, height: 1100 })
+    await page.setViewportSize({ width: 1280, height: 1250 })
     await openGapFillDraft(page)
     const draft = (await rowOf(
       page,
@@ -3207,7 +3238,7 @@ test('[web-content-items/R2-S1] "Add item" shows once a part\'s items have loade
 test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, top aligned, with the overlay shadow and focus on its entry with the inset ring', async ({
   page,
 }) => {
-  // high enough for the nineteen-entry panel to fit
+  // high enough for the twenty-entry panel to fit
   // below the button (#766, ui-item-reorder: the
   // ninth entry adds 66.8 px, measured; raised from 1000 by 70; ui-item-sort: the tenth entry
   // adds about as much, raised by 70 again; ui-item-word-box: the eleventh, raised by 70 again;
@@ -3219,7 +3250,8 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
   // and about 1052 on Linux, and 319 + 1052 is over the 1372 that 1380 leaves, so raised to 1440;
   // ui-image: the sixteenth entry adds about 49 px, so raised by 80 to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1760, with a margin for Linux fonts)
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1860
-  await page.setViewportSize({ width: 1280, height: 1860 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1930 })
   await openLesson(page, [item('i1', 'Hello', 1), item('i2', 'Goodbye', 2)])
   const add = addOf(page)
   await add.focus()
@@ -3235,29 +3267,30 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
   )
   expect(shadow).not.toBe('none')
   const entries = pickerEntry(page)
-  await expect(pickerEntries(page)).toHaveCount(19)
+  await expect(pickerEntries(page)).toHaveCount(20)
   await expect(pickerEntries(page).nth(1)).toContainText('Image')
   await expect(pickerEntries(page).nth(2)).toContainText('Audio')
   await expect(pickerEntries(page).nth(3)).toContainText('Video')
   await expect(pickerEntries(page).nth(4)).toContainText('Link')
   await expect(pickerEntries(page).nth(5)).toContainText('Embed')
-  await expect(pickerEntries(page).nth(6)).toContainText('Gap fill')
-  await expect(pickerEntries(page).nth(7)).toContainText('List choice')
-  await expect(pickerEntries(page).nth(8)).toContainText(
+  await expect(pickerEntries(page).nth(6)).toContainText('Term list')
+  await expect(pickerEntries(page).nth(7)).toContainText('Gap fill')
+  await expect(pickerEntries(page).nth(8)).toContainText('List choice')
+  await expect(pickerEntries(page).nth(9)).toContainText(
     'Gap fill with a word box',
   )
-  await expect(pickerEntries(page).nth(9)).toContainText('Multiple choice')
-  await expect(pickerEntries(page).nth(10)).toContainText('True or false')
-  await expect(pickerEntries(page).nth(11)).toContainText('Number answer')
-  await expect(pickerEntries(page).nth(12)).toContainText('Written answer')
-  await expect(pickerEntries(page).nth(13)).toContainText('Matching')
-  await expect(pickerEntries(page).nth(14)).toContainText('Ordering')
-  await expect(pickerEntries(page).nth(15)).toContainText(
+  await expect(pickerEntries(page).nth(10)).toContainText('Multiple choice')
+  await expect(pickerEntries(page).nth(11)).toContainText('True or false')
+  await expect(pickerEntries(page).nth(12)).toContainText('Number answer')
+  await expect(pickerEntries(page).nth(13)).toContainText('Written answer')
+  await expect(pickerEntries(page).nth(14)).toContainText('Matching')
+  await expect(pickerEntries(page).nth(15)).toContainText('Ordering')
+  await expect(pickerEntries(page).nth(16)).toContainText(
     'Sorting into columns',
   )
-  await expect(pickerEntries(page).nth(16)).toContainText('Picture labels')
-  await expect(pickerEntries(page).nth(17)).toContainText('Voice recording')
-  await expect(pickerEntries(page).nth(18)).toContainText('Photo answer')
+  await expect(pickerEntries(page).nth(17)).toContainText('Picture labels')
+  await expect(pickerEntries(page).nth(18)).toContainText('Voice recording')
+  await expect(pickerEntries(page).nth(19)).toContainText('Photo answer')
   await expect(
     pickerList(page).getByRole('list', { name: 'Recorded answers' }),
   ).toContainText('Voice recording')
@@ -3306,6 +3339,9 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
   await expect(
     pickerList(page).getByRole('list', { name: 'Material' }),
   ).toContainText('Embed')
+  await expect(
+    pickerList(page).getByRole('list', { name: 'Material' }),
+  ).toContainText('Term list')
   await expect(entries).toContainText('Theory')
   await expect(entries).toContainText('Explanation or text to read.')
   await expect(entries.locator('svg')).toBeVisible()
@@ -3335,7 +3371,8 @@ test('[web-content-items/R2-S3] The popover flips up near the bottom edge: its b
   // 49 px, 976 px on macOS and about 1053 on Linux, which needs a height of 1053 + 28 = 1081:
   // raised to 1150, 69 px to spare; ui-image: the sixteenth entry adds about 49 px, raised by
   // 80 to 1230; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1310; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1470, with a margin for Linux fonts; ui-item-photo-answer: the nineteenth entry adds about 67 px, raised by 100 to 1570)
-  const viewportHeight = 1570
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  const viewportHeight = 1640
   await page.setViewportSize({ width: 1280, height: viewportHeight })
   await openLesson(page, manyItems(30))
   const add = addOf(page)
@@ -3471,7 +3508,7 @@ test('[web-content-items/R2-S9] Tab out of the popover closes it and focus goes 
   const shiftKey = key === 'Tab' ? 'Shift+Tab' : 'Alt+Shift+Tab'
   await addOf(page).click()
   await expect(pickerEntry(page)).toBeFocused()
-  // the Tabs move in turn to "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box",
+  // the Tabs move in turn to "Image", "Audio", "Video", "Link", "Embed", "Term list", "Gap fill", "List choice", "Gap fill with a word box",
   // "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering",
   // "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer" with the panel open, the next one leaves it
   await page.keyboard.press(key)
@@ -3511,6 +3548,8 @@ test('[web-content-items/R2-S9] Tab out of the popover closes it and focus goes 
   await page.keyboard.press(key)
   await expect(pickerEntries(page).nth(18)).toBeFocused()
   await page.keyboard.press(key)
+  await expect(pickerEntries(page).nth(19)).toBeFocused()
+  await page.keyboard.press(key)
   await expect(pickerList(page)).toHaveCount(0)
   // the next control after the panel: the empty part's "Delete", never <body>
   await expect(
@@ -3537,7 +3576,8 @@ test('[web-content-items/R2-S10] A press on a row closes the popover and also se
   // fourteenth, raised by 70; ui-item-label-pictures: the
   // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1860
-  await page.setViewportSize({ width: 1280, height: 1860 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1930 })
   await openLesson(page, [item('i1', 'Hello', 1), item('i2', 'Goodbye', 2)])
   await addOf(page).click()
   await expect(pickerList(page)).toBeVisible()
@@ -3597,7 +3637,7 @@ test('[web-content-items/R2-S20] Keyboard: Tab to "Add item", Enter opens with f
   await expect(addOf(page)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(pickerEntry(page)).toBeFocused()
-  // the panel follows the button in the DOM: the next Tabs move to "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice",
+  // the panel follows the button in the DOM: the next Tabs move to "Image", "Audio", "Video", "Link", "Embed", "Term list", "Gap fill", "List choice",
   // "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" "Picture labels", "Voice recording" and "Photo answer", the one after it, from the last entry, leaves the panel
   await page.keyboard.press(key)
   await expect(pickerEntries(page).nth(1)).toBeFocused()
@@ -3654,6 +3694,9 @@ test('[web-content-items/R2-S20] Keyboard: Tab to "Add item", Enter opens with f
   await expect(pickerEntries(page).nth(18)).toBeFocused()
   await expect(pickerList(page)).toHaveCount(1)
   await page.keyboard.press(key)
+  await expect(pickerEntries(page).nth(19)).toBeFocused()
+  await expect(pickerList(page)).toHaveCount(1)
+  await page.keyboard.press(key)
   await expect(pickerList(page)).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: 'Delete: Dialogues' }),
@@ -3671,7 +3714,8 @@ test('[web-content-items/R2-S22] The popover follows its button while the page s
   // fourteenth, raised by 70; ui-item-label-pictures: the
   // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1860
-  await page.setViewportSize({ width: 1280, height: 1860 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1930 })
   await openLesson(page, manyItems(40))
   const add = addOf(page)
   await add.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -3693,7 +3737,8 @@ test('[web-content-items/R2-S22] The popover follows its button while the page s
   // 1600 (1440 before ui-item-voice-recording) and not lower: "Add item" must stay in view (the
   // GIVEN of R2-S22), since a scroll while it is out of view closes the panel
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1700
-  await page.setViewportSize({ width: 1100, height: 1700 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1100, height: 1770 })
   // wait for "Add item" to move as the tree leaves; until then the gap is still the old one
   await expect.poll(async () => (await box(add)).x).toBeLessThan(button.x)
   await expect(add).toBeInViewport()
@@ -3715,7 +3760,8 @@ test('[web-content-items/R2-S22] With nothing to scroll the popover is placed ag
     ).toBe(true)
 
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1640
-  await page.setViewportSize({ width: 1280, height: 1640 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1710 })
   await openLesson(page, manyItems(2))
   await addOf(page).click()
   await expect(pickerList(page)).toBeVisible()
@@ -3727,14 +3773,16 @@ test('[web-content-items/R2-S22] With nothing to scroll the popover is placed ag
   // below 80rem the tree leaves the layout and "Add item" moves without changing size; the
   // wait is for that move, since until then the gap is still the old, right one
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1640
-  await page.setViewportSize({ width: 1100, height: 1640 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1100, height: 1710 })
   await expect.poll(buttonX).toBeLessThan(wideX)
   await expect(pickerList(page)).toBeVisible()
   await expectNothingToScroll()
   await expect.poll(() => pickerGap(page)).toBe(4)
 
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1640
-  await page.setViewportSize({ width: 1280, height: 1640 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1710 })
   await expect.poll(buttonX).toBe(wideX)
   await expect(pickerList(page)).toBeVisible()
   await expectNothingToScroll()
@@ -3834,7 +3882,7 @@ test('[web-content-items/R2-S13] Picking Theory sends the placeholder and the pr
   await expect(entry).toContainText(en.items.adding)
   await expect(entry).toHaveAttribute('aria-busy', 'true')
   await expect(entry).toBeDisabled()
-  // every entry is disabled, "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer" too
+  // every entry is disabled, "Image", "Audio", "Video", "Link", "Embed", "Term list", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer" too
   await expect(pickerEntries(page).nth(1)).toBeDisabled()
   await expect(pickerEntries(page).nth(2)).toBeDisabled()
   await expect(pickerEntries(page).nth(3)).toBeDisabled()
@@ -3853,6 +3901,7 @@ test('[web-content-items/R2-S13] Picking Theory sends the placeholder and the pr
   await expect(pickerEntries(page).nth(16)).toBeDisabled()
   await expect(pickerEntries(page).nth(17)).toBeDisabled()
   await expect(pickerEntries(page).nth(18)).toBeDisabled()
+  await expect(pickerEntries(page).nth(19)).toBeDisabled()
   await expect(pickerList(page)).toBeVisible()
   await expect(addOf(page)).toHaveAttribute('aria-expanded', 'true')
   expect((await box(entry)).width).toBeCloseTo(before.width, 0)
@@ -4075,7 +4124,8 @@ test('[web-content-items/R2-S23] A locked panel whose button scrolled out stays 
   // the ninth entry's 66.8 px; ui-item-sort: raised by 70 again; ui-item-word-box: raised by 70 again; ui-item-link: by 70 again;
   // ui-item-label-pictures: the fifteenth entry, by 70; ui-image: the sixteenth, by 80; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), by 80)
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1510
-  await page.setViewportSize({ width: 1280, height: 1510 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1580 })
   await openLesson(page, manyItems(30))
   const held = gate()
   await mockCreate(page, async (route) => {
@@ -4175,7 +4225,12 @@ const dialogueRow = (page: Page) =>
     .first()
 
 async function pressWhileBusy(page: Page) {
-  const heads = ['Rename: Vocabulary', 'Down: Vocabulary', 'Delete: Vocabulary']
+  const heads = [
+    'Rename: Vocabulary',
+    'Down: Vocabulary',
+    'Hide from students: Vocabulary',
+    'Delete: Vocabulary',
+  ]
   for (const name of heads) {
     await page.getByRole('button', { name, exact: true }).click()
   }
@@ -4197,7 +4252,8 @@ test('[web-content-items/R2-S26] While a create runs every other request is igno
   // ui-item-embed: the fourteenth, raised by 70; ui-item-label-pictures: the
   // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
   // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1860
-  await page.setViewportSize({ width: 1280, height: 1860 })
+  // ui-term-list: the twentieth entry, "Term list" (this course has no target language), so raised by 70
+  await page.setViewportSize({ width: 1280, height: 1930 })
   await openBusy(page)
   const held = gate()
   const bodies = await mockCreate(page, async (route) => {
@@ -4681,6 +4737,7 @@ test('[web-content-items/R3-S26] While an item move runs the part actions are ig
     'Rename: Vocabulary',
     'Up: Dialogues',
     'Down: Vocabulary',
+    'Hide from students: Vocabulary',
     'Delete: Vocabulary',
   ]) {
     await page.getByRole('button', { name, exact: true }).click()
@@ -4750,6 +4807,7 @@ async function pressEverything(page: Page, withHead: boolean) {
     'Rename: Vocabulary',
     'Up: Dialogues',
     'Down: Vocabulary',
+    'Hide from students: Vocabulary',
     'Delete: Vocabulary',
   ]) {
     await page.getByRole('button', { name, exact: true }).click()
@@ -9357,8 +9415,8 @@ test('[web-content-items/R14-S6] No skip link without an editor head to go to', 
   const stops = async () => {
     await renameLesson(page).focus()
     const names: string[] = []
-    // as many presses as reach "Add part" past the head's five controls
-    for (let step = 0; step < 16; step++) {
+    // as many presses as reach "Add part" past the selected part's head
+    for (let step = 0; step < 17; step++) {
       await page.keyboard.press('Tab')
       names.push(
         await page.evaluate(() => {

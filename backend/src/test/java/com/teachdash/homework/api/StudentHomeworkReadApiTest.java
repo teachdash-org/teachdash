@@ -164,6 +164,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 			assertTrue(item.get("hint").isNull());
 			assertTrue(item.get("maxAttempts").isNull());
 			assertTrue(item.get("available").asBoolean());
+			assertTrue(item.get("unfinished").isNull());
 		}
 		assertEquals(List.of(forest.toString(), voice.toString(), house.toString()),
 				List.of(items.get(0).get("id").asString(), items.get(1).get("id").asString(),
@@ -188,6 +189,8 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(STUDENT_ENTRY, keysOf(items.get(0).get("answer")));
 		assertEquals(entryOf(fableAnswers, forest), items.get(0).get("answer"));
 		assertEquals(entryOf(taleAnswers, house), items.get(2).get("answer"));
+		assertCompleteAndUnits(items.get(0).get("answer"), completeUnits(2));
+		assertCompleteAndUnits(items.get(2).get("answer"), completeUnits(1));
 		assertTrue(items.get(0).get("answer").get("previous").isObject());
 		assertTrue(items.get(1).get("answer").isNull());
 	}
@@ -250,6 +253,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertTrue(second.get("maxAttempts").isNull());
 		assertTrue(second.get("content").isNull());
 		assertTrue(second.get("answer").isNull());
+		assertTrue(second.get("unfinished").isNull());
 		assertEquals("redo", second.get("state").asString());
 		assertFalse(second.get("locked").asBoolean());
 		// and the list entry has itemCount 2 and answeredCount 2

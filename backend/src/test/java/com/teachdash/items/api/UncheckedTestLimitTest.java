@@ -28,10 +28,11 @@ class UncheckedTestLimitTest extends AnswersReadApiTest {
 
 	private static final List<Map<String, String>> LIMIT_REFUSED = List.of(error("maxAttempts", "INVALID_FORMAT"));
 
-	/** "Capital of France?" with "Paris" marked or not, and "Rome"; a null flag is left out. */
+	/** "Capital of France?" with "Paris" marked or not, "Rome" and "Oslo"; a null flag is left out. */
 	private static Map<String, Object> capital(boolean parisCorrect, Boolean unchecked) {
 		Map<String, Object> payload = payload(
-				question("Capital of France?", option("Paris", parisCorrect), option("Rome", false)));
+				question("Capital of France?", option("Paris", parisCorrect), option("Rome", false),
+						option("Oslo", false)));
 		return unchecked == null ? payload : withUnchecked(payload, unchecked);
 	}
 
@@ -52,7 +53,8 @@ class UncheckedTestLimitTest extends AnswersReadApiTest {
 	@Test
 	@DisplayName("[item-test/R5-S11] The save that switches the flag on clears the attempt limit for good")
 	void theSaveThatSwitchesTheFlagOnClearsTheAttemptLimitForGood() {
-		// given a checked test item with maxAttempts 2, "Anna" with one wrong answer and "Борис" with a correct one
+		// given a checked test item with three options and maxAttempts 2, "Anna" with one wrong answer and "Борис" with
+		// a correct one
 		UUID teacherId = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID course = createCourse(teacherId, "English B1", "en", "en");
 		UUID lesson = createLesson(teacherId, course, "Geography", 1);
