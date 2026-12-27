@@ -83,6 +83,6 @@ R36-S36 changes only its Given. R6-S4 keeps its test; R6-S3 changes only a fixtu
 
 ## Workflow follow-up
 
-- [ ] Code review gate.
-- [ ] Archive in the same PR; update the Purpose of `web-vocabulary` (words and terms).
+- [x] Code review gate.
+- [x] Archive in the same PR; update the Purpose of `web-vocabulary` (words and terms).
 - [ ] Mark the PR ready for the final code owner review.

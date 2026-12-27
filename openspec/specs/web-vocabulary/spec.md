@@ -1,13 +1,13 @@
 # web-vocabulary Specification
 
 ## Purpose
-The student's dictionary in the web client: the words grouped by lesson with search and paging, adding, importing a pasted list, editing and deleting them, practising them by choosing the translation or typing the word, and what is learned; and the teacher's page of a student's dictionary: reading it, and adding, importing, editing and deleting the student's words. In English and Russian, on desktop and phones, and by keyboard.
+The student's dictionary in the web client: the words with translations, and the terms with definitions of courses without a target language, grouped by lesson and, for terms without a lesson, by course, with search and paging; adding, importing a pasted list, editing and deleting both; practising the words by choosing the translation or typing the word, and what is learned; and the teacher's page of a student's dictionary: reading it, and adding, importing, editing and deleting the student's words and terms. In English and Russian, on desktop and phones, and by keyboard.
 
 ## Requirements
 
 ### Requirement: R1 The student's dictionary list
 
-`/student/vocabulary`, for students only, SHALL show the h1 "Dictionary" and the entries of `GET /api/student/vocabulary` (20 a page) in the order received, under a heading per lesson ("Other words" without one), each with word, translation, language pair, the sentence when present and a "From your teacher" badge on a teacher's entry, texts as sent. It SHALL have search and a pager kept in the URL, and loading, empty, no-match and load-error states.
+`/student/vocabulary`, for students only, SHALL show the h1 "Dictionary" and the entries of `GET /api/student/vocabulary` (20 a page) in the order received, under a heading per lesson ("Other words" without one), each with word, translation, language pair, the sentence when present and a "From your teacher" badge on a teacher's entry, texts as sent; terms differ as R12 says. It SHALL have search and a URL-kept pager, and loading, empty, no-match and load-error states.
 
 #### Scenario: web-vocabulary/R1-S1 Only a student reaches the page
 - **GIVEN** a logged-in admin, a logged-in teacher and a signed-out visitor, one at a time
@@ -122,10 +122,10 @@ The student's dictionary in the web client: the words grouped by lesson with sea
 
 ### Requirement: R2 A student adds a word by hand
 
-The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabulary` with a course, the word, the translation and an optional sentence. It offers only courses whose target language is set and differs from the student's native language. Without one, "Add word" SHALL be disabled, with a hint once the courses are read. The dialog SHALL show field errors under their fields and other refusals as a message, and keep the typed texts.
+The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabulary` with a course, the word, the translation and an optional sentence. It offers courses with no target language (term texts: R12) and courses whose target language differs from the student's native language. Without one, "Add word" SHALL be disabled, with a hint once the courses are read. The dialog SHALL show field errors under their fields and other refusals as a message, and keep the typed texts.
 
 #### Scenario: web-vocabulary/R2-S1 Without a suitable course the button is disabled with a hint
-- **GIVEN** a student with native language `ru` whose courses are, in separate runs: none, one with no target language, and one with target `ru`
+- **GIVEN** a student with native language `ru` whose courses are, in separate runs: none, and one with target `ru`
 - **WHEN** the page is shown
 - **THEN** "Add word" is natively disabled and described by the visible hint "To add a word, you need a course with a target language other than your native language. Your teacher assigns courses." (Russian «Чтобы добавить слово, нужен курс, изучаемый язык которого отличается от вашего родного. Курсы назначает учитель.»)
 - **AND** the list, search and row buttons work as usual
@@ -144,7 +144,7 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 - **AND** after a successful retry focus moves only if the student did not move it meanwhile, and after a failed one the alert and the button stay
 
 #### Scenario: web-vocabulary/R2-S4 The dialog offers the suitable courses
-- **GIVEN** courses with targets `en`, none and the student's native language, and in a second run two suitable courses
+- **GIVEN** courses with targets `en` and the student's native language, and in a second run two suitable courses
 - **WHEN** the student presses "Add word"
 - **THEN** the dialog "Add a word" has, in this order, "Course", "Word or phrase", "Translation", "Sentence with the word (optional)", "Cancel" and "Add", with focus on "Course"
 - **AND** the select offers only the suitable courses: the only one is preselected, and with two the placeholder "Choose a course…" is chosen
@@ -224,7 +224,7 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 
 ### Requirement: R3 A student edits and deletes words
 
-Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a dialog for the word, translation and sentence, with course, lesson and languages read-only, sending only the changed fields with `PATCH /api/student/vocabulary/{id}`. Delete SHALL ask for confirmation first. An entry that is gone (404) SHALL be reported and the list read again. One success or gone message SHALL show at a time, until the view changes or a dialog opens. Focus SHALL never fall to the body.
+Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a dialog for the word, translation and sentence (terms: R12), with course, lesson and a word's languages read-only, sending only changed fields with `PATCH /api/student/vocabulary/{id}`. Delete SHALL ask for confirmation first. A gone entry (404) SHALL be reported and the list read again. One success or gone message SHALL show at a time, until the view changes or a dialog opens. Focus SHALL never fall to the body.
 
 #### Scenario: web-vocabulary/R3-S1 The row buttons name their word and work by keyboard
 - **GIVEN** a suitable course and 21 entries with "apple" and "Ёлка" on page 1, with the UI in `en`, and in a second run in `ru`
@@ -332,7 +332,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 
 ### Requirement: R6 A student starts a practice session
 
-`/student/vocabulary/practice`, for students only, SHALL show the h1 "Practice", a way back to the dictionary, a choice of mode ("Choose the translation" or "Type the word"), a select of the language pair when there is more than one, and "Start", with loading, load-error, no-words and all-learned states. The dictionary page SHALL have a "Practise" button that opens it, disabled when there is nothing to practise. "Dictionary" SHALL stay the current navigation item on the route.
+`/student/vocabulary/practice`, for students only, SHALL show the h1 "Practice", a way back to the dictionary, a choice of mode ("Choose the translation" or "Type the word"), a select of the language pair when there is more than one, and "Start", with loading, load-error, no-words and all-learned states. The dictionary page SHALL have a "Practise" button that opens it, disabled with nothing to practise, absent as R12 says. "Dictionary" SHALL stay the current navigation item on the route.
 
 #### Scenario: web-vocabulary/R6-S1 Only a student reaches the practice page
 - **GIVEN** a logged-in admin, a logged-in teacher and a signed-out visitor, one at a time
@@ -340,13 +340,13 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **THEN** each goes where the guard sends their role or to the login page, as for `/student`, and no practice request is sent
 
 #### Scenario: web-vocabulary/R6-S2 Practise opens the practice page
-- **GIVEN** a student whose dictionary has entries
+- **GIVEN** a student whose dictionary has words
 - **WHEN** the student activates "Practise" on `/student/vocabulary`
 - **THEN** "Practise" (Russian «Тренировка») is a quiet link with the `play` icon before "Add word" in the header, and `/student/vocabulary/practice` opens without a page reload with its h1 "Practice" focused
 - **AND** the page has the back link "Back: Dictionary" at 64rem and wider, and below it the title bar with a back button and the parent "Dictionary", each leading to `/student/vocabulary`
 
 #### Scenario: web-vocabulary/R6-S3 Practise is disabled for an empty dictionary
-- **GIVEN** the list answers `total` 0 with no search, in separate runs with a suitable course and with none, in `en` and `ru`
+- **GIVEN** the list answers `total` 0 with no search, in separate runs with a suitable course with a target language and with no course, in `en` and `ru`
 - **WHEN** the dictionary page is shown
 - **THEN** "Practise" is a natively disabled quiet button and is not in the Tab order
 - **AND** with a suitable course it is described by the visible hint "Add a word to start practising." (Russian «Чтобы начать тренировку, добавьте слово.»)
@@ -355,6 +355,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 
 #### Scenario: web-vocabulary/R6-S4 Practise while the number of words is not the whole
 - **GIVEN** the dictionary page, in separate runs: the first list request held; it failed; `?q=a` in the URL with the request held, failed, or answered with `total` 0; one entry that the student then deletes; and a search answered with `total` 0 that the student clears, with the unsearched request held
+- **AND** in every run the student is one of words only (R12-S1)
 - **WHEN** the header is shown
 - **THEN** with no search and nothing loaded "Practise" is disabled with no hint about practising
 - **AND** while a search is active it is enabled, and no other request is sent to decide it, where a search is active means that the shown `total` is that of a search
@@ -641,7 +642,7 @@ Each row of the student's dictionary list SHALL show "Learned", as icon and text
 
 ### Requirement: R4 A teacher reads the dictionary of an own student
 
-`/teacher/students/{studentId}/vocabulary`, for teachers only, SHALL show the h1 "Dictionary for <name>", a way back to Students, the translation language and the entries of `GET /api/teacher/students/{studentId}/vocabulary`, listed, grouped, searched and paged as in R1, with an "Added by you" or "Added by the student" badge and the marker of R9. It SHALL have loading, empty, no-match and load-error states, and show the not-found page for a student that is not the teacher's.
+`/teacher/students/{studentId}/vocabulary`, for teachers only, SHALL show the h1 "Dictionary for <name>", a way back to Students, the translation language (when: R12) and the entries of `GET /api/teacher/students/{studentId}/vocabulary`, listed, grouped, searched and paged as in R1, with an "Added by you" or "Added by the student" badge and the marker of R9. It SHALL have loading, empty, no-match and load-error states, and show the not-found page for a student that is not the teacher's.
 
 #### Scenario: web-vocabulary/R4-S1 Only a teacher reaches the page
 - **GIVEN** a logged-in student, a logged-in admin and a signed-out visitor, one at a time
@@ -754,7 +755,7 @@ Each row of the student's dictionary list SHALL show "Learned", as icon and text
 
 ### Requirement: R5 A teacher adds, edits and deletes a student's words
 
-The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the student's teacher endpoints and courses, and "Edit" and "Delete" on each entry as in R3, with the teacher's texts where they differ. "Add word" SHALL be disabled, with a described hint, when no course is offered or the student is deactivated. A 404 for the student SHALL show the not-found page. Focus SHALL never fall to the body.
+The page of R4 SHALL offer "Add word" (terms: R12) with the dialog and checks of R2, over the student's teacher endpoints and courses, and "Edit" and "Delete" on each entry as in R3, with the teacher's texts where they differ. "Add word" SHALL be disabled, with a described hint, when no course is offered or the student is deactivated. A 404 for the student SHALL show the not-found page. Focus SHALL never fall to the body.
 
 #### Scenario: web-vocabulary/R5-S1 The controls by keyboard
 - **GIVEN** a suitable course and 21 entries with "apple" on page 1, at 64rem and wider
@@ -918,10 +919,10 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 The student's dictionary page SHALL offer "Import", a dialog that sends a course and the pasted text unchanged to `POST /api/student/vocabulary/import`. The browser SHALL NOT parse a line: it only counts non-blank lines and UTF-16 units, and blocks a blank text, more than 300 such lines or 60,000 units. The answer SHALL be shown as counts, the rejected lines staying in the dialog with their numbers and reasons. A failed request SHALL keep the text.
 
 #### Scenario: web-vocabulary/R10-S1 The Import button follows Add word
-- **GIVEN** a student with native language `ru` whose courses are, in separate runs: one suitable; none; one with no target language; one with target `ru`; a held read; a failed read
+- **GIVEN** a student with native language `ru` whose courses are, in separate runs: one suitable; none; one with target `ru`; a held read; a failed read
 - **WHEN** the dictionary page is shown
 - **THEN** a quiet button "Import" with the `plus` icon stands after "Practise" and before "Add word", enabled only with a suitable course
-- **AND** in the three runs with no suitable course "Import" and "Add word" are natively disabled and both described by the one hint of R2-S1, which is shown once
+- **AND** in the two runs with no suitable course "Import" and "Add word" are natively disabled and both described by the one hint of R2-S1, which is shown once
 - **AND** while the read is held or after it failed both are disabled with no hint
 
 #### Scenario: web-vocabulary/R10-S2 The dialog's content, order and first focus
@@ -983,7 +984,7 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 - **WHEN** the student edits the lines and presses "Import", the answer adds 1 and rejects the second of the two lines, and after one more fix the answer adds 1, skips 1 and rejects nothing
 - **THEN** while the text is edited the banner and the list stay, and each submit removes them
 - **AND** each request sends the text of the field, and the second result numbers its rejected line "Line 2", as in the text just sent
-- **AND** then the dialog closes and the page message reads "4 words added, 2 already in your dictionary. You can find the new words under “Other words”."
+- **AND** then the dialog closes and the page message reads "4 words added, 2 already in your dictionary. You can find the new words under “Other words”.", also when the student chose another course with a target language before the last import
 
 #### Scenario: web-vocabulary/R10-S11 Closing after a partial result
 - **GIVEN** a partial result
@@ -1098,3 +1099,148 @@ The teacher's page of a student's dictionary SHALL offer the import of R10 over 
 - **AND** Shift+Tab from "Course" reaches the close button; with the text area empty Tab goes from "Course" to the text area and ends on "Cancel", and with a line in it Tab goes from "Course" to the text area, "Cancel" and "Import"
 - **AND** Enter in the text area adds a line and sends nothing
 - **AND** the banner's status region is in the dialog before the first answer, is empty while each request runs and gets the counts of each answer, also when they repeat
+
+### Requirement: R12 Terms by course on the dictionary pages
+
+Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edit, delete and import a `TERM` with term texts. A term without a lesson SHALL stand under its course, a definition SHALL never be cut, and a course without a target language SHALL be offered. A student of words only (no such course, no term shown) SHALL see no change. Until `ui-dictionary-term-practice`, "Practise" SHALL be absent for a student found to have no word.
+
+#### Scenario: web-vocabulary/R12-S1 A student of words only sees no change
+- **GIVEN** a student with native language `ru`, courses with targets `en` and `ru` and none without a target language, and words with and without a lesson, and in a second run the teacher's page of such a student
+- **WHEN** the page is loaded, also with `q` of no match in the URL, searched with 1 result and with none, and a word is added, edited and deleted
+- **THEN** each list request and the teacher's courses read carry `kind=ALL` and no other request differs from R1-R11: in particular no `kind=WORD` read is sent
+- **AND** the header button, dialog title, field labels, column header "Word", "Other words", the no-match text, the announcements "1 word found" and "No words match the search", the order of rows and the focus after the delete are as in R1-R11
+
+#### Scenario: web-vocabulary/R12-S2 Terms stand under their course and every row is shown once
+- **GIVEN** a student whose page holds, in this received order: two lesson groups, "Atoms" (a word, then a term) and "Food" (a word), then, alternating, lessonless words, terms of two different courses both titled "Physics", and terms with `course` null
+- **WHEN** the page is shown in `en` and `ru`
+- **THEN** the level 2 headings are, in this order, "Atoms", "Food", "Other words", "Physics", "Physics" (the course of the first received term first) and "Other terms" («Другие термины»), with no course line under the last four
+- **AND** each row stands under the heading of its own lesson, course or group, in the received order inside it, every received entry has exactly one row, and no other row exists
+- **AND** the hidden name column header of a table is "Word" for words only, "Term" for terms only and "Word or term" for both
+
+#### Scenario: web-vocabulary/R12-S3 Grouping and paging lose no entry and repeat none
+- **GIVEN** 45 entries, words and terms of two courses and of none in alternating order, some words and some terms in lessons
+- **WHEN** the student opens pages 1, 2 and 3, and in a second run searches
+- **THEN** the rows of the three pages together are the 45 entries, each once, and each page has its own headings, a course's heading repeating on each page that has its terms, with no "continued"
+- **AND** the search shows exactly the entries of its answer, grouped the same way
+
+#### Scenario: web-vocabulary/R12-S4 Delete in a gathered group moves the focus in the shown order
+- **GIVEN** the received order: a term of "Physics", a lessonless word, a second term of "Physics", and the list read after the delete held
+- **WHEN** the student deletes the first term, and in a second run the second term
+- **THEN** the focus is on "Edit" of the second term, the next shown row, and in the second run, where it is the last shown row, on "Edit" of the first term, the previous shown row
+- **AND** the other rows stay under their headings
+
+#### Scenario: web-vocabulary/R12-S5 A definition is shown, edited and saved unchanged
+- **GIVEN** a term whose definition is 500 characters with leading and trailing spaces, double spaces, quotes, `**` and `$x \cdot x$`
+- **WHEN** the page is shown, the student opens "Edit term" and presses "Save" without typing, and in a second run changes only the term
+- **THEN** the row and the "Definition" field hold the definition character by character
+- **AND** the `PATCH` body is exactly `{}`, and in the second run exactly `{"text": "<new>"}`, the new term as typed with its outer spaces
+- **AND** after a save the row shows the answer's values
+
+#### Scenario: web-vocabulary/R12-S6 Long terms and definitions are never cut on a phone
+- **GIVEN** (Playwright) a term of 200 characters and definitions of 500 characters, one without spaces, on both dictionary pages in `en` and `ru`
+- **WHEN** the list and the edit dialog are shown 360 CSS px wide
+- **THEN** each term and definition wraps and none is truncated, clamped or clipped, and there is no horizontal scroll
+- **AND** the whole definition in the edit field is reachable by the field's own scrolling or growth, and "Save" is reachable
+
+#### Scenario: web-vocabulary/R12-S7 Editing a term never changes its kind or course
+- **GIVEN** a term with a course and a lesson, and in a second run one with both null
+- **WHEN** the student opens its "Edit", changes the definition and the example to texts with leading, trailing and double spaces, a line break and `$x$`, and saves
+- **THEN** the dialog "Edit term" shows the lines "Course: <title>" and "Lesson: <title>" when present and no languages line, then "Term", a 3-row text area "Definition" and "Example (optional)", each with `lang` equal to `sourceLanguage`, with focus on "Term"
+- **AND** the `PATCH` body holds exactly `translation` and `context`, each exactly as typed, with no `kind`, `courseId` or language, the row stays in its group and a status reads "“<term>” saved."
+
+#### Scenario: web-vocabulary/R12-S8 Adding a term
+- **GIVEN** a student whose only offered course is "Physics", instruction language `ru`, with no target language
+- **WHEN** the student presses "Add term", fills the fields and presses "Add"
+- **THEN** the header button reads "Add term" and the dialog "Add a term" has "Course" preselected, "Term", a 3-row text area "Definition" and "Example (optional)", the three with `lang="ru"`
+- **AND** the `POST` body is exactly `courseId`, `text`, `translation` and `context` as typed, with no `kind`
+- **AND** a status reads "“<term>” added. You can find it under “Physics”." and the list is read again
+
+#### Scenario: web-vocabulary/R12-S9 With courses of both kinds the dialog follows the chosen course
+- **GIVEN** a student with a course with target `en` and two without a target language, in `en` and `ru`
+- **WHEN** the student opens the add dialog, types in the three fields with none chosen, chooses a term course, types a line break in "Definition", and then chooses the word course
+- **THEN** the header button reads "Add word or term" and the dialog "Add a word or term" in every step, with no course chosen at first and the labels "Word or term", "Translation or definition" (one line) and "Sentence (optional)"
+- **AND** with the term course the labels and the field are those of R12-S8, and with the word course those of R2-S4
+- **AND** every typed text is kept, and the line break is a space in the one-line "Translation" and in the body then sent
+
+#### Scenario: web-vocabulary/R12-S10 Importing terms
+- **GIVEN** a student whose only offered course is "Physics" with no target language, and in a second run one with courses of both kinds
+- **WHEN** the student opens "Import", pastes two lines with leading and trailing spaces and presses "Import", and the answer adds 2
+- **THEN** the dialog "Import terms" has "Course", no pair line, the text area "Terms", the hint "One term per line: term — definition, with a dash that has a space on each side, or a tab." with no example, and the counter
+- **AND** the body is exactly `courseId` and `text`, the text unchanged, and the message reads "2 terms added. You can find the new terms under “Physics”."
+- **AND** in the second run the dialog is "Import words or terms" and, with none chosen, the text area "Words or terms" with the hint "One word or term per line: word — translation, or term — definition, with a dash that has a space on each side, or a tab.", and choosing a course shows the texts of its kind
+- **AND** in `ru`, answers that add 1, 3 and 5 terms read «Добавлен 1 термин.», «Добавлено 3 термина.» and «Добавлено 5 терминов.», each followed by «Ищите в разделе «Physics».»
+
+#### Scenario: web-vocabulary/R12-S11 An import never goes into a course the person did not choose
+- **GIVEN** the filled import dialog with a term course chosen, in separate runs: a 404 and a re-read that leaves one other course; a partial result; a partial result followed by a change to another course
+- **WHEN** the person presses "Import" again
+- **THEN** after the 404 the choice is empty, also with one course left, the request of that press has no `courseId`, the backend refuses it and nothing is saved, and the choice stays empty and no request names a course until the person chooses one
+- **AND** after a partial result the same course stays chosen and is sent, and after a change the newly chosen one is sent
+- **AND** when the partial result added 2 terms to "Physics" and the last import, into another course, adds 1 and rejects nothing, the page message counts 1 and names the last course's place, in separate runs from "Physics" to the term course "Chemistry" ("1 term added. You can find the new terms under “Chemistry”."), from "Physics" to a course with a target language ("1 word added", under “Other words”) and from that course to "Physics"
+- **AND** the add dialog after a 404 likewise has no course chosen
+- **AND** when the partial result added 2 terms to "Physics", the person chooses another course and then "Physics" again, and the last import adds 1 and rejects nothing, the message reads "3 terms added. You can find the new terms under “Physics”."
+- **AND** when "Physics" is the only offered course and the re-read after a 404 answers only "English B1" with target `en`, the add dialog and, in another run, the import dialog keep their title, labels and fields ("Add a term", "Term", "Definition"; "Import terms", "Terms") and the typed texts with no course chosen, and choosing "English B1" shows the labels and fields of a word course, the title staying
+
+#### Scenario: web-vocabulary/R12-S12 The teacher's page lists and writes terms
+- **GIVEN** a teacher's page of "Anna Smith", native `ru`, whose courses read holds only courses with no target language, in `en` and `ru`, and in a second run also a course with target `en`
+- **WHEN** the page is shown and the teacher adds, edits, imports and deletes a term
+- **THEN** the courses read is `GET .../vocabulary/courses?kind=ALL` and each list request carries `kind=ALL`
+- **AND** in the first run there is no translation language line, the header button reads "Add term", the empty text reads "No terms for your courses yet. Terms you add, and terms Anna Smith adds in your courses, appear here." and no field has `lang`
+- **AND** the writes use the teacher endpoints with the bodies of R12-S7, S8 and S10, the delete body reads "The term is removed from the student's dictionary. This cannot be undone.", and the messages "“<term>” added to Anna Smith's dictionary. You can find it under “<course>”." and, for the import, "2 terms added to Anna Smith's dictionary. You can find the new terms under “<course>”."
+- **AND** in the second run the language line is shown, the word course's translation field is labelled "Translation (Russian)" and with `total` 0 the empty text reads "No words or terms for your courses yet. Words and terms you add, and those Anna Smith adds in your courses, appear here."
+- **AND** with the student deactivated, "Add term" in the first run and "Add word or term" in the second are natively disabled, as is "Import", with the hint "This student's account is deactivated, so terms cannot be added." and "This student's account is deactivated, so words and terms cannot be added."
+- **AND** in `ru`, imports that add 1, 3 and 5 terms read «Словарь ученика: Anna Smith. Добавлен 1 термин.», «Словарь ученика: Anna Smith. Добавлено 3 термина.» and «Словарь ученика: Anna Smith. Добавлено 5 терминов.», each followed by «Ищите в разделе «<course>».»
+
+#### Scenario: web-vocabulary/R12-S13 Page texts follow the courses and the terms
+- **GIVEN** a student, in separate runs: only courses with no target language; courses of both kinds; only word courses and a first answer that holds a term; only word courses and no term, the courses read held or failed; in `en` and `ru`
+- **WHEN** the page is shown with `total` 0 and no search (not in the third run), and searched with 1, 3 and 5 results and with none
+- **THEN** the header button reads "Add term", "Add word or term", "Add word" and "Add word" by run
+- **AND** the empty text reads "No terms yet. Terms you add, and terms your teacher adds for you, appear here." in the first run, "No words or terms yet. Words and terms you add, and those your teacher adds for you, appear here." in the second and as in R1-S16 in the fourth
+- **AND** in the first three runs the announcements read "1 entry found", "3 entries found", "5 entries found" (Russian «Найдена 1 запись», «Найдено 3 записи», «Найдено 5 записей»), and no match is announced and shown as "Nothing found" («Ничего не найдено»)
+- **AND** in the fourth run they are the word texts of R1
+- **AND** in a further run, with one course whose target is the native language and one with none, the header button reads "Add term" and the empty text is that of the first run
+
+#### Scenario: web-vocabulary/R12-S14 Row texts follow the kind of the entry
+- **GIVEN** a list with a teacher's term, with an example and practice null, and a word, in `en` and `ru`
+- **WHEN** the page is shown and the student opens the term's "Delete"
+- **THEN** the term's row has the term, the badge, the marker, the definition and the example, the last three texts with `lang` equal to `sourceLanguage`, and no language pair
+- **AND** the dialog "Delete “<term>”?" reads "The term is removed from your dictionary. This cannot be undone." with "Keep term" and "Delete term", and the word's dialog is that of R3-S6
+
+#### Scenario: web-vocabulary/R12-S15 A term refusal is said in term words
+- **GIVEN** the add, edit, delete and import dialogs of a term, on the student's page and, in a second run, on the teacher's page of "Anna Smith"
+- **WHEN** the backend answers, in separate runs, 409 `DUPLICATE_ENTRY`, 409 `VOCABULARY_LIMIT_REACHED`, 404 to "Save", 409 `VOCABULARY_LIMIT_REACHED` to an import, and an import that rejects lines with each `field` and `code` of R10-S9
+- **THEN** on the student's page the alerts read "This term is already in the dictionary." and "The dictionary is full. Delete entries you no longer need, then try again.", and the gone banner "This term no longer exists."
+- **AND** the reasons read "The term is missing.", "The definition is missing.", "The term is longer than 200 characters." and "The definition is longer than 500 characters.", the other two as for words
+- **AND** the student's refused import reads "Nothing was added: these terms would take the dictionary over its limit. Import fewer lines or delete entries."
+- **AND** on the teacher's page the two alerts read "This student already has this term in this course." and "The student's dictionary is full. Entries need to be deleted before new ones can be added.", the refused import "Nothing was added: these terms would take the student's dictionary over its limit. Import fewer lines or delete entries.", and the gone banner and the reasons are those above
+
+#### Scenario: web-vocabulary/R12-S16 A malformed kind is a load error
+- **GIVEN** in separate runs, an entry with no `kind`, with `kind` "OTHER", a `TERM` with a `translationLanguage`, and a `WORD` with none
+- **WHEN** the list is read
+- **THEN** the load error of R1-S18 is shown and no row
+
+#### Scenario: web-vocabulary/R12-S17 A student with terms and no word gets no Practise (until `ui-dictionary-term-practice`)
+- **GIVEN** a student whose list answer holds terms and no word, with the read `GET /api/student/vocabulary?kind=WORD&page=0&size=1` held
+- **WHEN** the read answers, in separate runs, `total` 0, `total` 3 and a failure
+- **THEN** exactly one such read is sent, and while it is held "Practise" stays disabled with no hint, as before the list answered
+- **AND** with `total` 0 neither "Practise" nor its hint is in the page, and with `total` 3 or a failure "Practise" is the link
+- **AND** a list answer that holds a word shows the link and sends no such read
+
+#### Scenario: web-vocabulary/R12-S18 Practise follows deletes, writes and late reads (until `ui-dictionary-term-practice`)
+- **GIVEN** a student with a course without a target language and terms, in separate runs: with a word, the word is deleted; with a word, "Save" and, in another run, "Delete word" of it answer 404; a held `kind=WORD` read followed by a list answer with a word; a held read followed by a newer read; with `?q=a` in the URL, so the link is shown, "Practise" focused while the read is held; with no word and the read answered `total` 0, the student adds a term and, in another run, imports terms
+- **WHEN** the answers arrive, the older one last, and each list answer after a delete, a 404, an add or an import holds only terms
+- **THEN** after the delete and after each 404 a new `kind=WORD` read is sent and `total` 0 removes "Practise", the link staying until then
+- **AND** after the add and after the import a second `kind=WORD` read is sent, and when it answers `total` 1 "Practise" is the link again
+- **AND** a late answer of an older read changes nothing
+- **AND** when the focused link leaves the page the focus is on the search field
+
+#### Scenario: web-vocabulary/R12-S19 Practise with an empty result (until `ui-dictionary-term-practice`)
+- **GIVEN** a student, in separate runs: a search with no match with a course without a target language; the same with a term shown before and only word courses; a list with `total` 0 and no search with only courses without a target language; the same with courses of both kinds; the first with the courses read answered only after the no-match answer
+- **WHEN** the answers arrive, the `kind=WORD` read answering `total` 0
+- **THEN** each of the first two runs sends one such read and then has no "Practise", and so does the fifth once the courses are read
+- **AND** the third has no "Practise" and no hint about practising, and the fourth has the disabled button and hint of R6-S3
+
+#### Scenario: web-vocabulary/R12-S20 A term against the real backend
+- **GIVEN** (Playwright against the real backend) a student with a course with no target language and an empty dictionary, in `en` and in `ru`, the second 360 CSS px wide
+- **WHEN** the student adds a term, edits its definition, reloads the page and deletes it
+- **THEN** the term is listed under the course title with its definition, the new definition is shown also after the reload, and then the empty text
+- **AND** at 360 CSS px the page has no horizontal scroll in any step
