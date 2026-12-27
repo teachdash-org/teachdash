@@ -26,7 +26,7 @@ Backend scenarios only, one test per scenario, the scenario ID at the start of t
 
 ## 6. `llmCheck` cases (backend)
 
-- [ ] 6.1 Pages 21 to 26, the changed rules of pages 13 and 20, the `picture` name and the accepted `LAYOUT_INVALID` of design.md "`llmCheck`", expected words written before a model answer is seen. Verify: `cd backend && ./gradlew compileTestJava spotlessCheck` passes
+- [x] 6.1 Pages 21 to 26, the changed rules of pages 13 and 20, the `picture` name and the accepted `LAYOUT_INVALID` of design.md "`llmCheck`", expected words written before a model answer is seen. Verify: `cd backend && ./gradlew compileTestJava spotlessCheck` passes
 
 ## 7. Checks
 
