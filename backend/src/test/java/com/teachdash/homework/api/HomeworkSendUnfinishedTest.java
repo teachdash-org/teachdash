@@ -79,6 +79,14 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 		UUID untouched = createGapFillItem(open.teacher(), open.part(), "Untouched", 3, 1, gap("cat"));
 		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", open.item(), numeric,
 				untouched);
+		// and another student with other values in unfinished rows of the same items
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		unfinished().insert(boris, open.item(), "[\"ant\", \"bee\"]");
+		unfinished().insert(boris, numeric, "[\"9\"]");
+		unfinished().insert(boris, untouched, "[\"ox\"]");
+		Row borisGap = unfinished().row(boris, open.item());
+		Row borisNumeric = unfinished().row(boris, numeric);
+		Row borisUntouched = unfinished().row(boris, untouched);
 		UUID session = session(open);
 		TestClient anna = loggedInAs("anna@example.com");
 		SseStream teacherStream = stream(loggedInAs("a@example.com"), teacherEvents(session));
@@ -90,16 +98,20 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 		Response send = sendHomework(anna, homework);
 
 		// then it is 204, each filled unit is counted once, the other stored unit stays and both rows are gone
-		assertNoContentBody(send);
 		List<Event> teacherEvents = events(teacherStream);
 		List<Event> annaEvents = events(annaStream);
 		assertAll(
+				() -> assertNoContentBody(send),
 				checked(open.student(), open.item(), "[\"cow\", \"dog\"]", "wrong",
 						"{\"0\": {\"n\": 1, \"ok\": false}, \"1\": {\"n\": 1, \"ok\": true}}", true, 1),
 				checked(open.student(), numeric, "[\"5\"]", "correct", "{\"0\": {\"n\": 1, \"ok\": true}}", true, 1),
 				() -> assertNull(readAnswer(open.student(), untouched)),
 				noRow(open.student(), open.item()),
 				noRow(open.student(), numeric),
+				// and the other student's rows are unchanged
+				rowUnchanged(boris, open.item(), borisGap),
+				rowUnchanged(boris, numeric, borisNumeric),
+				rowUnchanged(boris, untouched, borisUntouched),
 				() -> assertEquals("on review", readHomework(homework).status()),
 				() -> assertEquals(sentAt, readHomework(homework).sentAt()),
 				() -> assertEquals(List.of("todo", "todo", "todo"),

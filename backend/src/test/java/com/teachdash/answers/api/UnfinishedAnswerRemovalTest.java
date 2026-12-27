@@ -45,6 +45,12 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 				.collect(Collectors.toSet());
 	}
 
+	private List<Row> rowsOf(UUID student) {
+		return unfinished().all().stream()
+				.filter(row -> row.studentId().equals(student))
+				.toList();
+	}
+
 	private void seed(UUID student, UUID... items) {
 		for (UUID item : items) {
 			unfinished().insert(student, item, "[\"ca\"]");
@@ -65,29 +71,32 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 	@Test
 	@DisplayName("[answers/R15-S15] An item restart deletes the unfinished answer with or without an answer")
 	void anItemRestartDeletesTheUnfinishedAnswerWithOrWithoutAnAnswer() {
-		// given a student with two items with no attempt limit, one with an answer and an unfinished row and one with a row only
+		// given a student with two items with no attempt limit, one with an answer and an unfinished row and one with a row only, and an item with maxAttempts 3 with a row only
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID rowOnly = gapItem(open, open.part(), 2);
+		UUID limited = gapItem(open, open.part(), 3);
+		setMaxAttempts(limited, 3);
+		List<UUID> items = List.of(open.item(), rowOnly, limited);
 		createAnswer(open.student(), open.item(), "wrong", "[\"dog\"]");
-		seed(open.student(), open.item(), rowOnly);
+		// and another student with other values in unfinished rows of the same items
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		items.forEach(item -> unfinished().insert(boris, item, "[\"co\"]"));
+		List<Row> borisRows = unfinished().all();
+		items.forEach(item -> seed(open.student(), item));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when the student sends the item DELETE for both, and again
+		// when the student sends the item DELETE for each, and again
 		List<Response> responses = new ArrayList<>();
 		for (int i = 0; i < 2; i++) {
-			responses.add(anna.delete(answerPath(open.course(), open.lesson(), open.item())));
-			responses.add(anna.delete(answerPath(open.course(), open.lesson(), rowOnly)));
+			items.forEach(item -> responses.add(anna.delete(answerPath(open.course(), open.lesson(), item))));
 		}
 
-		// then all are 204 and neither item has an answer or a row
-		assertAll(
-				status(responses.get(0), 204),
-				status(responses.get(1), 204),
-				status(responses.get(2), 204),
-				status(responses.get(3), 204),
-				() -> assertNull(readAnswer(open.student(), open.item())),
-				() -> assertNull(readAnswer(open.student(), rowOnly)),
-				() -> assertEquals(List.of(), unfinished().all()));
+		// then all are 204 and no item has an answer or a row of the student
+		List<Executable> checks = new ArrayList<>();
+		responses.forEach(response -> checks.add(status(response, 204)));
+		items.forEach(item -> checks.add(() -> assertNull(readAnswer(open.student(), item))));
+		checks.add(() -> assertEquals(borisRows, unfinished().all(), "only the other student's rows, unchanged"));
+		assertAll(checks);
 	}
 
 	@Test
@@ -109,19 +118,27 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 		hideItem(teacherOnly);
 		hidePart(hiddenPart);
 		seed(open.student(), open.item(), limited, answered, locked, teacherOnly, hidden);
+		// and another student with other values in unfinished rows of the two items whose row goes
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		unfinished().insert(boris, open.item(), "[\"co\"]");
+		unfinished().insert(boris, limited, "[\"co\"]");
+		List<Row> borisRows = rowsOf(boris);
 		TestClient anna = loggedInAs("anna@example.com");
 
 		// when the student sends the lesson DELETE
 		Response restarted = anna.delete(lessonAnswersPath(open.course(), open.lesson()));
 
-		// then it is 204, the first two rows are gone and the other four stay
+		// then it is 204, the first two rows are gone, the other four stay and the other student's rows are unchanged
 		assertAll(
 				status(restarted, 204),
 				() -> assertEquals(Set.of(
 						answerKey(open.student(), answered),
 						answerKey(open.student(), locked),
 						answerKey(open.student(), teacherOnly),
-						answerKey(open.student(), hidden)), unfinishedKeys()));
+						answerKey(open.student(), hidden),
+						answerKey(boris, open.item()),
+						answerKey(boris, limited)), unfinishedKeys()),
+				() -> assertEquals(borisRows, rowsOf(boris)));
 	}
 
 	@Test

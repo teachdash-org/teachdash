@@ -80,6 +80,18 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		return () -> assertNull(unfinished().row(student, item), "unfinished row of item " + item);
 	}
 
+	/** The row, taken before the action, is still the same in every column. */
+	private Executable rowUnchanged(Row before) {
+		return () -> assertEquals(before, unfinished().row(before.studentId(), before.itemId()),
+				"unfinished row of item " + before.itemId());
+	}
+
+	/** Another student with access to the lesson and an unfinished row of the item. */
+	private Row otherStudentsRow(Open open, UUID student, UUID item, String answerJson) {
+		unfinished().insert(student, item, answerJson);
+		return unfinished().row(student, item);
+	}
+
 	private Executable answerHolds(UUID student, UUID item, String answerJson) {
 		return () -> {
 			AnswerRow row = readAnswer(student, item);
@@ -94,6 +106,8 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		// given a three-gap gap-fill item with no answer and an unfinished row ["кот", "до", " "]
 		Open open = openRussian("gap-fill", "Кот", gapFill(gap("кот"), gap("дом"), gap("лес")));
 		unfinished().insert(open.student(), open.item(), "[\"кот\", \"до\", \" \"]");
+		UUID boris = anotherOpenStudent(open, "Борис", "boris@example.com");
+		Row borisRow = otherStudentsRow(open, boris, open.item(), "[\"сон\", \"сад\", \"сук\"]");
 		TestClient anna = loggedInAs("anna.i@example.com");
 
 		// when the student submits ["кот", "", ""]
@@ -103,6 +117,7 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		assertAll(
 				status(submitted, 200),
 				rowHolds(open.student(), open.item(), "[\"\", \"до\", \"\"]"),
+				rowUnchanged(borisRow),
 				answerHolds(open.student(), open.item(), "[\"кот\", \"\", \"\"]"),
 				() -> assertEquals(json("{\"0\": {\"n\": 1, \"ok\": true}}"),
 						readUnitState(open.student(), open.item()).unitAttempts()));
@@ -139,6 +154,8 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		createUnitAnswer(open.student(), open.item(), "correct", "[\"cat\"]", "{\"0\": {\"n\": 1, \"ok\": true}}",
 				true, 1);
 		unfinished().insert(open.student(), open.item(), "[\"cat\"]");
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		Row borisRow = otherStudentsRow(open, boris, open.item(), "[\"dog\"]");
 		List<String> answers = wholeAnswerRows();
 		TestClient anna = loggedInAs("anna@example.com");
 		testClock().advance(Duration.ofMinutes(1));
@@ -150,7 +167,8 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		assertAll(
 				status(submitted, 200),
 				() -> assertEquals(answers, wholeAnswerRows()),
-				noRow(open.student(), open.item()));
+				noRow(open.student(), open.item()),
+				rowUnchanged(borisRow));
 	}
 
 	@Test
@@ -310,6 +328,9 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 				ChoicePayloads.json(UncheckedTestPayloads.unchecked(UncheckedTestPayloads.freeDayEnglish())), 2);
 		unfinished().insert(open.student(), open.item(), "\"old\"");
 		unfinished().insert(open.student(), test, "[[1]]");
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		Row borisText = otherStudentsRow(open, boris, open.item(), "\"mine\"");
+		Row borisTest = otherStudentsRow(open, boris, test, "[[0]]");
 		TestClient anna = loggedInAs("anna@example.com");
 
 		// when the student submits "new text" and a selection
@@ -321,7 +342,9 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 				status(text, 200),
 				status(selection, 200),
 				noRow(open.student(), open.item()),
-				noRow(open.student(), test));
+				noRow(open.student(), test),
+				rowUnchanged(borisText),
+				rowUnchanged(borisTest));
 	}
 
 	@Test

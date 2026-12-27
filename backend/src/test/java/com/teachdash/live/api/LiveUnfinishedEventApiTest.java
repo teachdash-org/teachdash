@@ -21,6 +21,7 @@ import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
 import com.teachdash.answers.support.UnfinishedAnswers;
+import com.teachdash.answers.support.UnfinishedAnswers.Row;
 import com.teachdash.live.support.LiveAnswerChangeApiTest;
 import com.teachdash.live.support.SseStream;
 import com.teachdash.live.support.SseStream.Event;
@@ -233,36 +234,68 @@ class LiveUnfinishedEventApiTest extends LiveAnswerChangeApiTest {
 		UUID restarted = gapFillItem(teacherA, english.lesson(), 1);
 		UUID reset = gapFillItem(teacherA, english.lesson(), 2);
 		UUID teacherOnly = gapFillItem(teacherA, english.lesson(), 3);
-		for (UUID item : List.of(restarted, reset, teacherOnly)) {
-			unfinished().insert(anna, item, "[\"wen\"]");
-		}
+		List<UUID> items = List.of(restarted, reset, teacherOnly);
+		putRows(anna, items);
 		hideItem(teacherOnly);
 		UUID session = activeSession(english, anna);
 		TestClient annaClient = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
 		SseStream studentStream = opened(annaClient, STUDENT_EVENTS);
 		SseStream teacherStream = opened(teacher, teacherEvents(session));
+		UUID course = english.course();
+		UUID lesson = english.lesson();
 
 		// when the student restarts one item, teacher A resets another and the teacher-only one
-		Response restart = annaClient.delete(studentItemPath(english.course(), english.lesson(), restarted));
-		Response resetOne = teacher.delete(teacherItemPath(english.course(), anna, english.lesson(), reset));
-		Response resetHidden = teacher
-				.delete(teacherItemPath(english.course(), anna, english.lesson(), teacherOnly));
+		Response restart = annaClient.delete(studentItemPath(course, lesson, restarted));
+		Response resetOne = teacher.delete(teacherItemPath(course, anna, lesson, reset));
+		Response resetHidden = teacher.delete(teacherItemPath(course, anna, lesson, teacherOnly));
+		List<Event> teacherOnItems = received(teacherStream);
+		List<Event> studentOnItems = received(studentStream);
+		List<Row> rowsAfterItems = unfinished().all();
+		// and then, with a row on each of the three again, the student restarts the lesson
+		putRows(anna, items);
+		Row hiddenRow = unfinished().row(anna, teacherOnly);
+		Response lessonRestart = annaClient.delete(studentLessonPath(course, lesson));
+		List<Event> teacherOnLessonRestart = received(teacherStream);
+		List<Event> studentOnLessonRestart = received(studentStream);
+		List<Row> rowsAfterLessonRestart = unfinished().all();
+		// and then, with a row on each again, teacher A resets the lesson
+		putRows(anna, items);
+		Response lessonReset = teacher.delete(teacherLessonPath(course, anna, lesson));
+		List<Event> teacherOnLessonReset = received(teacherStream);
+		List<Event> studentOnLessonReset = received(studentStream);
+		List<Row> rowsAfterLessonReset = unfinished().all();
 
-		// then the teacher gets unfinished-changed for each and no answer-saved, the student answer-updated for the first two
-		List<Event> teacherEvents = received(teacherStream);
-		List<Event> studentEvents = received(studentStream);
+		// then each time the teacher gets one unfinished-changed for each removed row and no answer-saved, and the student one answer-updated for each but the teacher-only one's
+		List<String> changedAll = sorted(
+				"unfinished-changed " + anna + " " + restarted,
+				"unfinished-changed " + anna + " " + reset,
+				"unfinished-changed " + anna + " " + teacherOnly);
+		List<String> changedVisible = sorted(
+				"unfinished-changed " + anna + " " + restarted,
+				"unfinished-changed " + anna + " " + reset);
+		List<String> updated = sorted("answer-updated " + restarted, "answer-updated " + reset);
 		assertAll(
 				status(restart, 204),
 				status(resetOne, 204),
 				status(resetHidden, 204),
-				() -> assertEquals(List.of(), unfinished().all()),
-				() -> assertEquals(sorted(
-						"unfinished-changed " + anna + " " + restarted,
-						"unfinished-changed " + anna + " " + reset,
-						"unfinished-changed " + anna + " " + teacherOnly), sortedEvents(teacherEvents)),
-				() -> assertEquals(sorted("answer-updated " + restarted, "answer-updated " + reset),
-						sortedEvents(studentEvents)));
+				() -> assertEquals(List.of(), rowsAfterItems, "rows after the item restart and resets"),
+				() -> assertEquals(changedAll, sortedEvents(teacherOnItems), "item forms, teacher"),
+				() -> assertEquals(updated, sortedEvents(studentOnItems), "item forms, student"),
+				status(lessonRestart, 204),
+				() -> assertEquals(List.of(hiddenRow), rowsAfterLessonRestart, "rows after the lesson restart"),
+				() -> assertEquals(changedVisible, sortedEvents(teacherOnLessonRestart), "lesson restart, teacher"),
+				() -> assertEquals(updated, sortedEvents(studentOnLessonRestart), "lesson restart, student"),
+				status(lessonReset, 204),
+				() -> assertEquals(List.of(), rowsAfterLessonReset, "rows after the lesson reset"),
+				() -> assertEquals(changedAll, sortedEvents(teacherOnLessonReset), "lesson reset, teacher"),
+				() -> assertEquals(updated, sortedEvents(studentOnLessonReset), "lesson reset, student"));
+	}
+
+	/** Leaves exactly one unfinished row of the student on each of the items. */
+	private void putRows(UUID student, List<UUID> items) {
+		jdbc.sql("delete from unfinished_answers").update();
+		items.forEach(item -> unfinished().insert(student, item, "[\"wen\"]"));
 	}
 
 	@Test
