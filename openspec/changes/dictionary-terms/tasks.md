@@ -16,15 +16,15 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 
 ## 3. Entries of both kinds (backend)
 
-- [ ] 3.1 `kind` in the records, row mappers and responses; the course's instruction language; add and edit of a term, the line-break helper (design.md). Verify: the tests of R12, R3-S10 and the changed exact-property tests pass.
-- [ ] 3.2 Batch, keys, insert and import for terms. Verify: the import tests of R10 and R11 pass, those of words unchanged.
-- [ ] 3.3 The `kind` parameter of both lists and of the teacher's courses. Verify: R2, R5-S15 and R9 tests pass.
-- [ ] 3.4 Prove the tests can fail, one break at a time: the term key lower-cased (R12-S2, R10-S13); the term key without `term_course_id` (R12-S3); the list without the kind filter (R2-S10, R2-S12); the line breaks not replaced, and replaced for words too (R12-S4, in an edit R3-S10); the replacement after the "did it change" comparison (R3-S10); the batch key of terms folding only the lower-case ё (R10-S14); the cap counting words only (R12-S6); the course access check skipped for a term (R12-S8, R5-S15); a break for each test of 1.3 and each test named green in 1.4. Verify: the report lists every break.
+- [x] 3.1 `kind` in the records, row mappers and responses; the course's instruction language; add and edit of a term, the line-break helper (design.md). Verify: the tests of R12, R3-S10 and the changed exact-property tests pass.
+- [x] 3.2 Batch, keys, insert and import for terms. Verify: the import tests of R10 and R11 pass, those of words unchanged.
+- [x] 3.3 The `kind` parameter of both lists and of the teacher's courses. Verify: R2, R5-S15 and R9 tests pass.
+- [x] 3.4 Prove the tests can fail, one break at a time: the term key lower-cased (R12-S2, R10-S13); the term key without `term_course_id` (R12-S3); the list without the kind filter (R2-S10, R2-S12); the line breaks not replaced, and replaced for words too (R12-S4, in an edit R3-S10); the replacement after the "did it change" comparison (R3-S10); the batch key of terms folding only the lower-case ё (R10-S14); the cap counting words only (R12-S6); the course access check skipped for a term (R12-S8, R5-S15); a break for each test of 1.3 and each test named green in 1.4. The "practise" case of R12-S8 is not broken here: practice of terms is group 4, so its break moved to 4.2. Verify: the report lists every break.
 
 ## 4. Practice of terms (backend)
 
 - [ ] 4.1 Practice queries, service, response and controller (design.md "Practice of terms"). Verify: `PracticeBatchTest`, `PracticeAnswerTest`, `PracticeRepeatTest`, `PracticeListStateTest` and the R13 tests pass.
-- [ ] 4.2 Breaks: `forLanguages` with the arguments of words (R13-S6); distractors from all terms of the student, and by `term_course_id` without the student (R13-S2); groups by `course_id` instead of `term_course_id` (R13-S3); the distractors of a term selected by `course_id`, with `=` and, separately, with `is not distinct from`, the latter in the answer's query and in the batch's grouping, each seen failing separately (R13-S3); ties by `UUID.compareTo` or no tie by newest (R13-S4, R13-S5); the words read without the kind filter (R2-S10). Verify: the report lists them.
+- [ ] 4.2 Breaks: `forLanguages` with the arguments of words (R13-S6); distractors from all terms of the student, and by `term_course_id` without the student (R13-S2); groups by `course_id` instead of `term_course_id` (R13-S3); the distractors of a term selected by `course_id`, with `=` and, separately, with `is not distinct from`, the latter in the answer's query and in the batch's grouping, each seen failing separately (R13-S3); ties by `UUID.compareTo` or no tie by newest (R13-S4, R13-S5); the words read without the kind filter (R2-S10); `lockEntry` without the student scope (R12-S8 "practise"). Verify: the report lists them.
 
 ## 5. Word list of terms (backend)
 
