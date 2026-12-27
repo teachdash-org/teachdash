@@ -1868,3 +1868,11 @@ test('typed text is sent over an answer that the field never held', async () => 
 
   expect(send).toHaveBeenCalledWith('i1', { answer: ['bus'] })
 })
+
+test('a read refused as older takes no photo from the field', async () => {
+  const frame = photoFrame({ stored: storedPhotos(A, B) })
+
+  await act(async () => frame.update({ stored: undefined, at: 0 }))
+
+  expect(tiles()).toHaveLength(2)
+})
