@@ -104,6 +104,10 @@ type Backend = {
   draftType?: string
   payload?: unknown
   answerSource?: string | null
+  // Left out of the answer when undefined.
+  answerTitle?: unknown
+  // Answers the crop of the region and the read of the part's items.
+  image?: boolean
   extract?: () => Answer
   lessons?: (courseId: string) => Answer
   parts?: (lessonId: string) => Answer
@@ -120,6 +124,8 @@ function backend({
   draftType = 'theory',
   payload = theory,
   answerSource = null,
+  answerTitle,
+  image = false,
   extract,
   lessons = () => json([L1]),
   parts = () => json([P1]),
@@ -142,11 +148,25 @@ function backend({
     }
     if (path.endsWith('/extract')) {
       return Promise.resolve(
-        extract?.() ?? json({ type: draftType, payload, answerSource }),
+        extract?.() ??
+          json({
+            type: draftType,
+            payload,
+            title: answerTitle,
+            answerSource,
+          }),
       )
     }
     const items =
       /^teacher\/courses\/[^/]+\/lessons\/[^/]+\/parts\/[^/]+\/items$/
+    if (image && path.endsWith('/crop')) {
+      return Promise.resolve(
+        json({ id: '6a1f0c52-0d5b-4a4e-9d0a-000000000001' }, 201),
+      )
+    }
+    if (image && items.test(path) && init?.method !== 'POST') {
+      return Promise.resolve(json([]))
+    }
     if (items.test(path) && init?.method === 'POST') {
       return Promise.resolve(create())
     }
@@ -300,6 +320,7 @@ describe('the draft', () => {
             type: 'theory',
             payload: { text: 'Мой дом стоит у реки.' },
             answerSource: null,
+            title: null,
           }),
         ),
       )
@@ -396,6 +417,210 @@ describe('the draft', () => {
     expect(screen.queryByText(en.imports.region.suggested)).toBeNull()
     expect(statusTexts()).toContain(en.imports.region.ready)
   })
+})
+
+describe('the title of the answer', () => {
+  const english3 = {
+    ...course('c3', 'Baking', 'en'),
+    targetLanguage: null,
+  }
+  const russianRun = {
+    name: 'ru, proposed answers',
+    courseId: 'c2',
+    lang: 'ru',
+    draftType: 'gap-fill',
+    payload: { segments: [{ type: 'text', text: 'Дом у реки.' }] },
+    answerSource: 'suggested',
+    returned: 'Вставьте **пропущенные** слова: *он*, `она`, $x^2$.',
+    edited: 'Вставьте слова о пекарне.',
+  }
+  const englishRun = {
+    name: 'en, no target language',
+    courseId: 'c3',
+    lang: 'en',
+    draftType: 'theory',
+    payload: theory,
+    answerSource: null,
+    returned: 'Complete the sentences about the bakery.',
+    edited: 'Sentences about bread.',
+  }
+
+  // Waits for what follows each request, however late it answers.
+  const listsRead = () =>
+    waitFor(() => expect(chosen(partSelect())).toBe('Part one'))
+  async function opened(courseId = 'c1', itemType = 'theory') {
+    await request(courseId, itemType)
+    await screen.findByRole('region', { name: en.items.editor.label })
+    await listsRead()
+  }
+  async function saved() {
+    fireEvent.click(save())
+    await waitFor(() => expect(queryEditor()).toBeNull())
+  }
+
+  test.each(
+    [russianRun, englishRun].flatMap((run) => [
+      { ...run, change: false, how: 'unedited' },
+      { ...run, change: true, how: 'edited' },
+    ]),
+  )(
+    '[web-import/R14-S1] the returned title is in the field and is saved ($name, $how)',
+    async (run) => {
+      backend({
+        courses: [russian, english3],
+        draftType: run.draftType,
+        payload: run.payload,
+        answerSource: run.answerSource,
+        answerTitle: run.returned,
+      })
+      await open()
+      await opened(run.courseId, run.draftType)
+
+      expect(title().value).toBe(run.returned)
+      expect(title().lang).toBe(run.lang)
+      expect(document.activeElement).toBe(
+        within(editor()).getByRole('heading', { level: 2 }),
+      )
+      const banner = run.answerSource === 'suggested'
+      expect(screen.queryByText(en.imports.region.suggested) !== null).toBe(
+        banner,
+      )
+      await waitFor(() =>
+        expect(statusTexts()).toContain(
+          banner
+            ? `${en.imports.region.ready} ${en.imports.region.suggested}`
+            : en.imports.region.ready,
+        ),
+      )
+      // No mark on the title: its field holds the label and the input only.
+      expect(title().getAttribute('aria-describedby')).toBeNull()
+      expect(title().parentElement!.parentElement!.textContent).toBe(
+        en.items.editor.titleLabel,
+      )
+
+      fireEvent.click(discard())
+      expect(screen.getByRole('dialog').textContent).toContain(
+        en.items.discard.title,
+      )
+      fireEvent.click(button(en.items.discard.cancel))
+
+      if (run.change) type(title(), run.edited)
+      const held = run.change ? run.edited : run.returned
+      expect(title().value).toBe(held)
+      await saved()
+
+      expect(creations()).toHaveLength(1)
+      expect(sentBody(0).title).toBe(held)
+    },
+  )
+
+  test('[web-import/R14-S1] the image saved with the exercise gets no title', async () => {
+    backend({ answerTitle: englishRun.returned, image: true })
+    await open()
+    await opened()
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: en.imports.region.image.also }),
+    )
+    await saved()
+
+    expect(creations()).toHaveLength(2)
+
+    expect(sentBody(0).type).toBe('image')
+    expect(sentBody(0)).not.toHaveProperty('title')
+    expect(sentBody(1).type).toBe('theory')
+    expect(sentBody(1).title).toBe(englishRun.returned)
+  })
+
+  test('[web-import/R14-S1] a title of 201 UTF-16 units is shown whole and sent as it is', async () => {
+    const long = ` ${'я'.repeat(197)}𝔸 `
+    expect(long).toHaveLength(201)
+    backend({ answerTitle: long })
+    await open()
+    await opened()
+
+    expect(title().value).toBe(long)
+    await saved()
+    expect(sentBody(0).title).toBe(long)
+  })
+
+  test.each([
+    ['null', null],
+    ['missing', undefined],
+    ['a number', 7],
+    ['an object', { text: 'Read the text.' }],
+    ['an array', ['Read the text.']],
+    ['a boolean', true],
+  ])(
+    '[web-import/R14-S2] no usable title (%s) opens an empty field',
+    async (_name, answerTitle) => {
+      backend({ answerTitle })
+      await open()
+      await opened()
+
+      expect(text().value).toBe(theory.text)
+      expect(title().value).toBe('')
+    },
+  )
+
+  test('[web-import/R14-S3] a cleared title stays cleared, also after a failed save', async () => {
+    const refused = [problem(409, 'ITEM_LIMIT_REACHED')]
+    backend({
+      answerTitle: englishRun.returned,
+      create: () => refused.shift() ?? created(),
+    })
+    await open()
+    await opened()
+    expect(title().value).toBe(englishRun.returned)
+
+    type(title(), '')
+    fireEvent.click(save())
+    await screen.findByRole('alert')
+    expect(title().value).toBe('')
+    await saved()
+
+    expect(creations()).toHaveLength(2)
+    expect(sentBody(0)).not.toHaveProperty('title')
+    expect(sentBody(1)).not.toHaveProperty('title')
+  })
+
+  test.each([
+    ['discard', 'another title', 'Read the recipe.'],
+    ['discard', 'title null', null],
+    ['save', 'another title', 'Read the recipe.'],
+    ['save', 'title null', null],
+  ])(
+    '[web-import/R14-S4] the next draft has its own title (after %s, %s)',
+    async (end, _name, next) => {
+      const titles = [englishRun.returned, next]
+      backend({
+        extract: () =>
+          json({
+            type: 'theory',
+            payload: theory,
+            title: titles.shift(),
+            answerSource: null,
+          }),
+      })
+      await open()
+      await opened()
+      expect(title().value).toBe(englishRun.returned)
+      type(title(), 'My own title')
+
+      if (end === 'save') {
+        await saved()
+        await opened()
+      } else {
+        fireEvent.click(discard())
+        fireEvent.click(button(en.items.discard.confirm))
+        expect(queryEditor()).toBeNull()
+        fireEvent.click(button(en.imports.region.get))
+        await screen.findByRole('region', { name: en.items.editor.label })
+      }
+
+      expect(title().value).toBe(next ?? '')
+    },
+  )
 })
 
 describe('lesson and part', () => {

@@ -66,6 +66,8 @@ export type ImportList = { items: ImportSummary[]; total: number }
 export type ExtractedDraft = {
   type: string
   payload: Record<string, unknown>
+  // The task line of the exercise, if the answer has one.
+  title: string | null
   // Where the answers come from; null when the type has none.
   answerSource: 'page' | 'suggested' | null
 }
@@ -206,6 +208,8 @@ function toDraft(value: unknown): ExtractedDraft {
   return {
     type: body.type,
     payload: payload as Record<string, unknown>,
+    // A title that is no string is no reason to lose the draft.
+    title: typeof body.title === 'string' ? body.title : null,
     answerSource,
   }
 }
