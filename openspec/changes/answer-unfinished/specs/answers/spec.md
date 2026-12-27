@@ -153,6 +153,11 @@
 - **WHEN** the student saves [[0], null] to the test, ["кот"] to the gap-fill item and [["a"], "b"] to the sort item
 - **THEN** all are 204, each row holds the sent value and the stored answers are unchanged
 
+#### Scenario: answers/R25-S31 Many small numbers that are long when written out are refused together
+- **GIVEN** a student with an open lesson holding a gap-fill item
+- **WHEN** the student saves a list of 67 times `1e-980`, and then a list of 66 times `1e-980`
+- **THEN** the first is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "INVALID_FORMAT"}]` and leaves no row, the second is 204 and the student and teacher A read the equal value
+
 ### Requirement: R26 The student and the teacher read the unfinished answers of a lesson
 `GET .../lessons/{lessonId}/answers/unfinished` SHALL give the student `[{itemId, answer, savedAt, itemChanged}]` for the visible items of an open lesson, and the teacher, under `/api/teacher/courses/{courseId}/students/{studentId}/`, the same plus the current `item` `{type, title, payload}` for all items of an open or closed lesson. Lesson order, `no-store`, no marks or projection; `itemChanged` means another item version. Misses and roles as R8 and R9.
 
