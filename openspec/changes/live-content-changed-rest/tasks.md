@@ -16,8 +16,8 @@ file changes.
 
 ## 3. Backend: the three publishes
 
-- [ ] 3.1 `ItemService.setMaxAttempts` publishes `LessonContentChanged` after the write only (D1). Verify R19-S14, R12-S5 and R19-S6 pass.
-- [ ] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass, and that R19-S13 fails under a temporary break, then restored: `showAll` publishes without the `shown > 0` condition (1.4).
+- [x] 3.1 `ItemService.setMaxAttempts` publishes `LessonContentChanged` after the write only (D1). Verify R19-S14, R12-S5 and R19-S6 pass.
+- [x] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass, and that R19-S13 fails under a temporary break, then restored: `showAll` publishes without the `shown > 0` condition (1.4).
 - [ ] 3.3 `scripts/full-build` is green, scenario coverage included.
 
 ## Workflow follow-up
