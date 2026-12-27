@@ -22,7 +22,7 @@ proven able to fail by the break of the table below. No e2e spec is run in any w
 
 - [x] 3.1 Write `e2e/vocabularyTerms.spec.ts` (R12-S6, R12-S20; real backend, en and ru, 360 px, all 3 projects, waits on the state it reads, no reliance on macOS fonts or focus) and change the specs of the table below. Re-read each; do not run.
 - [x] 3.2 Shots of the shot list and the live-check items (`.agents/zshots.md`).
-- [ ] 3.3 One `scripts/full-build` before the first code gate request.
+- [x] 3.3 One `scripts/full-build` before the first code gate request.
 
 ## Tests and breaks
 
