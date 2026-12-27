@@ -407,7 +407,13 @@ test('[web-homework/R18-S2] Long titles and many courses fit a phone', async ({
 const focusedName = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement as HTMLElement
-    return el.getAttribute('aria-label') ?? el.textContent ?? el.tagName
+    // The search field is named by its label.
+    return (
+      el.getAttribute('aria-label') ??
+      (el as HTMLInputElement).labels?.[0]?.textContent ??
+      el.textContent ??
+      el.tagName
+    )
   })
 
 test("[web-homework/R18-S3] The count links come before the row's buttons by keyboard", async ({
@@ -438,6 +444,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     en.students.joinLink.open,
     en.students.bulk.open,
     en.students.add,
+    en.students.search.label,
     'Speaking club: 1, homework waiting, Anna Smith',
     opened,
     ...buttons('Anna Smith'),
@@ -507,9 +514,10 @@ test('[web-homework/R18-S4] A focused count link has a visible ring', async ({
       .getByRole('button', { name: en.students.add, exact: true })
       .focus()
 
-    // when each takes focus by keyboard (the row's three actions lie between the rows)
+    // when each takes focus by keyboard (the search field comes first, and the row's three
+    // actions lie between the rows)
     let next = 0
-    for (let step = 0; step < 6 && next < 3; step += 1) {
+    for (let step = 0; step < 7 && next < 3; step += 1) {
       await page.keyboard.press(tabKey(browserName))
       const link = links.nth(next)
       if (!(await link.evaluate((node) => node === document.activeElement))) {

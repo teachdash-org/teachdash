@@ -610,8 +610,8 @@ test('[web-content-items/R8-S21] A 401 on a Save or on the list request after a 
 })
 
 // A teacher whose "send request" request is held until `answer401`; every other request
-// answers normally, also after the next login.
-function heldBackend() {
+// answers normally, also after the next login. `list` is the answer of every list.
+function heldBackend(list: unknown = { items: [], total: 0 }) {
   let answer: (response: Response) => void = () => undefined
   fetchMock.mockImplementation((url: string) => {
     if (url === '/api/me' || url === '/api/auth/login') {
@@ -622,7 +622,7 @@ function heldBackend() {
         answer = resolve
       })
     }
-    return Promise.resolve(Response.json({ items: [], total: 0 }))
+    return Promise.resolve(Response.json(list))
   })
   return { answer401: () => answer(problem(401, 'UNAUTHENTICATED')) }
 }
@@ -650,8 +650,21 @@ test('[web-auth/R6-S6] The remembered page is the one that sent the request', as
 })
 
 test('[web-auth/R6-S6] A sending page whose query string changed is restored with the latest one', async () => {
-  // given a held request sent on page 1, and the address then replaced by page 2
-  const backend = heldBackend()
+  // given a held request sent on page 1, and the address then replaced by page 2, which
+  // exists: a row and 21 students
+  const backend = heldBackend({
+    items: [
+      {
+        id: '10',
+        name: 'Anna Smith',
+        email: 'anna@example.com',
+        timeZone: 'Europe/Berlin',
+        active: true,
+        nativeLanguage: 'en',
+      },
+    ],
+    total: 21,
+  })
   open('/teacher/students?page=1')
   fireEvent.click(await screen.findByRole('button', { name: 'send request' }))
   act(() => {
@@ -664,8 +677,8 @@ test('[web-auth/R6-S6] A sending page whose query string changed is restored wit
   await screen.findByText(en.login.sessionEnded)
   await logIn()
 
-  // then
-  await screen.findByRole('heading', { name: en.rail.students })
+  // then, once the restored page has its list
+  await screen.findByText('Anna Smith')
   expect(window.location.pathname + window.location.search).toBe(
     '/teacher/students?page=2',
   )
