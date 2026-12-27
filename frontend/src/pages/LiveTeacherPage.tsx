@@ -12,6 +12,7 @@ import { ApiError } from '../api/client'
 import {
   endLiveSession,
   getLiveSession,
+  type LiveParticipant,
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
@@ -38,6 +39,7 @@ import { LiveStudentAnswers } from './LiveStudentAnswers'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
 import { useLiveFollow } from './useLiveFollow'
+import { mergeNames, useLiveMembers } from './useLiveMembers'
 import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
 export function LiveTeacherPage() {
@@ -63,8 +65,6 @@ function Live({ sessionId }: { sessionId: string }) {
   const [lesson, setLesson] = useState<{ courseId: string; lessonId: string }>()
   // Latched: the stream's url goes null with it, which resets the stream's own status.
   const [ended, setEnded] = useState(false)
-  // Who is connected, from the stream only; null until its first `state`.
-  const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
   // The newly sent answers, announced in a region of their own (R8); '' for none.
   const [answerNews, setAnswerNews] = useState('')
   // Counts the answers that may have removed the focused element: a retry has taken the
@@ -162,15 +162,6 @@ function Live({ sessionId }: { sessionId: string }) {
     rereadHidden: preview.rereadHidden,
     focusPart,
   })
-  // A participant the last state did not name has left the list; a later one can bring them
-  // back.
-  const participants = (session?.participants ?? [])
-    .filter(({ studentId }) => marks === null || marks.has(studentId))
-    .map((participant) => ({
-      ...participant,
-      connected: marks?.get(participant.studentId) ?? null,
-    }))
-
   // The session read after a 404 of an answers read: the store shares one among those that
   // arrive together.
   const checkSession = useCallback(
@@ -196,6 +187,30 @@ function Live({ sessionId }: { sessionId: string }) {
     },
     [sessionId],
   )
+
+  // A session read that started before this does not apply: it would take names away.
+  const addNames = useCallback((names: readonly LiveParticipant[]) => {
+    readSeq.current += 1
+    setRead((current) =>
+      current.status === 'ready'
+        ? {
+            status: 'ready',
+            session: {
+              ...current.session,
+              participants: mergeNames(current.session.participants, names),
+            },
+          }
+        : current,
+    )
+  }, [])
+  const members = useLiveMembers({
+    running,
+    sessionId,
+    names: session?.participants ?? [],
+    onNames: addNames,
+    checkSession,
+  })
+  const { marks, participants } = members
 
   const courseTypes = useCourseItemTypes(preview.targetLanguage)
   const numbered = numberItems(preview.parts, courseTypes.types)
@@ -243,15 +258,7 @@ function Live({ sessionId }: { sessionId: string }) {
         }
         follow.apply(data)
         answers.start()
-        const participants = data.presence.participants ?? []
-        setMarks(
-          new Map(
-            participants.map(({ studentId, connected }) => [
-              studentId,
-              connected,
-            ]),
-          ),
-        )
+        members.state(data.presence.participants ?? [])
       },
       'state-changed': follow.apply,
       'answer-saved': ({ studentId, itemId }) => {
@@ -261,13 +268,10 @@ function Live({ sessionId }: { sessionId: string }) {
       },
       'presence-changed': (data) => {
         if (!('studentId' in data)) return
-        // Someone the last state did not name is not listed.
-        setMarks((current) =>
-          current?.has(data.studentId)
-            ? new Map(current).set(data.studentId, data.connected)
-            : current,
-        )
+        members.presenceChanged(data.studentId, data.connected)
       },
+      'participant-added': ({ studentId }) => members.added(studentId),
+      'participant-removed': ({ studentId }) => members.removed(studentId),
     },
     { sessionUrl, onLost: answers.start, onRestored: answers.restore },
   )
