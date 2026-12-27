@@ -12,7 +12,8 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR, the changed R23-S7 included. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR, the changed R23-S7 included. HARD STOP
+- [ ] 2.2 Engineer approves the spec and test changes of 6.2 (both gates requested again)
 
 ## 3. Backend: store, delete and read
 
@@ -21,7 +22,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 4. Backend: submit and locks
 
-- [ ] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the response into a supplier that only `submit` calls, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass; answers/R23-S7 passes
+- [x] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the response into a supplier that only `submit` calls, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass, but `VoiceRecordingAnswerLockTest` (its scenario changes: 6.2); answers/R23-S7 passes
 - [x] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit, the null `item_payload` of a row of other content included. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
 
 ## 5. Backend: removers and events
@@ -32,6 +33,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 ## 6. Backend: send of a homework
 
 - [ ] 6.1 The send (design.md "Send"): student lock, skips, normalisation, core, cut, caught and uncaught exceptions. Verify: homework/R10-S1 to S18 and the existing `StudentHomeworkSend*` and `StudentHomeworkLog` classes pass
+- [ ] 6.2 Fix round after the slice reviews: the depth bound of a saved value; tests for it, for the number limit and for the three guards of typed text (C3); the read of an empty and of a hidden-only lesson (C4); `VoiceRecordingAnswerLockTest` to the changed item-voice-recording/R2-S11 (C5). Verify: the changed classes pass, each new or changed test with a break that was run
 
 ## 7. Proofs
 

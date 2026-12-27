@@ -46,7 +46,7 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - **D15** Homework reads: the student read loads `unfinished` for available items, locked and on-review ones included; the teacher read for all items. Not through `entriesForItems`, which returns early without answers.
 - **D16** `linksFiles()` types are the same 404 on save and delete.
 - **D17** The live drafts of #589 are not touched; a submit handles them as today.
-- **D18** One PR; if the design passes about 800 production lines, the send goes to a second PR.
+- **D18** One PR, also above about 800 production lines (C1 of the code phase).
 - **D19** Migration V59 creates one table and changes no old row; its number is compared again before the merge.
 
 ### Round 2: decisions on the spec critique (they replace the text above where they differ)
@@ -87,11 +87,20 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - **Tests review, F3** `live-lesson/R5-S12` gains the lesson restart and the lesson reset, which have their own delete (D13).
 - **Tests review, F4** The student lock of the send cannot be observed by a test; design "Locks" says so.
 
+### Code phase: decided by the main agent on the engineer's delegation
+
+- **C1** (LOOK, replaces the first text of D18) One PR also above 800 production lines. The limit is a guideline without a check. A split now would take the approved `homework` R10 and its 18 scenarios out of the deltas and the tests, and between the two PRs `main` would keep unfinished answers and not send them with the homework.
+- **C2** (LOOK, inside D7) A save refuses a number that jsonb cannot store or read back (over 990 digits written in full, an extreme exponent) with the same 400 as other values that cannot be stored. Submit, verdict and comment have the same old weakness; it is not changed here.
+- **C3** Slice review A, F5 to F7: the save also refuses a value nested too deep to be read back, and the number limit and the three guards of typed text get tests. Done in the fix round after the last slice.
+- **C4** Slice review B, F20: a read of a lesson that is empty or has only hidden items gets a test, in the same fix round.
+- **C5** (LOOK, changed THEN) `item-voice-recording/R2-S11` said that a gap-fill submit does not wait for the student's row. D1 needs that lock for every submit: without a common row a save and a submit can lose typed text. The old rule only avoided a needless wait. Now both submits wait and are 200 after the release; the voice half is unchanged. Submits of different students do not wait for each other because of this lock. No other main spec says that a submit takes no student lock. The title of S11 stays as on `main` and now reads against its body: `openspec validate --strict` matches a scenario of a MODIFIED requirement by its whole title and refuses a new one (as in ui-formula-block D13).
+
 ## Changed scenario THENs
 
 For the tests gate and "Decisions to check".
 
 - **`answers/R23-S7`** (LOOK, forced by D1): with the student lock a restart can no longer answer while a submit of the same student is pending. It now waits, and the item `DELETE` of a then stored limited answer is 409. The scenario still proves that no answer is lost.
+- **`item-voice-recording/R2-S11`** (LOOK, forced by D1): the gap-fill submit now waits for the held student row and is 200 after the release; the WHEN follows, the old title stays (C5). The voice submit is unchanged.
 - `homework/R4-S2`, `R4-S3` and `R7-S1`: the items gain `unfinished` (null there). The tests of `homework/R1-S5`, `R4-S7`, `R4-S8` and `R7-S10` follow through the shared key sets, with no changed THEN (T2).
 
 ## Research
@@ -128,6 +137,7 @@ None.
 
 - `answers`: ADDED R25, R26; MODIFIED R2, R15, R16, R23.
 - `homework`: ADDED R10; MODIFIED R4, R5, R6, R7.
+- `item-voice-recording`: MODIFIED R2 (S11 only).
 - `items`: MODIFIED R11.
 - `live-lesson`: MODIFIED R5, R11, R15.
 

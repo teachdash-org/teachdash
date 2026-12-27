@@ -2,7 +2,7 @@
 
 ## Context
 
-- `AnswerService.submit` is one transaction. It locks the teacher's row `FOR SHARE` and, only for a type that links files, the student's row `FOR UPDATE`. So a save and a first submit of a text item would share no row.
+- Before this change `AnswerService.submit` is one transaction that locks the teacher's row `FOR SHARE` and, only for a type that links files, the student's row `FOR UPDATE` (`item-voice-recording/R2-S11` said so). So a save and a first submit of a text item would share no row.
 - All refusals of `storeByUnit` and `storeWhole` come before their writes; only the response of the `redo` path can fail after one (below).
 - `ItemType.units` parses the value: numeric, dropdown, test and the list types throw on JSON that validation would refuse. An unfinished value is not validated, so it cannot be read through `units` or `marks`.
 - The send holds the teacher, assignment and homework rows `FOR UPDATE`. After `markSent` every item is locked and `redo` is unknown, so it submits before it.
@@ -142,6 +142,8 @@ No deadlock: every path that locks the student row `FOR UPDATE` or any answer ro
 
 The student lock of the send is not observable, so no race test proves it: every path that takes an answer or unfinished row takes the teacher row first, which the send holds `FOR UPDATE`.
 
+The student lock of the submit changes `item-voice-recording/R2-S11`: a gap-fill submit now waits for the held student row as a voice submit does (C5). It is the only scenario of the main specs that said otherwise.
+
 Cost: submits of one student wait for each other, and a login or another insert that references that student may wait for the submit. Submits of different students do not newly block each other. `FOR NO KEY UPDATE` would spare the inserts; not used, as restart and the file types already take `FOR UPDATE`.
 
 ### Every reader and remover of answers
@@ -173,7 +175,7 @@ Not readers: homework waiting count (status only), delete impact (counts access)
 
 ### Tests
 
-New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28), `UnfinishedAnswerLogTest` (S18), `UnfinishedAnswerRemovalTest` (S19, S20, R15-S15 to S17, R16-S11), `UnfinishedAnswerInvisibleTest` (S21, S22), `UnfinishedAnswerRaceTest` (S23 to S26, R16-S12), `UnfinishedAnswerReadTest` (R26), `UnfinishedAnswerSubmitTest` (R2-S19 to S31); `items/api/MoveItemUnfinishedTest`; `homework/api` `HomeworkSendUnfinishedTest` (R10-S1 to S11, S14 to S18), `HomeworkSendUnfinishedRaceTest` (S12, S13), `HomeworkUnfinishedReadTest` (R4-S10, R7-S11); `live/api/LiveUnfinishedEventApiTest` (R5-S9 to S14). Setups insert unfinished rows by SQL where the endpoint is not the subject. Races use `HeldLock`, `HeldRace` and `support.Parallel`.
+New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28), `UnfinishedAnswerLogTest` (S18), `UnfinishedAnswerRemovalTest` (S19, S20, R15-S15 to S17, R16-S11), `UnfinishedAnswerInvisibleTest` (S21, S22), `UnfinishedAnswerRaceTest` (S23 to S26, R16-S12), `UnfinishedAnswerReadTest` (R26), `UnfinishedAnswerSubmitTest` (R2-S19 to S31); `items/api/MoveItemUnfinishedTest`; `homework/api` `HomeworkSendUnfinishedTest` (R10-S1 to S11, S14 to S18), `HomeworkSendUnfinishedRaceTest` (S12, S13), `HomeworkUnfinishedReadTest` (R4-S10, R7-S11); `live/api/LiveUnfinishedEventApiTest` (R5-S9 to S14). Changed existing test for the student lock: `VoiceRecordingAnswerLockTest` (item-voice-recording/R2-S11). Setups insert unfinished rows by SQL where the endpoint is not the subject. Races use `HeldLock`, `HeldRace` and `support.Parallel`.
 
 ## Risks / Trade-offs
 
@@ -188,7 +190,7 @@ New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28),
 
 ## Size (D18)
 
-Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 105; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 795: not past the 800 of D18, so **one PR**. The margin is very small; past 800 the send (split and send, about 135) is the part that would move to a second PR.
+Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 105; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 795. The code is larger: 960 added lines after the submit (tasks 3.1 to 4.2), before the removers, the events and the send. It stays **one PR** (C1): without the send, `main` would keep unfinished answers and not send them with the homework.
 
 ## Migration Plan
 
