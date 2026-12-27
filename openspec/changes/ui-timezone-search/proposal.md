@@ -6,7 +6,7 @@ An admin typed "CET" in the time zone search and got no match, and Enter did not
 
 ## Clarifications
 
-Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D16 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
+Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D17 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
 
 ### Written decisions of the engineer (#1277)
 
@@ -67,6 +67,10 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
   - Option: keep the three.
   - Reason: E5 says "the United Kingdom only", and they are not part of it. They are still found by name, id and offset, and "BST" then has one match, which Enter picks.
   - Undo: add three ids.
+- **D13 One slice.** Tasks 1.1 to 1.7 and the final shot are done by one `frontend-implementer`, with no slice review.
+  - Option: a separate run for the shot.
+  - Reason: a separate run is a second full context for one crop, and `openspec/workflow.md` and `.agents/orchestrator.md` name only the reviews of the whole PR for a frontend change.
+  - Undo: ask for a `reviewer` on the slice.
 - **D14 The behaviour of `main` for Enter in the select. Engineer must look.** Take it: the last clause of R2-S19 is "an Enter pressed afterwards in the select does not submit the form", and a test asserts it.
   - Options: opt this one select out of the rule (contradicts #1121, "All forms, not only the answer: one rule, one place"); leave the clause out (loses a check).
   - Reason: it follows the engineer's written decisions in #1121 and E3, and the clause gets stricter, not weaker.
@@ -75,10 +79,14 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
   - Option: act on the press now.
   - Reason: `Select` stops the submit by itself, but acting on the press would send the repeats of a held key to the select, and the safety of this control would rest on another component's handler; it would change approved, tested behaviour for no gain.
   - Undo: move the call.
-- **D16 A stale arm** (finding F2 of the first code review). One more R2-S20 test, and each press that is not a repeat sets the armed state. No spec change: R2-S20 already says it.
+- **D16 A stale arm** (finding F2 of the first code review). Two more R2-S20 runs (a press with no release and then a composing Enter; a press and release and then a bare release), and each press that is not a repeat sets the armed state. No spec change: R2-S20 already says it.
   - Option: none other was weighed; the reviewer's fix is taken as written.
   - Reason: without it a release with no press of its own could act on an earlier one.
-  - Undo: revert the line and the test.
+  - Undo: revert the line and the tests.
+- **D17 No e2e step for Enter in the select.**
+  - Option: keep the step with a note that it cannot fail on Linux.
+  - Reason: Chromium on Linux never submits from a select, and #1121 decided the same (`select-enter` D12); a test that cannot fail proves nothing. The proof is the Vitest `keypress` assertion with its break, and the live check on macOS.
+  - Undo: add the step.
 
 ## Research
 

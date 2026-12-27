@@ -59,9 +59,9 @@ Rejected: acting on keydown, because the repeats of a held Enter would then go t
 
 No Flyway migration, no new dependency.
 
-- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that states every family's exact members against "The lists", typed out in the test and not read from the module, "Europe/Belfast" included, and a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing (also after an earlier Enter), repeat and blur, focus, value and status text, and the Enter `keypress` that is prevented in the select (by the shared `Select`; the break removes its `onKeyPress`).
+- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that states every family's exact members against "The lists", typed out in the test and not read from the module, "Europe/Belfast" included, and a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing (also after a press whose release never came), a release with no press of its own after an earlier Enter, repeat and blur, focus, value and status text, and the Enter `keypress` that is prevented in the select (by the shared `Select`; the break removes its `onKeyPress`).
 - The expected zones of R2-S17 rest on the runtime's zone names in two places only: "Western European Time" (en, "EST" and "WEST" find "Atlantic/Canary") and «Омск» (ru, «МСК» finds "Asia/Omsk"). The other hits come from the table or an id. The tests use a stubbed list and a fixed clock, and run on the Node of `frontend/.nvmrc` as in CI; a renamed zone in a new ICU would fail them visibly, as it would R2-S6. The unit tests of the table check ids only, not zone names.
-- A browser only: jsdom has no implicit submission and moves no key between elements, so "does not submit" and the held key are shown by `e2e/timeZone.spec.ts` (written, run on `main` only) and the live check.
+- A browser only: jsdom has no implicit submission and moves no key between elements, so "does not submit" for Enter in the search and the held key are shown by `e2e/timeZone.spec.ts` (written, run on `main` only) and the live check. No e2e is added for Enter in the select, because Chromium on Linux never submits from a select: the proof is the Vitest `keypress` break and the live check on macOS (D17).
 
 ## Risks / Trade-offs
 
@@ -120,7 +120,7 @@ No new look, component or token. Density and layout unchanged on all five forms,
 
 ### Live-check items
 
-- `/profile` (teacher, en): real Chrome and Safari, type "CET", Enter: ring on the select, then arrows and a second Enter, which sends nothing. Reason: native picker behaviour is not a shot.
+- `/profile` (teacher, en): real Chrome and Safari on macOS, type "CET", Enter: ring on the select, then arrows and a second Enter, which sends nothing. Reason: native picker behaviour is not a shot.
 - `/profile` (teacher, en) on Windows or Linux, in Chrome and Firefox, "Asia/Tokyo" chosen: type "CET", Enter, then an arrow key: does the value change at once, and is the old zone gone from the options. Reason: platform behaviour, not a shot. Done only where such a machine is at hand.
 - `/join#token=…` (visitor, ru): type «МСК», Enter; hold Enter: no submission. Reason: browser-only, other locale.
 - `/profile` at 360 px and on a phone (teacher, ru): type "tokyo", press the keyboard's Enter/Search key: pick, hint visible with the keyboard open; several matches: whether the picker opens. Reason: device keyboard.
