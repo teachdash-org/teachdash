@@ -2790,6 +2790,6 @@ test('[web-vocabulary/R3-S18] An answer that removes the focused row keeps the f
   await gate.release()
 
   // then
-  expect(screen.queryByText('word-01')).toBeNull()
+  await waitFor(() => expect(screen.queryByText('word-01')).toBeNull())
   await waitForFocus(searchBox())
 })

@@ -786,7 +786,7 @@ test.each(['unmoved', 'moved'] as const)(
     await act(async () => gate.release())
 
     // then
-    const button = screen.getByRole('button', { name: en.ui.tryAgain })
+    const button = await screen.findByRole('button', { name: en.ui.tryAgain })
     expect(button).not.toBe(pressed)
     expect(document.activeElement).toBe(run === 'moved' ? elsewhere : button)
   },
@@ -2696,7 +2696,7 @@ test.each(EMPTIED_RUNS)(
     await next.release()
 
     // then the row is gone and the search field has the focus
-    expect(screen.queryByText(gone)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(gone)).toBeNull())
     if (run === 'failed view') {
       expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
     }
@@ -2722,7 +2722,7 @@ test('[web-vocabulary/R3-S18] Rows that replace the no-match text keep the focus
   await next.release()
 
   // then
-  expect(screen.getByText('word-01')).toBeTruthy()
+  expect(await screen.findByText('word-01')).toBeTruthy()
   expect(clear.isConnected).toBe(false)
   await waitForFocus(searchBox())
 })
@@ -2745,7 +2745,7 @@ test('[web-vocabulary/R3-S18] A focus moved off the row before the answer stays'
   await next.release()
 
   // then
-  expect(screen.queryByText('word-01')).toBeNull()
+  await waitFor(() => expect(screen.queryByText('word-01')).toBeNull())
   expect(document.activeElement).toBe(elsewhere)
 })
 
