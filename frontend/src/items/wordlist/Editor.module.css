@@ -1,5 +1,10 @@
 /* The words group of the word list Editor (web-item-wordlist R1): a legend, a hint, the rows,
    the Add row and the list-level message. The look of the matching pairs group. */
+/* Marks the language field for the focus move; it adds no box. */
+.language {
+  display: contents;
+}
+
 .group {
   min-inline-size: 0;
   margin: 0 0 var(--space-block);

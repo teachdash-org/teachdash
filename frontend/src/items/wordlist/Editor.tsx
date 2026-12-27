@@ -97,6 +97,26 @@ function Counter({
   )
 }
 
+// A control of this Editor that the list of terms replaces: the "Translation language" field
+// (its select, or the "Try again" of its failed list), or a row's one-line translation.
+type Replaced =
+  | { control: 'language' }
+  | { control: 'translation'; row: number; start: number; end: number }
+
+// The one of them that has the focus, read while it is still in the page.
+function replacedFocus(): Replaced | undefined {
+  const focused = document.activeElement
+  if (focused?.closest('[data-language-field]')) return { control: 'language' }
+  const cell = focused?.closest<HTMLElement>('[data-translation-row]')
+  if (!cell || !(focused instanceof HTMLInputElement)) return undefined
+  return {
+    control: 'translation',
+    row: Number(cell.dataset.translationRow),
+    start: focused.selectionStart ?? 0,
+    end: focused.selectionEnd ?? 0,
+  }
+}
+
 function Field({
   label,
   value,
@@ -106,6 +126,7 @@ function Field({
   error,
   inputRef,
   multiline,
+  translationRow,
   onChange,
 }: {
   label: string
@@ -117,12 +138,14 @@ function Field({
   inputRef?: (element: HTMLInputElement | null) => void
   // A field of several lines that grows with its text: the definition of a term.
   multiline?: boolean
+  // The row of a definition or translation, to find the field again when it is replaced.
+  translationRow?: number
   onChange: (value: string) => void
 }) {
   const counterId = useId()
   const describedBy = value.length >= from ? counterId : undefined
   return (
-    <div className={styles.cell}>
+    <div className={styles.cell} data-translation-row={translationRow}>
       {multiline ? (
         <TextArea
           flush
@@ -207,6 +230,28 @@ export function WordlistEditor({
     focusNext.current = null
     inputs.current.get(id)?.focus()
   })
+
+  // A late "no target language" answer replaces the select and the translation inputs while
+  // the teacher may be on one of them: the focus, and the caret of a translation, go to what
+  // stands in its place, never to the body. Any other focus is left alone.
+  const [shownTermList, setShownTermList] = useState(termList)
+  const [replaced, setReplaced] = useState<Replaced>()
+  if (shownTermList !== termList) {
+    setShownTermList(termList)
+    setReplaced(termList ? replacedFocus() : undefined)
+  }
+  useLayoutEffect(() => {
+    if (!replaced) return
+    if (replaced.control === 'language') {
+      inputs.current.get(latest.current[0]?.id)?.focus()
+      return
+    }
+    const definition = document.querySelector<HTMLTextAreaElement>(
+      `[data-translation-row="${replaced.row}"] textarea`,
+    )
+    definition?.focus()
+    definition?.setSelectionRange(replaced.start, replaced.end)
+  }, [replaced])
 
   // Built once per set of errors (and UI language); a later edit changes nothing.
   const shown = useMemo(() => {
@@ -306,12 +351,14 @@ export function WordlistEditor({
   return (
     <>
       {termList ? null : (
-        <LanguageSelect
-          label={t('items.wordlist.language')}
-          value={translationLanguage}
-          onChange={(value) => change(rows, value)}
-          error={shown.language}
-        />
+        <div className={styles.language} data-language-field="">
+          <LanguageSelect
+            label={t('items.wordlist.language')}
+            value={translationLanguage}
+            onChange={(value) => change(rows, value)}
+            error={shown.language}
+          />
+        </div>
       )}
       <fieldset className={styles.group} aria-describedby={hintId}>
         <legend className={styles.legend}>{texts.rows}</legend>
@@ -356,6 +403,7 @@ export function WordlistEditor({
                           translationLanguage || (termList && lang) || undefined
                         }
                         multiline={termList}
+                        translationRow={row.id}
                         from={
                           termList
                             ? DEFINITION_COUNTER_FROM
