@@ -27,7 +27,7 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 ## 5. Shots and gates
 
 - [x] 5.1 Capture the final shots of the agreed shot list (design.md "UI design"), with one capture method, and the "Before" crops.
-- [ ] 5.2 Write the live-check items block for the PR.
+- [x] 5.2 Write the live-check items block for the PR.
 - [ ] 5.3 `scripts/full-build` green once before the code gate request.
 
 ## Workflow follow-up

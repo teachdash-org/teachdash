@@ -490,7 +490,7 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 The caption and further-answer controls, the captions in the view and the answer lists SHALL work in `en` and `ru`, fit 360 CSS px without horizontal scroll, long texts included, and work by keyboard, with a visible focus ring, shared control sizes and an accessible name for each control.
 
 #### Scenario: web-item-label-pictures/R9-S1 The new strings in Russian
-- **GIVEN** the UI language `ru` and a "type" item of two pictures in an English course, the first with a caption and one further answer
+- **GIVEN** the UI language `ru` and a "type" item of three pictures in an English course, the first with a caption and one further answer
 - **WHEN** the teacher opens it, adds an answer to picture 2, presses "Save" with it blank, switches to "Pick from a list" and back, and presses "Remove picture 1"
 - **THEN** the texts are «Текст под картинкой (необязательно)», «Ученики видят его под картинкой.», «Добавить допустимый ответ» (named «Добавить допустимый ответ: картинка 2»), «Другие допустимые ответы: 1 из 4», «Другой допустимый ответ 1», «Удалить ответ», «Введите ответ или удалите строку.», «Другие допустимые ответы есть только в режиме ввода: в остальных режимах они удаляются.», «Другие допустимые ответы убраны: они есть только в режиме ввода. Вернитесь к нему, чтобы восстановить их.» and «Картинка 1 и все её тексты удаляются из редактора. Задание изменится, когда вы сохраните.»
 - **AND** the answers and captions typed by the teacher keep the content `lang` "en"

@@ -165,7 +165,7 @@ Desktop 1280x800, `en`, one capture method.
 1. Full: teacher editor, `type` item, row 1 with caption and two answers, row 2 with none.
 2. Full: student lesson, `type` item with captions after a wrong answer (caption, inputs, result rows with the list).
 3. Full: student lesson, `drag` item with captions, one label placed.
-4. Crop: editor row errors (blank answer, repeated answer, caption too long).
+4. Two crops: editor row errors (blank answer and repeated answer; caption too long). They never stand together: the client check stops the send before the server can refuse the caption.
 5. Crop: editor row with 4 answers, Add disabled.
 6. Crop: mode group with the warning (`type`).
 7. Crop: the cleared note after switching to `pick`, with a row without the answers control.
