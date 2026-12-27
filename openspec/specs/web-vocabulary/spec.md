@@ -112,6 +112,7 @@ The student's dictionary in the web client: the words grouped by lesson with sea
 - **THEN** an alert "Your dictionary could not be loaded." and a secondary "Try again" are shown under the header, with no rows and never the empty text, and the search field stays
 - **AND** while the retry is pending the button has `aria-disabled="true"` and keeps focus, and a press sends no second request
 - **AND** a successful retry moves focus to the search field, unless the student moved it meanwhile, and a failed one keeps the alert and the button
+- **AND** when a view change replaces the pressed "Try again" while the retry is pending and that load fails too, focus is on the new "Try again", unless the student moved it meanwhile
 
 #### Scenario: web-vocabulary/R1-S19 Searches and pages are announced
 - **GIVEN** the list is loaded and the status region is empty
@@ -322,6 +323,12 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **WHEN** the student, in separate runs, searches, presses "Next page", goes Back, goes Forward, and opens the add, edit and delete dialogs
 - **THEN** in each the message is gone
 - **AND** after a later write only that write's message is shown
+
+#### Scenario: web-vocabulary/R3-S18 An answer that removes the focused row keeps the focus on the page
+- **GIVEN** the list is shown and the next list request is held, in separate runs: after a search, the student pressed a row's "Edit" and then "Cancel"; with no dialog, the focus is on a row button and the student goes Back; the focus is on a row button and the view change will fail; after a delete, the focus is on the next row's "Edit"; the focus is on "Clear search" under a no-match text and the student goes Back; the focus is on "Clear search" under a no-match text and a re-read of the same view will fail; after the second of these, the student moved the focus to a link outside the list
+- **WHEN** the answer arrives without that row, or with rows in place of the no-match text, or the view change fails and the rows are dropped, or the re-read fails and the alert takes the place of the no-match text
+- **THEN** focus is on the search field and not on `<body>`, also when the failed load shows "Try again"
+- **AND** in the last run the focus stays on the link
 
 ### Requirement: R6 A student starts a practice session
 
