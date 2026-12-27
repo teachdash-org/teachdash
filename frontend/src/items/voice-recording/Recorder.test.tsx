@@ -9,8 +9,9 @@ import type { VoiceRecordingContent } from './project'
 // The recorder states of the controlled View (web-item-voice-recording R2-S1 to R2-S6, R2-S8 to
 // R2-S10, R2-S12, R2-S13). Nothing here uses a real microphone: `MediaRecorder`,
 // `navigator.mediaDevices` and `URL.createObjectURL` are fakes. Of R2-S7, only the clear before
-// a text and a newer text over a due write, both under a slow render, are checked here; its timer, its announcements by the clock and the
-// shown times are Playwright tests with `page.clock` (itemVoiceRecording.spec).
+// a text and a newer text over a due write, both under a slow render, are checked here; its
+// timer, its announcements by the clock and the shown times are Playwright tests with
+// `page.clock` (itemVoiceRecording.spec).
 
 const View = voiceRecordingEntry.View
 
