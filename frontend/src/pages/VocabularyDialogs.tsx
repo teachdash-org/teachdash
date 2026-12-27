@@ -293,6 +293,8 @@ export function EditWordDialog({
   const submitRef = useRef<HTMLButtonElement>(null)
   const multiline = entry.kind === 'TERM'
   const sourceLanguage = noLang ? undefined : entry.sourceLanguage
+  // The last of the read-only lines keeps the gap under it; a term has no languages line.
+  const hasLanguages = entry.translationLanguage !== null
   const fieldErrors = useFieldErrors([
     { key: 'text', backend: 'text', ref: textRef },
     {
@@ -362,12 +364,12 @@ export function EditWordDialog({
       <Form onSubmit={onSubmit}>
         <div>
           {entry.course ? (
-            <Text wrap noMargin>
+            <Text wrap noMargin={!!entry.lesson || hasLanguages}>
               {t('vocabulary.edit.course', { title: entry.course.title })}
             </Text>
           ) : null}
           {entry.lesson ? (
-            <Text wrap noMargin>
+            <Text wrap noMargin={hasLanguages}>
               {t('vocabulary.edit.lesson', { title: entry.lesson.title })}
             </Text>
           ) : null}

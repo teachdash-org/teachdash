@@ -107,7 +107,7 @@ export function VocabularyScreen({
   // The rows of each answer as received, to tell them from a local drop or update.
   const [answers] = useState(() => new WeakSet<VocabularyEntry[]>())
   const list = useCallback(
-    async (request: Parameters<VocabularyApi['list']>[0]) => {
+    async (request: Omit<Parameters<VocabularyApi['list']>[0], 'kind'>) => {
       const result = await api.list({ ...request, kind: 'ALL' })
       answers.add(result.items)
       return result
@@ -187,9 +187,7 @@ export function VocabularyScreen({
   if (!termShown && items?.some((entry) => entry.kind === 'TERM')) {
     setTermShown(true)
   }
-  const kind = courses.failed
-    ? 'WORD'
-    : pageKind(courses.courses ?? [], nativeLanguage)
+  const kind = pageKind(courses.courses ?? [], nativeLanguage)
   const byKind = texts.byKind[kind]
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
   const [importing, setImporting] = useState<{ opener: HTMLButtonElement }>()
@@ -220,9 +218,7 @@ export function VocabularyScreen({
     searched,
     canAdd,
     pageKind: kind,
-    termsSeen:
-      termShown ||
-      !!courses.offered?.some((course) => course.targetLanguage === null),
+    termsSeen: termShown || hasTermCourse,
   })
   // The "Practise" link, and the one that left the page with the focus on it.
   const practiseLink = useRef<HTMLAnchorElement>(null)

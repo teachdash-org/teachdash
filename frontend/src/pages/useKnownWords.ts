@@ -19,8 +19,8 @@ type State = {
 }
 
 // The header's "Practise" of the student's dictionary (web-vocabulary R12-S17 to S19). Practice
-// takes words only so far, so a student found to have none is offered none. Holds until
-// `ui-dictionary-term-practice`.
+// takes words only so far, so a student found to have none is offered none, unless the
+// dictionary is empty. Holds until `ui-dictionary-term-practice`.
 export function useKnownWords({
   readWords,
   items,
@@ -55,16 +55,19 @@ export function useKnownWords({
   // The search of the shown total; with nothing shown, the one in the URL. With a search the
   // unsearched total is not known, so "Practise" is enabled.
   const searchActive = (total === undefined ? query : searched) !== ''
+  // An empty dictionary is decided first: there is nothing to practise, whatever a read said.
   const current: Practise =
-    state.words === 'no'
-      ? 'none'
-      : state.words === 'failed' || searchActive || !!total
-        ? 'link'
-        : total === 0 && pageKind === 'TERM'
-          ? 'none'
-          : total === 0 && canAdd
-            ? 'hint'
-            : 'off'
+    !searchActive && total === 0
+      ? pageKind === 'TERM'
+        ? 'none'
+        : canAdd
+          ? 'hint'
+          : 'off'
+      : state.words === 'no'
+        ? 'none'
+        : state.words === 'failed' || searchActive || !!total
+          ? 'link'
+          : 'off'
 
   // Adjusted while rendering, so that no frame shows what the read is about to take away.
   const answer = readWords && items && isAnswer(items) ? items : undefined

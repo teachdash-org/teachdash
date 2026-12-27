@@ -175,6 +175,17 @@ test('[web-vocabulary/R12-S12] The teacher’s page lists terms under their cour
           run,
         ).toBeTruthy()
       }
+      if (run === 'both') {
+        fireEvent.click(button(add))
+        fireEvent.change(dialog().getByLabelText(copy.vocabulary.form.course), {
+          target: { value: 'c3' },
+        })
+        const label = copy.teacherVocabulary.translationLabel.replace(
+          '{{language}}',
+          copy.languages.ru,
+        )
+        expect(dialog().getByLabelText(label), run).toBeTruthy()
+      }
       view.unmount()
       fetchMock.mockReset()
     }
@@ -434,11 +445,12 @@ test('[web-vocabulary/R12-S15] The teacher’s refusals of a term are said in te
   const answers = [
     problem(409, 'DUPLICATE_ENTRY'),
     problem(409, 'VOCABULARY_LIMIT_REACHED'),
+    problem(409, 'DUPLICATE_ENTRY'),
     problem(404, 'NOT_FOUND'),
     problem(409, 'VOCABULARY_LIMIT_REACHED'),
     imported(0, [{ line: 1, field: 'text', code: 'REQUIRED' }]),
   ]
-  await openOn(() => answers.shift()!)
+  const view = await openOn(() => answers.shift()!)
 
   // when added
   fireEvent.click(button(en.vocabulary.add.actionTerm))
@@ -450,8 +462,12 @@ test('[web-vocabulary/R12-S15] The teacher’s refusals of a term are said in te
   expect(dialog().getByText(en.teacherVocabulary.errors.fullTerm)).toBeTruthy()
   await press(en.vocabulary.cancel)
 
-  // and the edit of a term that is gone
+  // and the edit into an existing term, then of a term that is gone
   openRow(en, 'edit', 'term-1')
+  await press(en.vocabulary.edit.submit)
+  expect(
+    dialog().getByText('This student already has this term in this course.'),
+  ).toBeTruthy()
   await press(en.vocabulary.edit.submit)
   expect(pageSaid() + main().textContent).toContain(
     'This term no longer exists.',
@@ -469,4 +485,16 @@ test('[web-vocabulary/R12-S15] The teacher’s refusals of a term are said in te
   expect(dialog().getByRole('listitem').textContent).toContain(
     'The term is missing.',
   )
+  view.unmount()
+  fetchMock.mockReset()
+
+  // and the edit into an existing word, beside a term course
+  await openOn(
+    () => problem(409, 'DUPLICATE_ENTRY'),
+    [entry('1', 'TERM'), entry('2', 'WORD')],
+    [TERM_COURSE, WORD_COURSE],
+  )
+  openRow(en, 'edit', 'word-2')
+  await press(en.vocabulary.edit.submit)
+  expect(dialog().getByText(en.teacherVocabulary.errors.duplicate)).toBeTruthy()
 })

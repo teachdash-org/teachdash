@@ -387,7 +387,7 @@ test('[web-vocabulary/R12-S3] Grouping and paging lose no entry and repeat none'
     }
     return index % 2 ? term(id, over) : word(id, over)
   })
-  // the backend keeps the entries of a lesson together
+  // a lesson's entries stand apart here, so its heading comes back in runs
   backend({
     courses: () => json([TERM_COURSE]),
     list: searchable(all),
@@ -982,6 +982,62 @@ test('[web-vocabulary/R12-S19] Practise with an empty result', async () => {
     fetchMock.mockReset()
   }
 })
+
+test.each(
+  (['delete', 'search cleared', 'read fails late'] as const).flatMap((run) => [
+    { run, kinds: 'both', courses: [TERM_COURSE, WORD_COURSE] },
+    { run, kinds: 'terms', courses: [TERM_COURSE] },
+  ]),
+)(
+  '[web-vocabulary/R12-S19] A dictionary that gets empty, $run, courses of $kinds',
+  async ({ run, kinds, courses }) => {
+    // given one term, or none for the search, and no word; one read held till the end
+    let items = run === 'search cleared' ? [] : [term('1')]
+    const read = held()
+    backend({
+      courses: () => json(courses),
+      list: () => page(items),
+      words: () => (run === 'read fails late' ? read.promise : page([], 0)),
+      write: () => {
+        items = []
+        return new Response(null, { status: 204 })
+      },
+    })
+    open()
+    if (items.length) await screen.findByText('term-1')
+    await settle()
+
+    // when the dictionary is found, or gets, empty
+    if (run === 'search cleared') {
+      await search('zzz')
+      await settle()
+      expect(practiseButton()).toBeNull()
+      await act(async () => {
+        fireEvent.click(button(en.vocabulary.search.clear))
+      })
+      await settle()
+    } else {
+      await confirmDelete('term-1', en.vocabulary.delete.confirmTerm)
+    }
+    if (run === 'read fails late') {
+      expect(practiseLink()).toBeNull()
+      await act(async () => read.release(failure()))
+      await settle()
+    }
+
+    // then as for any empty dictionary
+    expect(wordReads()).toHaveLength(1)
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(practiseLink()).toBeNull()
+    if (kinds === 'both') {
+      expect(practiseButton()?.disabled).toBe(true)
+      expect(screen.getByText(en.vocabulary.practice.hint)).toBeTruthy()
+    } else {
+      expect(practiseButton()).toBeNull()
+      expect(screen.queryByText(en.vocabulary.practice.hint)).toBeNull()
+    }
+  },
+)
 
 // The writes sent, each with its body as sent.
 const sent = () =>
@@ -1612,6 +1668,7 @@ test('[web-vocabulary/R12-S15] A term refusal is said in term words', async () =
   const answers = [
     problem(409, 'DUPLICATE_ENTRY'),
     problem(409, 'VOCABULARY_LIMIT_REACHED'),
+    problem(409, 'DUPLICATE_ENTRY'),
     gone(),
     problem(409, 'VOCABULARY_LIMIT_REACHED'),
     report(0, TERM_REFUSALS),
@@ -1634,8 +1691,10 @@ test('[web-vocabulary/R12-S15] A term refusal is said in term words', async () =
   expect(dialog().getByText(en.vocabulary.errors.fullTerm)).toBeTruthy()
   await press(en.vocabulary.cancel)
 
-  // the edit of a term that is gone
+  // the edit into an existing term, then of a term that is gone
   fireEvent.click(edit('term-1'))
+  await press(en.vocabulary.edit.submit)
+  expect(dialog().getByText(en.vocabulary.errors.duplicateTerm)).toBeTruthy()
   await press(en.vocabulary.edit.submit)
   expect(said()).toContain(en.vocabulary.errors.goneTerm)
 

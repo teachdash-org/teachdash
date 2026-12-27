@@ -103,14 +103,14 @@ async function listEntries(
     kind,
     signal,
   }: {
-    kind?: VocabularyKind | 'ALL'
+    kind: VocabularyKind | 'ALL'
     page: number
     size: number
     q?: string
     signal?: AbortSignal
   },
 ): Promise<{ items: VocabularyEntry[]; total: number }> {
-  const params = new URLSearchParams(kind ? { kind } : undefined)
+  const params = new URLSearchParams({ kind })
   params.set('page', String(page))
   params.set('size', String(size))
   if (q) {
