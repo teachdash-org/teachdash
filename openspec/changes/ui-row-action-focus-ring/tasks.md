@@ -20,7 +20,7 @@ No edit under `.agents/design/`, no edit of `StudentsPage.tsx`, no locale key.
 
 ## 2. Final shots (`frontend-implementer`, by `.agents/zshots.md`, into `frontend/screenshots/ui-row-action-focus-ring/`)
 
-- [ ] 2.1 Take the shots of design.md "Shot list" and verify each file exists and the temporary zshots spec is deleted:
+- [x] 2.1 Take the shots of design.md "Shot list" and verify each file exists and the temporary zshots spec is deleted:
   - full: `/admin`, `en`, keyboard focus on "New invite link";
   - full: `/teacher/students`, `en`, keyboard focus on "Password reset link";
   - crop: the button of the first shot, "before" from `main`;
