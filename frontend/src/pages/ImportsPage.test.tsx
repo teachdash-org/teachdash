@@ -258,6 +258,11 @@ describe('the list', () => {
             ),
           ),
         )
+        if (language === 'en') {
+          expect(plain(element.textContent)).toContain(
+            plain(`Will be deleted on ${longDate(data.expiresAt, language)}`),
+          )
+        }
         expect(
           row.getByRole('button', {
             name: copy.imports.delete.actionFor.replace('{{date}}', date),
