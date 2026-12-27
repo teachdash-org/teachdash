@@ -10,7 +10,7 @@
 
 ## 2. Gate preparation
 
-- [ ] 2.1 Record in the PR the final screenshot set: "no screenshots: no markup, CSS, copy or token change". Verified by: the line is in the PR.
+- [x] 2.1 Record in the PR the final screenshot set: "no screenshots: no markup, CSS, copy or token change". Verified by: the line is in the PR.
 - [ ] 2.2 Run `scripts/full-build`, with the scenario coverage check, before the code gate request. Verified by: it is green.
 
 ## Workflow follow-up
