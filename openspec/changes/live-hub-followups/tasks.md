@@ -19,10 +19,11 @@ Backend only. No migration and no stubs: every test compiles against the present
 - [x] 3.2 Race (1) in `LiveDraftService.send`: announce the dropped held draft also when the old session is still running (design.md decision 3); update the comment there to match. Verify: the test of 1.3 passes and those of 1.4 stay green.
 - [x] 3.3 Run `InProcessLiveEventHubStateTest`, `InProcessLiveEventHubParticipantTest`, `InProcessLiveEventHubPresenceTickTest`, `InProcessLiveEventHubReconnectStateTest`, `LiveEventListenerShutdownTest` (R6-S11), `LivePresenceEventApiTest` (R10-S8), `LiveEventShutdownApiTest` (R6-S10), `LiveDraftServiceRaceTest` and any new class of 1.1; make and restore the named breaks of 1.1, 1.4 and 3.1. Verify: all pass; the report names each break and its failure.
 - [x] 3.4 Slice review.
+- [ ] 3.5 Finding F1 of the code gate review (D17): one added test in `InProcessLiveEventHubStateTest`, named `[live-lesson/hub] ...`: a stream that a stop and a start close after its registration, while another stream of the session is open, gets no first `state`. The approved test of the count (D36) stays as it is. Verify: it is green; named break, made and restored: remove the `released` guard at the start of `sendFirstState`; the test fails because the closed stream's first state reads the presence.
 
 ## 4. Verification
 
-- [ ] 4.1 `scripts/full-build`, started by the main agent, is green once before the first code gate request. No e2e run. Verify: its output, with the scenario coverage check.
+- [x] 4.1 `scripts/full-build`, started by the main agent, is green once before the first code gate request. No e2e run. Verify: its output, with the scenario coverage check. Done on `360bfcf28`: backend, Vitest, checks, coverage and bridge ok; later commits are proven by a green `ci-ok`.
 
 ## Workflow follow-up
 
