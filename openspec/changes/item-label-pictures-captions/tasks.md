@@ -2,12 +2,12 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Stubs: add the components `caption` and `otherAnswers` to `LabelPicture` and `caption` to `StudentPicture`, without constraints or behaviour, each marked `STUB`, keeping the present constructors (design.md). Verified by: the backend test sources compile and the existing label-pictures tests pass unchanged. No migration.
-- [ ] 1.2 `items/api/LabelPicturesCaptionTest` (new): R5-S1 and R5-S3. Verified by: both fail at THEN.
-- [ ] 1.3 `items/api/LabelPicturesOtherAnswersPayloadTest` (new): R2-S9 and R6-S1 to R6-S5. Verified by: all fail at THEN.
-- [ ] 1.4 `items/domain/labelpictures/LabelPicturesCaptionViewTest` (new): R5-S2 and R6-S7. Verified by: both fail at THEN.
-- [ ] 1.5 `answers/api/LabelPicturesOtherAnswersTest` (new): R4-S9 to R4-S12 and R6-S6. Verified by: all fail at THEN. Items with the new properties are created directly in the database where the scenario does not test adding them.
-- [ ] 1.6 Run the new classes and record the red run; no existing test class is edited.
+- [x] 1.1 Stubs: add the components `caption` and `otherAnswers` to `LabelPicture` and `caption` to `StudentPicture`, without constraints or behaviour, each marked `STUB`, keeping the present constructors (design.md). Verified by: the backend test sources compile and the existing label-pictures tests pass unchanged. No migration.
+- [x] 1.2 `items/api/LabelPicturesCaptionTest` (new): R5-S1 and R5-S3. Verified by: both fail at THEN.
+- [x] 1.3 `items/api/LabelPicturesOtherAnswersPayloadTest` (new): R2-S9 and R6-S1 to R6-S5. Verified by: all fail at THEN.
+- [x] 1.4 `items/domain/labelpictures/LabelPicturesCaptionViewTest` (new): R5-S2 and R6-S7. Verified by: both fail at THEN.
+- [x] 1.5 `answers/api/LabelPicturesOtherAnswersTest` (new): R4-S9 to R4-S12 and R6-S6. Verified by: all fail at THEN. Items with the new properties are created directly in the database where the scenario does not test adding them.
+- [x] 1.6 Run the new classes and record the red run; no existing test class is edited.
 
 Parts already true on `main` sit inside scenarios that are red for another reason: the JSON type and NUL refusals (R5-S1, R6-S2), the repeated label in `pick` and the repeated file (R6-S3, R6-S5), and the 404s for another teacher and their student, the list of A's part and the read of A's lesson included (R6-S6).
 
