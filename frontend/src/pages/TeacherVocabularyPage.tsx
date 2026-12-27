@@ -72,27 +72,48 @@ function StudentDictionary({ studentId }: { studentId: string }) {
     <VocabularyScreen
       api={api}
       loadCourses={loadCourses}
-      texts={({ nativeLanguage, student }) => {
+      texts={({ nativeLanguage, student }, courses) => {
         const name = student?.name ?? fromState
+        // Terms have no translation language: nothing is said of it where no course has one.
+        const termsOnly =
+          !!courses?.length &&
+          courses.every((course) => course.targetLanguage === null)
+        const translated = termsOnly ? undefined : nativeLanguage
         return {
           title: name
             ? t('teacherVocabulary.title', { name })
             : t('teacherVocabulary.titleFallback'),
-          lead: nativeLanguage
+          lead: translated
             ? t('teacherVocabulary.language', {
-                language: language(nativeLanguage),
+                language: language(translated),
               })
             : undefined,
-          empty: name
-            ? t('teacherVocabulary.empty', { name })
-            : t('teacherVocabulary.emptyUnnamed'),
+          // Terms are read of the courses, so their texts always have the student's name.
+          byKind: {
+            WORD: {
+              addAction: t('vocabulary.add.action'),
+              empty: name
+                ? t('teacherVocabulary.empty', { name })
+                : t('teacherVocabulary.emptyUnnamed'),
+              deactivatedHint: t('teacherVocabulary.hint.deactivated'),
+            },
+            TERM: {
+              addAction: t('vocabulary.add.actionTerm'),
+              empty: t('teacherVocabulary.emptyTerms', { name }),
+              deactivatedHint: t('teacherVocabulary.hint.deactivatedTerm'),
+            },
+            BOTH: {
+              addAction: t('vocabulary.add.actionBoth'),
+              empty: t('teacherVocabulary.emptyBoth', { name }),
+              deactivatedHint: t('teacherVocabulary.hint.deactivatedBoth'),
+            },
+          },
           loadFailed: t('teacherVocabulary.loadFailed'),
           coursesFailed: t('teacherVocabulary.coursesFailed'),
           noCourseHint: t('teacherVocabulary.hint.noCourse'),
-          deactivatedHint: t('teacherVocabulary.hint.deactivated'),
-          translationLabel: nativeLanguage
+          translationLabel: translated
             ? t('teacherVocabulary.translationLabel', {
-                language: language(nativeLanguage),
+                language: language(translated),
               })
             : undefined,
           deleteBody: t('teacherVocabulary.deleteBody'),

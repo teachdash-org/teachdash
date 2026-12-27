@@ -300,15 +300,17 @@ export function EditWordDialog({
               {t('vocabulary.edit.lesson', { title: entry.lesson.title })}
             </Text>
           ) : null}
-          <Text>
-            {t('vocabulary.edit.languages', {
-              pair: languagePair(
-                t,
-                entry.sourceLanguage,
-                entry.translationLanguage,
-              ),
-            })}
-          </Text>
+          {entry.translationLanguage === null ? null : (
+            <Text>
+              {t('vocabulary.edit.languages', {
+                pair: languagePair(
+                  t,
+                  entry.sourceLanguage,
+                  entry.translationLanguage,
+                ),
+              })}
+            </Text>
+          )}
         </div>
         <TextInput
           label={t('vocabulary.form.word')}
@@ -325,7 +327,7 @@ export function EditWordDialog({
         <TextInput
           label={t('vocabulary.form.translation')}
           autoComplete="off"
-          lang={entry.translationLanguage}
+          lang={entry.translationLanguage ?? undefined}
           value={translation}
           onChange={(value) => {
             setTranslation(value)

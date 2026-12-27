@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -9,10 +10,16 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext } from 'react-router'
 import { ApiError } from '../api/client'
-import type { VocabularyApi, VocabularyEntry } from '../api/vocabulary'
+import type { StudentCourse } from '../api/studentCourses'
+import type {
+  VocabularyApi,
+  VocabularyEntry,
+  VocabularyKind,
+} from '../api/vocabulary'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
+import { ButtonLink } from '../ui/ButtonLink'
 import { ButtonRow } from '../ui/ButtonRow'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -29,9 +36,12 @@ import { Toolbar } from '../ui/Toolbar'
 import { VocabularyEntryDetail } from '../ui/VocabularyEntryDetail'
 import { VocabularyGroup } from '../ui/VocabularyGroupHeading'
 import { DeleteDialog } from './LessonDialogs'
+import { useKnownWords } from './useKnownWords'
 import {
+  pageKind,
   useVocabularyCourses,
   type CoursesRead,
+  type PageKind,
   type VocabularyRead,
 } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
@@ -40,33 +50,26 @@ import {
   VocabularyImportDialog,
   type ImportTexts,
 } from './VocabularyImportDialog'
-
-// The entries in the order received, cut into runs of one lesson. The client never sorts or
-// merges: a lesson's entries are contiguous, and a page border can cut a run.
-function byLesson(entries: VocabularyEntry[]): VocabularyEntry[][] {
-  const groups: VocabularyEntry[][] = []
-  for (const entry of entries) {
-    const group = groups.at(-1)
-    if (group && group[0].lesson?.id === entry.lesson?.id) {
-      group.push(entry)
-    } else {
-      groups.push([entry])
-    }
-  }
-  return groups
-}
+import { groupEntries, type EntryGroup } from './vocabularyGroups'
 
 // The texts that differ between the two roles; the rest are `vocabulary.*`.
 export type VocabularyTexts = {
   title: string
   // The muted line under the header.
   lead?: string
-  empty: string
+  // The texts of the page that follow the kind of the courses read.
+  byKind: Record<
+    PageKind,
+    {
+      addAction: string
+      empty: string
+      // Why "Import" and "Add" are disabled for a deactivated student.
+      deactivatedHint?: string
+    }
+  >
   loadFailed: string
   coursesFailed: string
   noCourseHint: string
-  // Why "Import" and "Add word" are disabled for a deactivated student.
-  deactivatedHint?: string
   translationLabel?: string
   deleteBody: string
   added: (word: string) => string
@@ -84,7 +87,7 @@ export function VocabularyScreen({
   texts: textsFor,
   addedByLabel,
   back,
-  extra,
+  readWords,
   notFound,
   holdLead,
 }: {
@@ -93,18 +96,15 @@ export function VocabularyScreen({
   loadCourses: () => Promise<CoursesRead>
   // The native language, when the courses read does not tell it.
   sessionLanguage?: string
-  texts: (read: VocabularyRead) => VocabularyTexts
+  // `courses` are all the courses read, undefined until a read answers.
+  texts: (read: VocabularyRead, courses?: StudentCourse[]) => VocabularyTexts
   // The badge of an entry; undefined for none.
   addedByLabel: (addedBy: VocabularyEntry['addedBy']) => string | undefined
   // The way back: the link on the wide layout, the title bar's parent line on the narrow one.
   back?: { to: string; label: string; parent: string }
-  // A second header action and its hint, before "Import" and "Add word".
-  extra?: (view: {
-    total: number | undefined
-    query: string
-    searched: string
-    canAdd: boolean
-  }) => { action: ReactNode; hint: ReactNode }
+  // The number of saved words. With it the page is the student's own and has "Practise",
+  // before "Import" and "Add". Must keep its identity across renders.
+  readWords?: () => Promise<number>
   // Replaces the page when a read answers 404; without it a 404 is a failed read.
   notFound?: ReactNode
   // Keeps one blank line for the lead until the courses read ends, so the page under it
@@ -116,22 +116,23 @@ export function VocabularyScreen({
   const navigate = useNavigate()
   const wide = useOutletContext<boolean>()
   const content = useRef<HTMLDivElement>(null)
-  const columns = [
-    {
-      header: t('vocabulary.columns.word'),
-      size: 'primary',
-      narrow: 'primary',
-    },
-    {
-      header: t('vocabulary.columns.actions'),
-      size: 'fit',
-      narrow: 'full',
-      kind: 'actions',
-    },
-  ] as const satisfies readonly DataTableColumn[]
   // The one message of the last write: a success, or an entry that was gone.
   const [message, setMessage] = useState<{ gone?: boolean; text: string }>()
   const clearMessage = useCallback(() => setMessage(undefined), [])
+  // The rows of each answer as received, to tell them from a local drop or update.
+  const [answers] = useState(() => new WeakSet<VocabularyEntry[]>())
+  const list = useCallback(
+    async (request: Parameters<VocabularyApi['list']>[0]) => {
+      const result = await api.list({ ...request, kind: 'ALL' })
+      answers.add(result.items)
+      return result
+    },
+    [api, answers],
+  )
+  // A term was shown on this visit.
+  const [termShown, setTermShown] = useState(false)
+  // Told by the courses read; until it answers, a student is taken to have words only.
+  const termCourse = useRef(false)
   const {
     items,
     total,
@@ -163,7 +164,26 @@ export function VocabularyScreen({
     topNext,
     bottomPrevious,
     bottomNext,
-  } = useVocabularyList(api.list, clearMessage)
+  } = useVocabularyList(list, clearMessage, {
+    // Words, or entries for a student who has, or has seen, more than words.
+    found: (count, q, rows) => {
+      const entries =
+        termCourse.current ||
+        termShown ||
+        rows.some((entry) => entry.kind === 'TERM')
+      if (count === 0 && q !== '') {
+        return t(
+          entries
+            ? 'vocabulary.search.nothing'
+            : 'vocabulary.search.noMatchStatus',
+        )
+      }
+      return t(
+        entries ? 'vocabulary.search.entries' : 'vocabulary.search.found',
+        { count },
+      )
+    },
+  })
   const addButton = useRef<HTMLButtonElement>(null)
   const courses = useVocabularyCourses(
     loadCourses,
@@ -172,7 +192,20 @@ export function VocabularyScreen({
     searchField,
   )
   const { nativeLanguage, student } = courses
-  const texts = textsFor({ nativeLanguage, student })
+  const texts = textsFor({ nativeLanguage, student }, courses.courses)
+  const hasTermCourse = !!courses.courses?.some(
+    (course) => course.targetLanguage === null,
+  )
+  useEffect(() => {
+    termCourse.current = hasTermCourse
+  }, [hasTermCourse])
+  if (!termShown && items?.some((entry) => entry.kind === 'TERM')) {
+    setTermShown(true)
+  }
+  const kind = courses.failed
+    ? 'WORD'
+    : pageKind(courses.courses ?? [], nativeLanguage)
+  const byKind = texts.byKind[kind]
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
   const [importing, setImporting] = useState<{ opener: HTMLButtonElement }>()
   type Row = { entry: VocabularyEntry; opener: HTMLButtonElement }
@@ -189,11 +222,41 @@ export function VocabularyScreen({
   const addHint = courses.failed
     ? undefined
     : student?.active === false
-      ? texts.deactivatedHint
+      ? byKind.deactivatedHint
       : courses.offered?.length === 0
         ? texts.noCourseHint
         : undefined
-  const second = extra?.({ total, query, searched, canAdd })
+  const known = useKnownWords({
+    readWords,
+    items,
+    isAnswer: (rows) => answers.has(rows),
+    total,
+    query,
+    searched,
+    canAdd,
+    pageKind: kind,
+    termsSeen:
+      termShown ||
+      !!courses.offered?.some((course) => course.targetLanguage === null),
+  })
+  // The "Practise" link, and the one that left the page with the focus on it.
+  const practiseLink = useRef<HTMLAnchorElement>(null)
+  const leftFocused = useRef<HTMLAnchorElement>(null)
+  const holdPractiseLink = useCallback((element: HTMLAnchorElement | null) => {
+    if (!element && document.activeElement === practiseLink.current) {
+      leftFocused.current = practiseLink.current
+    }
+    practiseLink.current = element
+  }, [])
+  useLayoutEffect(() => {
+    const left = leftFocused.current
+    leftFocused.current = null
+    if (left && !left.isConnected) {
+      searchField.current?.focus()
+    }
+  })
+  const practiseHintId = useId()
+  const practise = readWords ? known.practise : 'none'
 
   // The dialogs show a refusal in the page's own words where it has them.
   async function inOwnWords<Result>(sent: Promise<Result>): Promise<Result> {
@@ -233,8 +296,17 @@ export function VocabularyScreen({
 
   // A deleted or gone entry: its row goes, the list is read again, the focus moves to the
   // next row, else the previous one.
-  function remove(id: string, gone: boolean, text: string) {
-    const list = shown.current ?? []
+  function remove(
+    id: string,
+    kind: VocabularyKind,
+    gone: boolean,
+    text: string,
+  ) {
+    if (kind === 'WORD') {
+      known.forget()
+    }
+    // In the shown order, which is not the received one.
+    const list = groupEntries(shown.current ?? []).flatMap((each) => each.rows)
     const at = list.findIndex((entry) => entry.id === id)
     afterRemoval.current = {
       id: at < 0 ? undefined : (list[at + 1] ?? list[at - 1])?.id,
@@ -245,8 +317,8 @@ export function VocabularyScreen({
     setMessage({ gone, text })
     reload()
   }
-  const removeGone = (id: string) =>
-    remove(id, true, t('vocabulary.errors.gone'))
+  const removeGone = ({ id, kind }: VocabularyEntry) =>
+    remove(id, kind, true, t('vocabulary.errors.gone'))
 
   const pager = (bottom: boolean) => (
     <Pager
@@ -258,6 +330,33 @@ export function VocabularyScreen({
       onNext={() => goToPage(page + 1, bottom)}
     />
   )
+
+  const heading = ({ lesson, course, rows }: EntryGroup) =>
+    lesson?.title ??
+    (rows[0].kind === 'WORD'
+      ? t('vocabulary.group.other')
+      : (course?.title ?? t('vocabulary.group.otherTerms')))
+  // The name column says what the rows of the group are.
+  const columnsOf = ({ rows }: EntryGroup) =>
+    [
+      {
+        header: t(
+          rows.every((entry) => entry.kind === 'WORD')
+            ? 'vocabulary.columns.word'
+            : rows.every((entry) => entry.kind === 'TERM')
+              ? 'vocabulary.columns.term'
+              : 'vocabulary.columns.wordOrTerm',
+        ),
+        size: 'primary',
+        narrow: 'primary',
+      },
+      {
+        header: t('vocabulary.columns.actions'),
+        size: 'fit',
+        narrow: 'full',
+        kind: 'actions',
+      },
+    ] as const satisfies readonly DataTableColumn[]
 
   // After every hook: the dialogs go with the page.
   if (notFound && (listNotFound || courses.notFound)) {
@@ -291,7 +390,26 @@ export function VocabularyScreen({
         reserveCount
         action={
           <ButtonRow flush>
-            {second?.action}
+            {practise === 'link' ? (
+              <ButtonLink
+                ref={holdPractiseLink}
+                to="/student/vocabulary/practice"
+                icon="play"
+              >
+                {t('vocabulary.practice.action')}
+              </ButtonLink>
+            ) : practise === 'none' ? null : (
+              <Button
+                variant="quiet"
+                icon="play"
+                disabled
+                ariaDescribedBy={
+                  practise === 'hint' ? practiseHintId : undefined
+                }
+              >
+                {t('vocabulary.practice.action')}
+              </Button>
+            )}
             <Button
               variant="quiet"
               icon="plus"
@@ -314,7 +432,7 @@ export function VocabularyScreen({
                 setAdding({ opener: event.currentTarget })
               }}
             >
-              {t('vocabulary.add.action')}
+              {byKind.addAction}
             </Button>
           </ButtonRow>
         }
@@ -357,7 +475,11 @@ export function VocabularyScreen({
             <Text noMargin>{addHint}</Text>
           </div>
         ) : null}
-        {second?.hint}
+        {practise === 'hint' ? (
+          <div id={practiseHintId}>
+            <Text noMargin>{t('vocabulary.practice.hint')}</Text>
+          </div>
+        ) : null}
       </PageContent>
       <Toolbar>
         <SearchField
@@ -379,7 +501,9 @@ export function VocabularyScreen({
             searched !== '' ? (
               <>
                 <Text wrap>
-                  {t('vocabulary.search.noMatch', { query: searched })}
+                  {hasTermCourse || termShown
+                    ? t('vocabulary.search.nothing')
+                    : t('vocabulary.search.noMatch', { query: searched })}
                 </Text>
                 <ButtonRow flush>
                   <Button variant="secondary" onClick={clearSearch}>
@@ -388,22 +512,20 @@ export function VocabularyScreen({
                 </ButtonRow>
               </>
             ) : (
-              <Text>{texts.empty}</Text>
+              <Text>{byKind.empty}</Text>
             )
           ) : null}
         </PageContent>
-        {byLesson(items ?? []).map((group) => {
-          const { lesson, course } = group[0]
-          const heading = lesson?.title ?? t('vocabulary.group.other')
+        {groupEntries(items ?? []).map((group) => {
+          const title = heading(group)
           return (
             <VocabularyGroup
-              // Not the first entry's id: removing that row must not remount the group.
-              key={lesson?.id ?? ''}
-              title={heading}
-              course={lesson ? course?.title : undefined}
+              key={group.key}
+              title={title}
+              course={group.lesson ? group.rows[0].course?.title : undefined}
             >
-              <DataTable label={heading} columns={columns} hideHead>
-                {group.map((entry) => {
+              <DataTable label={title} columns={columnsOf(group)} hideHead>
+                {group.rows.map((entry) => {
                   const addedBy = addedByLabel(entry.addedBy)
                   return (
                     <DataTableRow
@@ -490,7 +612,7 @@ export function VocabularyScreen({
           courses={courses.offered ?? []}
           translationLanguage={nativeLanguage}
           translationLabel={texts.translationLabel}
-          deactivatedHint={texts.deactivatedHint}
+          deactivatedHint={byKind.deactivatedHint}
           opener={adding.opener}
           fallbackFocus={searchField}
           onRefreshCourses={courses.refresh}
@@ -507,7 +629,7 @@ export function VocabularyScreen({
         <VocabularyImportDialog
           courses={courses.offered ?? []}
           translationLanguage={nativeLanguage}
-          deactivatedHint={texts.deactivatedHint}
+          deactivatedHint={byKind.deactivatedHint}
           texts={texts.importTexts}
           opener={importing.opener}
           fallbackFocus={searchField}
@@ -534,7 +656,7 @@ export function VocabularyScreen({
             update(editing.entry.id, { text, translation, context })
             setMessage({ text: t('vocabulary.saved', { word: text }) })
           }}
-          onGone={() => removeGone(editing.entry.id)}
+          onGone={() => removeGone(editing.entry)}
         />
       ) : null}
       {deleting ? (
@@ -551,12 +673,13 @@ export function VocabularyScreen({
             await api.remove(deleting.entry.id)
             remove(
               deleting.entry.id,
+              deleting.entry.kind,
               false,
               t('vocabulary.deleted', { word: deleting.entry.text }),
             )
           }}
           onCancel={() => setDeleting(undefined)}
-          onGone={() => removeGone(deleting.entry.id)}
+          onGone={() => removeGone(deleting.entry)}
         />
       ) : null}
     </Page>

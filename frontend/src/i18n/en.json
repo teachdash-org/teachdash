@@ -302,25 +302,35 @@
   },
   "vocabulary": {
     "empty": "No words yet. Words you add, and words your teacher adds for you, appear here.",
+    "emptyTerms": "No terms yet. Terms you add, and terms your teacher adds for you, appear here.",
+    "emptyBoth": "No words or terms yet. Words and terms you add, and those your teacher adds for you, appear here.",
     "loadFailed": "Your dictionary could not be loaded.",
     "search": {
       "label": "Search the dictionary",
       "noMatch": "No words match “{{query}}”.",
       "clear": "Clear search",
+      "entries_one": "{{count, number}}\u00a0entry found",
+      "entries_other": "{{count, number}}\u00a0entries found",
+      "nothing": "Nothing found",
       "found_one": "{{count, number}}\u00a0word found",
       "found_other": "{{count, number}}\u00a0words found",
       "noMatchStatus": "No words match the search"
     },
     "group": {
-      "other": "Other words"
+      "other": "Other words",
+      "otherTerms": "Other terms"
     },
     "columns": {
       "word": "Word",
+      "term": "Term",
+      "wordOrTerm": "Word or term",
       "actions": "Actions"
     },
     "fromTeacher": "From your teacher",
     "add": {
       "action": "Add word",
+      "actionTerm": "Add term",
+      "actionBoth": "Add word or term",
       "hint": "To add a word, you need a course with a target language other than your native language. Your teacher assigns courses.",
       "title": "Add a word",
       "submit": "Add",
@@ -435,11 +445,15 @@
     "translationLabel": "Translation ({{language}})",
     "empty": "No words for your courses yet. Words you add, and words {{name}} adds in your courses, appear here.",
     "emptyUnnamed": "No words for your courses yet. Words you add, and words the student adds in your courses, appear here.",
+    "emptyTerms": "No terms for your courses yet. Terms you add, and terms {{name}} adds in your courses, appear here.",
+    "emptyBoth": "No words or terms for your courses yet. Words and terms you add, and those {{name}} adds in your courses, appear here.",
     "loadFailed": "The dictionary could not be loaded.",
     "coursesFailed": "The student's courses could not be loaded.",
     "hint": {
       "noCourse": "To add a word, this student needs one of your courses with a target language other than their native language.",
-      "deactivated": "This student's account is deactivated, so words cannot be added."
+      "deactivated": "This student's account is deactivated, so words cannot be added.",
+      "deactivatedTerm": "This student's account is deactivated, so terms cannot be added.",
+      "deactivatedBoth": "This student's account is deactivated, so words and terms cannot be added."
     },
     "deleteBody": "The word is removed from the student's dictionary. This cannot be undone.",
     "added": "“{{word}}” added to {{name}}'s dictionary. You can find it under “Other words”.",

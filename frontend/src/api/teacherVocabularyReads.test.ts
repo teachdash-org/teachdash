@@ -59,6 +59,16 @@ test('listStudentVocabularyCourses reads the courses and the language', async ()
   })
 })
 
+test('listStudentVocabularyCourses reads a course without a target', async () => {
+  const course = { ...COURSE, targetLanguage: null }
+  answer({ nativeLanguage: 'ru', courses: [course] })
+
+  expect((await listStudentVocabularyCourses('10')).courses).toEqual([course])
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    '/api/teacher/students/10/vocabulary/courses?kind=ALL',
+  )
+})
+
 test.each([null, {}, { courses: 'no' }])(
   'listStudentVocabularyCourses fails on the body %j',
   async (body) => {
@@ -74,7 +84,8 @@ test.each([
   null,
   { ...COURSE, id: undefined },
   { ...COURSE, title: 7 },
-  { ...COURSE, targetLanguage: null },
+  { ...COURSE, targetLanguage: 7 },
+  { ...COURSE, targetLanguage: undefined },
 ])('listStudentVocabularyCourses fails on the course %j', async (course) => {
   answer({ nativeLanguage: 'ru', courses: [course] })
 

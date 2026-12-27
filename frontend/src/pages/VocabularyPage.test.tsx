@@ -60,6 +60,7 @@ const A2 = { id: 'c2', title: 'English A2' }
 function entry(id: string, over: Entry = {}): Entry {
   return {
     id,
+    kind: 'WORD',
     text: `word-${id}`,
     translation: `слово-${id}`,
     context: null,
@@ -1091,7 +1092,7 @@ test('[web-vocabulary/R2-S3] The courses fail to load', async () => {
     const gate = held()
     const retry: Handler =
       run === 'none'
-        ? coursesAre(course('c9', 'History', null))
+        ? coursesAre(course('c9', 'Russian', 'ru'))
         : run === 'failure'
           ? serverError
           : coursesAre(ENGLISH)
@@ -1139,11 +1140,7 @@ test('[web-vocabulary/R2-S3] The courses fail to load', async () => {
 test('[web-vocabulary/R2-S4] The dialog offers the suitable courses', async () => {
   // given one suitable course among three
   backend(searchable(entries(1)), {
-    'student/courses': coursesAre(
-      ENGLISH,
-      course('c8', 'History', null),
-      course('c9', 'Russian', 'ru'),
-    ),
+    'student/courses': coursesAre(ENGLISH, course('c9', 'Russian', 'ru')),
   })
   const one = open()
 
@@ -1725,7 +1722,7 @@ test('[web-vocabulary/R1-S2] The entries are listed in the order received', asyn
 
   // then
   expect(listRequests()).toHaveLength(1)
-  expect(listRequests()[0].toString()).toBe('page=0&size=20')
+  expect(listRequests()[0].toString()).toBe('kind=ALL&page=0&size=20')
   const h1 = screen.getByRole('heading', { level: 1 })
   expect(h1.textContent).toBe(en.rail.dictionary)
   expect(within(main()).getByText('3', { selector: 'span' })).toBeTruthy()
@@ -1780,7 +1777,6 @@ test('[web-vocabulary/R1-S9] The list reads in Russian', async () => {
 test('[web-vocabulary/R2-S1] Without a suitable course the button is disabled with a hint', async () => {
   for (const [language, courses] of [
     ['en', []],
-    ['en', [course('c9', 'History', null)]],
     ['ru', [course('c9', 'Russian', 'ru')]],
   ] as const) {
     // given
@@ -2798,7 +2794,7 @@ test('[web-vocabulary/R6-S3] Practise is disabled for an empty dictionary', asyn
       const gate = held()
       const courses: Handler = {
         suitable: coursesAre(ENGLISH),
-        none: coursesAre(course('c9', 'History', null)),
+        none: coursesAre(),
         loading: () => gate.promise.then(coursesAre(ENGLISH)),
         failed: serverError,
       }[run]
@@ -3063,7 +3059,6 @@ test('[web-vocabulary/R10-S1] The Import button follows Add word', async () => {
   const runs: Array<[string, Handler]> = [
     ['suitable', coursesAre(ENGLISH)],
     ['none', coursesAre()],
-    ['no target', coursesAre(course('c1', 'History', null))],
     ['native target', coursesAre(course('c1', 'Russian', 'ru'))],
     ['held', () => never],
     ['failed', serverError],
@@ -3094,7 +3089,7 @@ test('[web-vocabulary/R10-S1] The Import button follows Add word', async () => {
     const suitable = name === 'suitable'
     expect(button.disabled, name).toBe(!suitable)
     expect(addButton().disabled, name).toBe(!suitable)
-    const hinted = ['none', 'no target', 'native target'].includes(name)
+    const hinted = ['none', 'native target'].includes(name)
     if (hinted) {
       const hint = screen.getAllByText(en.vocabulary.add.hint)
       expect(hint, name).toHaveLength(1)

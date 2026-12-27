@@ -6,16 +6,19 @@
 }
 
 .translation,
+.definition,
 .context,
 .pair {
   margin: 0;
 }
 
-.translation {
+.translation,
+.definition {
   color: var(--color-text);
 }
 
-/* The sentence keeps its line breaks. */
+/* The sentence keeps its line breaks, a definition its spaces too. */
+.definition,
 .context {
   white-space: pre-wrap;
 }
