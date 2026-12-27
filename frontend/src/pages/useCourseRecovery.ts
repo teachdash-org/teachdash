@@ -7,7 +7,7 @@ export type RefreshCourses = () => Promise<
   { offered: StudentCourse[]; student?: { active: boolean } } | undefined
 >
 
-// What the dialogs that add words share: a refusal about the chosen course reads the courses
+// What the dialogs that add entries share: a refusal about the chosen course reads the courses
 // again, and the focus goes to what can be pressed next.
 export function useCourseRecovery({
   courses,

@@ -23,6 +23,7 @@ afterEach(() => {
 
 const ENTRY = {
   id: '1',
+  kind: 'WORD',
   text: 'apple',
   translation: 'яблоко',
   context: null,
@@ -50,7 +51,7 @@ test.each<[string, unknown, unknown]>([
 ])('[web-vocabulary/R9-S3] listVocabulary reads %s', async (_n, sent, read) => {
   fetchMock.mockResolvedValueOnce(Response.json(entryWith(sent)))
 
-  const { items } = await listVocabulary({ page: 0, size: 20 })
+  const { items } = await listVocabulary({ kind: 'ALL', page: 0, size: 20 })
 
   expect(items[0].practice).toEqual(read)
 })
@@ -58,21 +59,48 @@ test.each<[string, unknown, unknown]>([
 test('listVocabulary sends the page, size and q, and reads the entries', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ items: [ENTRY], total: 1 }))
 
-  const result = await listVocabulary({ page: 2, size: 20, q: 'a b' })
+  const result = await listVocabulary({
+    kind: 'ALL',
+    page: 2,
+    size: 20,
+    q: 'a b',
+  })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-    '/api/student/vocabulary?page=2&size=20&q=a+b',
+    '/api/student/vocabulary?kind=ALL&page=2&size=20&q=a+b',
   )
   expect(result).toEqual({ items: [ENTRY], total: 1 })
+})
+
+test.each<[string, unknown]>([
+  ['no kind', { ...ENTRY, kind: undefined }],
+  ['another kind', { ...ENTRY, kind: 'OTHER' }],
+  ['a term with a language', { ...ENTRY, kind: 'TERM' }],
+  ['a word with none', { ...ENTRY, translationLanguage: null }],
+])('[web-vocabulary/R12-S16] listVocabulary rejects %s', async (_n, entry) => {
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [entry], total: 1 }))
+
+  await expect(
+    listVocabulary({ kind: 'ALL', page: 0, size: 20 }),
+  ).rejects.toThrow('Response is not a vocabulary entry')
+})
+
+test('[web-vocabulary/R12-S16] listVocabulary reads a term', async () => {
+  const entry = { ...ENTRY, kind: 'TERM', translationLanguage: null }
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [entry], total: 1 }))
+
+  const { items } = await listVocabulary({ kind: 'ALL', page: 0, size: 20 })
+
+  expect(items).toEqual([entry])
 })
 
 test('listVocabulary leaves an empty q out', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ items: [], total: 0 }))
 
-  await listVocabulary({ page: 0, size: 20, q: '' })
+  await listVocabulary({ kind: 'ALL', page: 0, size: 20, q: '' })
 
   expect(fetchMock.mock.calls[0][0]).toBe(
-    '/api/student/vocabulary?page=0&size=20',
+    '/api/student/vocabulary?kind=ALL&page=0&size=20',
   )
 })
 
@@ -96,9 +124,9 @@ test.each<[string, unknown]>([
 ])('listVocabulary rejects a body with %s', async (_name, body) => {
   fetchMock.mockResolvedValueOnce(Response.json(body))
 
-  await expect(listVocabulary({ page: 0, size: 20 })).rejects.toThrow(
-    /Response is not/,
-  )
+  await expect(
+    listVocabulary({ kind: 'ALL', page: 0, size: 20 }),
+  ).rejects.toThrow(/Response is not/)
 })
 
 test('createVocabularyEntry posts the texts as typed, without a courseId that is not chosen', async () => {

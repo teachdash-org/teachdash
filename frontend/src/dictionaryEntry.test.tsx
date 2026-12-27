@@ -35,7 +35,7 @@ vi.mock('./ui/overlayPosition', async (importActual) => ({
 }))
 
 const COURSES = '/api/student/courses'
-const VOCABULARY = '/api/student/vocabulary?page=0&size=1'
+const VOCABULARY = '/api/student/vocabulary?kind=ALL&page=0&size=1'
 
 type Handler = () => Response | Promise<Response>
 
@@ -210,41 +210,41 @@ const texts = (copy = en) =>
     .map((child) => child.textContent)
 
 test('[web-client/R36-S35] The entry is hidden without a language course and without words', async () => {
-  for (const targets of [[], [null]] as (string | null)[][]) {
-    for (const [wide, language] of [
-      [true, 'en'],
-      [false, 'en'],
-      [false, 'ru'],
-    ] as const) {
-      // given
-      const copy = language === 'en' ? en : ru
-      await setUiLanguage(language)
-      read = {}
-      routes['student/courses'] = courses(...targets)
-      open('/profile', wide)
+  for (const [wide, language] of [
+    [true, 'en'],
+    [false, 'en'],
+    [false, 'ru'],
+  ] as const) {
+    // given
+    const copy = language === 'en' ? en : ru
+    await setUiLanguage(language)
+    read = {}
+    routes['student/courses'] = courses()
+    open('/profile', wide)
 
-      // when
-      await arrived('vocabulary')
+    // when
+    await arrived('vocabulary')
+    expect(sent(VOCABULARY), language).toBe(1)
+    fetchMock.mockClear()
 
-      // then: the three links and Profile, with nothing between them
-      expect(texts(copy)).toEqual([
-        copy.rail.home,
-        copy.rail.homework,
-        copy.rail.teachers,
-        copy.header.profile,
-      ])
+    // then: the three links and Profile, with nothing between them
+    expect(texts(copy)).toEqual([
+      copy.rail.home,
+      copy.rail.homework,
+      copy.rail.teachers,
+      copy.header.profile,
+    ])
+    expect(
+      within(nav(copy)).getByRole('link', { name: copy.rail.teachers })
+        .nextElementSibling,
+    ).toBe(button(copy.header.profile, copy))
+    if (!wide) {
+      expect(nav(copy).getAttribute('data-columns')).toBe('4')
       expect(
-        within(nav(copy)).getByRole('link', { name: copy.rail.teachers })
-          .nextElementSibling,
-      ).toBe(button(copy.header.profile, copy))
-      if (!wide) {
-        expect(nav(copy).getAttribute('data-columns')).toBe('4')
-        expect(
-          within(nav(copy)).queryByRole('button', { name: copy.rail.more }),
-        ).toBeNull()
-      }
-      cleanup()
+        within(nav(copy)).queryByRole('button', { name: copy.rail.more }),
+      ).toBeNull()
     }
+    cleanup()
   }
 })
 
@@ -316,34 +316,29 @@ test('[web-client/R36-S37] A course with a target language shows the entry and i
 })
 
 test('[web-client/R36-S38] A saved word shows the entry', async () => {
-  for (const targets of [[], [null]] as (string | null)[][]) {
-    // given
-    read = {}
-    routes['student/courses'] = courses(...targets)
-    routes['student/vocabulary'] = words(1)
-    open('/profile')
+  // given
+  routes['student/courses'] = courses()
+  routes['student/vocabulary'] = words(1)
+  open('/profile')
 
-    // when
-    await arrived('courses')
-    await arrived('vocabulary')
+  // when
+  await arrived('courses')
+  await arrived('vocabulary')
 
-    // then
-    expect(
-      fetchMock.mock.calls
-        .map((call) => String(call[0]))
-        .filter((url) => url.startsWith('/api/student/vocabulary')),
-    ).toEqual([VOCABULARY])
-    expect(dictionary()).toBeTruthy()
-    cleanup()
-    fetchMock.mockClear()
-  }
+  // then
+  expect(
+    fetchMock.mock.calls
+      .map((call) => String(call[0]))
+      .filter((url) => url.startsWith('/api/student/vocabulary')),
+  ).toEqual([VOCABULARY])
+  expect(dictionary()).toBeTruthy()
 })
 
 test('[web-client/R36-S39] A failed read shows the entry', async () => {
   const runs: [string, Handler, Handler, number][] = [
     ['courses network', network, words(1), 0],
     ['courses 500', problem('courses', 500), words(1), 0],
-    ['dictionary network', courses(null), network, 1],
+    ['dictionary network', courses(), network, 1],
     ['dictionary 500', courses(), problem('vocabulary', 500), 1],
   ]
   for (const [name, coursesRead, dictionaryRead, dictionaryReads] of runs) {
@@ -514,7 +509,7 @@ test('[web-client/R36-S42] A new sign-in starts anew after a shown entry', async
     expect(dictionary(), name).toBeNull()
     await requested(COURSES, 2)
     expect(dictionary(), name).toBeNull()
-    await act(async () => answer.finish(reply('courses', [course(null)])))
+    await act(async () => answer.finish(reply('courses', [])))
     await arrived('vocabulary')
     expect(dictionary(), name).toBeNull()
     cleanup()
@@ -535,10 +530,11 @@ test('[web-client/R36-S42] A late answer of the first account does not show the 
     await requested(COURSES)
     expect(dictionary(), name).toBeNull()
     await logOut()
-    routes['student/courses'] = secondAnswered ? courses(null) : never
+    routes['student/courses'] = secondAnswered ? courses() : never
     await signIn('2')
     await requested(COURSES, 2)
     if (secondAnswered) await arrived('vocabulary')
+    if (secondAnswered) expect(sent(VOCABULARY)).toBe(1)
     const coursesRead = read.courses ?? 0
 
     // when
@@ -630,6 +626,25 @@ test('[web-client/R36-S43] Teachers, admins and public pages send no read', asyn
         ),
       name,
     ).toEqual([])
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-client/R36-S44] A course of any kind shows the entry', async () => {
+  // the student's native language is "en"
+  for (const target of [null, 'en']) {
+    // given
+    read = {}
+    routes['student/courses'] = courses(target)
+    open('/profile')
+
+    // when
+    await arrived('courses')
+
+    // then
+    expect(dictionary(), String(target)).toBeTruthy()
+    expect(sent(VOCABULARY), String(target)).toBe(0)
     cleanup()
     fetchMock.mockClear()
   }

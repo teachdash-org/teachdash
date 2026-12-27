@@ -50,6 +50,7 @@ const problem = (status: number, code: string) =>
 
 const ENTRY = {
   id: '1',
+  kind: 'WORD',
   text: 'apple',
   translation: 'яблоко',
   context: null,

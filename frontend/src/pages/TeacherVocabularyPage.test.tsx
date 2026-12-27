@@ -51,6 +51,7 @@ const A2 = { id: 'c2', title: 'English A2' }
 function entry(id: string, over: Entry = {}): Entry {
   return {
     id,
+    kind: 'WORD',
     text: `word-${id}`,
     translation: `слово-${id}`,
     context: null,
@@ -315,9 +316,9 @@ test('[web-vocabulary/R4-S2] The entries are listed in the order received', asyn
 
   // then
   await title('Dictionary for Anna Smith')
-  expect(listRequests().map(String)).toEqual(['page=0&size=20'])
+  expect(listRequests().map(String)).toEqual(['kind=ALL&page=0&size=20'])
   expect(reads('7')).toHaveLength(1)
-  expect(reads('7/vocabulary/courses')).toHaveLength(1)
+  expect(reads('7/vocabulary/courses?kind=ALL')).toHaveLength(1)
   expect(main().textContent).toContain(
     'Dictionary for Anna Smith3ImportAdd word',
   )
@@ -820,7 +821,7 @@ test('[web-vocabulary/R4-S13] A search with no match can be cleared', async () =
   expect(searchBox().value).toBe('')
   expect(document.activeElement).toBe(searchBox())
   expect(here()).toBe(`${PAGE}|REPLACE`)
-  expect(listRequests().at(-1)!.toString()).toBe('page=0&size=20')
+  expect(listRequests().at(-1)!.toString()).toBe('kind=ALL&page=0&size=20')
 })
 
 test('[web-vocabulary/R4-S14] A load error and Try again', async () => {
@@ -1251,7 +1252,7 @@ async function openFilled(over: Student) {
   return view
 }
 
-const courseReads = () => reads('7/vocabulary/courses').length
+const courseReads = () => reads('7/vocabulary/courses?kind=ALL').length
 const studentReads = () => reads('7').length
 
 const NO_COURSE = {
@@ -1633,7 +1634,9 @@ test('[web-vocabulary/R5-S7] Adding sends the texts as typed and names the stude
     await waitForFocus(opener)
     expect(statuses()).toContain(message)
     await waitFor(() => expect(listRequests()).toHaveLength(lists + 1))
-    expect(listRequests().at(-1)!.toString()).toBe('page=1&size=20&q=a')
+    expect(listRequests().at(-1)!.toString()).toBe(
+      'kind=ALL&page=1&size=20&q=a',
+    )
     expect(here()).toBe(`${PAGE}?q=a&page=2|POP`)
     cleanup()
     fetchMock.mockReset()

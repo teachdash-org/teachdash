@@ -7,21 +7,27 @@ export type VocabularyRef = { id: string; title: string }
 // The student's practice of an entry: right answers in a row, and whether it is learned.
 export type Practice = { streak: number; learned: boolean }
 
+// A word has a translation in the reader's language; a term, of a course without a target
+// language, has a definition in its own (in `translation`).
+export type VocabularyKind = 'WORD' | 'TERM'
+
 export type VocabularyEntry = {
   id: string
   text: string
   translation: string
   context: string | null
-  // The content languages of `text` and `context`, and of `translation`.
+  // The content language of `text` and `context`, and of a term's `translation`.
   sourceLanguage: string
-  translationLanguage: string
   // Null when the source is deleted or the course is no longer assigned.
   course: VocabularyRef | null
   lesson: VocabularyRef | null
   addedBy: 'STUDENT' | 'TEACHER'
   // Null when never practised.
   practice: Practice | null
-}
+} & (
+  | { kind: 'WORD'; translationLanguage: string }
+  | { kind: 'TERM'; translationLanguage: null }
+)
 
 function toRef(value: unknown): VocabularyRef | null {
   if (value === null) return null
@@ -46,6 +52,17 @@ function toPractice(value: unknown): Practice | null {
   return value as Practice
 }
 
+// A word has a translation language and a term has none; anything else is malformed.
+function toKind(kind: unknown, translationLanguage: unknown) {
+  if (kind === 'WORD' && typeof translationLanguage === 'string') {
+    return { kind, translationLanguage } as const
+  }
+  if (kind === 'TERM' && translationLanguage === null) {
+    return { kind, translationLanguage } as const
+  }
+  throw new Error('Response is not a vocabulary entry')
+}
+
 function toEntry(raw: unknown): VocabularyEntry {
   const item = raw as Record<string, unknown> | null
   const id = toId(item?.id)
@@ -55,18 +72,18 @@ function toEntry(raw: unknown): VocabularyEntry {
     typeof item.translation !== 'string' ||
     (item.context !== null && typeof item.context !== 'string') ||
     typeof item.sourceLanguage !== 'string' ||
-    typeof item.translationLanguage !== 'string' ||
     (item.addedBy !== 'STUDENT' && item.addedBy !== 'TEACHER')
   ) {
     throw new Error('Response is not a vocabulary entry')
   }
+  const kind = toKind(item.kind, item.translationLanguage)
   return {
+    ...kind,
     id,
     text: item.text,
     translation: item.translation,
     context: item.context,
     sourceLanguage: item.sourceLanguage,
-    translationLanguage: item.translationLanguage,
     course: toRef(item.course),
     lesson: toRef(item.lesson),
     addedBy: item.addedBy,
@@ -83,15 +100,19 @@ async function listEntries(
     page,
     size,
     q,
+    kind,
     signal,
   }: {
+    kind: VocabularyKind | 'ALL'
     page: number
     size: number
     q?: string
     signal?: AbortSignal
   },
 ): Promise<{ items: VocabularyEntry[]; total: number }> {
-  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  const params = new URLSearchParams({ kind })
+  params.set('page', String(page))
+  params.set('size', String(size))
   if (q) {
     params.set('q', q)
   }
@@ -237,11 +258,11 @@ export const {
   remove: deleteVocabularyEntry,
 } = studentVocabulary
 
-// The courses the teacher can add a word for to this student, and the student's native
+// The courses the teacher can add an entry for to this student, and the student's native
 // language. A malformed body throws.
 export async function listStudentVocabularyCourses(studentId: string) {
   const response = await apiRequest(
-    `teacher/students/${encodeURIComponent(studentId)}/vocabulary/courses`,
+    `teacher/students/${encodeURIComponent(studentId)}/vocabulary/courses?kind=ALL`,
   )
   const body = (await response.json()) as Record<string, unknown> | null
   if (!Array.isArray(body?.courses)) {
@@ -257,11 +278,16 @@ export async function listStudentVocabularyCourses(studentId: string) {
       if (
         id === undefined ||
         typeof item?.title !== 'string' ||
-        typeof item.targetLanguage !== 'string'
+        (item.targetLanguage !== null &&
+          typeof item.targetLanguage !== 'string')
       ) {
         throw new Error('Response is not a course')
       }
-      return { id, title: item.title, targetLanguage: item.targetLanguage }
+      return {
+        id,
+        title: item.title,
+        targetLanguage: item.targetLanguage as string | null,
+      }
     }),
   }
 }

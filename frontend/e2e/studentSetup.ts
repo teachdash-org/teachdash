@@ -219,7 +219,7 @@ export const isFrameRead = (url: string) =>
   [
     '/api/student/live-session',
     '/api/student/courses',
-    '/api/student/vocabulary?page=0&size=1',
+    '/api/student/vocabulary?kind=ALL&page=0&size=1',
   ].some((read) => url.endsWith(read))
 
 // The student's own requests for a lesson, as 'GET lesson', 'GET answers' and 'PUT answer',

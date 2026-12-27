@@ -36,7 +36,7 @@ export function useVocabularyList<Item extends { id: string }>(
   onViewChange: () => void,
   options?: {
     // The announcement of a response that is not a page of several; `q` is its search.
-    found?: (total: number, q: string) => string
+    found?: (total: number, q: string, rows: Item[]) => string
     // Takes the focus where the search field did, so also from a row that a read drops.
     focusTarget?: () => HTMLElement | null
     // Takes the focus after a successful "Try again", where that is not the field. A page that
@@ -203,7 +203,7 @@ export function useVocabularyList<Item extends { id: string }>(
                   pages: format.format(pages),
                 })
               : optionsRef.current?.found
-                ? optionsRef.current.found(result.total, view.q)
+                ? optionsRef.current.found(result.total, view.q, result.items)
                 : result.total === 0 && view.q !== ''
                   ? t('vocabulary.search.noMatchStatus')
                   : t('vocabulary.search.found', { count: result.total }),

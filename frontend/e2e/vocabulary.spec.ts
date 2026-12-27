@@ -68,6 +68,7 @@ test('[web-vocabulary/R1-S8] Long texts fit a phone screen', async ({
       json: {
         items: texts.map(([text, translation, context], index) => ({
           id: String(index + 1),
+          kind: 'WORD',
           text,
           translation,
           context,
@@ -214,6 +215,7 @@ test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
       json: {
         items: rows.map(({ letter, addedBy, practice }, index) => ({
           id: String(index + 1),
+          kind: 'WORD',
           text: letter.repeat(200),
           translation: 'word',
           context: null,
@@ -276,6 +278,7 @@ test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
         items: [
           {
             id: '1',
+            kind: 'WORD',
             text: 'кот',
             translation: 'cat',
             context: null,
@@ -405,6 +408,7 @@ test('[web-vocabulary/R3-S18] An answer that removes the focused row keeps the f
       : [
           {
             id: '1',
+            kind: 'WORD',
             text: 'apple',
             translation: 'яблоко',
             context: null,

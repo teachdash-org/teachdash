@@ -77,6 +77,8 @@ test('[web-client/R15-S5] The Russian copy follows the typographic rules', () =>
     'mailedLink.text',
     'password.tooLong',
     'password.tooShort',
+    'vocabulary.import.reasons.longDefinition',
+    'vocabulary.import.reasons.longTerm',
     'vocabulary.import.reasons.longTranslation',
     'vocabulary.import.reasons.longWord',
   ])
