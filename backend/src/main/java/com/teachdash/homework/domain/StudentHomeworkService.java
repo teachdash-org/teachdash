@@ -15,6 +15,8 @@ import com.teachdash.accounts.domain.User;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.domain.AnswerReadService;
 import com.teachdash.answers.domain.AnswerReadService.StudentAnswer;
+import com.teachdash.answers.domain.UnfinishedAnswerService;
+import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
 import com.teachdash.common.ApiException;
 import com.teachdash.homework.persistence.HomeworkRepository;
 import com.teachdash.homework.persistence.HomeworkRepository.CourseTeacher;
@@ -33,6 +35,8 @@ public class StudentHomeworkService {
 
 	private final AnswerReadService answers;
 
+	private final UnfinishedAnswerService unfinished;
+
 	private final HomeworkLockReader locks;
 
 	private final Clock clock;
@@ -42,10 +46,12 @@ public class StudentHomeworkService {
 	private final Notifications notifications;
 
 	StudentHomeworkService(HomeworkRepository homework, StudentLessonService lessons, AnswerReadService answers,
-			HomeworkLockReader locks, Clock clock, UserRepository users, Notifications notifications) {
+			UnfinishedAnswerService unfinished, HomeworkLockReader locks, Clock clock, UserRepository users,
+			Notifications notifications) {
 		this.homework = homework;
 		this.lessons = lessons;
 		this.answers = answers;
+		this.unfinished = unfinished;
 		this.locks = locks;
 		this.clock = clock;
 		this.users = users;
@@ -70,8 +76,9 @@ public class StudentHomeworkService {
 		Map<UUID, StudentItem> projections = lessons.projectItems(openIds);
 		Set<UUID> locked = locks.lockedItems(studentId, allIds);
 		Map<UUID, StudentAnswer> entries = answers.entriesForItems(studentId, head.courseId(), openIds, locked);
+		Map<UUID, UnfinishedEntry> unfinishedEntries = unfinished.entriesForItems(studentId, head.courseId(), openIds);
 		List<StudentHomeworkItem> items = rows.stream()
-				.map(row -> toItem(row, projections, entries, locked))
+				.map(row -> toItem(row, projections, entries, unfinishedEntries, locked))
 				.toList();
 		return new StudentHomeworkView(head, items);
 	}
@@ -103,7 +110,7 @@ public class StudentHomeworkService {
 	}
 
 	private StudentHomeworkItem toItem(StudentHomeworkItemRow row, Map<UUID, StudentItem> projections,
-			Map<UUID, StudentAnswer> entries, Set<UUID> locked) {
+			Map<UUID, StudentAnswer> entries, Map<UUID, UnfinishedEntry> unfinishedEntries, Set<UUID> locked) {
 		HomeworkItemView item = row.item();
 		StudentItem projection = projections.get(item.itemId());
 		return new StudentHomeworkItem(
@@ -118,6 +125,7 @@ public class StudentHomeworkService {
 				row.available(),
 				item.state(),
 				locked.contains(item.itemId()),
-				entries.get(item.itemId()));
+				entries.get(item.itemId()),
+				unfinishedEntries.get(item.itemId()));
 	}
 }

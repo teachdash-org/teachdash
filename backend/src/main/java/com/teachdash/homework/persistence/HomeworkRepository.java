@@ -459,6 +459,7 @@ public class HomeworkRepository {
 						rs.getString("type"),
 						rs.getString("title"),
 						rs.getString("state"),
+						null,
 						null))
 				.list();
 	}
@@ -591,6 +592,7 @@ public class HomeworkRepository {
 								rs.getString("type"),
 								rs.getString("title"),
 								rs.getString("state"),
+								null,
 								null),
 						rs.getBoolean("available")))
 				.list();

@@ -1,9 +1,9 @@
 package com.teachdash.answers.api;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.teachdash.answers.domain.UnfinishedAnswerService;
+import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
 import com.teachdash.common.RequestBodyText;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,16 +52,19 @@ class UnfinishedAnswerController {
 	}
 
 	@GetMapping("/api/student/courses/{courseId}/lessons/{lessonId}/answers/unfinished")
-	ResponseEntity<Void> studentRead() {
-		return notImplemented(); // STUB
+	List<UnfinishedEntry> studentRead(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			Principal principal) {
+		return unfinished.readForStudent(UUID.fromString(principal.getName()), courseId, lessonId);
 	}
 
 	@GetMapping("/api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/answers/unfinished")
-	ResponseEntity<Void> teacherRead() {
-		return notImplemented(); // STUB
-	}
-
-	private static ResponseEntity<Void> notImplemented() {
-		return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build(); // STUB
+	List<UnfinishedEntry> teacherRead(
+			@PathVariable UUID courseId,
+			@PathVariable UUID studentId,
+			@PathVariable UUID lessonId,
+			Principal principal) {
+		return unfinished.readForTeacher(UUID.fromString(principal.getName()), courseId, studentId, lessonId);
 	}
 }

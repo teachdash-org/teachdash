@@ -3,16 +3,22 @@ package com.teachdash.answers.domain;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.answers.persistence.AnswerRepository.AnswerableItem;
 import com.teachdash.answers.persistence.AnswerRepository.StoredRow;
 import com.teachdash.answers.persistence.UnfinishedAnswerRepository;
+import com.teachdash.answers.persistence.UnfinishedAnswerRepository.UnfinishedRow;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
@@ -30,6 +36,25 @@ import tools.jackson.databind.ObjectMapper;
 /** What a student has typed and not submitted: stored as sent, never checked and never an answer. */
 @Service
 public class UnfinishedAnswerService {
+
+	/**
+	 * An unfinished answer as it is read. The item id is left out inside a homework item, and the item, which holds the
+	 * accepted answers, is for the teacher only.
+	 */
+	public record UnfinishedEntry(
+			@JsonInclude(JsonInclude.Include.NON_NULL) UUID itemId,
+			JsonNode answer,
+			Instant savedAt,
+			boolean itemChanged,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Item item) {
+
+		/** The item as it is now. */
+		public record Item(
+				String type,
+				String title,
+				JsonNode payload) {
+		}
+	}
 
 	private record Lookup(
 			AnswerableItem item,
@@ -86,6 +111,47 @@ public class UnfinishedAnswerService {
 		lookUp(studentId, courseId, lessonId, itemId);
 		requireUnlocked(studentId, itemId);
 		return unfinished.delete(studentId, itemId);
+	}
+
+	public List<UnfinishedEntry> readForStudent(UUID studentId, UUID courseId, UUID lessonId) {
+		return ofLesson(unfinished.findForStudent(studentId, courseId, lessonId), false);
+	}
+
+	public List<UnfinishedEntry> readForTeacher(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId) {
+		return ofLesson(unfinished.findForTeacher(teacherId, courseId, studentId, lessonId), true);
+	}
+
+	/** By item id, for items that the caller has found visible to the student. */
+	public Map<UUID, UnfinishedEntry> entriesForItems(UUID studentId, UUID courseId, Collection<UUID> itemIds) {
+		return byItem(unfinished.findForItems(studentId, courseId, itemIds), false);
+	}
+
+	/** By item id, for items of a course that the caller has found to be the teacher's. */
+	public Map<UUID, UnfinishedEntry> teacherEntriesForItems(UUID studentId, UUID courseId,
+			Collection<UUID> itemIds) {
+		return byItem(unfinished.findForItems(studentId, courseId, itemIds), true);
+	}
+
+	private List<UnfinishedEntry> ofLesson(List<UnfinishedRow> rows, boolean teacher) {
+		if (rows.isEmpty()) {
+			throw ApiException.notFound();
+		}
+		return rows.stream()
+				.filter(row -> row.itemId() != null)
+				.map(row -> entry(row, row.itemId(), teacher))
+				.toList();
+	}
+
+	private Map<UUID, UnfinishedEntry> byItem(List<UnfinishedRow> rows, boolean teacher) {
+		return rows.stream()
+				.collect(Collectors.toMap(UnfinishedRow::itemId, row -> entry(row, null, teacher)));
+	}
+
+	private UnfinishedEntry entry(UnfinishedRow row, UUID itemId, boolean teacher) {
+		UnfinishedEntry.Item item = teacher
+				? new UnfinishedEntry.Item(row.type(), row.title(), mapper.readTree(row.payload()))
+				: null;
+		return new UnfinishedEntry(itemId, mapper.readTree(row.answer()), row.savedAt(), row.itemChanged(), item);
 	}
 
 	/** The locks and the lookup of a submit; a type whose answer links files has no unfinished answer. */

@@ -98,7 +98,8 @@ class HomeworkController {
 								i.type(),
 								i.title(),
 								i.state(),
-								i.answer() == null ? null : TeacherAnswerResponse.from(i.answer())))
+								i.answer() == null ? null : TeacherAnswerResponse.from(i.answer()),
+								i.unfinished()))
 						.toList());
 	}
 

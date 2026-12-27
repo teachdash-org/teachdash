@@ -3,6 +3,7 @@ package com.teachdash.homework.api.dto;
 import java.util.UUID;
 
 import com.teachdash.answers.api.dto.StudentAnswerResponse;
+import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
 
 public record StudentHomeworkItemResponse(
 		UUID id,
@@ -16,5 +17,6 @@ public record StudentHomeworkItemResponse(
 		boolean available,
 		String state,
 		boolean locked,
-		StudentAnswerResponse answer) {
+		StudentAnswerResponse answer,
+		UnfinishedEntry unfinished) {
 }

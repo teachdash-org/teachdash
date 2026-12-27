@@ -1,7 +1,11 @@
 package com.teachdash.answers.persistence;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,6 +15,40 @@ import com.teachdash.answers.persistence.AnswerRepository.AnswerableItem;
 
 @Repository
 public class UnfinishedAnswerRepository {
+
+	/** An unfinished answer with its item as it is now. */
+	public record UnfinishedRow(
+			UUID itemId,
+			String answer,
+			Instant savedAt,
+			boolean itemChanged,
+			String type,
+			String title,
+			String payload) {
+	}
+
+	private static final String SELECT = """
+			select u.item_id, u.answer::text as answer, u.saved_at, i.version <> u.item_version as item_changed,
+			       i.type, i.title, i.payload::text as payload
+			""";
+
+	private static final String UNFINISHED = """
+			left join unfinished_answers u
+			       on u.item_id = i.id and u.student_id = :studentId and u.course_id = :courseId
+			""";
+
+	/** Hidden parts and teacher-only items stay out; a lesson holding only those still gives rows. */
+	private static final String STUDENT_TREE = """
+			left join parts p on p.lesson_id = l.id and not p.hidden
+			left join items i on i.part_id = p.id and not i.teacher_only
+			""" + UNFINISHED;
+
+	private static final String TEACHER_TREE = """
+			left join parts p on p.lesson_id = l.id
+			left join items i on i.part_id = p.id
+			""" + UNFINISHED;
+
+	private static final String ORDER = "order by p.position, i.position";
 
 	private final JdbcClient jdbc;
 
@@ -42,11 +80,74 @@ public class UnfinishedAnswerRepository {
 				.update();
 	}
 
+	/**
+	 * Rows of an open lesson of the student, one without an item id for an item with no unfinished answer. No rows: the
+	 * lesson is not open to the student.
+	 */
+	public List<UnfinishedRow> findForStudent(UUID studentId, UUID courseId, UUID lessonId) {
+		return jdbc.sql(SELECT + """
+				from lesson_access a
+				join lessons l on l.id = a.lesson_id and l.course_id = a.course_id
+				""" + STUDENT_TREE + """
+				where a.course_id = :courseId and a.student_id = :studentId and a.lesson_id = :lessonId
+				""" + ORDER)
+				.param("studentId", studentId)
+				.param("courseId", courseId)
+				.param("lessonId", lessonId)
+				.query(UnfinishedAnswerRepository::map)
+				.list();
+	}
+
+	/** As above for a lesson of the teacher's course and a student assigned to it, open or closed. */
+	public List<UnfinishedRow> findForTeacher(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId) {
+		return jdbc.sql(SELECT + """
+				from courses c
+				join course_assignments ca on ca.course_id = c.id and ca.student_id = :studentId
+				join lessons l on l.course_id = c.id
+				""" + TEACHER_TREE + """
+				where c.id = :courseId and c.teacher_id = :teacherId and l.id = :lessonId
+				""" + ORDER)
+				.param("teacherId", teacherId)
+				.param("studentId", studentId)
+				.param("courseId", courseId)
+				.param("lessonId", lessonId)
+				.query(UnfinishedAnswerRepository::map)
+				.list();
+	}
+
+	public List<UnfinishedRow> findForItems(UUID studentId, UUID courseId, Collection<UUID> itemIds) {
+		if (itemIds.isEmpty()) {
+			return List.of();
+		}
+		return jdbc.sql(SELECT + """
+				from unfinished_answers u
+				join items i on i.id = u.item_id
+				where u.student_id = :studentId and u.course_id = :courseId and u.item_id in (:itemIds)
+				""")
+				.param("studentId", studentId)
+				.param("courseId", courseId)
+				.param("itemIds", itemIds)
+				.query(UnfinishedAnswerRepository::map)
+				.list();
+	}
+
 	/** True when there was a row. */
 	public boolean delete(UUID studentId, UUID itemId) {
 		return jdbc.sql("delete from unfinished_answers where student_id = :studentId and item_id = :itemId")
 				.param("studentId", studentId)
 				.param("itemId", itemId)
 				.update() == 1;
+	}
+
+	private static UnfinishedRow map(ResultSet rs, int rowNum) throws SQLException {
+		Timestamp savedAt = rs.getTimestamp("saved_at");
+		return new UnfinishedRow(
+				rs.getObject("item_id", UUID.class),
+				rs.getString("answer"),
+				savedAt == null ? null : savedAt.toInstant(),
+				rs.getBoolean("item_changed"),
+				rs.getString("type"),
+				rs.getString("title"),
+				rs.getString("payload"));
 	}
 }
