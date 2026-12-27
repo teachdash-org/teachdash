@@ -83,7 +83,8 @@ class ItemAttemptsAnswersTest extends LiveAnswerChangeApiTest {
 		annaStream.awaitEvent("state");
 		List<String> answers = answerRows();
 
-		// when teacher A sets 5, raises to 10, lowers to 1, clears, sets 3 on both, and an admin reads the lessons
+		// when teacher A sets 5, raises to 10, lowers to 1, clears, sets 3 on both, and an admin reads the lessons;
+		// each content-changed of the English item, whose lesson has the session, is read before the next write
 		List<Response> writes = new ArrayList<>();
 		for (List<Object> place : List.of(
 				List.<Object>of(english.course(), english.lesson(), englishItem),
@@ -93,6 +94,12 @@ class ItemAttemptsAnswersTest extends LiveAnswerChangeApiTest {
 			for (Integer value : Arrays.asList(5, 10, 1, null, 3)) {
 				writes.add(value == null ? teacher.delete(path)
 						: teacher.put(path, "{\"maxAttempts\": " + value + "}"));
+				if (place.get(2).equals(englishItem)) {
+					for (SseStream stream : List.of(teacherStream, annaStream)) {
+						assertEquals("{}", stream.awaitEvent("content-changed").data());
+						assertNoMoreEvents(stream);
+					}
+				}
 			}
 		}
 		String base = "/api/admin/teachers/" + teacherId + "/courses/";
@@ -116,7 +123,7 @@ class ItemAttemptsAnswersTest extends LiveAnswerChangeApiTest {
 				assertFalse(entries.get(0).get("itemChanged").asBoolean());
 			});
 		}
-		// and no stream receives an event
+		// and no stream receives an event for the Russian item, whose lesson has no session
 		checks.add(() -> assertNoMoreEvents(teacherStream));
 		checks.add(() -> assertNoMoreEvents(annaStream));
 		// and the admin read shows the limit 3

@@ -363,6 +363,7 @@ public class ItemService {
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		Item updated = items.setMaxAttempts(itemId, partId, teacherId, maxAttempts, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
 		log.info("Item attempt limit {}: teacher={} item={}", maxAttempts == null ? "cleared" : "set", teacherId,
 				itemId);
 		return updated;

@@ -4,6 +4,7 @@ import static com.teachdash.items.support.MoveRequests.targetBody;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -328,7 +329,7 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 	@Test
 	@DisplayName("[live-lesson/R19-S6] Writes that do not change the lesson send nothing")
 	void writesThatDoNotChangeTheLessonSendNothing() {
-		// given an active session on "Past simple" with "Anna", both streams, a gap-fill item, and teacher B with a share link to the lesson
+		// given "Past simple" with "Anna", both streams, a gap-fill and a theory item, no part hidden, and teacher B with a link
 		UUID teacherA = teacher("Teacher A", "a@example.com");
 		Teaching english = teaching(teacherA, "English B1", "Past simple");
 		UUID anna = openStudent(english, "Anna", "anna@example.com");
@@ -337,6 +338,9 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 				GapFillPayloads.text("I "), GapFillPayloads.gap("went"))), 1);
 		UUID teacherB = teacher("Teacher B", "b@example.com");
 		Teaching other = teaching(teacherB, "English B2", "Other");
+		UUID writing = createPart(teacherA, english.lesson(), "Writing", 2);
+		UUID theoryItem = theoryItem(teacherA, writing, "Read this.", 1);
+		setAnswersSuggested(item, true);
 		String token = lessonLink(teacherA, english.lesson());
 		UUID session = activeSession(english, anna);
 		TestClient teacher = loggedInAs("a@example.com");
@@ -363,8 +367,11 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 		status(teacher.delete(lessonPath(english, another)), 204);
 		status(teacher.post(coursePath(english) + "/lessons/copy", "{\"sourceLessonId\": \"" + lesson + "\"}"), 201);
 		status(teacher.patch(coursePath(english), title("English B1 renamed")), 200);
-		status(teacher.put(itemPath + "/attempts", "{\"maxAttempts\": 3}"), 200);
-		status(teacher.delete(itemPath + "/attempts"), 200);
+		String theoryPath = itemPath(english, lesson, writing, theoryItem);
+		status(teacher.delete(theoryPath + "/attempts"), 200);
+		status(teacher.put(theoryPath + "/attempts", "{\"maxAttempts\": 3}"), 400);
+		status(teacher.post(lessonPath(english, lesson) + "/parts/show-all"), 200);
+		status(teacher.delete(itemPath + "/answers-suggested"), 200);
 		status(copier.post("/api/teacher/share/copy", Map.of("token", token, "lessonId", lesson.toString(),
 				"targetCourseId", other.course().toString())), 201);
 		status(teacher.patch(lessonPath(english, lesson), title("Past simple, part two")), 200);
@@ -478,5 +485,136 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 		// then each stream receives state-changed and after it one content-changed, and no other event
 		assertStateThenContent(reading, owner, annaStream);
 		assertContentChanged(0, owner, annaStream);
+	}
+
+	/** After the write, each stream gets one content-changed; the returned read is made after it. */
+	private JsonNode readAfterAnnounced(TestClient student, Teaching teaching, SseStream... streams) {
+		for (SseStream stream : streams) {
+			awaitContentChanged(stream);
+		}
+		JsonNode lesson = studentLesson(student, teaching);
+		assertContentChanged(0, streams);
+		return lesson;
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R19-S12] Hide and show of a part are announced")
+	void hideAndShowOfAPartAreAnnounced() {
+		// given an active session on the English "Past simple" with "Anna", following "Reading", and both streams
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID reading = createPart(teacherA, english.lesson(), "Reading", 1);
+		createPart(teacherA, english.lesson(), "Writing", 2);
+		UUID session = activeSession(english, anna);
+		storeState(session, reading, null, Instant.now(clock));
+		TestClient teacher = loggedInAs("a@example.com");
+		TestClient student = loggedInAs("anna@example.com");
+		SseStream owner = open(teacher, teacherEvents(session));
+		SseStream annaStream = open(student, STUDENT_EVENTS);
+		String hidden = partPath(english, english.lesson(), reading) + "/hidden";
+
+		// when the teacher hides "Reading"
+		status(teacher.put(hidden), 200);
+		// then each stream receives state-changed with both ids null, then one content-changed, and the read lacks the part
+		for (SseStream stream : List.of(owner, annaStream)) {
+			Event state = stream.awaitEvent("state-changed");
+			assertTrue(state.json().get("partId").isNull(), state.data());
+			assertTrue(state.json().get("itemId").isNull(), state.data());
+		}
+		assertEquals(List.of("Writing"), partTitles(readAfterAnnounced(student, english, owner, annaStream)));
+
+		// when the teacher shows it
+		status(teacher.delete(hidden), 200);
+		// then each stream receives one content-changed and no other event, and the read has the part
+		assertEquals(List.of("Reading", "Writing"),
+				partTitles(readAfterAnnounced(student, english, owner, annaStream)));
+
+		// when the teacher shows it again
+		status(teacher.delete(hidden), 200);
+		// then the same
+		assertEquals(List.of("Reading", "Writing"),
+				partTitles(readAfterAnnounced(student, english, owner, annaStream)));
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R19-S13] Show-all announces once, and nothing when no part is hidden")
+	void showAllAnnouncesOnceAndNothingWhenNoPartIsHidden() {
+		// given an active session of "Мария Петрова" with "Анна Иванова", two hidden parts and both streams
+		UUID teacherA = teacher("Мария Петрова", "maria@example.com");
+		Teaching russian = teaching(teacherA, "Русский язык", "Падежи и склонения");
+		UUID anna = openStudent(russian, "Анна Иванова", "anna@example.com");
+		hidePart(createPart(teacherA, russian.lesson(), "Именительный падеж", 1));
+		hidePart(createPart(teacherA, russian.lesson(), "Дательный падеж", 2));
+		UUID session = activeSession(russian, anna);
+		TestClient teacher = loggedInAs("maria@example.com");
+		TestClient student = loggedInAs("anna@example.com");
+		SseStream owner = open(teacher, teacherEvents(session));
+		SseStream annaStream = open(student, STUDENT_EVENTS);
+		String showAll = lessonPath(russian, russian.lesson()) + "/parts/show-all";
+
+		// when the teacher shows all parts
+		status(teacher.post(showAll), 200);
+		// then each stream receives exactly one content-changed and the read has both parts
+		assertEquals(List.of("Именительный падеж", "Дательный падеж"),
+				partTitles(readAfterAnnounced(student, russian, owner, annaStream)));
+
+		// when the teacher shows all parts again
+		status(teacher.post(showAll), 200);
+		// then each stream receives only keepalive comments
+		assertOnlyKeepalives(owner);
+		assertOnlyKeepalives(annaStream);
+
+		// when the teacher then renames the lesson
+		status(teacher.patch(lessonPath(russian, russian.lesson()), title("Падежи")), 200);
+		// then each stream receives exactly one content-changed
+		assertAnnounced(owner, annaStream);
+	}
+
+	private static void assertMaxAttempts(Integer expected, JsonNode lesson, UUID item) {
+		for (JsonNode part : lesson.get("parts")) {
+			for (JsonNode node : part.get("items")) {
+				if (item.toString().equals(node.get("id").asString())) {
+					assertTrue(node.has("maxAttempts"), lesson.toString());
+					assertEquals(expected, node.get("maxAttempts").isNull() ? null : node.get("maxAttempts").asInt(),
+							lesson.toString());
+					return;
+				}
+			}
+		}
+		fail("the item is not in the lesson " + lesson);
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R19-S14] A change of an attempt limit is announced")
+	void aChangeOfAnAttemptLimitIsAnnounced() {
+		// given an active session with "Anna", both streams and a gap-fill item of the lesson
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID part = createPart(teacherA, english.lesson(), "Reading", 1);
+		UUID item = createItem(teacherA, part, "gap-fill", GapFillPayloads.json(GapFillPayloads.payload(
+				GapFillPayloads.text("I "), GapFillPayloads.gap("went"))), 1);
+		UUID session = activeSession(english, anna);
+		TestClient teacher = loggedInAs("a@example.com");
+		TestClient student = loggedInAs("anna@example.com");
+		SseStream owner = open(teacher, teacherEvents(session));
+		SseStream annaStream = open(student, STUDENT_EVENTS);
+		String attempts = itemPath(english, english.lesson(), part, item) + "/attempts";
+
+		// when the teacher sets a limit
+		status(teacher.put(attempts, "{\"maxAttempts\": 3}"), 200);
+		// then each stream receives exactly one content-changed and the read shows the limit
+		assertMaxAttempts(3, readAfterAnnounced(student, english, owner, annaStream), item);
+
+		// when the teacher sets the same value again
+		status(teacher.put(attempts, "{\"maxAttempts\": 3}"), 200);
+		// then the same
+		assertMaxAttempts(3, readAfterAnnounced(student, english, owner, annaStream), item);
+
+		// when the teacher clears the limit
+		status(teacher.delete(attempts), 200);
+		// then the same, with no limit
+		assertMaxAttempts(null, readAfterAnnounced(student, english, owner, annaStream), item);
 	}
 }

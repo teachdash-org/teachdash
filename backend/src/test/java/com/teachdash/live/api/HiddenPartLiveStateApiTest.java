@@ -167,7 +167,7 @@ class HiddenPartLiveStateApiTest extends LiveEventApiTest {
 		assertEquals(List.of(), events(items));
 	}
 
-	/** Exactly one content-changed with data {}, the announcement of a hide, and no other event. */
+	/** Exactly one content-changed with data {}, the announcement of a hide or a show, and no other event. */
 	private static void assertContentChangedOnly(List<Item> items) {
 		assertEquals(List.of("content-changed {}"),
 				events(items).stream().map(event -> event.name() + " " + event.data()).toList(), items.toString());
@@ -239,13 +239,13 @@ class HiddenPartLiveStateApiTest extends LiveEventApiTest {
 			List<Item> studentAfterShow = readQuiet(studentStream);
 			Stored storedAfter = stored(session);
 
-			// then the first hide sends content-changed only and no state-changed, the show sends nothing
+			// then the first hide and the show send content-changed only and no state-changed
 			checks.add(() -> assertEquals(200, hideOther.statusCode(), name + hideOther.asString()));
 			checks.add(() -> assertContentChangedOnly(ownerAfterOther));
 			checks.add(() -> assertContentChangedOnly(studentAfterOther));
 			checks.add(() -> assertEquals(200, show.statusCode(), name + show.asString()));
-			checks.add(() -> assertNoEvent(ownerAfterShow));
-			checks.add(() -> assertNoEvent(studentAfterShow));
+			checks.add(() -> assertContentChangedOnly(ownerAfterShow));
+			checks.add(() -> assertContentChangedOnly(studentAfterShow));
 			// the hide of the followed part sends state-changed with both ids null to both streams, then content-changed
 			checks.add(() -> assertEquals(200, hide.statusCode(), name + hide.asString()));
 			checks.add(() -> assertClearedAndContentChanged(ownerAfterHide));

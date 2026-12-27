@@ -744,7 +744,7 @@ Each `teachdash.live.heartbeat` (20 s) every open stream SHALL get the event `pi
 - **THEN** on each stream `state` came before the first `ping`, `ended` follows, nothing comes after `ended`, not even a `ping`, and the server closes the stream
 
 ### Requirement: R19 A change of lesson content is announced after commit
-A committed lesson or part rename, part create, move or delete, item create, edit, move, delete, teacher-only or hint change, or import draft save SHALL send `content-changed` `{}` to the lesson's active session's streams (a move between lessons: both), even if unchanged. None for refused/rolled-back writes, copies, lesson create/move/delete, course rename or attempt limits. A stream queues at most one; one follows the last change. With none queued, a write's `state-changed` precedes it.
+A committed lesson or part rename, part or item create, move or delete, part hide or show, item edit, teacher-only, hint or attempt-limit change, or import draft save SHALL send `content-changed` `{}` to the lesson's active session's streams (a move between lessons: both), even if unchanged. None if nothing is stored, nor for copies, lesson create/move/delete, course rename or `items` R16. A stream queues at most one; one follows the last change. With none queued, `state-changed` precedes it.
 
 #### Scenario: live-lesson/R19-S1 Lesson and part writes reach every stream of the session
 - **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two open teacher streams and one open student stream
@@ -772,8 +772,8 @@ A committed lesson or part rename, part create, move or delete, item create, edi
 - **THEN** each stream has received at least one `content-changed` with data `{}` and no other event besides `ping`, and the lesson read, made after the last event, shows the new part with all its items
 
 #### Scenario: live-lesson/R19-S6 Writes that do not change the lesson send nothing
-- **GIVEN** an active session of teacher A on the lesson "Past simple" with "Anna", the open streams of both, a gap-fill item of the lesson, and teacher B with a share link to the lesson
-- **WHEN** a part rename with a blank title, an item edit with a stale version and a delete of an unknown item are refused; an item create runs inside a transaction that is rolled back; teacher A creates, moves and deletes another lesson, copies this lesson, renames the course, sets and clears the item's attempt limit; teacher B copies the shared lesson; and teacher A then renames the session's lesson
+- **GIVEN** an active session of teacher A on the lesson "Past simple" with "Anna", the open streams of both, a gap-fill item and a theory item of the lesson, no part hidden, and teacher B with a share link to the lesson
+- **WHEN** a part rename with a blank title, an item edit with a stale version and a delete of an unknown item are refused; an item create runs inside a transaction that is rolled back; teacher A creates, moves and deletes another lesson, copies this lesson, renames the course, sends the `DELETE` of the limit of the theory item and a limit `PUT` on it that is refused, shows all parts, and confirms the answers of the gap-fill item (`items` R16); teacher B copies the shared lesson; and teacher A then renames the session's lesson
 - **THEN** each stream receives exactly one `content-changed`, that of the last rename, and no other event
 
 #### Scenario: live-lesson/R19-S7 Only the active session of the lesson is told
@@ -800,6 +800,21 @@ A committed lesson or part rename, part create, move or delete, item create, edi
 - **GIVEN** an application context of its own with a heartbeat of 1 hour, `teachdash.live.max-duration` of 4 hours, an active session of teacher A started at T on the lesson "Past simple" with "Anna", and the open streams of both
 - **WHEN** teacher A renames the lesson at T plus 3 hours 59 minutes and, after the event was received, again at T plus 4 hours, with no heartbeat run since the clock moved
 - **THEN** each stream receives one `content-changed` for the first rename and no event for the second, and both streams are still open
+
+#### Scenario: live-lesson/R19-S12 Hide and show of a part are announced
+- **GIVEN** an active session of teacher A on the English lesson "Past simple" with "Anna", following the part "Reading", and the open streams of both
+- **WHEN** teacher A hides "Reading", shows it and shows it again, each after the previous events were read
+- **THEN** the hide gives each stream `state-changed` with both ids null and then one `content-changed`; each show gives each stream one `content-changed` and no other event; the student lesson read made after the event lacks the part after the hide and has it after each show
+
+#### Scenario: live-lesson/R19-S13 Show-all announces once, and nothing when no part is hidden
+- **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two hidden parts and the open streams of both
+- **WHEN** the teacher shows all parts, after the event was read shows all parts again, and renames the lesson only after each stream was read for a few heartbeats following the repeat
+- **THEN** the first show-all gives each stream exactly one `content-changed`, and the student lesson read made after it has both parts; after the repeat each stream receives only keepalive comments for those heartbeats; then the rename gives each stream exactly one `content-changed`
+
+#### Scenario: live-lesson/R19-S14 A change of an attempt limit is announced
+- **GIVEN** an active session of teacher A with "Anna", the open streams of both, and a gap-fill item of the lesson
+- **WHEN** teacher A sets a limit on the item, sets the same value again and clears the limit, each after the previous event was read
+- **THEN** each of the three writes gives each stream exactly one `content-changed`, and the student lesson read made after the event shows the `maxAttempts` of that write
 
 ### Requirement: R16 A teacher adds students to a running session
 `POST /api/teacher/live-sessions/{id}/participants` `{studentIds}` SHALL add own students to the caller's running session and return 200 as R1 with all participants; ids already in are ignored. Order: roles as `course-assignment` R1, session 404, ended/expired 409, body 400, student 404, `LESSON_NOT_OPEN` 409, over 30 in all 400. A refused call adds nobody. Each added student is announced after commit to the teacher's streams only, as `participant-added` `{studentId}`, and loses any held draft.
