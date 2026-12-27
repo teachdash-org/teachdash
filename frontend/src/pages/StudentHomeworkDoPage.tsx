@@ -15,11 +15,7 @@ import {
   type StudentHomeworkDetails,
   type StudentHomeworkItem,
 } from '../api/studentHomework'
-import {
-  deleteItemAnswer,
-  submitAnswer,
-  type StoredAnswer,
-} from '../api/studentLessons'
+import { deleteItemAnswer, submitAnswer } from '../api/studentLessons'
 import { translateStudentItem } from '../api/translate'
 import { createVocabularyEntry } from '../api/vocabulary'
 import { useAuth } from '../auth/AuthProvider'
@@ -49,6 +45,7 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { TranslateProvider } from '../ui/TranslateProvider'
+import { createAnswerStore } from './answerStore'
 import { STATUS } from './homeworkStatus'
 import { createReadOrder } from './readOrder'
 import { translationFor } from './translationFor'
@@ -84,14 +81,6 @@ type Loaded =
   | { status: 'notFound' }
   | { status: 'failed' }
 
-// What a frame said since some read: it holds over every read that started before it.
-type Override = {
-  saved?: { value: boolean; at: number }
-  lockedAt?: number
-  // When a save of this page answered 200. It only moves forward, so it needs no `at`.
-  submittedAt?: string
-}
-
 // How an item of a returned or completed homework stands with the teacher.
 type Mark = 'toRedo' | 'redone' | 'done'
 
@@ -102,8 +91,14 @@ const MARK = {
   done: { icon: 'right', tone: 'success' },
 } as const
 
-// Where focus was when new page data arrived, and the item that asked for it.
-type FocusPlan = { was: Element | null; itemId?: string; readOnly: boolean }
+// Where focus was when new page data arrived, that item, and the item whose request asked for
+// the data.
+type FocusPlan = {
+  was: Element | null
+  itemId?: string
+  actor?: string
+  readOnly: boolean
+}
 
 type Ready = Extract<Loaded, { status: 'ready' }>
 
@@ -163,7 +158,8 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const [retrying, setRetrying] = useState(false)
   // Where focus goes once a retry has settled: the pressed button is gone after a success.
   const [settled, setSettled] = useState<'title' | 'retry'>()
-  const [overrides, setOverrides] = useState<ReadonlyMap<string, Override>>(
+  // By item, the number of a refused save: the lock holds over every read sent before it.
+  const [lockedAt, setLockedAt] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   )
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set())
@@ -187,6 +183,12 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   // A read is dropped only when a newer one was applied: one that is only started may still
   // fail.
   const [order] = useState(createReadOrder)
+  // The records are read from the store at render: a write only has to render. The store
+  // numbers with the page's order, so their numbers compare.
+  const [, setWrites] = useState(0)
+  const [store] = useState(() =>
+    createAnswerStore(() => setWrites((count) => count + 1), order),
+  )
   // Where the closed confirmation puts focus when "Send to" is gone with its page.
   const [afterDialog] = useState(() => ({
     get current(): HTMLElement | null {
@@ -205,6 +207,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
         focusPlan.current = {
           was,
           itemId: itemOf(was) ?? actor,
+          actor,
           readOnly: turned,
         }
       }
@@ -225,6 +228,19 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     [],
   )
 
+  // Gives a read to the records and, if it is the newest one, to the page: in one batch.
+  const applyIfNewest = useCallback(
+    (homework: StudentHomeworkDetails, seq: number, actor?: string) => {
+      const answers = homework.items.flatMap((one) =>
+        one.answer ? [one.answer] : [],
+      )
+      const { taken } = store.applyRead(answers, seq)
+      if (taken) apply(homework, seq, actor)
+      return taken
+    },
+    [store, apply],
+  )
+
   // The homework is deleted or no longer the student's: the whole page says so.
   const gone = useCallback(() => {
     if (!mounted.current) return
@@ -242,11 +258,9 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       try {
         const homework = await getHomework(homeworkId)
         if (!mounted.current) return
-        if (order.take(seq)) {
-          // A retry starts the page afresh, after a stale one too.
-          if (isRetry) latest.current = undefined
-          apply(homework, seq)
-        }
+        // A retry starts the page afresh, after a stale one too.
+        if (isRetry && seq >= order.newestRead()) latest.current = undefined
+        applyIfNewest(homework, seq)
         setSettled(isRetry ? 'title' : undefined)
       } catch (failure) {
         if (!mounted.current) return
@@ -261,7 +275,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       }
       setRetrying(false)
     },
-    [homeworkId, apply, order],
+    [homeworkId, applyIfNewest, order],
   )
 
   // Reads the homework again under the page as it is, for the item `actor`. A failure
@@ -270,10 +284,10 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     async (actor: string) => {
       const seq = order.next()
       const homework = await getHomework(homeworkId)
-      if (mounted.current && order.take(seq)) apply(homework, seq, actor)
+      if (mounted.current) applyIfNewest(homework, seq, actor)
       return homework
     },
-    [homeworkId, apply, order],
+    [homeworkId, applyIfNewest, order],
   )
 
   useEffect(() => {
@@ -311,6 +325,16 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     const at = loaded.homework.items.findIndex((one) => one.id === plan.itemId)
     if (at === -1) title.current?.focus()
     else if (!loaded.homework.items[at].available) focusHeading(at + 1)
+    // The read took the focused control from an item whose own request did not ask for it
+    // (a reset): its heading takes focus.
+    else if (
+      plan.itemId !== plan.actor &&
+      plan.was &&
+      !plan.was.isConnected &&
+      document.activeElement === document.body
+    ) {
+      focusHeading(at + 1)
+    }
   }, [loaded])
 
   // After a "Reload" of one item: its button is gone with the old frame.
@@ -402,39 +426,19 @@ function Homework({ homeworkId }: { homeworkId: string }) {
 
   const ready = loaded.status === 'ready' ? loaded : undefined
 
-  // What a frame said holds over a read that started before it was said.
-  const holds = (at: number | undefined) =>
-    ready !== undefined && at !== undefined && at >= ready.seq
-  const isSaved = (item: StudentHomeworkItem) => {
-    const said = overrides.get(item.id)?.saved
-    return said && holds(said.at) ? said.value : item.answer !== undefined
+  // A refused save holds over a read that started before it.
+  const isLocked = (item: StudentHomeworkItem) => {
+    const at = lockedAt.get(item.id)
+    return ready !== undefined && at !== undefined && at >= ready.seq
   }
-  const isLocked = (item: StudentHomeworkItem) =>
-    holds(overrides.get(item.id)?.lockedAt)
+  const isSaved = (item: StudentHomeworkItem) => {
+    const record = store.get(item.id)
+    return Boolean(record?.answer || record?.sent)
+  }
   const editable = (item: StudentHomeworkItem) =>
     ready !== undefined && isEditable(ready.homework, item, isLocked(item))
   const notSaved = (item: StudentHomeworkItem) =>
     editable(item) && unsaved.has(item.id)
-
-  function override(itemId: string, change: 'locked' | boolean) {
-    const at = order.next()
-    setOverrides((before) =>
-      new Map(before).set(itemId, {
-        ...before.get(itemId),
-        ...(change === 'locked'
-          ? { lockedAt: at }
-          : { saved: { value: change, at } }),
-      }),
-    )
-  }
-
-  function saved(itemId: string, submittedAt: string | null) {
-    override(itemId, true)
-    if (submittedAt === null) return
-    setOverrides((before) =>
-      new Map(before).set(itemId, { ...before.get(itemId), submittedAt }),
-    )
-  }
 
   // "Done" or not after a return, and whether the answer is newer than the send it returned.
   function markOf(item: StudentHomeworkItem): Mark | undefined {
@@ -446,11 +450,11 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     if (entry.status !== 'returned') return undefined
     if (item.state === 'done') return 'done'
     const sentAt = Date.parse(entry.sentAt ?? '')
-    const redone =
-      isSaved(item) &&
-      [item.answer?.submittedAt, overrides.get(item.id)?.submittedAt].some(
-        (at) => typeof at === 'string' && Date.parse(at) > sentAt,
-      )
+    const record = store.get(item.id)
+    const redone = [
+      record?.answer?.submittedAt,
+      record?.sent?.submittedAt,
+    ].some((at) => typeof at === 'string' && Date.parse(at) > sentAt)
     return redone ? 'redone' : 'toRedo'
   }
 
@@ -501,23 +505,21 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     }
     if (!mounted.current) return
     if (unsure && read.status !== 'on review') {
-      if (order.take(seq)) apply(read, seq)
+      applyIfNewest(read, seq)
       throw failure!.cause
     }
     if (unsure) justSent.current = true
     setConfirming(undefined)
     announce()
-    if (!order.take(seq)) return
-    apply(read, seq)
+    if (!applyIfNewest(read, seq)) return
     if (status !== 404) focusPlan.current = { was: null, readOnly: true }
   }
 
   function storedChanged(itemId: string, change: StoredChange) {
-    if (change !== 'locked') {
-      override(itemId, change === 'answered')
-      return
-    }
-    override(itemId, 'locked')
+    // The record says whether the item is answered.
+    if (change !== 'locked') return
+    const at = order.next()
+    setLockedAt((before) => new Map(before).set(itemId, at))
     // The lock may be the sent homework: the page reads it again.
     void readAgain(itemId).catch((failure: unknown) => {
       if (isNotFound(failure)) gone()
@@ -533,11 +535,12 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     })
   }
 
-  // The stored answers of a read, for the frame that saved or retries. A 404 is thrown:
-  // the frame's retry then says the homework is not available.
-  async function reread(itemId: string): Promise<StoredAnswer[]> {
-    const read = await readAgain(itemId)
-    return read.items.flatMap((one) => (one.answer ? [one.answer] : []))
+  // The item's record after a read, for the frame that saved or retries. A frame takes no
+  // read itself, so one that the page refused changes nothing. A 404 is thrown: the frame's
+  // retry then says the homework is not available.
+  async function reread(itemId: string) {
+    await readAgain(itemId)
+    return store.get(itemId)
   }
 
   // After a 404 on a save or a restart: is the homework, and this item, still there?
@@ -589,8 +592,6 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     const said =
       !takesAnswers(entry) ||
       (entry.status === 'returned' && item.state === 'done')
-    // After a restart the last read may still hold the removed answer.
-    const told = overrides.get(item.id)?.saved
     return (
       <LessonItemView
         key={`${ready.generation}/${reloads.get(item.id) ?? 0}`}
@@ -606,9 +607,8 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             content={item.content}
             lang={lang}
             title={item.title}
-            stored={
-              told && holds(told.at) && !told.value ? undefined : item.answer
-            }
+            record={store.get(item.id)}
+            store={store}
             read={ready.read}
             readOnly={!editable(item)}
             hideLockLine={said}
@@ -636,7 +636,6 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             onNotFound={gone}
             onReload={() => reload(item.id)}
             onStoredChange={storedChanged}
-            onSaved={(itemId, sent) => saved(itemId, sent.submittedAt)}
             onUnsavedChange={unsavedChanged}
           />
         )}

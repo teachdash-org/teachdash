@@ -141,6 +141,9 @@ export function AnswerFrame({
   const mounted = useRef(true)
   // The control that had focus when the send started, if it is inside the form.
   const focusAtSend = useRef<Element | null>(null)
+  // The student focused something outside the form while the send ran: also when that control
+  // is gone again, as after a reset of another item, nothing is restored.
+  const leftDuringSend = useRef(false)
   // What a mount starts from: the sent value until a read covers it, else the stored one.
   const [start] = useState<unknown>(() =>
     record?.sent ? record.sent.value : record?.answer?.answer,
@@ -339,7 +342,7 @@ export function AnswerFrame({
     const unitPending = unitFocus.current
     unitFocus.current = false
     const elsewhere =
-      focusMovedAway() &&
+      (leftDuringSend.current || focusMovedAway()) &&
       form.current?.contains(document.activeElement) !== true
     if (unitPending) {
       const invalid = form.current?.querySelector<HTMLElement>(
@@ -459,6 +462,7 @@ export function AnswerFrame({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inFlight.current || held || reloading || answeredRight) return
+    leftDuringSend.current = false
     // The entry's own check stops the send before the busy state (web-student-content R4-S18).
     const found = entry.check?.(value, content)
     if (found && Object.keys(found).length > 0) {
@@ -481,6 +485,14 @@ export function AnswerFrame({
     lastSend.current = { at, value }
     setEarlier(record?.sent)
     setBusy(true)
+    const watchFocus = ({ target }: FocusEvent) => {
+      const to = target as Node
+      // An ancestor of the form does not count, as in `focusMovedAway`.
+      if (!form.current?.contains(to) && !to.contains(form.current)) {
+        leftDuringSend.current = true
+      }
+    }
+    document.addEventListener('focusin', watchFocus)
     try {
       let sent: SentAnswer
       try {
@@ -507,6 +519,7 @@ export function AnswerFrame({
         }
       }
     } finally {
+      document.removeEventListener('focusin', watchFocus)
       inFlight.current = false
       if (mounted.current) {
         setBusy(false)

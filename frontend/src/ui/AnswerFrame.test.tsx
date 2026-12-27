@@ -810,3 +810,22 @@ test('[web-live-lesson/R6-S14] a removed save ends the lock of a refused send', 
 
   expect(gap().disabled).toBe(false)
 })
+
+test('[web-live-lesson/R6-S14] a read sent before a refused send that lacks the save ends its lock', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    send,
+    reread: () => Promise.reject(new Error('offline')),
+  })
+  type('car')
+  await press('Check')
+  const older = frame.store.next()
+  send.mockImplementation(refused)
+  type('bus')
+  await press('Check')
+  expect(gap().disabled).toBe(true)
+
+  frame.update({ stored: undefined, at: older })
+
+  expect(gap().disabled).toBe(false)
+})
