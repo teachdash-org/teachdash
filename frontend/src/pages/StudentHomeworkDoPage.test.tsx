@@ -1840,8 +1840,12 @@ test('[web-homework/R14-S4] Items of closed lessons are not counted', async () =
 // A save of item 1 in flight, then a confirmed send answered `response`: its read, and then the
 // save's, are held, to be finished in either order. With `saveFirst` the save has answered
 // before the send, so its read is the first one held.
-async function sendBesideSave(response: () => Response, saveFirst = false) {
-  const data = server({ items: [item({ id: 'a' })] })
+async function sendBesideSave(
+  response: () => Response,
+  saveFirst = false,
+  others: ReturnType<typeof item>[] = [],
+) {
+  const data = server({ items: [item({ id: 'a' }), ...others] })
   const save = pending()
   const reading: ReturnType<typeof pending>[] = []
   let hold = false
@@ -1981,6 +1985,49 @@ test('a retry overtaken by a read that fails does not stay busy', async () => {
   await run.finish(3, run.data.read)
   await waitForFocus(await h1('Week 1'))
   expectReadOnly()
+})
+
+// The load error of the send's read, then "Try again", whose read is held while the read of
+// the save brings the sent homework.
+async function retryBesideSave() {
+  const run = await sendBesideSave(noContent, false, [
+    item({ id: 'b', answer: answer('b') }),
+  ])
+  await run.finish(0, failing)
+  expect(screen.getByText(en.homeworkPage.loadFailed)).toBeTruthy()
+  await run.saveAnswers()
+  press(tryAgain())
+  await waitFor(() => expect(run.reading).toHaveLength(3))
+  run.data.setItem('a', { answer: answer('a', { answer: ['cat'] }) })
+  await run.finish(1, run.data.read)
+  await waitForFocus(statusLine)
+  return run
+}
+
+test('[web-homework/R14-S15] A failed retry keeps the page that another read brought', async () => {
+  const run = await retryBesideSave()
+
+  await run.finish(2, failing)
+
+  expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+  expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
+  expect(within(main()).getAllByRole('textbox')).toHaveLength(2)
+  expectReadOnly()
+  expect(document.activeElement).toBe(statusLine())
+})
+
+test('[web-homework/R14-S15] A retry answered 404 shows that the homework is gone', async () => {
+  const run = await retryBesideSave()
+
+  await run.finish(2, notFound)
+
+  expect(screen.getByRole('alert').textContent).toBe(en.homeworkPage.notFound)
+  expect(
+    within(main()).getByRole('link', { name: 'Go to homework' }),
+  ).toBeTruthy()
+  expect(within(main()).queryByRole('textbox')).toBeNull()
+  noPanelNoBar()
+  await waitForFocus(await h1('Homework'))
 })
 
 // A `new` homework with a saved, an unanswered and a changed item; the send turns it.

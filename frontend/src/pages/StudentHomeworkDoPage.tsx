@@ -50,6 +50,7 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { TranslateProvider } from '../ui/TranslateProvider'
 import { STATUS } from './homeworkStatus'
+import { createReadOrder } from './readOrder'
 import { translationFor } from './translationFor'
 
 const LIST = '/student/homework'
@@ -183,10 +184,9 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const retryButton = useRef<HTMLButtonElement>(null)
   const intro = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
-  const loadSeq = useRef(0)
-  // The newest read the page has applied. A read is dropped only when a newer one was
-  // applied: one that is only started may still fail.
-  const appliedSeq = useRef(0)
+  // A read is dropped only when a newer one was applied: one that is only started may still
+  // fail.
+  const [order] = useState(createReadOrder)
   // Where the closed confirmation puts focus when "Send to" is gone with its page.
   const [afterDialog] = useState(() => ({
     get current(): HTMLElement | null {
@@ -209,7 +209,6 @@ function Homework({ homeworkId }: { homeworkId: string }) {
         }
       }
       latest.current = homework
-      appliedSeq.current = seq
       const restarts = turned || justSent.current
       justSent.current = false
       setLoaded((before) => ({
@@ -229,21 +228,21 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   // The homework is deleted or no longer the student's: the whole page says so.
   const gone = useCallback(() => {
     if (!mounted.current) return
-    appliedSeq.current = ++loadSeq.current
+    order.take(order.next())
     focusPlan.current = { was: document.activeElement, readOnly: false }
     setLoaded({ status: 'notFound' })
-  }, [])
+  }, [order])
 
-  // No read changes the state after a newer one was applied, and none after unmount.
+  // No read changes the state after a newer one was applied, and none after unmount. A
+  // failure other than 404 changes nothing if any read was applied since its start.
   const load = useCallback(
     async (isRetry: boolean) => {
-      const seq = ++loadSeq.current
-      const overtaken = () => seq < appliedSeq.current
+      const seq = order.next()
       if (isRetry) setRetrying(true)
       try {
         const homework = await getHomework(homeworkId)
         if (!mounted.current) return
-        if (!overtaken()) {
+        if (order.take(seq)) {
           // A retry starts the page afresh, after a stale one too.
           if (isRetry) latest.current = undefined
           apply(homework, seq)
@@ -252,31 +251,29 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       } catch (failure) {
         if (!mounted.current) return
         const notFound = isNotFound(failure)
-        if (!overtaken()) {
-          if (notFound) appliedSeq.current = seq
-          setLoaded({ status: notFound ? 'notFound' : 'failed' })
+        const kept = !notFound && order.appliedSince(seq)
+        if (notFound) {
+          if (order.take(seq)) setLoaded({ status: 'notFound' })
+        } else if (!kept) {
+          setLoaded({ status: 'failed' })
         }
-        setSettled(
-          isRetry ? (notFound || overtaken() ? 'title' : 'retry') : undefined,
-        )
+        setSettled(isRetry ? (notFound || kept ? 'title' : 'retry') : undefined)
       }
       setRetrying(false)
     },
-    [homeworkId, apply],
+    [homeworkId, apply, order],
   )
 
   // Reads the homework again under the page as it is, for the item `actor`. A failure
   // leaves the page and every typed value alone; the caller gets it.
   const readAgain = useCallback(
     async (actor: string) => {
-      const seq = ++loadSeq.current
+      const seq = order.next()
       const homework = await getHomework(homeworkId)
-      if (mounted.current && seq > appliedSeq.current) {
-        apply(homework, seq, actor)
-      }
+      if (mounted.current && order.take(seq)) apply(homework, seq, actor)
       return homework
     },
-    [homeworkId, apply],
+    [homeworkId, apply, order],
   )
 
   useEffect(() => {
@@ -420,7 +417,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     editable(item) && unsaved.has(item.id)
 
   function override(itemId: string, change: 'locked' | boolean) {
-    const at = loadSeq.current
+    const at = order.next()
     setOverrides((before) =>
       new Map(before).set(itemId, {
         ...before.get(itemId),
@@ -481,7 +478,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     // Set before the read, so a newer read that overtakes it starts the frames again too.
     if (!failure) justSent.current = true
 
-    const seq = ++loadSeq.current
+    const seq = order.next()
     let read: StudentHomeworkDetails
     try {
       read = await getHomework(homeworkId)
@@ -490,7 +487,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       if (!mounted.current) return
       setConfirming(undefined)
       announce()
-      if (seq < appliedSeq.current) return
+      if (!order.take(seq)) return
       if (isNotFound(readFailure)) {
         gone()
         focusPlan.current = { was: null, readOnly: false }
@@ -498,20 +495,19 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       }
       // The page is known to be stale: the load error replaces it, and no older read may
       // bring it back.
-      appliedSeq.current = seq
       setLoaded({ status: 'failed' })
       setSettled('retry')
       return
     }
     if (!mounted.current) return
     if (unsure && read.status !== 'on review') {
-      if (seq > appliedSeq.current) apply(read, seq)
+      if (order.take(seq)) apply(read, seq)
       throw failure!.cause
     }
     if (unsure) justSent.current = true
     setConfirming(undefined)
     announce()
-    if (seq < appliedSeq.current) return
+    if (!order.take(seq)) return
     apply(read, seq)
     if (status !== 404) focusPlan.current = { was: null, readOnly: true }
   }

@@ -9,9 +9,9 @@ minimal because of #1349.
 
 ## 1. The order helper and the failed retry (case 7)
 
-- [ ] 1.1 Add `pages/readOrder.ts` (`next`, `take`, `appliedSince`) with `pages/readOrder.test.ts`;
+- [x] 1.1 Add `pages/readOrder.ts` (`next`, `take`, `appliedSince`) with `pages/readOrder.test.ts`;
   verify an older start is refused after a newer one is taken
-- [ ] 1.2 Use it in `StudentHomeworkDoPage.tsx` for loads and reads, a failed retry other than 404
+- [x] 1.2 Use it in `StudentHomeworkDoPage.tsx` for loads and reads, a failed retry other than 404
   keeping the page when a read was applied since it started; add the tests
   `[web-homework/R14-S15]` to `StudentHomeworkDoPage.test.tsx` and verify the file passes, R13-S33
   and the send and retry runs unchanged
