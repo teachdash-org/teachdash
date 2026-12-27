@@ -948,8 +948,8 @@ variant SHALL be used only by a submit of the public pages (R43) and "Join {teac
 #### Scenario: web-client/R27-S8 The icon prop takes any icon and insets an icon-led button
 - **GIVEN** `Button` rendered with `icon` set to the plus and to other icons of the shared set (a unit test), and `Button.module.css` read as text
 - **WHEN** the markup and the rules are read
-- **THEN** each icon is the first child, `aria-hidden="true"` and `focusable="false"`, with its own path from the icon table, and the button has the icon-led class; a button without an icon has no such class
-- **AND** the icon-led rule has `padding-inline-start: calc(var(--space-group) - var(--button-icon-inset))`, written with logical properties and without `:has`, and the gap stays `--space-inline`
+- **THEN** each icon is first in the button's content, which is the button itself or, for a quiet row button that keeps width for its busy label (R29-S10), its inner face; it is `aria-hidden="true"` and `focusable="false"`, with its own path from the icon table, and the button has the icon-led class; a button without an icon has no such class
+- **AND** the icon-led rule has `padding-inline-start: calc(var(--space-group) - var(--button-icon-inset))`, written with logical properties and without `:has`, and the gap stays `--space-inline`; where there is a face, the face has this icon-led start inset and that gap
 - **AND** "Add teacher" has the icon-led class and "Create teacher" does not
 
 #### Scenario: web-client/R27-S9 The full-width variant is for the lone submit on phones
@@ -991,11 +991,7 @@ pointer.
 
 ### Requirement: R29 Busy button
 
-A button whose request is in flight SHALL be natively disabled, with `aria-busy="true"`,
-its own busy label, no spinner and an unchanged width. This covers form submits, the
-deactivate dialog's "Deactivate", the pressed row button, a
-mailed-link notice's "Send again", a found student's "Send password link", no other; Log out has its own state (R36-S30). A busy label ends with "…"; in Russian it is a noun. Login, set-password and "Add teacher" fields SHALL be
-disabled while their request runs.
+A button whose request runs SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (not Log out: R36-S30). A busy label ends with "…" (Russian: a noun). Outside forced colours, a quiet row button keeping width for its busy label SHALL ring and fill only its shown icon and label.
 
 #### Scenario: web-client/R29-S1 A busy button is disabled, marked busy and named by its busy label
 - **GIVEN** a `Button` with an idle label and a busy label, rendered idle and then busy (a unit test)
@@ -1057,6 +1053,16 @@ disabled while their request runs.
 - **AND** a click on blank space of a dialog while the request runs, which focuses the dialog itself, is not such a move: focus still returns as above
 - **AND** while the request runs, the fields of the login, set-password and "Add teacher" forms are disabled, with the "Show" buttons of the password fields
 - **AND** where another scenario names a target for a failure, that target wins (web-auth/R2-S12)
+
+#### Scenario: web-client/R29-S10 A quiet row button's focus ring and fills hug its shown icon and label
+- **GIVEN** `Button.module.css`, read as text, a `quiet` `Button` with `rowAction`, an icon and a `busyLabel` longer than its idle label (a unit test), and `/admin` in `en` and in `ru` with a "New invite link" row button whose request is held, forced colours off
+- **WHEN** the button gets keyboard focus, is hovered (where hover exists) and is pressed, then is pressed in the width kept for its busy label and is read while busy
+- **THEN** one ring of the common look (2px solid, at an offset of 2px, `--color-focus-ring`) is visible, drawn around one box that holds the icon and the shown label, and the width kept for the busy label is outside it
+- **AND** the space before the icon's drawing equals the space after the label within 1 CSS px: the first is measured from that box's left edge to the icon box's left edge, plus the icon box's empty inset (`--button-icon-inset`, 3px); the second from the right edge of the shown label's text to that box's right edge
+- **AND** the hover fill (`--color-surface` in a hovered data row, `--color-surface-sunken` elsewhere) and the pressed fill (`--color-neutral-background`) cover that same box, and the rest of the button paints no ring, fill or border
+- **AND** the button's box, its icon's left edge and its label's left edge are the same idle, focused and busy (within 0.5 CSS px), and a press in the kept width activates the button
+- **AND** a row action without a busy label, a row action of a variant other than `quiet`, a form submit and a button with `reserveLabel` keep the ring on the button itself
+- **AND** a busy (disabled) button shows no fill
 
 ### Requirement: R30 Field focus, error and states
 
