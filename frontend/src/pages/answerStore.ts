@@ -1,0 +1,158 @@
+import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
+import { createReadOrder } from './readOrder'
+
+// What a page holds about the stored answer of one item.
+export type ItemRecord = {
+  // From the newest applied read.
+  answer?: StoredAnswer
+  // A `PUT` 200 that no applied read covers.
+  sent?: {
+    submittedAt: string
+    result: string
+    value: unknown
+  }
+  // The number of what is held: a read's start, or a write's answer.
+  at: number
+  // Grows when a read brings a save that is not this page's.
+  external: number
+  // Grows when a read lacks a held answer; `droppedAnswers` collects the values that went.
+  dropped: number
+  droppedAnswers: unknown[]
+  // What the live page's announcement knows of the answer. An own read leaves it.
+  told?: {
+    submittedAt: string | null
+    checkedAt: string | null
+    commentedAt: string | null
+  }
+  // The own `DELETE` is not answered.
+  removing?: boolean
+}
+
+const empty: ItemRecord = {
+  at: 0,
+  external: 0,
+  dropped: 0,
+  droppedAnswers: [],
+}
+
+// The record as an applied read leaves it: the read's entry, or none, is all that is held.
+function afterRead(
+  record: ItemRecord,
+  entry: StoredAnswer | undefined,
+  start: number,
+): ItemRecord {
+  const gone = !entry && (record.answer || record.sent)
+  const external =
+    entry &&
+    entry.submittedAt !== record.answer?.submittedAt &&
+    entry.submittedAt !== record.sent?.submittedAt
+  const lost = [record.answer?.answer, record.sent?.value]
+  return {
+    ...record,
+    answer: entry,
+    sent: undefined,
+    at: start,
+    external: record.external + (external ? 1 : 0),
+    dropped: record.dropped + (gone ? 1 : 0),
+    droppedAnswers: gone
+      ? [
+          ...record.droppedAnswers,
+          ...lost.filter((value) => value !== undefined),
+        ]
+      : record.droppedAnswers,
+  }
+}
+
+// The answers of one page, one record per item. An older read is never applied to an item, and
+// a failed request is not told to the store at all. A new lesson or session takes a new store,
+// so what still runs for the one before writes where nothing reads.
+export function createAnswerStore() {
+  const order = createReadOrder()
+  const records = new Map<string, ItemRecord>()
+
+  // An item never seen is as new as the newest whole read.
+  const newer = (itemId: string, start: number) =>
+    start > (records.get(itemId)?.at ?? order.newestRead())
+
+  const change = (itemId: string, changes: Partial<ItemRecord>) =>
+    records.set(itemId, { ...(records.get(itemId) ?? empty), ...changes })
+
+  return {
+    // The number of a request as it starts.
+    next: order.next,
+    get: (itemId: string) => records.get(itemId),
+    // The read's own objects: a frame takes another object for another read.
+    answers() {
+      const answers = new Map<string, StoredAnswer>()
+      for (const [itemId, record] of records) {
+        if (record.answer) answers.set(itemId, record.answer)
+      }
+      return answers
+    },
+    // A load or a page read, which holds every item of the lesson.
+    applyRead(list: readonly StoredAnswer[], start: number) {
+      const entries = new Map(list.map((entry) => [entry.itemId, entry]))
+      for (const itemId of new Set([...records.keys(), ...entries.keys()])) {
+        if (!newer(itemId, start)) continue
+        const entry = entries.get(itemId)
+        records.set(itemId, {
+          ...afterRead(records.get(itemId) ?? empty, entry, start),
+          told: entry && {
+            submittedAt: entry.submittedAt,
+            checkedAt: entry.checkedAt,
+            commentedAt: entry.commentedAt,
+          },
+        })
+      }
+      order.take(start)
+    },
+    // The read a frame makes for its own item. `false`: the item holds something newer.
+    applyOwn(itemId: string, entry: StoredAnswer | undefined, start: number) {
+      if (!newer(itemId, start)) return false
+      records.set(itemId, afterRead(records.get(itemId) ?? empty, entry, start))
+      return true
+    },
+    // A `PUT` 200 of the send that started at `start`.
+    saved(
+      itemId: string,
+      { submittedAt, result }: Pick<SentAnswer, 'submittedAt' | 'result'>,
+      value: unknown,
+      start: number,
+    ) {
+      // It stored nothing.
+      if (submittedAt === null) return
+      const record = records.get(itemId) ?? empty
+      const held = record.answer?.submittedAt
+      // Only a read sent after this send speaks for it: an unchanged answer sent again keeps
+      // its `submittedAt`.
+      const covered =
+        record.at > start &&
+        !!held &&
+        Date.parse(held) >= Date.parse(submittedAt)
+      change(itemId, {
+        at: order.next(),
+        sent: covered ? undefined : { submittedAt, result, value },
+        // A covering read has told more than the `PUT` knows.
+        told: covered
+          ? record.told
+          : { submittedAt, checkedAt: null, commentedAt: null },
+      })
+    },
+    // The own `DELETE` starts, then answers 204 or fails.
+    removeStarted(itemId: string) {
+      change(itemId, { removing: true })
+    },
+    removed(itemId: string) {
+      change(itemId, {
+        at: order.next(),
+        answer: undefined,
+        sent: undefined,
+        told: undefined,
+        removing: false,
+      })
+    },
+    removeFailed(itemId: string) {
+      change(itemId, { removing: false })
+    },
+  }
+}

@@ -46,3 +46,15 @@ test('a read applied before a request started, or refused, does not count', () =
 
   expect(order.appliedSince(request)).toBe(false)
 })
+
+test('the newest read is the start of the applied one, not of a refused one', () => {
+  const order = createReadOrder()
+  expect(order.newestRead()).toBe(0)
+  const older = order.next()
+  const newer = order.next()
+
+  order.take(newer)
+  order.take(older)
+
+  expect(order.newestRead()).toBe(newer)
+})

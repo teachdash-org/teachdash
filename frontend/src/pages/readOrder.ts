@@ -17,5 +17,7 @@ export function createReadOrder() {
     },
     // Whether a read was applied since the request started, also one that started before it.
     appliedSince: (start: number) => appliedAt > start,
+    // The start of the newest applied read, 0 before the first.
+    newestRead: () => held,
   }
 }

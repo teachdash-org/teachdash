@@ -26,6 +26,7 @@ and #1261.
 next(): number                // start of a request; also the number of a write's 200/204
 take(start): boolean          // false if a newer whole read is held
 appliedSince(start): boolean  // something was applied after this request started
+newestRead(): number          // start of the newest applied whole read
 
 // pages/answerStore.ts, one record per item
 type ItemRecord = {
