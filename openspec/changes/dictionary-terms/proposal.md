@@ -34,6 +34,8 @@ Unattended run. Every point below is decided by the main agent on the engineer's
 - **D28** (decided by the main agent on the engineer's delegation). The constitution is not edited in this change. Its §9 says vocabulary applies only to courses with a target language; the owner's decision of 2026-12-26 in issue #1290 ("the dictionary stays, and courses of other subjects need the same for their terms") is newer and more specific, and governs here. A ready sentence for §9 goes to "Engineer must look", for the owner to accept.
 - **D29** (decided by the main agent on the engineer's delegation). The text of `vocabulary` R13 names the order of the groups and the blank `groupId`; the teacher's list with an unknown `kind` and `{}` to a term list get scenarios.
 - **D30** (decided by the main agent on the engineer's delegation). No behaviour change: a list stored with no language can only come from an API client until #1291, whose editor sends no language. The editor of today sends such a list back with a blank language and gets 400 until a language is chosen. Recorded in design and proposal.
+- **D31** (decided by the main agent on the engineer's delegation). `vocabulary` R13-S3 also proves the count of 4 on the answer path of a deleted course: after the batches and answers one term of the deleted "Maths" is deleted, and a `CHOOSE` answer there is 409 `NOT_ENOUGH_ENTRIES` with nothing counted, though the other deleted course has enough definitions.
+- **D32** (decided by the main agent on the engineer's delegation). `vocabulary` R13 says again that the `groupId` is stable.
 
 ## Research
 

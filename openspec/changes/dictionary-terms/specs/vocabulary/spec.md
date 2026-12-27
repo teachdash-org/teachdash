@@ -69,7 +69,7 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 - **AND** no log line contains a term, a definition or a context
 
 ### Requirement: R13 A student practises terms by course
-`GET /api/student/vocabulary/practice` with `kind=TERM` SHALL answer `{mode, groups: [{groupId, course, total, learned}], groupId, tasks}`, `no-store`: a group per course the terms were added for (`course` null if deleted or unassigned), by `total`, newest entry (both descending), then `groupId`. An optional `groupId` names one (not a UUID: 400); absent or blank: the first. Tasks, size, order, 409 as R7; they and R6 stay in the group. `kind` other than `WORD`, `TERM` or blank: 400.
+`GET /api/student/vocabulary/practice` with `kind=TERM` SHALL answer `{mode, groups: [{groupId, course, total, learned}], groupId, tasks}`, `no-store`: a group per course the terms were added for (stable `groupId`; `course` null if deleted or unassigned), by `total`, newest entry (both descending), then `groupId`. A `groupId` names one (not a UUID: 400); absent or blank: the first. Tasks, size, order, 409 as R7; they and R6 stay in the group. `kind` other than `WORD`, `TERM` or blank: 400.
 
 #### Scenario: vocabulary/R13-S1 A term batch has the exact shape for each mode
 - **GIVEN** a student with an assigned course "Физика" (instruction `ru`, no target) with four never practised terms "Сила" / "F = m·a", "Масса" / "мера инертности", "Ёж" / "зверь с иглами" and "Путь" / "s = v·t", and an assigned course "Maths" (instruction `en`) with one term "set" / "a collection"
@@ -86,10 +86,11 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 
 #### Scenario: vocabulary/R13-S3 The groups of deleted and unassigned courses stay apart and keep their id
 - **GIVEN** a student with courses with no target language "Maths" and "Sets" (instruction `en`) and "Физика" (instruction `ru`), each with four terms with four different definitions, no definition in two courses, "set" in both "Maths" and "Sets" and "Сила" in "Физика", each group with its `groupId` read before
-- **WHEN** the teacher deletes "Maths" and "Sets" and unassigns "Физика", the student gets `TYPE` and `CHOOSE` batches with `kind` "TERM" for each `groupId`, answers in each group one term in `CHOOSE` with its right definition and one with another definition of its group, and "Физика" is then assigned again
+- **WHEN** the teacher deletes "Maths" and "Sets" and unassigns "Физика", the student gets `TYPE` and `CHOOSE` batches with `kind` "TERM" for each `groupId`, answers in each group one term in `CHOOSE` with its right definition and one with another definition of its group, then, with the courses still deleted, deletes one term of the "Maths" group and answers another term of it in `CHOOSE` with its right definition, and "Физика" is then assigned again
 - **THEN** after the deletion and unassignment there are three groups with `course` null, each with the `groupId` it had, which is not the id of its course, and no body contains "Физика"
 - **AND** each batch has the four terms of its group only, both "set" apart, and the `options` of every `CHOOSE` task are exactly the four definitions of that group
-- **AND** every `CHOOSE` answer is 200, never 409: correct for the right definition, wrong for the other
+- **AND** every `CHOOSE` answer before that term is deleted is 200, never 409: correct for the right definition, wrong for the other
+- **AND** the answer after it is 409 `NOT_ENOUGH_ENTRIES` ("Maths" has three definitions, "Sets" still four), and the answered term's `streak` and `learned` and the group's `learned` are as before it
 - **AND** after assigning again "Физика" has the same `groupId` and its `course`, and adding "Сила" to it again is 409 `DUPLICATE_ENTRY`
 
 #### Scenario: vocabulary/R13-S4 With no groupId the fullest group is served, and a named group is used

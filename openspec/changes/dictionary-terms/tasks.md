@@ -24,7 +24,7 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 ## 4. Practice of terms (backend)
 
 - [ ] 4.1 Practice queries, service, response and controller (design.md "Practice of terms"). Verify: `PracticeBatchTest`, `PracticeAnswerTest`, `PracticeRepeatTest`, `PracticeListStateTest` and the R13 tests pass.
-- [ ] 4.2 Breaks: `forLanguages` with the arguments of words (R13-S6); distractors from all terms of the student (R13-S2); groups by `course_id` instead of `term_course_id` (R13-S3); the distractors of a term selected by `course_id`, with `=` and, separately, with `is not distinct from` (R13-S3); ties by `UUID.compareTo` or no tie by newest (R13-S4, R13-S5); the words read without the kind filter (R2-S10). Verify: the report lists them.
+- [ ] 4.2 Breaks: `forLanguages` with the arguments of words (R13-S6); distractors from all terms of the student (R13-S2); groups by `course_id` instead of `term_course_id` (R13-S3); the distractors of a term selected by `course_id`, with `=` and, separately, with `is not distinct from`, the latter in the answer's query and in the batch's grouping, each seen failing separately (R13-S3); ties by `UUID.compareTo` or no tie by newest (R13-S4, R13-S5); the words read without the kind filter (R2-S10). Verify: the report lists them.
 
 ## 5. Word list of terms (backend)
 

@@ -66,7 +66,7 @@ One helper turns line breaks into spaces: `\r\n|[\r\n\u2028\u2029\u0085]`, each 
 |---|---|---|---|
 | `VocabularyPracticeService.normalisation` (answer, CHOOSE batch) | `forLanguages(null, source)` throws NPE, 500 | terms call `forLanguages(source, null)` | R13-S1, R13-S6 |
 | `VocabularyPracticeService.PAIR_ORDER` | NPE on a tie of total, newest and source | the words read filters `kind = 'word'` | R2-S10 |
-| `VocabularyPracticeRepository.pairTranslations` | `= null` matches nothing, every CHOOSE 409 | query by `term_course_id`, for the batch and the answer, also when the course is deleted (`course_id` null) | R13-S2, R13-S3, R13-S6 |
+| `VocabularyPracticeRepository.pairTranslations` | `= null` matches nothing, every CHOOSE 409 | the answer check (all this query serves today) takes a second query by `term_course_id`; the batch groups the entries in memory, for terms by `term_course_id`; both also when the course is deleted (`course_id` null) | R13-S2, R13-S3, R13-S6 |
 | `WordlistRepository.keys` | nothing is "existing": repeats count, false `VOCABULARY_LIMIT_REACHED` | term branch | R10-S14, R4-S3 |
 | `WordlistItemType.studentView` | throws | omit the property; blank is corrupt | R2-S4, R2-S5 |
 | `WordlistAddService.payload` and the pair check | "Corrupt wordlist payload", or 409 | term path | R4-S1 |
