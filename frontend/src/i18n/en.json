@@ -1526,6 +1526,14 @@
       "pairName": "Pair {{number}}",
       "add": "Add pair",
       "remove": "Remove pair",
+      "extra": {
+        "label": "Extra right items (optional)",
+        "hint": "They belong to no left item and are shuffled in with the right items. Up to {{length}} characters each.",
+        "item": "Extra right item {{number}}",
+        "add": "Add extra item",
+        "remove": "Remove extra item",
+        "counter": "Extra right items: {{count}} of {{max}}"
+      },
       "errors": {
         "extra": {
           "REQUIRED": "Enter the extra item or remove it.",

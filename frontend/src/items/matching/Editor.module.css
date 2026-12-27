@@ -1,6 +1,6 @@
-/* The pairs group of the matching Editor (web-item-matching R1): a legend, a hint, the rows,
-   the Add row and the list-level message, `--space-group` apart. Like a field it is
-   `--space-block` from what follows. */
+/* The two groups of the matching Editor, the pairs (web-item-matching R1) and the extra right
+   items (R7): a legend, a hint, the rows, the Add row and the list-level message,
+   `--space-group` apart. Like a field each is `--space-block` from what follows. */
 .group {
   min-inline-size: 0;
   margin: 0 0 var(--space-block);
@@ -20,6 +20,7 @@
 }
 
 .hint {
+  max-inline-size: var(--hint-width);
   margin: 0;
   font-size: var(--text-small);
   line-height: var(--line-height-small);
@@ -73,6 +74,35 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-inline) var(--space-button-gap);
+}
+
+.extraRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The remove button stands beside the input, below the input's own label. */
+.extraRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-button-gap);
+}
+
+.extraInput {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.extraRemove {
+  flex: none;
+  margin-block-start: calc(
+    var(--text-base) * var(--line-height) + var(--space-adjacent) +
+      (var(--control-height) - var(--row-action-size)) / 2
+  );
 }
 
 .addRow {

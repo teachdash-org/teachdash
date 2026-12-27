@@ -457,7 +457,8 @@ test.each([
     const order = tabOrderAfterTitle()
 
     // then the order is the Title field, each row's left input, right input, "Up", "Down" and
-    // "Remove pair" (the disabled ones skipped), "Add pair", "Save", "Discard", then the first
+    // "Remove pair" (the disabled ones skipped), "Add pair", "Add extra item" (R8-S4), "Save",
+    // "Discard", then the first
     // list in stored order and the second in the shown order
     const t = bundle().items
     const up = (n: number) =>
@@ -490,6 +491,7 @@ test.each([
       up(3),
       remove(3),
       button(t.matching.add),
+      button(t.matching.extra.add),
       button(t.editor.save),
       button(t.editor.discard),
       within(pane()).getByRole('combobox', {
@@ -571,3 +573,65 @@ test('[web-item-matching/R7-S11] The lesson preview page offers the extras with 
   // then it holds three items and five unmarked matches
   expectUnmarkedExtras(heading.parentElement!.parentElement!.parentElement!)
 })
+
+test.each([
+  { ui: 'en', target: null, extras: ['cycling', 'cooking'] },
+  { ui: 'ru', target: 'ru', extras: ['бег', 'сон'] },
+  { ui: 'en', target: null, extras: Array.from('abcdefghij') },
+])(
+  '[web-item-matching/R8-S4] The Tab order runs through the extras and Enter in one saves, UI language $ui, extras $extras.length',
+  async ({ ui, target, extras }) => {
+    // given the editor over two pairs and some extras
+    await i18next.changeLanguage(ui)
+    const pairs = three.slice(0, 2)
+    await open(
+      [{ ...itemOf('m1', pairs), payload: { pairs, extraRights: extras } }],
+      'm1',
+      {},
+      target,
+    )
+    const t = bundle().items
+    const title = within(pane()).getByRole('textbox', {
+      name: t.editor.titleLabel,
+    })
+    fireEvent.change(title, { target: { value: 'Words' } })
+
+    // when the teacher tabs from the Title field
+    const extraInput = (n: number) =>
+      within(pane()).getByRole('textbox', {
+        name: i18next.t('items.matching.extra.item', { number: n }),
+      }) as HTMLInputElement
+    const pairName = (number: number) =>
+      i18next.t('items.matching.pairName', { number })
+    const expected = [
+      title,
+      input('left', 1),
+      input('right', 1),
+      button(i18next.t('items.move.downFor', { title: pairName(1) })),
+      input('left', 2),
+      input('right', 2),
+      button(i18next.t('items.move.upFor', { title: pairName(2) })),
+      button(t.matching.add),
+      ...extras.flatMap((text, at) => [
+        extraInput(at + 1),
+        button(`${t.matching.extra.remove}: ${text}`),
+      ]),
+      ...(extras.length < 10 ? [button(t.matching.extra.add)] : []),
+      button(t.editor.save),
+      button(t.editor.discard),
+    ]
+
+    // then the order runs through each extra and its Remove
+    expect(tabOrderAfterTitle().slice(0, expected.length)).toEqual(expected)
+
+    // and Enter in an extra input submits the editor form, which runs the check
+    fireEvent.change(extraInput(1), { target: { value: '' } })
+    expect(extraInput(1).form).toBe(title.closest('form'))
+    expect(button(t.editor.save).type).toBe('submit')
+    fireEvent.submit(extraInput(1).form!)
+    await waitFor(() =>
+      expect(extraInput(1).getAttribute('aria-invalid')).toBe('true'),
+    )
+    expect(writes()).toEqual([])
+  },
+)

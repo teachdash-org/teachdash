@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
+import { readFileSync } from 'node:fs'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -25,6 +26,7 @@ import {
 } from '../registry'
 import { MatchingEditor, type MatchingPayload } from './Editor'
 import styles from './Editor.module.css'
+import buttonStyles from '../../ui/Button.module.css'
 
 // The matching Editor over a test registry (web-item-matching R1 and R2): the lesson page with
 // the backend answered by `fetch` stubs. The entry is registered by a later slice, so the tests
@@ -260,17 +262,23 @@ const listMessages = () =>
   )
 const banner = () => within(pane()).queryByRole('alert')
 
-async function openSaved(
-  pairs: unknown,
+async function openItem(
+  payload: unknown,
   routes: Record<string, Route> = {},
   targetLanguage: string | null = null,
 ) {
-  backend([itemOf({ pairs })], routes, targetLanguage)
+  backend([itemOf(payload)], routes, targetLanguage)
   open('?item=m1')
   await within(
     await screen.findByRole('region', { name: /^(Item|Элемент)$/ }),
   ).findByRole('group', { name: bundle().items.matching.label })
 }
+
+const openSaved = (
+  pairs: unknown,
+  routes: Record<string, Route> = {},
+  targetLanguage: string | null = null,
+) => openItem({ pairs }, routes, targetLanguage)
 
 async function openDraft() {
   backend([])
@@ -1455,6 +1463,60 @@ test('[web-item-matching/R2-S11] A 400 that arrives after a row was moved or rem
   expect(writes()).toEqual([patch])
 })
 
+// The group of the extra right items and what stands in it.
+const extraGroup = () =>
+  screen.getByRole('group', { name: bundle().items.matching.extra.label })
+const extraInputs = () =>
+  Array.from(extraGroup().querySelectorAll<HTMLInputElement>('ol > li input'))
+const extraTexts = () => extraInputs().map((field) => field.value)
+const extraInput = (number: number) => extraInputs()[number - 1]
+const typeExtra = (number: number, value: string) =>
+  fireEvent.change(extraInput(number), { target: { value } })
+const addExtra = () =>
+  within(extraGroup()).getByRole('button', {
+    name: bundle().items.matching.extra.add,
+  }) as HTMLButtonElement
+const extraRemoves = () =>
+  within(extraGroup()).queryAllByRole('button', {
+    name: new RegExp(`^${bundle().items.matching.extra.remove}`),
+  }) as HTMLButtonElement[]
+const extraCounter = () =>
+  addExtra().parentElement!.querySelector('span:last-of-type') as HTMLElement
+const extraCount = (count: number) =>
+  bundle() === ru
+    ? `Лишних правых элементов: ${count} из${NBSP}10`
+    : `Extra right items: ${count} of 10`
+const describedText = (element: Element) => {
+  const id = element.getAttribute('aria-describedby')
+  return id ? document.getElementById(id)!.textContent : null
+}
+const extraMessages = () => extraInputs().map(describedText)
+const markedExtras = () =>
+  extraInputs().flatMap((field, at) =>
+    field.getAttribute('aria-invalid') === 'true' ? [at + 1] : [],
+  )
+const extraListMessages = () =>
+  Array.from(extraGroup().querySelectorAll(':scope > div > ul > li')).map(
+    (li) => li.textContent,
+  )
+
+const extraTextsOf = {
+  en: {
+    REQUIRED: 'Enter the extra item or remove it.',
+    TOO_LONG: 'The extra item is longer than 500 characters. Shorten it.',
+    INVALID_FORMAT:
+      'This extra item repeats a right item or an earlier extra one. Each must differ.',
+    tooMany: 'Use at most 10 extra items.',
+  },
+  ru: {
+    REQUIRED: 'Введите лишний элемент или удалите строку.',
+    TOO_LONG: `Лишний элемент длиннее 500${NBSP}символов. Сократите его.`,
+    INVALID_FORMAT:
+      'Такой элемент уже есть среди правых или лишних. Они не должны повторяться.',
+    tooMany: `Допускается не больше 10${NBSP}лишних элементов.`,
+  },
+}
+
 // The Editor over its own emissions, as the item pane holds them.
 function Echoed({
   initial,
@@ -1506,6 +1568,101 @@ test.each([
       )
       expect(payload.extraRights).toEqual(extraRights)
     }
+    if (!extraRights?.length) return
+
+    // an edit of an extra emits the new list as typed, and after the last removal the key
+    // is gone
+    typeExtra(1, 'swim ')
+    expect(sent.at(-1)!.extraRights).toEqual(['swim ', 'cooking'])
+    fireEvent.click(extraRemoves()[0])
+    expect(sent.at(-1)!.extraRights).toEqual(['cooking'])
+    fireEvent.click(extraRemoves()[0])
+    expect(sent).toHaveLength(7)
+    expect(Object.keys(sent.at(-1)!)).toEqual(['pairs'])
+  },
+)
+
+test.each([
+  { run: 'no key', stored: undefined },
+  { run: 'an empty list', stored: [] as string[] },
+  { run: 'a list', stored: ['cycling'] },
+])(
+  '[web-item-matching/R7-S4] Opening emits nothing, and an added extra removed again leaves the item saved ($run)',
+  async ({ stored }) => {
+    // given a saved item with no unsaved changes
+    const saved = stored
+      ? { pairs: twoPairs, extraRights: stored }
+      : { pairs: twoPairs }
+    await openItem(saved)
+
+    // when it is opened
+    expect(emitted).toEqual([])
+    expect(note().textContent).toBe(en.items.editor.note.saved)
+    expect(discardButton().disabled).toBe(true)
+
+    // and an extra is added and removed
+    fireEvent.click(addExtra())
+    expect(note().textContent).toBe(en.items.editor.note.unsaved)
+    fireEvent.click(extraRemoves().at(-1)!)
+
+    // then the payload equals the saved one, with the same keys
+    expect(emitted.at(-1)).toEqual(saved)
+    expect(Object.keys(emitted.at(-1)!)).toEqual(Object.keys(saved))
+    expect(note().textContent).toBe(en.items.editor.note.saved)
+    expect(discardButton().disabled).toBe(true)
+
+    if (stored?.length) {
+      fireEvent.click(extraRemoves()[0])
+      expect(note().textContent).toBe(en.items.editor.note.unsaved)
+    }
+  },
+)
+
+test.each([
+  { run: 'no key to an empty list', from: undefined, to: [] as string[] },
+  { run: 'an empty list to no key', from: [] as string[], to: undefined },
+])(
+  '[web-item-matching/R7-S4] After a list reload of a clean item from $run, an add and a removal read "Saved" again',
+  async ({ from, to }) => {
+    // given a clean item beside another one, whose list reload brings the other form
+    const payloadOf = (extraRights?: string[]) =>
+      extraRights
+        ? { pairs: twoPairs, extraRights }
+        : { pairs: twoPairs as Pair[] }
+    const listed = (payload: unknown, id = 'm1') => ({
+      ...itemOf(payload),
+      id,
+      title: id === 'm1' ? 'Words' : 'Other',
+    })
+    const other = listed(payloadOf(), 'm2')
+    let reloaded = false
+    backend([], {
+      [`GET ${itemsPath}`]: () =>
+        json(
+          reloaded
+            ? [other, listed(payloadOf(to))]
+            : [listed(payloadOf(from)), other],
+        ),
+      [`${patch}/position`]: () => {
+        reloaded = true
+        return json(listed(payloadOf(to)))
+      },
+    })
+    open('?item=m1')
+    await screen.findByRole('group', { name: en.items.matching.extra.label })
+
+    // when the item is moved, which reloads the list, and an extra is added and removed
+    fireEvent.click(button('Down: Words'))
+    await waitFor(() => expect(button('Up: Words').disabled).toBe(false))
+    fireEvent.click(addExtra())
+    expect(note().textContent).toBe(en.items.editor.note.unsaved)
+    fireEvent.click(extraRemoves()[0])
+
+    // then the item reads as saved, with the keys of the reloaded payload
+    expect(emitted.at(-1)).toEqual(payloadOf(to))
+    expect(Object.keys(emitted.at(-1)!)).toEqual(Object.keys(payloadOf(to)))
+    expect(note().textContent).toBe(en.items.editor.note.saved)
+    expect(discardButton().disabled).toBe(true)
   },
 )
 
@@ -1572,6 +1729,71 @@ test('[web-item-matching/R7-S5] The next edit saves the extras of the payload fr
   ])
 })
 
+// Removes the stored extra and adds two new ones, "a" and a blank one.
+function replaceExtras() {
+  fireEvent.click(extraRemoves()[0])
+  fireEvent.click(addExtra())
+  typeExtra(1, 'a')
+  fireEvent.click(addExtra())
+  expect(extraTexts()).toEqual(['a', ''])
+}
+
+function expectSavedExtras() {
+  expect(extraTexts()).toEqual(['cycling'])
+  expect(extraCounter().textContent).toBe('Extra right items: 1 of 10')
+  expect(markedExtras()).toEqual([])
+  expect(extraMessages()).toEqual([null])
+  type('left', 1, 'apples')
+  expect(emitted.at(-1)!.extraRights).toEqual(['cycling'])
+}
+
+test('[web-item-matching/R7-S5] "Discard changes" shows the saved extras and the messages of an earlier Save are gone', async () => {
+  // given a saved extra removed, two new ones added and a Save that marked one
+  await openItem({ pairs: twoPairs, extraRights: ['cycling'] })
+  replaceExtras()
+  await press()
+  await waitFor(() => expect(markedExtras()).toEqual([2]))
+
+  // when the teacher confirms "Discard changes"
+  fireEvent.click(discardButton())
+  fireEvent.click(
+    await screen.findByRole('button', { name: en.items.discard.confirm }),
+  )
+
+  // then the saved list shows alone and the next edit saves it
+  await waitFor(() => expect(extraTexts()).toEqual(['cycling']))
+  expectSavedExtras()
+})
+
+test('[web-item-matching/R7-S5] "Load saved version" shows the saved extras', async () => {
+  // given the same edits over an item whose Save answers 409
+  const saved = { pairs: twoPairs, extraRights: ['cycling'] }
+  await openItem(saved, {
+    [patch]: () => problem(409, 'VERSION_CONFLICT'),
+    [`GET ${itemsPath}`]: () => json([itemOf(saved, 4)]),
+  })
+  replaceExtras()
+  typeExtra(2, 'e')
+
+  // when the teacher saves, gets the conflict and loads the saved version
+  await press()
+  const load = await screen.findByRole('button', {
+    name: en.items.editor.conflict.load,
+  })
+  // the press is ignored while the part's list reloads after the 409: pressed until it asks
+  await waitFor(() => {
+    if (!screen.queryByRole('dialog')) fireEvent.click(load)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: en.items.discard.confirm }),
+  )
+
+  // then the saved list shows alone and the next edit saves it
+  await waitFor(() => expect(extraTexts()).toEqual(['cycling']))
+  expectSavedExtras()
+})
+
 test('[web-item-matching/R7-S7] The check the Editor registers reads the extras', () => {
   // given the Editor over an item with a blank extra and one equal to a right
   let check: (() => unknown) | null = null
@@ -1592,4 +1814,420 @@ test('[web-item-matching/R7-S7] The check the Editor registers reads the extras'
     'payload.extraRights[0]': ['REQUIRED'],
     'payload.extraRights[1]': ['INVALID_FORMAT'],
   })
+})
+
+test.each([
+  { run: 'no extras', extraRights: undefined, target: null },
+  { run: 'two extras', extraRights: ['cycling', '  '], target: null },
+  { run: 'a Russian course', extraRights: ['бег'], target: 'ru' },
+])(
+  '[web-item-matching/R7-S1] The block of extra right items, its parts, names and empty state ($run)',
+  async ({ extraRights, target }) => {
+    // given a matching item with two pairs
+    await openItem(
+      extraRights ? { pairs: twoPairs, extraRights } : { pairs: twoPairs },
+      {},
+      target,
+    )
+
+    // when the editor is shown
+    const block = extraGroup()
+
+    // then the group stands after "Add pair" and its counter, outside the pairs group, named
+    // and described by its hint
+    expect(block.tagName).toBe('FIELDSET')
+    expect(group().contains(block)).toBe(false)
+    expect(
+      counter().compareDocumentPosition(block) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const hint = document.getElementById(
+      block.getAttribute('aria-describedby')!,
+    )!
+    expect(hint.textContent).toBe(
+      'They belong to no left item and are shuffled in with the right items. Up to 500 characters each.',
+    )
+    expect(hint.className).toContain(styles.hint)
+    const add = addExtra()
+    expect(add.textContent).toBe('Add extra item')
+    expect(add.className).toContain(buttonStyles.quiet)
+    expect(add.querySelector('svg path')!.getAttribute('d')).toBe(
+      'M10 4v12M4 10h12',
+    )
+    const count = extraRights?.length ?? 0
+    expect(extraCounter().textContent).toBe(extraCount(count))
+
+    // the extras are one ordered list of named inputs in the stored order
+    expect(block.querySelectorAll('ol')).toHaveLength(count === 0 ? 0 : 1)
+    expect(block.querySelectorAll('input')).toHaveLength(count)
+    expect(extraTexts()).toEqual(extraRights ?? [])
+    extraInputs().forEach((field, at) => {
+      const name = `Extra right item ${at + 1}`
+      expect(within(block).getByRole('textbox', { name })).toBe(field)
+      expect(within(block).getByText(name).tagName).toBe('LABEL')
+      expect(field.type).toBe('text')
+      expect(field.lang).toBe(target ?? 'en')
+      expect(field.hasAttribute('maxlength')).toBe(false)
+      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true)
+
+      const text = extraRights![at]
+      const remove = within(block).getByRole('button', {
+        name: `Remove extra item: ${text.trim() ? text : name}`,
+      })
+      expect(remove.querySelector('svg path')!.getAttribute('d')).toBe(
+        'M5 5l10 10M15 5L5 15',
+      )
+      expect(remove.nextElementSibling!.textContent).toBe('Remove extra item')
+      expect(remove.hasAttribute('title')).toBe(false)
+    })
+    // a Remove for each extra and the Add button, no "Up" or "Down"
+    expect(within(block).getAllByRole('button')).toHaveLength(count + 1)
+  },
+)
+
+test('[web-item-matching/R7-S2] Extras are added up to 10 and removed at every count', async () => {
+  // given an item with two pairs and no extras
+  await openItem({ pairs: twoPairs })
+
+  // when the teacher adds 10 extras
+  for (let count = 1; count <= 10; count += 1) {
+    expect(addExtra().disabled).toBe(false)
+    fireEvent.click(addExtra())
+    expect(extraTexts()).toEqual(Array(count).fill(''))
+    expect(emitted).toHaveLength(count)
+    expect(extraCounter().textContent).toBe(extraCount(count))
+    expect(document.activeElement).toBe(extraInput(count))
+  }
+
+  // then "Add extra item" is natively disabled, in the shared disabled look
+  expect(addExtra().disabled).toBe(true)
+  expect(addExtra().className).toContain(buttonStyles.button)
+  expect(
+    readFileSync(`${import.meta.dirname}/../../ui/Button.module.css`, 'utf8'),
+  ).toMatch(/\.button:disabled\s*\{[^}]*opacity: var\(--opacity-disabled\)/)
+  fireEvent.click(addExtra())
+  expect(extraInputs()).toHaveLength(10)
+
+  // and every Remove is enabled down to the last one
+  for (let count = 9; count >= 0; count -= 1) {
+    expect(extraRemoves()).toHaveLength(count + 1)
+    expect(extraRemoves().every((remove) => !remove.disabled)).toBe(true)
+    fireEvent.click(extraRemoves()[0])
+    expect(addExtra().disabled).toBe(false)
+    expect(extraCounter().textContent).toBe(extraCount(count))
+  }
+  expect(extraGroup().querySelector('ol')).toBeNull()
+
+  // the counter is in tabular figures and silent, nothing is asked or sent
+  expect(extraCounter().className).toContain(styles.counter)
+  expect(extraCounter().hasAttribute('role')).toBe(false)
+  expect(extraCounter().closest('[aria-live], [role="status"]')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(writes()).toEqual([])
+})
+
+test.each([
+  {
+    run: 'a string',
+    stored: 'cycling' as unknown,
+    rows: [] as string[],
+    emits: undefined,
+  },
+  {
+    run: 'a number and a null',
+    stored: ['a', 5, null] as unknown,
+    rows: ['a', '', ''],
+    emits: ['a', '', ''],
+  },
+])(
+  '[web-item-matching/R7-S6] A malformed `extraRights` does not break the editor ($run)',
+  async ({ stored, rows, emits }) => {
+    // given a stored payload of another shape
+    await openItem({ pairs: twoPairs, extraRights: stored })
+
+    // when the editor is shown
+    expect(extraTexts()).toEqual(rows)
+    expect(emitted).toEqual([])
+
+    // and a left text is edited
+    type('left', 1, 'x')
+
+    // then the edit emits the list as read
+    expect(emitted).toHaveLength(1)
+    expect(emitted[0].extraRights).toEqual(emits)
+    expect('extraRights' in emitted[0]).toBe(emits !== undefined)
+  },
+)
+
+const goWalk = [pair('go', 'идти'), pair('walk', 'ходить')]
+const a101 = 'a'.repeat(101)
+const b501 = 'b'.repeat(501)
+
+async function pressUnsaved(pairs: Pair[], extraRights: string[]) {
+  await openItem({ pairs, extraRights }, { [patch]: savesAs })
+  touch()
+  await press()
+}
+
+test('[web-item-matching/R7-S7] Blank and repeated extras stop the Save with their messages', async () => {
+  // given blank and repeated extras, and one equal to a left
+  // when "Save" is pressed
+  await pressUnsaved(goWalk, ['', 'идти', 'ехать', 'ехать', 'go'])
+
+  // then nothing is sent and each is marked at its own input
+  await waitFor(() => expect(markedExtras()).toEqual([1, 2, 4]))
+  expect(writes()).toEqual([])
+  expect(checks.at(-1)).toEqual({
+    'payload.extraRights[0]': ['REQUIRED'],
+    'payload.extraRights[1]': ['INVALID_FORMAT'],
+    'payload.extraRights[3]': ['INVALID_FORMAT'],
+  })
+  expect(extraMessages()).toEqual([
+    extraTextsOf.en.REQUIRED,
+    extraTextsOf.en.INVALID_FORMAT,
+    null,
+    extraTextsOf.en.INVALID_FORMAT,
+    null,
+  ])
+  for (const number of markedExtras()) {
+    const message = document.getElementById(
+      extraInput(number).getAttribute('aria-describedby')!,
+    )!
+    expect(message.querySelector('svg')).not.toBeNull()
+    expect(message.closest('[role="alert"]')).toBeNull()
+  }
+  expect(marked()).toEqual([])
+})
+
+test.each([
+  {
+    run: 'two equal rights of 101 letters',
+    pairs: [pair('go', a101), pair('walk', a101)],
+    extras: [] as string[],
+    pairMarks: ['right 2'],
+    extraMarks: [] as number[],
+  },
+  {
+    run: 'an extra equal to a right of 101 letters',
+    pairs: [pair('go', a101), pair('walk', 'x')],
+    extras: [a101],
+    pairMarks: [] as string[],
+    extraMarks: [1],
+  },
+])(
+  '[web-item-matching/R7-S7] A right over the limit of a left is still compared ($run)',
+  async ({ pairs, extras, pairMarks, extraMarks }) => {
+    await pressUnsaved(pairs, extras)
+    await waitFor(() => expect(marked().length + markedExtras().length).toBe(1))
+    expect(marked()).toEqual(pairMarks)
+    expect(markedExtras()).toEqual(extraMarks)
+    expect(Object.values(checks.at(-1)!)).toEqual([['INVALID_FORMAT']])
+    expect(writes()).toEqual([])
+  },
+)
+
+test('[web-item-matching/R7-S7] Texts over 500 are left to the backend', async () => {
+  // given equal extras of 501 letters, and a right of 501 with an extra equal to it
+  const right501 = 'c'.repeat(501)
+  await pressUnsaved(
+    [pair('go', right501), pair('walk', 'x')],
+    [b501, b501, right501],
+  )
+
+  // then the check reports nothing and the request is sent
+  await waitFor(() => expect(writes()).toEqual([patch]))
+  expect(checks.at(-1)).toBeNull()
+  expect(markedExtras()).toEqual([])
+})
+
+test('[web-item-matching/R7-S7] A marked pair comes before a marked extra in the focus', async () => {
+  await pressUnsaved([pair('go', 'идти'), pair('walk', '')], [''])
+  await waitFor(() => expect(markedExtras()).toEqual([1]))
+  expect(marked()).toEqual(['right 2'])
+  await waitFor(() => expect(document.activeElement).toBe(input('right', 2)))
+  expect(writes()).toEqual([])
+})
+
+test('[web-item-matching/R7-S7] With one pair the check reports the pairs alone', async () => {
+  await pressUnsaved([pair('go', 'идти')], [''])
+  await waitFor(() => expect(listMessages()).toHaveLength(1))
+  expect(checks.at(-1)).toEqual({ 'payload.pairs': ['TOO_SHORT'] })
+  expect(markedExtras()).toEqual([])
+  expect(writes()).toEqual([])
+})
+
+const xyz = { pairs: goWalk, extraRights: ['x', 'y', 'z'] }
+
+test.each([
+  { code: 'REQUIRED', text: extraTextsOf.en.REQUIRED },
+  { code: 'TOO_LONG', text: extraTextsOf.en.TOO_LONG },
+  { code: 'INVALID_FORMAT', text: extraTextsOf.en.INVALID_FORMAT },
+  { code: 'INVALID_TYPE', text: en.fieldErrors.INVALID_TYPE },
+])(
+  '[web-item-matching/R7-S8] A backend 400 at an extra shows under it ($code)',
+  async ({ code, text }) => {
+    await openItem(xyz, {
+      [patch]: () => invalid([{ field: 'payload.extraRights[1]', code }]),
+    })
+    touch()
+    await press()
+    await waitFor(() => expect(markedExtras()).toEqual([2]))
+    expect(extraMessages()).toEqual([null, text, null])
+    expect(extraListMessages()).toEqual([])
+    expect(banner()).toBeNull()
+  },
+)
+
+test.each([
+  { code: 'TOO_LONG', text: extraTextsOf.en.tooMany },
+  { code: 'INVALID_TYPE', text: en.fieldErrors.INVALID_TYPE },
+])(
+  '[web-item-matching/R7-S8] A backend 400 at the list shows under "Add extra item" ($code)',
+  async ({ code, text }) => {
+    await openItem(xyz, {
+      [patch]: () => invalid([{ field: 'payload.extraRights', code }]),
+    })
+    touch()
+    await press()
+    await waitFor(() => expect(extraListMessages()).toEqual([text]))
+    expect(
+      addExtra().compareDocumentPosition(
+        extraGroup().querySelector(':scope > div > ul')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(markedExtras()).toEqual([])
+    expect(listMessages()).toEqual([])
+    await waitFor(() => expect(banner()).not.toBeNull())
+    expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
+  },
+)
+
+test('[web-item-matching/R7-S8] An extra the sent payload does not have gives only the banner', async () => {
+  await openItem(xyz, {
+    [patch]: () =>
+      invalid([{ field: 'payload.extraRights[9]', code: 'REQUIRED' }]),
+  })
+  touch()
+  await press()
+  await waitFor(() => expect(banner()).not.toBeNull())
+  expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
+  expect(markedExtras()).toEqual([])
+  expect(extraMessages()).toEqual([null, null, null])
+  expect(extraListMessages()).toEqual([])
+})
+
+test('[web-item-matching/R7-S8] An error that arrives after an extra was removed goes by the row id of the Save press', async () => {
+  // given a Save that is held
+  const held = { release: () => {} }
+  const gate = new Promise<void>((resolve) => (held.release = resolve))
+  await openItem(xyz, {
+    [patch]: async () => {
+      await gate
+      return invalid([{ field: 'payload.extraRights[1]', code: 'REQUIRED' }])
+    },
+  })
+  touch()
+  await press()
+  await waitFor(() => expect(writes()).toEqual([patch]))
+
+  // when "x" is removed while the request is out, and the answer arrives
+  fireEvent.click(extraRemoves()[0])
+  held.release()
+
+  // then the message stands under "y"
+  await waitFor(() => expect(markedExtras()).toEqual([1]))
+  expect(extraTexts()).toEqual(['y', 'z'])
+  expect(extraMessages()).toEqual([extraTextsOf.en.REQUIRED, null])
+})
+
+const repeated = { pairs: threeRu, extraRights: ['бег', '', 'бег'] }
+
+async function openRepeated(routes: Record<string, Route> = {}) {
+  await i18next.changeLanguage('ru')
+  await openItem(repeated, routes, 'ru')
+}
+
+test('[web-item-matching/R8-S1] The names and messages of the extras are in Russian', async () => {
+  // given a Russian course, UI language ru
+  await openRepeated()
+
+  // when the editor is shown
+  const block = screen.getByRole('group', {
+    name: 'Лишние правые элементы (необязательно)',
+  })
+  expect(describedText(block)).toBe(
+    `Они не относятся ни к одному левому элементу и перемешиваются с правыми. Каждый не длиннее 500${NBSP}символов.`,
+  )
+  expect(
+    within(block).getByRole('textbox', { name: 'Лишний правый элемент 1' }),
+  ).toBe(extraInput(1))
+  expect(addExtra().textContent).toBe('Добавить лишний элемент')
+  const remove = within(block).getAllByRole('button', {
+    name: 'Удалить лишний элемент: бег',
+  })[0]
+  expect(remove.nextElementSibling!.textContent).toBe('Удалить лишний элемент')
+  expect(extraCounter().textContent).toBe(
+    `Лишних правых элементов: 3 из${NBSP}10`,
+  )
+
+  // and "Save" is pressed
+  touch()
+  await press()
+
+  // then the messages are Russian
+  await waitFor(() => expect(markedExtras()).toEqual([2, 3]))
+  expect(extraMessages()).toEqual([
+    null,
+    extraTextsOf.ru.REQUIRED,
+    extraTextsOf.ru.INVALID_FORMAT,
+  ])
+})
+
+test.each([
+  { field: 'payload.extraRights[0]', text: extraTextsOf.ru.TOO_LONG },
+  { field: 'payload.extraRights', text: extraTextsOf.ru.tooMany },
+])(
+  '[web-item-matching/R8-S1] A 400 at $field reads in Russian',
+  async ({ field, text }) => {
+    await i18next.changeLanguage('ru')
+    await openItem(
+      { pairs: threeRu, extraRights: ['бег'] },
+      { [patch]: () => invalid([{ field, code: 'TOO_LONG' }]) },
+      'ru',
+    )
+    touch()
+    await press()
+    await waitFor(() =>
+      expect([...extraMessages(), ...extraListMessages()]).toContain(text),
+    )
+  },
+)
+
+test('[web-item-matching/R8-S5] Add and Remove of an extra put focus on a named control', async () => {
+  // given the extras "a", "b" and "c"
+  await openItem({ pairs: twoPairs, extraRights: ['a', 'b', 'c'] })
+  const focusedValue = () => (document.activeElement as HTMLInputElement).value
+
+  // when the teacher adds one
+  fireEvent.click(addExtra())
+  expect(document.activeElement).toBe(extraInput(4))
+
+  // then removes the second: the input that took its place
+  fireEvent.click(extraRemoves()[1])
+  expect(extraTexts()).toEqual(['a', 'c', ''])
+  expect(document.activeElement).toBe(extraInput(2))
+  expect(focusedValue()).toBe('c')
+
+  // the last one: the previous input
+  fireEvent.click(extraRemoves()[2])
+  expect(document.activeElement).toBe(extraInput(2))
+
+  // every one that is left, and after the only one "Add extra item"
+  fireEvent.click(extraRemoves()[0])
+  expect(document.activeElement).toBe(extraInput(1))
+  expect(focusedValue()).toBe('c')
+  fireEvent.click(extraRemoves()[0])
+  expect(extraInputs()).toHaveLength(0)
+  expect(document.activeElement).toBe(addExtra())
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
