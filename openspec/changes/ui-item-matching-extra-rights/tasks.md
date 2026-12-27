@@ -10,9 +10,9 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 
 ## 2. The editor block, CSS and i18n
 
-- [ ] 2.1 `Editor.tsx`, `Editor.module.css` and the `items.matching.extra.*` keys in `en.json` and `ru.json`: the block, Add, Remove, focus, counter and messages (design.md "UI design"); the extras' hint and the pairs hint get `max-inline-size: var(--hint-width)` (D14, no token change). Tests in `Editor.test.tsx`: web-item-matching/R7-S1 to R7-S8, R8-S1 and R8-S5. Verify: the file passes.
-- [ ] 2.2 `Preview.test.tsx`: add the "Add extra item" stop to the R3-S8 test (task 4.1) and add web-item-matching/R8-S4. Verify: the file passes.
-- [ ] 2.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (payload `{pairs}` alone, the hint, the Tab order, the right limit of 100, controls of the matching editor) and update those the change makes false; name any edit beyond task 4.1. Verify: the search and its result are reported.
+- [x] 2.1 `Editor.tsx`, `Editor.module.css` and the `items.matching.extra.*` keys in `en.json` and `ru.json`: the block, Add, Remove, focus, counter and messages (design.md "UI design"); the extras' hint and the pairs hint get `max-inline-size: var(--hint-width)` (D14, no token change). Tests in `Editor.test.tsx`: web-item-matching/R7-S1 to R7-S8, R8-S1 and R8-S5. Verify: the file passes.
+- [x] 2.2 `Preview.test.tsx`: add the "Add extra item" stop to the R3-S8 test (task 4.1) and add web-item-matching/R8-S4. Verify: the file passes.
+- [x] 2.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (payload `{pairs}` alone, the hint, the Tab order, the right limit of 100, controls of the matching editor) and update those the change makes false; name any edit beyond task 4.1. Verify: the search and its result are reported.
 
 ## 3. Playwright cases
 
