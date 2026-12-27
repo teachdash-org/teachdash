@@ -4,10 +4,10 @@ Backend only. Scenario IDs below are short for `answers/R30-S<n>`; see design.md
 
 ## 1. Failing tests
 
-- [ ] 1.1 Stub only, marked `STUB`: `AnswerCheckController` with `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` returning 501. Verify: the backend compiles; the stub is listed in `.agents/reports/preview-check/stubs.md`.
-- [ ] 1.2 `AnswerCheckTest`: R30-S1, S2, S3, S5, S6, S10, S11 and S15, one test per scenario; S1 asserts that the `Cache-Control` header is exactly `no-store`; setup creates data directly or through existing endpoints. Verify: each fails at its THEN step.
-- [ ] 1.3 `AnswerCheckSameAsSubmitTest`: R30-S4 and S17, the comparison of the check with a first submit and the R9 entry for every automatically checked type, and for all-right answers and a partly placed sort; all items and answers of the scenarios. Verify: each fails at its THEN step.
-- [ ] 1.4 `AnswerCheckRefusalTest`: R30-S7, S8, S9, S12, S13, S14 and S16. Verify: each fails at its THEN step (the scenarios with refusals of the security filter fail on their allowed request).
+- [x] 1.1 Stub only, marked `STUB`: `AnswerCheckController` with `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` returning 501. Verify: the backend compiles; the stub is listed in `.agents/reports/preview-check/stubs.md`.
+- [x] 1.2 `AnswerCheckTest`: R30-S1, S2, S3, S5, S6, S10, S11 and S15, one test per scenario; S1 asserts that the `Cache-Control` header is exactly `no-store`; setup creates data directly or through existing endpoints. Verify: each fails at its THEN step.
+- [x] 1.3 `AnswerCheckSameAsSubmitTest`: R30-S4 and S17, the comparison of the check with a first submit and the R9 entry for every automatically checked type, and for all-right answers and a partly placed sort; all items and answers of the scenarios. Verify: each fails at its THEN step.
+- [x] 1.4 `AnswerCheckRefusalTest`: R30-S7, S8, S9, S12, S13, S14 and S16. Verify: each fails at its THEN step (the scenarios with refusals of the security filter fail on their allowed request).
 
 ## 2. Test review
 
