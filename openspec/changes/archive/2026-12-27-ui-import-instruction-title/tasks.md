@@ -18,5 +18,5 @@ Frontend only: no "Failing tests" section and no test review, and one slice, so 
 ## Workflow follow-up
 
 - Code review gate: `code-gate-reviewer` and `visual-reviewer`; the live-check items of design.md.
-- Archive the change in the same PR (ADDED `web-import` R14, MODIFIED R6), verify scenario coverage; the Purpose of `web-import` already covers a draft item and needs no change.
+- Archive the change in the same PR (ADDED `web-import` R14, MODIFIED R6), verify scenario coverage; the Purpose of `web-import` says that a draft is titled with the task line read from the page.
 - Mark the PR ready for the final code owner review.
