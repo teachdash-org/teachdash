@@ -806,7 +806,9 @@ test.each([
               targetLanguage: lang,
             },
           ]),
-        [`${LESSON}/answers`]: () => storedChecked(),
+        // "Check" sends the stored value again, so the save keeps its time.
+        [`${LESSON}/answers`]: () =>
+          storedChecked({ submittedAt: '2026-01-01T00:00:00Z' }),
       },
       three,
     )

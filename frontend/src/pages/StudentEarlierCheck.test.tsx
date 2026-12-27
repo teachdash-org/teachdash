@@ -586,7 +586,12 @@ test('[web-student-content/R15-S4] The lesson page gains no tab stop or announce
     1,
     inTurn(
       json([entry('i1', { previous: earlier })]),
-      json([entry('i1', { previous: earlier })]),
+      json([
+        entry('i1', {
+          previous: earlier,
+          submittedAt: '2026-12-24T09:00:00Z',
+        }),
+      ]),
     ),
     { [`PUT ${answerPath('i1')}`]: saved('i1') },
   )
