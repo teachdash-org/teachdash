@@ -2765,3 +2765,31 @@ test('[web-vocabulary/R11-S5] An import that finds the student gone', async () =
   await expectNotFound()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('[web-vocabulary/R3-S18] An answer that removes the focused row keeps the focus on the page', async () => {
+  // given a search whose answer is held, and "Edit" then "Cancel" on a row before it
+  const gate = held()
+  const data = searchable(entries(3))
+  backend({
+    '7': {
+      list: (params) =>
+        params.get('q')
+          ? gate.then(() => data(params) as Response)
+          : data(params),
+    },
+  })
+  open()
+  await screen.findByText('word-01')
+  type('word-02')
+  enter()
+  press(editOf('word-01'))
+  fireEvent.click(cancelButton())
+  await waitForFocus(editOf('word-01'))
+
+  // when the answer arrives without that row
+  await gate.release()
+
+  // then
+  expect(screen.queryByText('word-01')).toBeNull()
+  await waitForFocus(searchBox())
+})

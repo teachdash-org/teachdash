@@ -757,6 +757,41 @@ test('[web-vocabulary/R1-S18] A load error and Try again', async () => {
   expect(document.activeElement).toBe(elsewhere)
 })
 
+// Another load removes the pressed "Try again" and fails too.
+test.each(['unmoved', 'moved'] as const)(
+  '[web-vocabulary/R1-S18] A retry a view change replaces (focus %s)',
+  async (run) => {
+    // given the first load failed and the retry is held, as the next load is
+    const gate = held()
+    let calls = 0
+    backend(() =>
+      ++calls === 1
+        ? problem(500, 'INTERNAL_ERROR')
+        : gate.promise.then(() => problem(500, 'INTERNAL_ERROR')),
+    )
+    open()
+    const pressed = await screen.findByRole('button', { name: en.ui.tryAgain })
+    pressed.focus()
+    fireEvent.click(pressed)
+
+    // when the view changes while the retry is pending
+    type('word')
+    enter()
+    await waitFor(() => expect(pressed.isConnected).toBe(false))
+    expect(calls).toBe(3)
+    const elsewhere = screen.getByRole('link', { name: en.rail.home })
+    if (run === 'moved') {
+      elsewhere.focus()
+    }
+    await act(async () => gate.release())
+
+    // then
+    const button = screen.getByRole('button', { name: en.ui.tryAgain })
+    expect(button).not.toBe(pressed)
+    expect(document.activeElement).toBe(run === 'moved' ? elsewhere : button)
+  },
+)
+
 // A list whose total follows the search text, answering after a moment.
 function countedList(): ListHandler {
   const counts: Record<string, number> = { three: 3, one: 1, none: 0, five: 5 }
@@ -2591,6 +2626,127 @@ test('a write answered after the student left the page sends no list request', a
     view.unmount()
     fetchMock.mockReset()
   }
+})
+
+// A list answered by `data`, whose answers after `hold()` wait for `release`.
+function heldList(data: ListHandler) {
+  const gate = held()
+  let holding = false
+  let failing = false
+  const list: ListHandler = (params) =>
+    holding
+      ? gate.promise.then(() =>
+          failing ? problem(500, 'INTERNAL_ERROR') : data(params),
+        )
+      : data(params)
+  return {
+    list,
+    hold: () => {
+      holding = true
+    },
+    fail: () => {
+      failing = true
+    },
+    release: () => act(async () => gate.release()),
+  }
+}
+
+const EMPTIED_RUNS = ['dialog', 'back', 'failed view', 'delete'] as const
+
+test.each(EMPTIED_RUNS)(
+  '[web-vocabulary/R3-S18] An answer that removes the focused row keeps the focus on the page (%s)',
+  async (run) => {
+    // given a shown list whose next answer is held, the focus on a button of its row
+    const data = dictionary([entry('1'), entry('2'), entry('3')])
+    const next = heldList(data.list)
+    backend(next.list, data.routes)
+    // Back returns to the first entry of the history: a search that shows one row
+    const goesBack = run === 'back' || run === 'failed view'
+    open(goesBack ? '/student/vocabulary?q=word-2' : '/student/vocabulary')
+    await screen.findByText('word-2')
+    let gone = 'word-1'
+    if (goesBack) {
+      await go('/student/vocabulary')
+      await screen.findByText('word-1')
+      editOf('word-1').focus()
+      next.hold()
+      if (run === 'failed view') {
+        next.fail()
+      }
+      await go(-1)
+    } else if (run === 'dialog') {
+      next.hold()
+      type('word-2')
+      enter()
+      openRow(editOf('word-1'))
+      fireEvent.click(cancelButton())
+      await waitForFocus(editOf('word-1'))
+    } else {
+      // the delete takes "word-1", then the re-read lacks the next row
+      gone = 'word-2'
+      openRow(deleteOf('word-1'))
+      next.hold()
+      press(confirmButton())
+      await waitForFocus(editOf('word-2'))
+      data.state.all = data.state.all.filter((item) => item.id !== '2')
+    }
+    expect(document.activeElement).toBe(editOf(gone))
+
+    // when the answer arrives
+    await next.release()
+
+    // then the row is gone and the search field has the focus
+    expect(screen.queryByText(gone)).toBeNull()
+    if (run === 'failed view') {
+      expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+    }
+    await waitForFocus(searchBox())
+  },
+)
+
+test('[web-vocabulary/R3-S18] Rows that replace the no-match text keep the focus on the page ("Clear search")', async () => {
+  // given Back from a search with no match, held, the focus on "Clear search"
+  const next = heldList(searchable(entries(3)))
+  backend(next.list)
+  open()
+  await screen.findByText('word-01')
+  await go('/student/vocabulary?q=zzz')
+  await screen.findByText('No words match “zzz”.')
+  const clear = screen.getByRole('button', { name: en.vocabulary.search.clear })
+  clear.focus()
+  next.hold()
+  await go(-1)
+  expect(document.activeElement).toBe(clear)
+
+  // when
+  await next.release()
+
+  // then
+  expect(screen.getByText('word-01')).toBeTruthy()
+  expect(clear.isConnected).toBe(false)
+  await waitForFocus(searchBox())
+})
+
+test('[web-vocabulary/R3-S18] A focus moved off the row before the answer stays', async () => {
+  // given Back, held, sent while a row button has the focus
+  const next = heldList(searchable(entries(3)))
+  backend(next.list)
+  open('/student/vocabulary?q=word-02')
+  await screen.findByText('word-02')
+  await go('/student/vocabulary')
+  await screen.findByText('word-01')
+  editOf('word-01').focus()
+  next.hold()
+  await go(-1)
+  const elsewhere = screen.getByRole('link', { name: en.rail.home })
+  elsewhere.focus()
+
+  // when the answer without the row arrives
+  await next.release()
+
+  // then
+  expect(screen.queryByText('word-01')).toBeNull()
+  expect(document.activeElement).toBe(elsewhere)
 })
 
 // "Practise": a link when there is something to practise, else a disabled button.

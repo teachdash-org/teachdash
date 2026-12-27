@@ -37,7 +37,7 @@ export function useVocabularyList<Item extends { id: string }>(
   options?: {
     // The announcement of a response that is not a page of several.
     found: (total: number) => string
-    // Takes the focus where the search field did, and from a row that a read drops.
+    // Takes the focus where the search field did, so also from a row that a read drops.
     focusTarget: () => HTMLElement | null
   },
 ) {
@@ -66,7 +66,8 @@ export function useVocabularyList<Item extends { id: string }>(
   const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
   const optionsRef = useRef(options)
-  // The element of a row that had focus when a read's answer replaced the rows.
+  // The element of the list area that had focus when a read's answer replaced the rows; if the
+  // answer removes it, the search field (or `focusTarget`) takes the focus.
   const heldRow = useRef<Element | null>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
@@ -105,8 +106,7 @@ export function useVocabularyList<Item extends { id: string }>(
 
   const holdRowFocus = useCallback(() => {
     const active = document.activeElement
-    heldRow.current =
-      optionsRef.current && listArea.current?.contains(active) ? active : null
+    heldRow.current = listArea.current?.contains(active) ? active : null
   }, [])
 
   // Only the newest load may change the state, and none after unmount. A retry keeps the
