@@ -6,7 +6,7 @@ On the dictionary, when an answer removes the row that holds the focus, the focu
 
 ## Clarifications
 
-Unattended run. The sources are `.agents/reports/ui-vocabulary-list-focus/clarify.md` (D1 to D14) and `frontend-researcher-1.md`. Every item below is decided by the main agent on the engineer's delegation.
+Unattended run. The sources are `.agents/reports/ui-vocabulary-list-focus/clarify.md` (D1 to D15) and `frontend-researcher-1.md`. Every item below is decided by the main agent on the engineer's delegation.
 
 - **D1** When an answer removes the row that holds the focus, the focus goes to the search field, on the student and the teacher page, whatever made the row go (dialog, pending read, Back or Forward, re-read after a write). The change is the condition in `holdRowFocus` of `useVocabularyList.ts`.
 - **D2** A failed view change: the search field too, as the issue names it.
@@ -22,6 +22,7 @@ Unattended run. The sources are `.agents/reports/ui-vocabulary-list-focus/clarif
 - **D12** The break that proves the moved-focus run is: call `holdRowFocus()` when `load` sends the request, before the `await`, and not at the answer. So that it fails, the test has the focus on a row control when the request is sent, moves the focus after that, and then releases an answer without that row.
 - **D13** `design.md` says both cases of the overlap with #1324: a git conflict when #1324 merges after this edit, and #1324 already on the base when task 1.3 is written. In both the condition is the resolved form of D8, so that the Students page keeps its own rule.
 - **D14** The rule also covers "Clear search": an answer to Back or Forward that replaces the no-match text while "Clear search" has the focus moves it to the search field. R3-S18, "What Changes" and task 1.1 have it, with its own Vitest run, proven able to fail.
+- **D15** In R3-S18 the moved-focus run follows the Back run and not the issue's steps: only there a row control has the focus when the request is sent, so the break of D12 can fail. R3-S18 has a fifth run (the re-read after a delete), the new line of R1-S18 says "unless the student moved it meanwhile", and D3 is in `design.md` only.
 
 ## Research
 
