@@ -4,10 +4,10 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage") and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18. Verify: they compile and each new behaviour fails at its THEN step
-- [ ] 1.2 Submit and removers: answers/R2-S19 to S29, R15-S15 to S17, R16-S11, R25-S19 to S22, items/R11-S10, S11. Verify: as 1.1
-- [ ] 1.3 Reads: answers/R26-S1 to S6, homework/R4-S10, R7-S11. Add `unfinished` to the exact key sets (`homework/support/StudentHomeworkApiTest`, `HomeworkApiTest`) for homework/R4-S2, R4-S3 and R7-S1. Verify: as 1.1
-- [ ] 1.4 Send: homework/R10-S1 to S11 and S14. Verify: as 1.1
+- [ ] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage") and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18, S27 and S28. Verify: they compile and each new behaviour fails at its THEN step
+- [ ] 1.2 Submit and removers: answers/R2-S19 to S31, R15-S15 to S17, R16-S11, R25-S19 to S22, items/R11-S10, S11. Verify: as 1.1
+- [ ] 1.3 Reads: answers/R26-S1 to S6, homework/R4-S10, R7-S11. Add `unfinished` to the exact key sets (`homework/support/StudentHomeworkApiTest`, `HomeworkApiTest`) for homework/R4-S2, R4-S3 and R7-S1. R26-S3, homework/R4-S10 and R7-S11 each hold another student's row on the same items. Verify: as 1.1
+- [ ] 1.4 Send: homework/R10-S1 to S11 and S14 to S18. Verify: as 1.1
 - [ ] 1.5 Races and events: answers/R25-S23 to S26, R16-S12, items/R11-S12, homework/R10-S12, S13, live-lesson/R5-S9 to S14; change `AnswerRestartLimitRaceTest` for answers/R23-S7 (the restart waits; item `DELETE` 409, lesson `DELETE` 204). Verify: as 1.1; no race test passes because a request never waited
 
 ## 2. Test review
@@ -16,13 +16,13 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 3. Backend: store, delete and read
 
-- [ ] 3.1 `UnfinishedAnswer` repository and the empty rule; `PUT` and `DELETE` with the order of refusals, the storability walk, "nothing to keep" and `NO_ATTEMPTS_LEFT` (design.md "Save and delete"). Verify: answers/R25-S1 to S18 pass, but their reads of 3.2
+- [ ] 3.1 `UnfinishedAnswer` repository and the empty rule; `PUT` and `DELETE` with the order of refusals, the storability walk, "nothing to keep" and `NO_ATTEMPTS_LEFT` (design.md "Save and delete"). Verify: answers/R25-S1 to S18, S27 and S28 pass, but their reads of 3.2
 - [ ] 3.2 The two lesson reads and `unfinished` in both homework reads (design.md "Reads"). Verify: answers/R26, homework/R4-S2, S3, S10, R7-S1, S11 and R25-S18 pass
 
 ## 4. Backend: submit and locks
 
-- [ ] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the `redo` write after its reads, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass; answers/R23-S7 passes
-- [ ] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit. Verify: answers/R2-S19 to S29, R26-S6 and R25-S24 pass
+- [ ] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the response into a supplier that only `submit` calls, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass; answers/R23-S7 passes
+- [ ] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
 
 ## 5. Backend: removers and events
 
@@ -31,11 +31,11 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 6. Backend: send of a homework
 
-- [ ] 6.1 The send (design.md "Send"): student lock, skips, normalisation, core, cut, caught and uncaught exceptions. Verify: homework/R10-S1 to S14 and the existing `StudentHomeworkSend*` and `StudentHomeworkLog` classes pass
+- [ ] 6.1 The send (design.md "Send"): student lock, skips, normalisation, core, cut, caught and uncaught exceptions. Verify: homework/R10-S1 to S18 and the existing `StudentHomeworkSend*` and `StudentHomeworkLog` classes pass
 
 ## 7. Proofs
 
-- [ ] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, `item_payload` in a student response, each caught exception, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
+- [ ] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, the delete of a row of other content on a writing submit only, the test `[]` rule in the save, the cut and the send, the content condition of "equals the stored answer", `item_payload` in a student response, the catch of a non-database `RuntimeException`, the uncaught `DataAccessException`, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
 
 ## Workflow follow-up
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R25 A student stores and deletes an unfinished answer
-`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, unchecked against the type, as the student's unfinished answer of the item, or delete it: 204. Lookup as R2 (404 also for a file-linking type), then 413, 400, 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or nothing beyond the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). It is never an answer. A submit keeps of it only what is still unchecked.
+`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer of the item, or delete it: 204. Lookup as R2 (404 for a file-linking type too), then 413, 400, 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or nothing new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). Never an answer. A submit trims it; one writing the answer drops it if for another payload.
 
 #### Scenario: answers/R25-S1 A save stores the value as sent and a second save replaces it
 - **GIVEN** a logged-in student "Анна Иванова" with an open Russian lesson holding a gap-fill item with two gaps and no answer, and the injected clock fixed
@@ -44,13 +44,13 @@
 - **THEN** the responses are 413 `FILE_TOO_LARGE` with `limitBytes` 65536, 400 `VALIDATION_FAILED` `INVALID_FORMAT`, 409 `HOMEWORK_LOCKED` and 409 `HOMEWORK_LOCKED`, and the unfinished row and the answer are unchanged
 
 #### Scenario: answers/R25-S9 A value equal to the stored answer deletes the row
-- **GIVEN** a gap-fill item and a free-text item with a stored answer and an unfinished row each, the gap-fill item then edited in its payload
+- **GIVEN** a gap-fill item and a free-text item with a stored answer and an unfinished row each, the gap-fill item then edited in its title only and the free-text item in its payload
 - **WHEN** the student saves to each a value equal to its stored answer, and repeats it
 - **THEN** all are 204, no unfinished row remains and both answers are unchanged
 
 #### Scenario: answers/R25-S10 A value with nothing filled deletes the row
 - **GIVEN** stored unfinished rows of a student for a gap-fill, a dropdown, a reorder, a sort, a test and a free-text item, with no stored answer
-- **WHEN** the student saves `["", "  "]`, `[null]`, `[[], ["", ""]]`, `[[], []]`, `[[]]` and `""` in that order, and one more `""` to an item with no row
+- **WHEN** the student saves `["", "  "]`, `[null]`, `[[], ["", ""]]`, `[[], []]`, `[null]` and `""` in that order, and one more `""` to an item with no row
 - **THEN** all are 204 and no unfinished row remains
 
 #### Scenario: answers/R25-S11 A value whose filled units all equal the stored ones deletes the row
@@ -133,6 +133,16 @@
 - **WHEN** a save and the unassign are sent in each order and released
 - **THEN** the unassign is 204, the save is 204 or the uniform 404, and no unfinished row of the student remains
 
+#### Scenario: answers/R25-S27 An empty test selection is a value to a save
+- **GIVEN** a test item with two questions, the first with one right option and the second with none, and no answer, and another such item with a stored answer [[1], [0]]
+- **WHEN** the student saves [[], null] to the first and [[1], []] to the second, and [null, []] to the first
+- **THEN** all are 204 and each row holds the sent value after each save, for a question with and without a right option alike
+
+#### Scenario: answers/R25-S28 A value retyped after the answer key was corrected is kept
+- **GIVEN** a one-gap item with no limit and a stored wrong answer ["A"], then corrected by the teacher so that "A" is accepted
+- **WHEN** the student saves ["A"]
+- **THEN** it is 204, the unfinished row holds ["A"] with the corrected payload, and the stored answer is unchanged
+
 ### Requirement: R26 The student and the teacher read the unfinished answers of a lesson
 `GET .../lessons/{lessonId}/answers/unfinished` SHALL give the student `[{itemId, answer, savedAt, itemChanged}]` for the visible items of an open lesson, and the teacher, under `/api/teacher/courses/{courseId}/students/{studentId}/`, the same plus the current `item` `{type, title, payload}` for all items of an open or closed lesson. Lesson order, `no-store`, no marks or projection; `itemChanged` means another item version. Misses and roles as R8 and R9.
 
@@ -147,9 +157,9 @@
 - **THEN** the student gets the visible one only and the teacher all three
 
 #### Scenario: answers/R26-S3 The teacher reads with the current item in an open and a closed lesson
-- **GIVEN** teacher A with a student "Anna" and unfinished rows in an open lesson and in a lesson closed after the save, one item then edited in its payload and title
+- **GIVEN** teacher A with a student "Anna" and unfinished rows in an open lesson and in a lesson closed after the save, one item then edited in its payload and title, and another student's row for each of these items
 - **WHEN** teacher A reads both lessons
-- **THEN** each entry is exactly `{itemId, answer, savedAt, itemChanged, item}` with `item` `{type, title, payload}` as the item is now, `itemChanged` true for the edited one, and no marks or accepted answers beside the payload
+- **THEN** there is one entry per item, holding Anna's value only, each exactly `{itemId, answer, savedAt, itemChanged, item}` with `item` `{type, title, payload}` as the item is now, `itemChanged` true for the edited one, and no marks or accepted answers beside the payload
 
 #### Scenario: answers/R26-S4 Nothing to show is an empty list
 - **GIVEN** a student with an open lesson and no unfinished row
@@ -286,15 +296,15 @@
 - **WHEN** the student submits one of the two to each
 - **THEN** each row holds only the other unit: the submitted one is `null` in the first seven (the sentence too), and for sort the word is out of its column while the columns stay
 
-#### Scenario: answers/R2-S24 A test selection in another order differs and an empty selection leaves
+#### Scenario: answers/R2-S24 A test selection in another order differs and an empty selection is a value
 - **GIVEN** a test item with two questions, the first `multiple` with one right option and the second with none, a stored wrong answer [[0, 1], null] and an unfinished row [[1, 0], []]
-- **WHEN** the student submits [[0, 1], null]
-- **THEN** it writes nothing and the row holds [[1, 0], null]
+- **WHEN** the student submits [[0, 1], null], and then [[0, 1], []]
+- **THEN** the first submit writes nothing and the row is unchanged; the second checks question two and the row holds [[1, 0], null]
 
-#### Scenario: answers/R2-S25 A value of the wrong shape or for other content is kept whole
-- **GIVEN** two two-gap items with no answer: one with an unfinished row ["a"], one with a row ["a", "b"] saved before a payload edit
-- **WHEN** the student submits ["x", ""] to each
-- **THEN** both are 200 and both unfinished rows are unchanged
+#### Scenario: answers/R2-S25 A value of the wrong shape is kept whole
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a"]
+- **WHEN** the student submits ["x", ""]
+- **THEN** it is 200 and the unfinished row is unchanged
 
 #### Scenario: answers/R2-S26 A row for other content that equals the sent value goes
 - **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
@@ -315,6 +325,16 @@
 - **GIVEN** a two-gap item with an unfinished row ["a", "b"] saved before its title was edited
 - **WHEN** the student submits ["a", ""]
 - **THEN** the row holds ["", "b"]
+
+#### Scenario: answers/R2-S30 A submit that writes the answer drops a row saved for other content
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row saved before that payload
+- **WHEN** the student submits ["x", ""] to the first and the stored value again to the second
+- **THEN** both are 200 and both answers are written, and no unfinished row remains
+
+#### Scenario: answers/R2-S31 A submit that writes nothing keeps a row saved for other content
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
+- **WHEN** the student submits ["", ""]
+- **THEN** it is 200, no answer is stored and the unfinished row is unchanged
 
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
 `DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer and unfinished answer (R25) of one answerable item, or of one open lesson, with 204, also if none, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps it and teacher-only items. Misses are R2's 404, teacher or admin 403, a race never a 500.
