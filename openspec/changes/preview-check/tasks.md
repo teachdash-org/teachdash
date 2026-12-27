@@ -16,11 +16,11 @@ Backend only. Scenario IDs below are short for `answers/R30-S<n>`; see design.md
 ## 3. The check (backend)
 
 - [x] 3.1 `AnswerCheckRepository`, `AnswerCheckService`, `dto/AnswerCheckResponse` and the controller in place of the stub, as design.md "Decisions", with no change to an existing production file. Verify: R30-S1 to R30-S17 pass, each proven able to fail, and `git diff origin/main -- backend/src/main` lists new files only.
-- [ ] 3.2 Slice review.
+- [x] 3.2 Slice review.
 
 ## 4. Verification
 
-- [ ] 4.1 `scripts/full-build` is green, once, before the first code gate request, with the scenario coverage check. No frontend test and no e2e run of its own. Verify: its output.
+- [x] 4.1 `scripts/full-build` is green, once, before the first code gate request, with the scenario coverage check. No frontend test and no e2e run of its own. Verify: its output.
 
 ## Workflow follow-up
 
