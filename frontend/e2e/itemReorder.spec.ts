@@ -527,7 +527,8 @@ for (const lang of ['en', 'ru'] as const) {
       }
       // and the other groups hold their entries
       for (const [key, count] of [
-        ['material', 6],
+        // six and, as this course has no target language, "Term list"
+        ['material', 7],
         ['gaps', 3],
         ['questions', 4],
       ] as const) {
