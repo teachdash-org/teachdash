@@ -426,7 +426,8 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 				setMaxAttempts(item, 1);
 				if (unitState) {
 					createUnitAnswer(open.student(), item, "wrong", fieldCase.answer(),
-							"{\"0\": {\"n\": 1, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": false}}", true, 1);
+							"{\"0\": {\"n\": 1, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": false}}",
+							!fieldCase.type().equals("matching"), 1);
 				}
 				else {
 					createOldAnswer(open.student(), item, "wrong", fieldCase.answer(), 1);
@@ -493,6 +494,9 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 				LabelPicturesPayloads.picture(files.get(1), "b"));
 		Map<String, Object> gaps = gapFillPayload(gap("cat"), gap("dog"));
 		Map<String, Object> gapsFalse = with(gaps, "ignorePunctuation", false);
+		// Three pairs, the third left empty: with two and no extra, a wrong second value could only repeat the first.
+		Map<String, Object> pairs = MatchingPayloads.payload(MatchingPayloads.pair("Anna", "chess"),
+				MatchingPayloads.pair("Ben", "swimming"), MatchingPayloads.pair("Clara", "drawing"));
 		return List.of(
 				new DefaultCase("unchecked", "test", multipleFalse, with(multipleFalse, "unchecked", false),
 						"/unchecked", "false", "[[0], [1]]", "[[1], [0]]", "[[0], [0]]", false),
@@ -508,6 +512,9 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 				new DefaultCase("extraLabels", "label-pictures", LabelPicturesPayloads.payload("pick", pictures),
 						LabelPicturesPayloads.payload("pick", pictures, List.of()), "/extraLabels", "[]",
 						"[\"a\", \"a\"]", "[\"b\", \"b\"]", "[\"a\", \"b\"]", false),
+				new DefaultCase("extraRights", "matching", pairs, MatchingPayloads.withExtraRights(pairs),
+						"/extraRights", "[]", "[\"chess\", \"drawing\", null]", "[\"drawing\", \"swimming\", null]",
+						"[\"chess\", \"swimming\", null]", false),
 				new DefaultCase("ignorePunctuation", "gap-fill", gaps, gapsFalse, "/ignorePunctuation", "false",
 						"[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]", false),
 				new DefaultCase("ignorePunctuation false left out", "gap-fill", gapsFalse, gaps, "/ignorePunctuation",
@@ -550,7 +557,7 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 			assertEquals(json(fieldCase.merged()), storedAnswer(open, item));
 			assertEquals(json("{\"0\": {\"n\": 0, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": true}}"),
 					readUnitState(open.student(), item).unitAttempts());
-			assertEquals(List.of(0, 1), attemptsOf(response));
+			assertEquals(fieldCase.type().equals("matching") ? List.of(0, 1, 0) : List.of(0, 1), attemptsOf(response));
 		}
 	}
 

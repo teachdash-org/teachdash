@@ -3,8 +3,6 @@ package com.teachdash.answers.api;
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.MatchingPayloads.pair;
 import static com.teachdash.items.support.MatchingPayloads.withExtraRights;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -281,17 +279,18 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		createAccess(course, open.student(), lesson);
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when Anna reads the lesson, submits the English answers, reads her answers and submits the Russian one
+		// when Anna reads the lesson, submits two refused answers to the English item with no answer yet, two accepted ones
+		// with a read between them, and the Russian one
 		Response lessonRead = read(anna, open.course(), open.lesson());
+		Response repeated = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("cycling", "cycling", "drawing")));
+		Response unknown = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("tennis", "swimming", "drawing")));
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body(jsonStrings("cycling", "swimming", "drawing")));
 		Response answers = studentReads(anna, open.course(), open.lesson());
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body("[\"cooking\", \"cycling\", null]"));
-		Response repeated = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("cycling", "cycling", "drawing")));
-		Response unknown = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body(jsonStrings("tennis", "swimming", "drawing")));
 		Response russian = submitRaw(anna, course, lesson, item, body(jsonStrings("еж", "ель")));
 
 		// then the item in the lesson has exactly left and right, right holding the five values in the order of R4-S7
@@ -300,18 +299,19 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		assertEquals(Set.of("left", "right"), names(content));
 		assertEquals(strings("Anna", "Ben", "Clara"), content.get("left"));
 		assertEquals(strings("drawing", "cooking", "chess", "cycling", "swimming"), content.get("right"));
-		// and the first submit is 200 wrong, with its marks and accepted answers
-		assertSubmitted(first, open.item(), "wrong");
-		assertStudentChoiceEntry(okEntries(answers, 1).get(0), open.item(), "wrong",
-				"[\"cycling\", \"swimming\", \"drawing\"]", false,
-				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]");
-		// and the second is 200 wrong
-		assertSubmitted(second, open.item(), "wrong");
 		// and a repeated extra and a text that is no option are 400 at the element, without echo
 		assertErrors(repeated, errors("answer[1]", "INVALID_FORMAT"), "tennis");
 		assertErrors(unknown, errors("answer[0]", "INVALID_FORMAT"), "tennis");
+		// and the next submit is 200 wrong, with its marks and accepted answers
+		assertSubmitted(first, open.item(), "wrong", completeUnits(3));
+		assertStudentChoiceEntry(okEntries(answers, 1).get(0), open.item(), "wrong",
+				"[\"cycling\", \"swimming\", \"drawing\"]", false,
+				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]",
+				completeUnits(3));
+		// and the one after it is 200 wrong
+		assertSubmitted(second, open.item(), "wrong", completeUnits(3));
 		// and the Russian submit is 200 wrong
-		assertSubmitted(russian, item, "wrong");
+		assertSubmitted(russian, item, "wrong", completeUnits(2));
 	}
 
 	@Test
@@ -337,9 +337,10 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		assertTeacherChoiceEntry(okEntries(teacherRead, 1).get(0), open.item(), "wrong",
 				"[\"cycling\", \"swimming\", \"drawing\"]", true,
 				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]", "matching",
-				"Hobbies", json(answered));
+				"Hobbies", json(answered), completeUnits(3));
 		assertStudentChoiceEntry(okEntries(studentRead, 1).get(0), open.item(), "wrong",
 				"[\"cycling\", \"swimming\", \"drawing\"]", true,
-				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]");
+				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]",
+				completeUnits(3));
 	}
 }

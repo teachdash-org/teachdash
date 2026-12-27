@@ -210,8 +210,8 @@ class AnswerUnitTest extends AnswerUnitApiTest {
 	}
 
 	@Test
-	@DisplayName("[answers/R31-S6] matching: the number of pairs gives the limit")
-	void matchingTheNumberOfPairsGivesTheLimit() {
+	@DisplayName("[answers/R31-S6] matching: the number of rights gives the limit")
+	void matchingTheNumberOfRightsGivesTheLimit() {
 		// given Russian matching items of three and of two pairs with a limit of 5
 		Open open = openRussian("matching", "Столицы", MatchingPayloads.json(MatchingPayloads.payload(
 				pair("Россия", "Москва"), pair("Франция", "Париж"), pair("Италия", "Рим"))));
@@ -248,6 +248,57 @@ class AnswerUnitTest extends AnswerUnitApiTest {
 		assertEquals(json("[\"Париж\", \"Париж\"]"), storedAnswer(open, two));
 		assertUnit(twoSecond, "0", "wrong", 1, 1, true, List.of("Москва"));
 		assertUnit(twoSecond, "1", "correct", 1, 1, true, List.of("Париж"));
+	}
+
+	@Test
+	@DisplayName("[answers/R31-S44] matching: extra rights count as options, and nothing tells an extra")
+	void extraRightsCountAsOptionsAndNothingTellsAnExtra() {
+		// given English matching items of two pairs with two extra rights: two alike with a limit of 5, one with 1
+		String payload = MatchingPayloads.json(MatchingPayloads.withExtraRights(
+				MatchingPayloads.payload(pair("Anna", "chess"), pair("Ben", "swimming")), "cycling", "cooking"));
+		Open open = openItem("matching", "Hobbies", payload);
+		UUID alike = createItem(open.teacher(), open.part(), "matching", "Hobbies again", payload, 2, 1);
+		UUID limited = createItem(open.teacher(), open.part(), "matching", "One try", payload, 3, 1);
+		setMaxAttempts(open.item(), 5);
+		setMaxAttempts(alike, 5);
+		setMaxAttempts(limited, 1);
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when the student gives the first left of the alike items an extra and a right of the other pair, then another
+		// extra to the first item, and on the limited item an extra to the first left and then to the second
+		Response extraResponse = put(anna, open, open.item(), "[\"cycling\", null]");
+		Response rightResponse = put(anna, open, alike, "[\"swimming\", null]");
+		Response againResponse = put(anna, open, open.item(), "[\"cooking\", null]");
+		Response limitedFirstResponse = put(anna, open, limited, "[\"cycling\", null]");
+		Response limitedSecondResponse = put(anna, open, limited, "[null, \"cycling\"]");
+
+		// then the units of the first two responses are equal, three attempts, the first pair open
+		JsonNode extra = ok(extraResponse);
+		JsonNode right = ok(rightResponse);
+		for (JsonNode response : List.of(extra, right)) {
+			assertKeys(response, "0", "1");
+			assertUnit(response, "0", "wrong", 1, 3, false, null);
+			assertUnit(response, "1", null, 0, 3, false, null);
+		}
+		assertEquals(extra.get("units"), right.get("units"));
+		assertEquals(json("[\"swimming\", null]"), storedAnswer(open, alike));
+		// and another extra is the second attempt, with the pair still open
+		JsonNode again = ok(againResponse);
+		assertKeys(again, "0", "1");
+		assertUnit(again, "0", "wrong", 2, 3, false, null);
+		assertUnit(again, "1", null, 0, 3, false, null);
+		assertEquals(json("[\"cooking\", null]"), storedAnswer(open, open.item()));
+		// and with a limit of 1 the first pair is used up
+		JsonNode limitedFirst = ok(limitedFirstResponse);
+		assertKeys(limitedFirst, "0", "1");
+		assertUnit(limitedFirst, "0", "wrong", 1, 1, true, List.of("chess"));
+		assertUnit(limitedFirst, "1", null, 0, 1, false, null);
+		// and the extra it holds is checked for the second pair
+		JsonNode limitedSecond = ok(limitedSecondResponse);
+		assertKeys(limitedSecond, "0", "1");
+		assertUnit(limitedSecond, "0", "wrong", 1, 1, true, List.of("chess"));
+		assertUnit(limitedSecond, "1", "wrong", 1, 1, true, List.of("swimming"));
+		assertEquals(json("[\"cycling\", \"cycling\"]"), storedAnswer(open, limited));
 	}
 
 	@Test
