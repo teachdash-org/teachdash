@@ -563,9 +563,7 @@ export function AnswerFrame({
     if (!end || end === shownEnd.current) return
     shownEnd.current = end
     showEnd(end)
-    // Only a new end, shown with what the page holds as it arrives.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [record?.ended])
+  })
 
   // The result word of a stored answer, said in the frame's live region.
   function announce(answer: StoredAnswer | undefined) {
@@ -642,7 +640,6 @@ export function AnswerFrame({
     const at = store.startSend(itemId, value)
     if (at === undefined) return
     ownSend.current = at
-    leftDuringSend.current = false
     unitFocus.current = false
     const active = document.activeElement
     focusAtSend.current =

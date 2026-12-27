@@ -5562,3 +5562,49 @@ test('[web-student-content/R4-S31] A "Reload" while a send that then fails is pe
   expect(sent).toHaveLength(2)
   expect(String((sent[1][1] as RequestInit).body)).toContain('dog')
 })
+
+test('a send pending while the answers read of a "Reload" fails keeps its value for the fields that open again', async () => {
+  const put = pending()
+  let reads = 0
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([])
+    },
+    [PUT_A]: () => put.promise as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  await act(async () => {
+    fireEvent.click(
+      within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+    )
+  })
+  await screen.findByText(en.studentLesson.answersFailed)
+
+  // Held: empty, and nothing can be sent.
+  expect(box().value).toBe('')
+  expect(box().matches(':disabled')).toBe(true)
+  await act(async () => void fireEvent.submit(formOf(0)))
+  expect(puts().filter((call) => String(call[0]).includes(PUT_A))).toHaveLength(
+    1,
+  )
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  })
+  await waitFor(() => expect(box().value).toBe('dog'))
+  expect(
+    within(formOf(0)).getByRole('button', { name: en.studentLesson.sending }),
+  ).toBeTruthy()
+})

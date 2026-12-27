@@ -1309,3 +1309,122 @@ test('a closed homework shows the note of the stored recording after a failed se
 
   expect(note()).not.toBeNull()
 })
+
+test('nothing is sent while "Try again" is pending', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const reread = vi.fn<() => Promise<StoredAnswer[]>>(offline)
+  setup({ send, reread })
+  type('car')
+  await press('Check')
+  reread.mockImplementation(() => new Promise<StoredAnswer[]>(() => {}))
+  await press('Try again')
+  type('bus')
+  await press('Check')
+
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+test('a send answered 404 for a lesson that is gone says nothing at the item', async () => {
+  setup({
+    send: () => Promise.reject(new ApiError({ message: 'gone', status: 404 })),
+    recheck: () => Promise.resolve('gone' as const),
+  })
+  type('car')
+  await press('Check')
+
+  expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(gap().value).toBe('car')
+})
+
+test('a read after a send that finds the item locked tells the page', async () => {
+  const onStoredChange = vi.fn()
+  setup({
+    onStoredChange,
+    reread: () => Promise.resolve([storedAnswer(['car'], true)]),
+  })
+  type('car')
+  await press('Check')
+
+  expect(onStoredChange).toHaveBeenCalledWith('i1', 'locked')
+})
+
+test('a frame that did not start the send leaves focus when the item turns out locked', async () => {
+  const { frame } = mountedDuringSend()
+  await act(async () => {
+    const at = frame.store.get('i1')!.sending!.at
+    frame.store.applyOwn(
+      'i1',
+      { ...storedAnswer(['car'], true), submittedAt: sent.submittedAt },
+      frame.store.next(),
+    )
+    frame.store.endSend('i1', at, { sent })
+  })
+
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test.each([
+  ['whose own read failed', sent, true],
+  ['that stored nothing', { ...sent, submittedAt: null as never }, false],
+])(
+  'a frame that did not start the send shows the end of a 200 %s',
+  async (_, answered, detailsMissing) => {
+    const { frame } = mountedDuringSend()
+    await act(async () => {
+      const at = frame.store.get('i1')!.sending!.at
+      frame.store.sendSaved('i1', at, answered)
+      frame.store.endSend('i1', at, { sent: answered })
+    })
+
+    expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(
+      detailsMissing,
+    )
+    expect(screen.queryByRole('alert') !== null).toBe(detailsMissing)
+    expect(gap().value).toBe('car')
+    expect(gap().matches(':disabled')).toBe(false)
+    expect(frame.unsaved()).toBe(false)
+  },
+)
+
+test('a resend counts as saved while its own read runs', async () => {
+  const reread = vi.fn<() => Promise<StoredAnswer[]>>(offline)
+  const later = { ...sent, submittedAt: '2026-03-03T10:00:00Z' }
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({ send, reread })
+  type('car')
+  await press('Check')
+  reread.mockImplementation(() => new Promise<StoredAnswer[]>(() => {}))
+  send.mockImplementation(() => Promise.resolve(later))
+  type('bus')
+  await press('Check')
+
+  expect(frame.unsaved()).toBe(false)
+})
+
+test('a frame mounted during a resend does not count what is sent as saved', () => {
+  const frame = setup({
+    seed: (store) => {
+      store.saved('i1', sent, ['car'], store.next())
+      store.startSend('i1', ['bus'])
+    },
+  })
+
+  expect(gap().value).toBe('bus')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('the page hears of a save also when the frame that sent it is gone', async () => {
+  const request = deferred<SentAnswer>()
+  const onStoredChange = vi.fn()
+  const frame = setup({ send: () => request.promise, onStoredChange })
+  type('car')
+  await press('Check')
+  frame.unmount()
+
+  await act(async () => request.resolve(sent))
+
+  expect(onStoredChange).toHaveBeenCalledWith('i1', 'answered')
+})
