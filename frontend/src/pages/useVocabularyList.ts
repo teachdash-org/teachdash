@@ -161,6 +161,17 @@ export function useVocabularyList<Item extends { id: string }>(
         ) {
           // Past the end: "Loading…" until the replace to the last page (or page 1) has loaded.
           const last = Math.ceil(result.total / PAGE_SIZE)
+          // A pressed "Try again" leaves with this view: hand its focus on now, before the
+          // page takes a removed button's focus to the search field.
+          const target = optionsRef.current?.retryTarget
+          if (
+            retryPressed.current &&
+            target &&
+            focusUnmoved(retryButton.current)
+          ) {
+            retryPressed.current = false
+            target()?.focus()
+          }
           holdRowFocus()
           setLoaded(undefined)
           ownChange.current = true

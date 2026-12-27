@@ -1697,6 +1697,7 @@ test('[web-teacher-students/R11-S26] Removing the only row of the last page', as
     const gate = held()
     const past = held()
     let removed = false
+    let failing = true
     const state = world(
       people(21),
       {
@@ -1711,7 +1712,7 @@ test('[web-teacher-students/R11-S26] Removing the only row of the last page', as
       },
       (answer) => (params) => {
         if (!removed) return answer(params)
-        if (run === 'failed reload') return failure()
+        if (run === 'failed reload' && failing) return failure()
         const wait = params.get('page') === '1' ? past : gate
         return wait.promise.then(() => answer(params))
       },
@@ -1744,6 +1745,19 @@ test('[web-teacher-students/R11-S26] Removing the only row of the last page', as
       await screen.findByText(en.students.loadFailed)
       expect(retryButton()).toBeTruthy()
       expect(screen.queryByText(en.ui.loading)).toBeNull()
+      // when the retry is answered past the end, then page 1 with the focus on the h1
+      failing = false
+      retryButton().focus()
+      fireEvent.click(retryButton())
+      await act(async () => past.release())
+      // the button leaves while page 1 is still asked for
+      await waitFor(() =>
+        expect(screen.queryByText(en.students.loadFailed)).toBeNull(),
+      )
+      await act(async () => gate.release())
+      await screen.findByText('Student 01')
+      expect(here()).toBe('/teacher/students|REPLACE')
+      expect(document.activeElement).toBe(heading())
     } else {
       // then "Loading…" while the last page is still asked for
       await waitFor(() => expect(rowNames()).not.toContain('Student 21'))
