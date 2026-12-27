@@ -3459,6 +3459,24 @@ test('[web-live-lesson/R6-S14] a reset keeps a newer photo that was not sent', a
   expect(noticeText()).toBe(unsentNotice())
 })
 
+test('[web-live-lesson/R6-S14] a reset keeps a newer recording that was not sent', async () => {
+  fakeMedia()
+  const server = answersServer(stored({ answer: { mediaId: PHOTO_A } }))
+  await settled({ [LESSON]: voiceLesson, [ANSWERS]: server.route })
+  await attachRecording(item('Мой день'))
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  // The stored recording is gone, the new take stays and counts as not sent.
+  expect(resultText('Мой день')).toBeUndefined()
+  expect(restartButton()).toBeNull()
+  expect(recordButton('Мой день')).toBeNull()
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
 test('[web-live-lesson/R6-S15] a removal that answers after a "Reload" remounted its item is not announced', async () => {
   const del = gate(noContent)
   const server = answersServer(stored())
