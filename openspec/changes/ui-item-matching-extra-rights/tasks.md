@@ -25,7 +25,7 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 
 ## 5. Before the code gate
 
-- [ ] 5.1 Capture the shots of design.md "UI design" at 1280x800, with the "before" crop, and go through the live-check items. Verify: the shots are delivered for the visual review and each live-check item has a result.
+- [x] 5.1 Capture the shots of design.md "UI design" at 1280x800, with the "before" crop, and go through the live-check items. Verify: the shots are delivered for the visual review and each live-check item has a result.
 - [ ] 5.2 The main agent runs `scripts/full-build` once, with the scenario coverage check, before the first code gate request. Verify: it succeeds.
 
 ## Workflow follow-up
