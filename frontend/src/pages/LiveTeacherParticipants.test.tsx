@@ -395,7 +395,11 @@ test('[web-live-lesson/R18-S3] A failed presence read is repeated', async () => 
 
   // The one that succeeds does not contain her.
   backend({
-    [PRESENCE]: inTurn(failing, presence([ANNA, true], [BORIS, false])),
+    [PRESENCE]: inTurn(
+      failing,
+      presence([ANNA, true], [BORIS, false]),
+      failing,
+    ),
   })
   await running()
   await added('v')
@@ -404,6 +408,10 @@ test('[web-live-lesson/R18-S3] A failed presence read is repeated', async () => 
   await wait(120_000)
   expect(presenceReads()).toBe(2)
   expect(listed('Вера Щукина')).toBe(false)
+  // She is no longer asked about: a later failed read for another is not repeated for her.
+  await added('a')
+  await wait(120_000)
+  expect(presenceReads()).toBe(3)
   reset()
 
   // She is removed first.
