@@ -82,7 +82,7 @@ the matches and never submit.
 #### Scenario: web-client/R2-S11 Enter in the search does not submit
 - **GIVEN** each of the five time zone forms with every required field filled and "tokyo" typed in the search input
 - **WHEN** the user presses Enter in the search input
-- **THEN** no request is sent and the form stays open with its values
+- **THEN** no request is sent and the form stays open with its other values
 - **AND** "Asia/Tokyo", the only match, is now the chosen zone
 
 #### Scenario: web-client/R2-S12 The IANA id is what is sent and stored
@@ -126,28 +126,28 @@ the matches and never submit.
 - **AND** the case of the letters and spaces around the text make no difference: " cEt " and «мск» find what "CET" and «МСК» find
 - **AND** an abbreviation counts only as the whole search text: in `ru`, "cet x" and "ce" find no zone of the list
 - **AND** the number of matches (R2-S9) counts the zones found by abbreviation: in the admin's "Add teacher" dialog, "CET" offers "Europe/Paris", "Africa/Tunis" and the chosen "Europe/Moscow" and reads "2 time zones" (ru «2 часовых пояса»)
-- **AND** a list holds every `Area/City` id, old names included, to which IANA tzdata 2026f gives one of its family's abbreviations (CET and CEST, EET and EEST, WET and WEST, MSK and «МСК», EST and EDT, CST and CDT, MST and MDT, PST and PDT) at some time in 2025 or 2027; the list of "CST" holds no zone outside North America, and "BST" and "GMT" share a list of the United Kingdom only, "Europe/London" and its old name "Europe/Belfast"
+- **AND** a list holds every `Area/City` id of the areas Africa, America, Asia, Atlantic, Arctic and Europe, old names included, to which IANA tzdata 2026f gives one of its family's abbreviations (CET and CEST, EET and EEST, WET and WEST, MSK and «МСК», EST and EDT, CST and CDT, MST and MDT, PST and PDT) at some time in 2025 or 2027; the list of "CST" holds no zone outside North America, and "BST" and "GMT" share a list of the United Kingdom only, "Europe/London" and its old name "Europe/Belfast"
 
 #### Scenario: web-client/R2-S18 Enter picks the only match
-- **GIVEN** a time zone form with "Europe/Moscow" chosen and "tokyo" typed in the search input, so that "Asia/Tokyo" is the only match, in separate runs with the UI language `en` and `ru`
+- **GIVEN** a time zone form with "Europe/Moscow" chosen and "tokyo" typed in the search input, so that "Asia/Tokyo" is the only match, in separate runs with the UI language `en` and `ru`, among them one with a time zone error on screen (the backend refused `timeZone`) and one on `/profile` with "Saved." shown after a save made with "tokyo" already typed
 - **WHEN** the user presses and releases Enter in the search input
 - **THEN** "Asia/Tokyo" is chosen as if picked in the select: what such a choice clears (the time zone's error, on `/profile` also the "Saved." message) is cleared
 - **AND** the chosen zone that did not match, "Europe/Moscow", is not counted as a match: it does not stop the pick
 - **AND** the focus stays in the search input and the search text is unchanged; the visible count still reads "1 time zone"
 - **AND** the status region of R2-S9 reads "Selected: Japan Standard Time (UTC+09:00), Asia/Tokyo" (ru «Выбран часовой пояс: Япония, стандартное время (UTC+09:00), Asia/Tokyo»), with the chosen option's text
 - **AND** the next change of the search text or of the chosen zone replaces that with the count of the search, or empties the region when the search is empty
-- **AND** when the only match is already the chosen zone, nothing changes, the time zone's error and the "Saved." message stay, and the region reads the same "Selected: ..." text
+- **AND** when the only match is already the chosen zone (runs with "Asia/Tokyo" chosen, among them one with the time zone's error and one with "Saved." on screen in the same way), nothing changes, the error and "Saved." stay, and the region reads the same "Selected: ..." text
 
 #### Scenario: web-client/R2-S19 Enter with several matches moves the focus to the select
-- **GIVEN** a time zone form and a search text that several zones match
+- **GIVEN** each of the five time zone forms with every required field filled, a zone list (stubbed) that holds "Europe/Paris", "Africa/Tunis", "Europe/Moscow" and "Asia/Tokyo", "Europe/Moscow" chosen and "CET" typed in the search input, so that "Europe/Paris" and "Africa/Tunis" are the two matches
 - **WHEN** the user presses and releases Enter in the search input
 - **THEN** the focus moves to the time zone select, and the chosen zone and the search text are unchanged
 - **AND** the client does not open the select's list, and nothing is sent
 - **AND** an Enter pressed afterwards in the select is left to the browser, as before: the client does not handle it
 
 #### Scenario: web-client/R2-S20 Enter that does nothing, and a held Enter
-- **GIVEN** each of the five time zone forms with every required field filled
-- **WHEN** the user presses Enter in the search input, one run each: with a text that no zone matches, with an empty input, with spaces only, with the Enter that ends an input method composition while the text has one match, and held down until the key repeats
+- **GIVEN** each of the five time zone forms with every required field filled, "Europe/Moscow" chosen and the zone list of R2-S19
+- **WHEN** the user presses Enter in the search input, one run each: with a text that no zone matches, with an empty input, with spaces only, with the Enter that ends an input method composition while the text has one match, with "tokyo" typed and the key released after the focus has left the search input, and held down until the key repeats, once with one match ("tokyo") and once with several ("CET")
 - **THEN** in the first four runs the chosen zone and the focus do not change and nothing is announced anew, and no run submits the form or sends a request
-- **AND** a held Enter does nothing until it is released, then acts once as in R2-S18 or R2-S19, and its repeats do not submit the form, also when the focus moves to the select
-- **AND** an Enter whose key is released after the focus has left the search input does nothing
+- **AND** a held Enter does nothing until it is released, then acts once, as in R2-S18 with one match and as in R2-S19 with several, and its repeats do not submit the form, also when the focus moves to the select
+- **AND** the Enter whose key is released after the focus has left the search input does nothing: the chosen zone does not change and nothing is announced anew

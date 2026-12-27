@@ -20,9 +20,9 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
 
 ### Decisions
 
-- **D1 Table membership. Engineer must look.** One list per family: CET=CEST, EET=EEST, WET=WEST, MSK=«МСК», EST=EDT, CST=CDT, MST=MDT, PST=PDT; GMT shares the list of BST (D3). A list holds every `Area/City` id, old names included, that IANA tzdata 2026f gives one of the family's abbreviations at some time in 2025 or 2027. The lists are in `design.md`.
+- **D1 Table membership. Engineer must look.** One list per family: CET=CEST, EET=EEST, WET=WEST, MSK=«МСК», EST=EDT, CST=CDT, MST=MDT, PST=PDT; GMT shares the list of BST (D3). A list holds every `Area/City` id of the areas Africa, America, Asia, Atlantic, Arctic and Europe, old names included, that IANA tzdata 2026f gives one of the family's abbreviations at some time in 2025 or 2027. The lists are in `design.md`.
   - Options: 2027 only (loses Vancouver under PST, Edmonton under MST, Winnipeg under CST, which browsers still name Pacific, Mountain and Central Time); 2025 only (misses the laws of 2026); both years (chosen).
-  - Reason: a search that finds one zone too many costs less than one that misses it.
+  - Reason: a search that finds one zone too many costs less than one that misses it. Links of other areas, such as "US/Pacific" and "Canada/Eastern", are left out because browsers do not offer them.
   - Checked: tzdata 2026f from data.iana.org was compiled with `zic` and every id sampled twice a month in 2025 and 2027; Node 25 accepts all ids of the table.
   - Undo: edit the lists.
 - **D2 Manila and Havana. Engineer must look.** Both stay: PST finds "Asia/Manila" (Philippine Standard Time), CST finds "America/Havana".

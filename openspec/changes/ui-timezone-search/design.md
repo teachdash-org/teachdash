@@ -14,7 +14,7 @@ See proposal.md "Why". `ui/TimeZoneSelect.tsx` is the one time zone control of t
 
 ### The table in its own file
 
-`frontend/src/zoneAbbreviations.ts`, beside `zoneText.ts`: one array of ids per family and a `Map` from the folded abbreviation (`cet`, `cest`, ..., `мск`) to the family's set. A comment names IANA tzdata 2026f and the membership rule (2025 or 2027; CST North America only; BST and GMT the United Kingdom only; old names included) and says that the table is updated by hand. About 160 ids, one per line after Prettier, would double `zoneText.ts`.
+`frontend/src/zoneAbbreviations.ts`, beside `zoneText.ts`: one array of ids per family and a `Map` from the folded abbreviation (`cet`, `cest`, ..., `мск`) to the family's set. A comment names IANA tzdata 2026f and the membership rule (2025 or 2027; `Area/City` ids of Africa, America, Asia, Atlantic, Arctic and Europe only, so no link such as "US/Pacific" or "Canada/Eastern", which browsers do not offer; CST North America only; BST and GMT the United Kingdom only; old names included) and says that the table is updated by hand. About 160 ids, one per line after Prettier, would double `zoneText.ts`.
 
 Rejected: a library (E1); deriving from `Intl`'s `short` names, which give offsets such as "GMT+1" for most zones and differ by locale and engine; a list per abbreviation instead of per family, twice the lists and still in need of a rule for "found all year".
 
@@ -59,8 +59,8 @@ Rejected: acting on keydown, because a held Enter then repeats in the select and
 
 No Flyway migration, no new dependency.
 
-- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing, repeat and blur, focus, value and status text.
-- The expected zones of R2-S17 rest on the runtime's zone names in two places only: "Western European Time" (en, "EST" and "WEST" find "Atlantic/Canary") and «Омск» (ru, «МСК» finds "Asia/Omsk"). The other hits come from the table or an id. The tests use a stubbed list and a fixed clock, and run on the Node of `frontend/.nvmrc` as in CI; a renamed zone in a new ICU would fail them visibly, as it would R2-S6. The unit tests of the table check ids only.
+- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that states every family's exact members against "The lists", typed out in the test and not read from the module, "Europe/Belfast" included, and a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing, repeat and blur, focus, value and status text.
+- The expected zones of R2-S17 rest on the runtime's zone names in two places only: "Western European Time" (en, "EST" and "WEST" find "Atlantic/Canary") and «Омск» (ru, «МСК» finds "Asia/Omsk"). The other hits come from the table or an id. The tests use a stubbed list and a fixed clock, and run on the Node of `frontend/.nvmrc` as in CI; a renamed zone in a new ICU would fail them visibly, as it would R2-S6. The unit tests of the table check ids only, not zone names.
 - A browser only: jsdom has no implicit submission and moves no key between elements, so "does not submit" and the held key are shown by `e2e/timeZone.spec.ts` (written, run on `main` only) and the live check.
 
 ## Risks / Trade-offs
@@ -121,6 +121,7 @@ No new look, component or token. Density and layout unchanged on all five forms,
 ### Live-check items
 
 - `/profile` (teacher, en): real Chrome and Safari, type "CET", Enter: ring on the select, then arrows and a second Enter. Reason: native picker behaviour is not a shot.
+- `/profile` (teacher, en) on Windows or Linux, in Chrome and Firefox, "Asia/Tokyo" chosen: type "CET", Enter, then an arrow key: does the value change at once, and is the old zone gone from the options. Reason: platform behaviour, not a shot. Done only where such a machine is at hand.
 - `/join#token=…` (visitor, ru): type «МСК», Enter; hold Enter: no submission. Reason: browser-only, other locale.
 - `/profile` at 360 px and on a phone (teacher, ru): type "tokyo", press the keyboard's Enter/Search key: pick, hint visible with the keyboard open; several matches: whether the picker opens. Reason: device keyboard.
 - `/admin` "Add teacher" (admin, en) with VoiceOver or NVDA: "Selected: …" is read after the pick. Reason: audio.
