@@ -63,11 +63,14 @@ export type ViewProps<C, A> = {
   errors?: Readonly<Record<number, readonly string[]>>
 }
 
-// What the answer frame passes a `View` that holds files, beside `ViewProps`: the answers a
-// read found removed, a new array each time (the server deleted their files), and whether the
-// value it was mounted with is not stored.
+// What the answer frame passes a `View` that holds files, beside `ViewProps`: the answers the
+// server held before, a new array each time; the answer it holds now, whose files stay (every
+// other file of `removed` is deleted); whether it holds one at all; and whether the value the
+// `View` was mounted with is not stored.
 export type RemovedProps = {
   removed?: readonly unknown[]
+  kept?: unknown
+  replaced?: boolean
   unstored?: boolean
 }
 

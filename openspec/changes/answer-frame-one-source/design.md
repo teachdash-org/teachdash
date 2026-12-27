@@ -34,8 +34,8 @@ type ItemRecord = {
   sent?: { submittedAt, result, value }  // a PUT 200 that no applied read covers
   at: number                  // number of what is held (read start or write answer)
   external: number            // grows when a read brings a save that is not this frame's
-  dropped: number             // grows on a reset, or another save that lost files
-  droppedAnswers: unknown[]
+  dropped: number             // grows on a reset
+  droppedAnswers: unknown[]   // what the server held before: reset or replaced; only grows
   told?: { submittedAt, checkedAt, commentedAt }  // live announcement only
   removing?: boolean          // own DELETE not answered
   unseenRemoval?: boolean     // a 204 whose frame was gone (C17); see below
@@ -62,8 +62,9 @@ type SendEnd = {
 `unseenRemoval` is true only for the read that drops the removed answer: the next read, a read
 that still holds an answer and a stored `PUT` end it, so a later reset is the teacher's again.
 
-Files lost by a later save of another device raise `dropped` through the item type's own
-comparison, which task 5.2 hands to the store; the store knows no answer shape.
+A later save of another device does not raise `dropped`. It only adds the replaced values to
+`droppedAnswers` (also the sent one, when a read covers the `PUT` 200), and the `View`s that hold
+files compare them with what is held now. The store knows no answer shape.
 
 The store is readable synchronously after an `await` (a ref mirrors the state), so the announcement
 and the lock focus do not use a stale record.
@@ -199,13 +200,18 @@ Frame rules on the record:
 - `dropped` grew: today's `forget()` (files passed to the `View`, baseline undefined, refusal ended).
   It is a counter set in the store, so it works when React batches a `sent` and the read that removes
   it into one render. A `sent` that a later read lacks counts as an entry gone (case 3).
-- Removed or replaced (A22): `RemovedProps` gets `replaced?: boolean`, true when the record still
-  holds an answer (`answer` or `sent`) as `dropped` grows. The voice `View` then keeps the note "You
-  already sent a recording" and still drops the deleted file; no new record field.
-- A mount during a send, or after a failed send that no frame showed, counts the drops since the
-  send started: with one, the baseline is unset and `removed` starts as `droppedAnswers`, so the
-  reset files leave. The value it starts from is not added to `removed`: a just sent photo would
-  leave with it.
+- `droppedAnswers` grew: the frame passes them, with the baseline, to the `View` as a new
+  `removed`, with `kept` (the answer the last read holds; a sent value can still name files a
+  reset deleted) and `replaced`. Every file of `removed` that `kept` does not name leaves the
+  field; a newer unsent or uploading one stays. A read of the frame's own save therefore takes
+  only files the student removed. Two reads in one render lose nothing, as the list only grows.
+- Removed or replaced (A22): `replaced` is true when the record still holds an answer (`answer`
+  or `sent`). The voice `View` then keeps the note "You already sent a recording" and still drops
+  the deleted file; no new record field.
+- A mount during a send, or after a failed send that no frame showed, starts `removed` as
+  `droppedAnswers`, so the deleted files leave; with a reset since the send started the baseline
+  is unset. The value it starts from is not added to `removed`: a just sent photo would leave
+  with it.
 - `external` grew (A5): the stored answer becomes the baseline; the field is not written. The
   frame needs no fitted copy: the baseline is only compared by the body it sends. For an
   `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is the one the own
@@ -221,14 +227,14 @@ Frame rules on the record:
   line of that answer. A field that the student emptied has a baseline that is not blank, so it is
   sent. In practice this is the unchecked test and the auto-checked types: the other teacher-checked
   types refuse a blank value in `check`.
-- Replaced files (A2): the photo `View` drops every id of a dropped answer, so the kept answer is
-  passed too and its ids are subtracted. Without that a kept photo would leave the field and the next
-  "Save" would delete it on the server.
+- Replaced files (A2): without `kept` a photo that both answers hold would leave the field and
+  the next "Save" would delete it on the server.
 - The voice note (A27): `RemovedProps` gets `unstored?: boolean`. The frame sets it while the value
   it mounted with from `sending.value` or `ended.value` is not the record's stored answer (`sent.value` when the record has `sent`, else `answer.answer`) (the A25 reset drops that
   value), and the voice `View` then shows no "You already sent a recording". So the note is hidden
   during the pending send and after a failed one, and shown once the record holds the take; with an
-  older stored recording it is hidden too. About 10 lines: `View.tsx` 5, `registry.ts` 1, the frame 4.
+  older stored recording it is hidden too. A later send of the frame that stores something ends
+  the hiding (C30).
 - A mount or remount takes its baseline from `sent.value` when the record has `sent`, else from
   `record.answer.answer`. Its field starts from `sending.value` while a send is pending (A17), from
   `ended.value` after a failed send that no frame showed (C25), else from the baseline.

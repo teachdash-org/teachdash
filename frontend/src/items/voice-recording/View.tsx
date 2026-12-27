@@ -41,6 +41,8 @@ export function VoiceRecordingView({
   disabled,
   errors,
   removed,
+  kept,
+  replaced,
   unstored,
 }: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer> & RemovedProps) {
   const { t, i18n } = useTranslation()
@@ -104,6 +106,8 @@ export function VoiceRecordingView({
           disabled={disabled}
           errors={errors}
           removed={removed}
+          kept={kept}
+          replaced={replaced}
           unstored={unstored}
         />
       )}
@@ -183,6 +187,8 @@ function Recorder({
   disabled,
   errors,
   removed,
+  kept,
+  replaced,
   unstored,
 }: {
   limit: number
@@ -191,6 +197,8 @@ function Recorder({
   disabled: boolean | undefined
   errors: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>['errors']
   removed: readonly unknown[] | undefined
+  kept: unknown
+  replaced: boolean | undefined
   unstored: boolean | undefined
 }) {
   const { t, i18n } = useTranslation()
@@ -268,21 +276,23 @@ function Recorder({
     if (!seen.acted) setMark({ ...seen, acted: true })
   }
 
-  // A new `removed` says the server holds no answer, whichever file the note spoke of.
+  // A new `removed` without `replaced` says the server holds no answer, whichever file the
+  // note spoke of.
   const [seenRemoved, setSeenRemoved] = useState(removed)
   if (removed !== seenRemoved) {
     setSeenRemoved(removed)
-    setStored(null)
+    if (!replaced) setStored(null)
   }
 
-  // The server deleted these files: the stored one and an attached take of theirs go, and
-  // the field is empty. A take that is not one of them stays.
+  // The server deleted these files, the one of `kept` aside: the stored one and an attached
+  // take of theirs go, and the field is empty. A take that is not one of them stays.
   useEffect(() => {
     if (removed === undefined) return
     const ids = new Set(
       removed.map((one) => (one as VoiceRecordingAnswer | undefined)?.mediaId),
     )
     ids.delete(undefined)
+    ids.delete((kept as VoiceRecordingAnswer | undefined)?.mediaId)
     const lost = ids.has(reportable.current?.mediaId)
     if (lost) reportable.current = null
     if (state.upload.tag === 'attached') {

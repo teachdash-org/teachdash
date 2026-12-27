@@ -3262,6 +3262,73 @@ test('[web-live-lesson/R6-S31] An answer changed on another device before the 20
   expect(noticeText()).toBe(unsentNotice())
 })
 
+const PHOTO_A = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+const PHOTO_B = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72'
+const PHOTO_C = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f73'
+const photos = (...mediaIds: string[]) => stored({ answer: { mediaIds } })
+const later = (entry: ReturnType<typeof stored>) => ({
+  ...entry,
+  submittedAt: '2026-03-02T09:20:00Z',
+})
+
+test('[web-live-lesson/R6-S32] A photo replaced on another device', async () => {
+  fakeMedia()
+  const server = answersServer(photos(PHOTO_A, PHOTO_B))
+  await settled({ [LESSON]: photoLesson, [ANSWERS]: server.route })
+  expect(photosIn('Мой день')).toHaveLength(2)
+
+  server.entries = [later(photos(PHOTO_A, PHOTO_C))]
+  await updated()
+  await reread()
+
+  // A stays, B is gone and C is not added.
+  expect(photosIn('Мой день')).toHaveLength(1)
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('[web-live-lesson/R6-S32] A recording replaced on another device', async () => {
+  fakeMedia()
+  const recording = (mediaId: string) => stored({ answer: { mediaId } })
+  const server = answersServer(recording(PHOTO_A))
+  await settled({ [LESSON]: voiceLesson, [ANSWERS]: server.route })
+
+  server.entries = [later(recording(PHOTO_B))]
+  await updated()
+  await reread()
+
+  expect(recordButton('Мой день')).not.toBeNull()
+  expect(
+    within(item('Мой день')).queryByText(en.items.voiceRecording.view.replaces),
+  ).not.toBeNull()
+  // Nothing was chosen here: the emptied field cannot store over the other recording.
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  expect(calls(PUT)).toHaveLength(0)
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('a photo that the replaced answer still holds is what the next "Send" stores', async () => {
+  fakeMedia()
+  const server = answersServer(photos(PHOTO_A, PHOTO_B))
+  await settled({
+    [LESSON]: photoLesson,
+    [ANSWERS]: server.route,
+    [PUT]: accepted,
+  })
+  server.entries = [later(photos(PHOTO_A, PHOTO_C))]
+  await updated()
+  await reread()
+
+  press('Мой день', en.studentLesson.send)
+  await tick()
+
+  expect(JSON.parse(calls(PUT)[0][1]?.body as string)).toEqual({
+    mediaIds: [PHOTO_A],
+  })
+})
+
 test('[web-live-lesson/R6-S35] a review is announced after a re-read that was refused', async () => {
   const put = gate(accepted)
   const held = slowRead([reviewed()])

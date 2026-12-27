@@ -14,6 +14,7 @@ import {
 } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
+import { attachRecording, fakeMedia } from '../test-media'
 import { ApiError } from '../api/client'
 import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
 import { setUiLanguage } from '../i18n'
@@ -1703,4 +1704,129 @@ test('a read that shows the own save before the `PUT` answers leaves a kept unit
 
   expect(gap().value).toBe('bus')
   expect(frame.unsaved()).toBe(false)
+})
+
+const [A, B, C, D] = ['1', '2', '3', '4'].map(
+  (last) => `0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f8${last}`,
+)
+const photoFrame = (overrides: Partial<Props> = {}) =>
+  setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    ...overrides,
+  })
+const storedPhotos = (...mediaIds: string[]) => storedAnswer({ mediaIds })
+
+test('two reads that fall into one render lose no replaced photo', async () => {
+  const frame = photoFrame({ stored: storedPhotos(A, B) })
+
+  await act(async () => {
+    const { store } = frame
+    store.applyRead([otherSave({ mediaIds: [A, C] })], store.next())
+    const last = { ...otherSave({ mediaIds: [D] }), submittedAt: '2026-03-04' }
+    store.applyRead([last], store.next())
+  })
+
+  expect(tiles()).toHaveLength(0)
+})
+
+test('a frame mounted during a send drops a photo that another device deleted meanwhile', async () => {
+  photoFrame({
+    seed: (store) => {
+      store.applyRead([storedPhotos(A, B)], store.next())
+      store.startSend('i1', { mediaIds: [A, B] })
+      store.applyRead([otherSave({ mediaIds: [A, C] })], store.next())
+    },
+  })
+  await act(async () => {})
+
+  expect(tiles()).toHaveLength(1)
+})
+
+test('a later save that a read brought before the 200 takes the sent photo from the field', async () => {
+  let at = 0
+  const frame = photoFrame({
+    seed: (store) => {
+      store.applyRead([storedPhotos(A)], store.next())
+      at = store.startSend('i1', { mediaIds: [A, B] })!
+    },
+  })
+  // Another device removed the just sent B, and the read came before the 200.
+  await act(async () => frame.update({ stored: otherSave({ mediaIds: [A] }) }))
+  expect(tiles()).toHaveLength(2)
+
+  await act(async () => frame.store.sendSaved('i1', at, sent))
+
+  expect(tiles()).toHaveLength(1)
+})
+
+test("a read of the frame's own save drops no photo of the field", async () => {
+  const put = deferred<SentAnswer>()
+  const frame = photoFrame({
+    stored: storedPhotos(A, B),
+    send: () => put.promise,
+  })
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remove photo/ })[1])
+  })
+  await press('Send')
+
+  frame.update({
+    stored: { ...storedPhotos(A), submittedAt: sent.submittedAt! },
+  })
+
+  expect(tiles()).toHaveLength(1)
+})
+
+test('a stored recording that another device sends again stays in the field', async () => {
+  stubRecorder()
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    stored: storedAnswer({ mediaId: MEDIA }),
+  })
+
+  await act(async () => frame.update({ stored: otherSave({ mediaId: MEDIA }) }))
+
+  expect(frame.unsaved()).toBe(false)
+})
+
+test('a reset after a replaced recording takes the recorder note away', async () => {
+  stubRecorder()
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    stored: storedAnswer({ mediaId: MEDIA }),
+  })
+  await act(async () => frame.update({ stored: otherSave({ mediaId: OTHER }) }))
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
+
+  await act(async () => frame.update({ stored: undefined }))
+
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+})
+
+test('the recorder note comes back once a later take of the same frame is stored', async () => {
+  stubRecorder()
+  let at = 0
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    seed: (store) => {
+      at = store.startSend('i1', { mediaId: OTHER })!
+    },
+  })
+  await act(async () =>
+    frame.store.endSend('i1', at, {
+      failure: { cause: new Error('offline'), at: frame.store.next() },
+    }),
+  )
+  fakeMedia()
+  await attachRecording(document.querySelector('form')!)
+  await press('Send')
+
+  await press('Record again')
+  await press('Discard and record again')
+
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
 })

@@ -214,11 +214,12 @@ export function AnswerFrame({
   const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
   // Bumped by a restart: the `View` starts from its empty value.
   const [viewKey, setViewKey] = useState(0)
-  // The answers a read found gone: a `View` that holds files drops theirs. A mount does not
-  // add what it starts from, as the record holds that now.
+  // The answers the server held before: a `View` that holds files drops theirs. A mount from
+  // a send may hold some; any other one starts from what is stored.
   const [removed, setRemoved] = useState<readonly unknown[] | undefined>(
-    droppedDuringSend ? record?.droppedAnswers : undefined,
+    taken ? record?.droppedAnswers : undefined,
   )
+  const [seenLost, setSeenLost] = useState(record?.droppedAnswers.length ?? 0)
   // Drops that are older than the mount are not news.
   const [seenDropped, setSeenDropped] = useState(record?.dropped ?? 0)
   const [lockFocus, setLockFocus] = useState(0)
@@ -251,11 +252,15 @@ export function AnswerFrame({
     answer.itemChanged !== true &&
     sameAnswer(entry, value, answer.answer)
 
+  // A read found the answer gone or replaced: the files that went with it leave the `View`.
+  if (record && record.droppedAnswers.length !== seenLost) {
+    setSeenLost(record.droppedAnswers.length)
+    setRemoved([...record.droppedAnswers, baseline])
+  }
   // A read found the answer gone: nothing counts as saved, so what is left in the field is
   // unsent.
   if (record && record.dropped !== seenDropped) {
     setSeenDropped(record.dropped)
-    setRemoved([...record.droppedAnswers, baseline])
     setConflict(null)
     setBaseline(undefined)
   }
@@ -547,6 +552,8 @@ export function AnswerFrame({
     if (end.failure) {
       showFailure(end.failure)
     } else if (end.sent) {
+      // A stored send ends the hiding of the recorder note (A27).
+      setFromSending(undefined)
       // A reset or a later save seen since the send started stays: what was sent is then not
       // what counts as saved (A26, O2).
       const later =
@@ -773,7 +780,13 @@ export function AnswerFrame({
         disabled={busy || held || locked}
         errors={unitErrors}
         // Only a `View` with files reads it (`RemovedProps`).
-        {...{ removed, unstored }}
+        {...{
+          removed,
+          unstored,
+          // What a read holds: a sent value may still name files a reset has deleted.
+          kept: answer?.answer,
+          replaced: !!(record?.answer || record?.sent),
+        }}
         checked={
           entry.marksInView && !partial && answer?.itemChanged !== true
             ? answer

@@ -35,8 +35,10 @@ export type ItemRecord = {
   at: number
   // Grows when a read brings a save that is not this page's.
   external: number
-  // Grows when a read lacks a held answer; `droppedAnswers` collects the values that went.
+  // Grows when a read lacks a held answer.
   dropped: number
+  // The values the server held before: gone, or replaced by another save. Files that only they
+  // name are deleted there. It only grows.
   droppedAnswers: unknown[]
   // What the live page's announcement knows of the answer. An own read leaves it.
   told?: {
@@ -90,12 +92,13 @@ function afterRead(
     at: start,
     external: record.external + (external ? 1 : 0),
     dropped: record.dropped + (gone ? 1 : 0),
-    droppedAnswers: gone
-      ? [
-          ...record.droppedAnswers,
-          ...lost.filter((value) => value !== undefined),
-        ]
-      : record.droppedAnswers,
+    droppedAnswers:
+      gone || external
+        ? [
+            ...record.droppedAnswers,
+            ...lost.filter((value) => value !== undefined),
+          ]
+        : record.droppedAnswers,
   }
 }
 
@@ -186,8 +189,14 @@ export function createAnswerStore(
         record.at > start &&
         !!held &&
         Date.parse(held) >= Date.parse(submittedAt)
+      // What was sent goes in too when a read covers it: that read may hold a later save of
+      // another device, which has replaced it.
+      const replaced = covered
+        ? [...record.droppedAnswers, value]
+        : record.droppedAnswers
       change(itemId, {
         at: order.next(),
+        droppedAnswers: replaced,
         sent: covered ? undefined : { submittedAt, result, value },
         unseenRemoval: false,
         // A covering read has told more than the `PUT` knows.
