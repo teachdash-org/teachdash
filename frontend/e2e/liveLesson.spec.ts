@@ -462,9 +462,17 @@ test('[web-client/R52-S1] The running live page with its panel', async ({
     )
     expect((await stableBox(end)).x, `end at ${width}`).toBeCloseTo(column.x, 0)
   }
+  const expectPanelBeside = async (width: number) => {
+    const column = await stableBox(localOnly)
+    expect(
+      (await stableBox(panelOf(page))).x,
+      `panel beside at ${width}`,
+    ).toBeGreaterThanOrEqual(column.x + column.width - 0.5)
+  }
 
   // then
   await expectOneLeftEdge(1023)
+  await expectPanelBeside(1023)
   const column = await stableBox(localOnly)
   for (const line of [started, connected]) {
     const box = await stableBox(line)
@@ -474,6 +482,14 @@ test('[web-client/R52-S1] The running live page with its panel', async ({
   for (const width of [943, 944, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await expectOneLeftEdge(width)
+    if (width === 943) {
+      const text = await stableBox(localOnly)
+      expect(
+        (await stableBox(panelOf(page))).y,
+        'panel under the text at 943',
+      ).toBeGreaterThanOrEqual(text.y + text.height - 0.5)
+    }
+    if (width === 944) await expectPanelBeside(width)
   }
 })
 
