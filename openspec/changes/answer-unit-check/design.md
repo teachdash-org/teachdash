@@ -17,7 +17,7 @@ No new dependency. Flyway migration: `V57__answer_unit_attempts.sql`.
 | dropdown | gap index | null | index | options of the gap | gap |
 | numeric | question index | null, blank | raw string | none | question |
 | true-false | statement index | null | raw string | 2, or 3 with `allowNotStated` | statement |
-| matching | left index | null, blank | raw string | number of pairs | left item |
+| matching | left index | null, blank | raw string | rights the student chooses from: pairs and `extraRights` (all distinct, T9) | left item |
 | sort | the word | word in no column | same column | number of columns | placed words, stored order |
 | reorder | sentence index | null | list of strings | none | sentence |
 | label-pictures | picture index | null, blank | raw string | `pick`, `drag`: `labels` plus extra labels; `type`: none | picture |
@@ -97,14 +97,14 @@ else:
     announce
 ```
 
-- Equal in content: both payloads as JSON without the object members that are `null`, `false` or an empty array, at every depth, are equal. For each optional field of the automatically checked types (`unchecked`, `multiple`, `allowNotStated`, `ignorePunctuation`, `extraWords`, `extraLabels`, `unit`, `hint`, `alt`) such a value means the same as no member, and a blank text is refused by the save. List elements are never left out, so no unit moves. The stored payload is not changed: the comparison alone uses this form. A later optional field must keep the rule (absent means `false` or empty) or say otherwise here.
+- Equal in content: both payloads as JSON without the object members that are `null`, `false` or an empty array, at every depth, are equal. For each optional field of the automatically checked types (`unchecked`, `multiple`, `allowNotStated`, `ignorePunctuation`, `extraWords`, `extraLabels`, `extraRights`, `unit`, `hint`, `alt`) such a value means the same as no member, and a blank text is refused by the save. List elements are never left out, so no unit moves. The stored payload is not changed: the comparison alone uses this form. A later optional field must keep the rule (absent means `false` or empty) or say otherwise here.
 - Other places that ask whether an item changed: `itemChanged` of the entries compares `version` on purpose (the teacher saved the item since, whatever changed); the equality of a repeated answer (R24) compares unit values and reads them only when the payloads are equal in content, so it is the same rule; the redo state comes from the homework and compares nothing; an item not checked automatically stores every submit and compares nothing.
 - A stored row whose snapshot, answer or unit state cannot be read: `IllegalStateException` with the ids of item and student, no cause, as in `AnswerReadService.project`; the errors of the sent value (400) are not wrapped.
 - "Used up" is `n >= attemptsMax` with the current `maxAttempts`, never on a `redo` item.
 - `on conflict ... do update ... where false` locks the conflicting row and writes nothing (PostgreSQL, INSERT, "ON CONFLICT Clause": rows that do not meet the condition are still locked). A following `select` in READ COMMITTED sees the committed row, and no delete can pass the lock.
 - A row inserted by the same transaction is never updated: the second write would check the foreign keys again and can deadlock.
 - With nothing filled in there is no insert, only the locked select; a row that another submit inserts just after is simply not seen, and this submit had nothing to add.
-- The "used once" rule is not raised before the row is known: with a stored row, finished and equal units are not checked, so a value that looks doubled in the sent answer may be allowed (D2).
+- The "used once" rule is not raised before the row is known: with a stored row, finished and equal units are not checked, so a value that looks doubled in the sent answer may be allowed (D2). An extra right is never right, so a stored one blocks no other pair; the same extra for two pairs checked in one request is refused as any right.
 - A payload that differs: `stored` is none, so the row is written from the sent value alone and empty units have no value; with nothing checkable nothing is written (O7). A `redo` item in that case gets only the `redo` write of D9, which leaves answer, snapshot, version and state as they are.
 - An old row (`unit_attempts` null, same payload): in a `correct` row every unit is `ok`, one without a value included; in another row a unit is `ok` if its value is right by the rules of now. Every `n` is 0.
 - `upgrade` (C1): a submit also writes when nothing was checked but every unit is ok and the stored `result` is not `correct`, as on an old `wrong` or `unchecked` row that is right by the rules of now. It only goes up to `correct`, counts nothing and can come from an all-empty submit; a read never writes. `submittedAt`, `previous` and the event are as for any write.
@@ -166,7 +166,8 @@ Counts and `ok` are read only when the stored payload equals the current one in 
 
 A unit's `acceptedAnswers` is given only when it is finished, and the entry-level lists only when all units are; `result` says only right or wrong; `attemptsMax` comes from data the student view already has. Test options and sort words cannot be derived from order (see "Units per type"). The 400 of matching names a value held by a right pair, which the student knows. Known cases that show an answer the student can still use:
 
-- A used-up matching pair shows its right, which narrows the other pairs; with two pairs it gives the other one away. This follows from per-unit accepted answers (issue #1289) and n-1.
+- A used-up matching pair shows its right, which narrows the other pairs; with two pairs and no extra right it gives the other one away. This follows from per-unit accepted answers (issue #1289) and n-1.
+- Extra rights of matching: `attemptsMax` is the length of the `right` list of the student view less one, so it says no more than the view. A wrong extra gives the same response as the right of another pair (R31-S44). Which rights are extra shows only when every pair is finished, or without a limit, as #1320 accepts.
 - An old used-up row keeps showing what it shows today, while E6 gives its wrong units new attempts (D7).
 - After a payload edit a unit finished under the old version still shows its accepted answer, and the next submit starts the counts again (E5).
 

@@ -37,7 +37,7 @@ An automatically checked item's units SHALL be its gaps, questions, statements, 
 - **WHEN** a student submits ["false", null] and then ["true", "false"] to each
 - **THEN** the keys are "0" and "1"; without `allowNotStated` `attemptsMax` is 1, the first statement is finished after the first submit and keeps its value; with it `attemptsMax` is 2 and "true" is stored and counted
 
-#### Scenario: answers/R31-S6 matching: the number of pairs gives the limit
+#### Scenario: answers/R31-S6 matching: the number of rights gives the limit
 - **GIVEN** Russian matching items of three pairs and of two pairs with `maxAttempts` 5
 - **WHEN** a student submits a wrong right for the first left item only, then right values for all left items that are still open
 - **THEN** the keys are the left indexes, `attemptsMax` is 2 and 1; on the three-pair item the first pair takes the new value with 2 attempts; on the two-pair item it keeps the first value and the second pair is checked and counted once
@@ -223,10 +223,15 @@ An automatically checked item's units SHALL be its gaps, questions, statements, 
 - **THEN** the first entry has `acceptedAnswers` and `marks` null; the other two have them as today's rule gives them
 
 #### Scenario: answers/R31-S43 A save that only writes out a default keeps values and counts
-- **GIVEN** items with `maxAttempts` 1, stored without an optional field: `test` (one without `unchecked`, one without `multiple`), `true-false` (`allowNotStated`), word box (`extraWords`), label pictures (`extraLabels`) and gap-fill (`ignorePunctuation`); each with an answer whose first unit is right and whose second is wrong and used up, and the same again with answers written without unit state; and one gap-fill item stored with `ignorePunctuation` false
+- **GIVEN** items with `maxAttempts` 1, stored without an optional field: `test` (one without `unchecked`, one without `multiple`), `true-false` (`allowNotStated`), word box (`extraWords`), label pictures (`extraLabels`), matching (`extraRights`) and gap-fill (`ignorePunctuation`); each with an answer whose first unit is right and whose second is wrong and used up, and the same again with answers written without unit state; and one gap-fill item stored with `ignorePunctuation` false
 - **WHEN** teacher A saves each with a new title and the same payload with the missing field written as `false` or `[]`, the last item without its field, and the student submits another value for both units
 - **THEN** with unit state the response is 200 and the row is unchanged; without it the first unit keeps its value and the second is checked with 1 attempt
 - **AND** after a save that sets `ignorePunctuation` true, a submit of both gaps is checked from the sent value alone, each gap with 1 attempt
+
+#### Scenario: answers/R31-S44 matching: extra rights count as options, and nothing tells an extra
+- **GIVEN** English matching items with the pairs ("Anna", "chess") and ("Ben", "swimming") and the `extraRights` "cycling" and "cooking": two alike with `maxAttempts` 5 and one with `maxAttempts` 1
+- **WHEN** a student submits ["cycling", null] to the first and ["swimming", null] to the second, then ["cooking", null] to the first; and submits ["cycling", null] and then [null, "cycling"] to the third
+- **THEN** the `units` of the first two responses are equal, `attemptsMax` 3, 1 attempt, not finished and no `acceptedAnswers`; "cooking" is checked as the 2nd attempt with the first pair still open; on the third item `attemptsMax` is 1, the first pair is finished with `acceptedAnswers` ["chess"], the last submit is 200, "cycling" is checked for the second pair and the stored answer is ["cycling", "cycling"]
 
 ### Requirement: R32 An answer is complete when every unit has a value
 An answer SHALL be `complete` when every unit has a value or it is not checked automatically; a stored true stays while the payload is the same. An incomplete one counts as not answered (R17, R18, `homework` R4, `groups` R7). Submit responses and entries give `units` `{key, mark, attempts, attemptsMax, finished, acceptedAnswers}` of the stored answer, else `null`. With no stored answer and nothing to store, `result` and `submittedAt` are `null`, `complete` false.

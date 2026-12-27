@@ -42,6 +42,8 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 
 - [x] 3.6 After the code gate review: payloads compared in content (T7, answers/R31-S43, one case per optional field, with and without unit state), a stored row that cannot be read is a 500 with ids only (T8, a guard in `AnswersLogTest`), items/R15-S13 with five properties in `ItemAnswersSuggestedTest` (T6). Verify: the tests are red without the change, each case of S43 with the raw comparison
 
+- [ ] 3.7 After the merge of #1320: the options of a matching pair count the extra rights (T9, answers/R31-S44), `extraRights` in answers/R31-S43, item-matching/R4-S9 in its new order (T10). Verify: R31-S44 is red while only the pairs are counted; the new case of S43 is red with the raw comparison; the matching tests of #1320 pass
+
 ## 4. E2E specs (frontend/)
 
 - [x] 4.1 Adapt, with no check weaker and no e2e run, each read once more: `studentLesson.spec.ts` (R4-S4 all-empty send), `answerButton.spec.ts` (R4-S25), `itemMatchingAnswer.spec.ts` (R6-S3), `itemLabelPicturesAnswer.spec.ts` (R5-S2, its "type" item edit included, R5-S7, R6-S7; web-item-label-pictures R5-S2 and R6-S7 changed, O8); in `itemMatchingAnswer.spec.ts` R6-S3 the steps after the scenario's end resend a changed right answer and must not expect "Not correct"; re-read `studentHomeworkDo.spec.ts` for "Answered" and the send dialog after a part-filled send (C3); check that `itemTestAnswer.spec.ts` (R5-S3, R5-S10) still holds. Found in the search and adapted too: `studentLesson.spec.ts` (web-student-content/R5-S2) and `itemSortAnswer.spec.ts` (web-item-sort/R5-S3). Verify: `scripts/frontend-files check` on the changed files
