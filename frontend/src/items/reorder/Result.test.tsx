@@ -140,7 +140,12 @@ function backend(
         ],
       }),
     [`${LESSON}/answers`]: () => Response.json([]),
-    [PUT]: () => Response.json({ itemId: 'i2', result: 'wrong' }),
+    [PUT]: () =>
+      Response.json({
+        itemId: 'i2',
+        result: 'wrong',
+        submittedAt: '2026-01-01T00:00:00Z',
+      }),
     ...extra,
   })
 }

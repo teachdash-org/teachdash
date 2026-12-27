@@ -32,21 +32,21 @@ minimal because of #1349.
   `items/gapFill/Marks.test.tsx`: not needed: it renders the `View` alone, with no frame) hold the real store; change the frame tests as design "Tests" says,
   including the `HOMEWORK_LOCKED` run (A6) and the new `focusInDetails` run with focus outside the
   frame (A7); verify the three files pass
-- [ ] 3.2 Wire writes, removals and own reads through the store in `StudentLivePage.tsx` and remove
+- [x] 3.2 Wire writes, removals and own reads through the store in `StudentLivePage.tsx` and remove
   its `saves`, `removedSaves`, `removed`, `applies`, `appliedAnswers` and `writes`, with the refused
   item of A20 and the announcement after a failed own read (A18); add the tests
   `[web-live-lesson/R6-S25]` to `[web-live-lesson/R6-S30]` and `[web-live-lesson/R6-S35]`, and a `[web-live-lesson/R6-S11]` run where a
   re-read sent before the own read and applied while it ran leaves the own read taken; verify
   `StudentLivePage.test.tsx` passes with the existing R6 assertions unchanged
-- [ ] 3.3 Wire the homework frames through the store in `StudentHomeworkDoPage.tsx` (the frame takes
+- [x] 3.3 Wire the homework frames through the store in `StudentHomeworkDoPage.tsx` (the frame takes
   no read itself), with the question-heading focus of A21; add `[web-homework/R13-S36]`,
   `[web-homework/R13-S37]` and `[web-homework/R13-S38]` to `StudentHomeworkDoPage.test.tsx`; verify
   it passes with the existing focus assertions unchanged
-- [ ] 3.4 Wire `StudentLessonParts.tsx` and `StudentLessonPage.tsx`; add
+- [x] 3.4 Wire `StudentLessonParts.tsx` and `StudentLessonPage.tsx`; add
   `[web-student-content/R4-S29]`, `[web-student-content/R4-S30]` and
   `[web-student-content/R4-S32]`; verify
   `StudentLessonPage.test.tsx`
-- [ ] 3.5 Search `frontend/src` and `frontend/e2e` for tests and mocks of the changed behaviour (a
+- [x] 3.5 Search `frontend/src` and `frontend/e2e` for tests and mocks of the changed behaviour (a
   `PUT` mock followed by a list without the entry, `removedSave`, "an own read overtaken") and update
   mocks, never assertions; read `studentLesson.spec.ts`, `answerButton.spec.ts`, `liveLesson.spec.ts`
   and `studentHomeworkDo.spec.ts` and update what the change breaks: each waits for the state it reads,
