@@ -13,6 +13,10 @@
   line-height: var(--line-height-large);
 }
 
+.add {
+  margin-block-end: var(--space-group);
+}
+
 /* The mark and the hidden room share a cell, so a row's size does not depend on its mark. */
 .mark {
   display: grid;

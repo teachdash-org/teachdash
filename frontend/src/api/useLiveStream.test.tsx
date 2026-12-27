@@ -237,6 +237,25 @@ test('[web-live-lesson/R13-S2] Each event reaches the handler of its name', asyn
   window.removeEventListener('error', errors)
 })
 
+test('The events of added and removed students reach their handlers', async () => {
+  const handlers = {
+    'participant-added': vi.fn(),
+    'participant-removed': vi.fn(),
+  }
+  renderStream({ handlers })
+  await connect()
+
+  await emit('participant-added', { studentId: 'u3' })
+  await emit('participant-removed', { studentId: 'u2' })
+
+  expect(handlers['participant-added']).toHaveBeenCalledExactlyOnceWith({
+    studentId: 'u3',
+  })
+  expect(handlers['participant-removed']).toHaveBeenCalledExactlyOnceWith({
+    studentId: 'u2',
+  })
+})
+
 test('[web-live-lesson/R13-S3] A re-render keeps the stream and uses the newest handlers', async () => {
   const old = vi.fn()
   const fresh = vi.fn()

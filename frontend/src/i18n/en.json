@@ -2886,6 +2886,17 @@
       "changed": "The list of students has changed. Check your choice and start again.",
       "active": "A live lesson is already running."
     },
+    "add": {
+      "action": "Add students",
+      "submit": "Add",
+      "adding": "Adding…",
+      "everyone": "Every student of the course is already in the lesson.",
+      "limit_one": "You can choose up to {{count, number}} more student.",
+      "limit_other": "You can choose up to {{count, number}} more students.",
+      "full": "The live lesson already has 30 students.",
+      "changed": "The list of students has changed. Check your choice and add again.",
+      "done": "Students added: {{count, number}}."
+    },
     "toCurrent": "Go to the live lesson",
     "banner": "A live lesson has been running since {{time}}.",
     "none": "There is no live lesson now.",

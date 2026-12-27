@@ -23,6 +23,9 @@ export type LiveEvents = {
   'answer-saved': { studentId: string; itemId: string }
   'answer-updated': { itemId: string }
   'draft-changed': { studentId: string; itemId: string }
+  // Sent to the teacher only.
+  'participant-added': { studentId: string }
+  'participant-removed': { studentId: string }
   ended: { sessionId: string; endedAt: string }
 }
 
@@ -37,15 +40,17 @@ const EVENT_NAMES: readonly (keyof LiveEvents)[] = [
   'answer-saved',
   'answer-updated',
   'draft-changed',
+  'participant-added',
+  'participant-removed',
   'ended',
 ]
 
 // The waits before a repeated read or a new stream; the last one repeats.
-const RETRY_WAITS_MS = [2_000, 5_000, 10_000, 30_000]
+export const RETRY_WAITS_MS = [2_000, 5_000, 10_000, 30_000]
 // Longer than the browser's own retry: a short drop is not reported.
 const LOST_AFTER_MS = 8_000
 // Shorter than the limit of `apiRequest`: a hanging read holds the schedule until it ends.
-const READ_TIMEOUT_MS = 10_000
+export const READ_TIMEOUT_MS = 10_000
 // A stream does not extend the login session; this request does.
 const KEEP_ALIVE_MS = 10 * 60_000
 // A tab hidden this long gets a new stream: a dead connection raises no error.

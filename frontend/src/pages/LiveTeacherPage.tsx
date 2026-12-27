@@ -12,6 +12,7 @@ import { ApiError } from '../api/client'
 import {
   endLiveSession,
   getLiveSession,
+  type LiveParticipant,
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
@@ -33,11 +34,13 @@ import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvid
 import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
+import { LiveAddStudentsDialog } from './LiveAddStudentsDialog'
 import { countAnswers, nothingCounted, numberItems } from './liveAnswerCounts'
 import { LiveStudentAnswers } from './LiveStudentAnswers'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
 import { useLiveFollow } from './useLiveFollow'
+import { mergeNames, useLiveMembers } from './useLiveMembers'
 import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
 export function LiveTeacherPage() {
@@ -63,8 +66,6 @@ function Live({ sessionId }: { sessionId: string }) {
   const [lesson, setLesson] = useState<{ courseId: string; lessonId: string }>()
   // Latched: the stream's url goes null with it, which resets the stream's own status.
   const [ended, setEnded] = useState(false)
-  // Who is connected, from the stream only; null until its first `state`.
-  const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
   // The newly sent answers, announced in a region of their own (R8); '' for none.
   const [answerNews, setAnswerNews] = useState('')
   // Counts the answers that may have removed the focused element: a retry has taken the
@@ -72,6 +73,8 @@ function Live({ sessionId }: { sessionId: string }) {
   const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
+  // The "Add students" button while its dialog is open.
+  const [adding, setAdding] = useState<HTMLElement | null>(null)
   // The participant whose answers are open; the name outlives their place in the list. `kept`
   // is set when the session ended or they left while the panel held typed text.
   const [selected, setSelected] = useState<{
@@ -162,15 +165,6 @@ function Live({ sessionId }: { sessionId: string }) {
     rereadHidden: preview.rereadHidden,
     focusPart,
   })
-  // A participant the last state did not name has left the list; a later one can bring them
-  // back.
-  const participants = (session?.participants ?? [])
-    .filter(({ studentId }) => marks === null || marks.has(studentId))
-    .map((participant) => ({
-      ...participant,
-      connected: marks?.get(participant.studentId) ?? null,
-    }))
-
   // The session read after a 404 of an answers read: the store shares one among those that
   // arrive together.
   const checkSession = useCallback(
@@ -187,15 +181,42 @@ function Live({ sessionId }: { sessionId: string }) {
       }
       signal.throwIfAborted()
       // A read that started later has the last word.
-      if (seq === readSeq.current) setRead({ status: 'ready', session })
+      const applied = seq === readSeq.current
+      if (applied) setRead({ status: 'ready', session })
       if (session.endedAt !== null) {
         setEnded(true)
         return 'ended'
       }
+      // Not applied: it says nothing about who was added since it started.
+      if (!applied) throw new Error('A newer session read has started')
       return session.participants.map(({ studentId }) => studentId)
     },
     [sessionId],
   )
+
+  // A session read that started before this does not apply: it would take names away.
+  const addNames = useCallback((names: readonly LiveParticipant[]) => {
+    readSeq.current += 1
+    setRead((current) =>
+      current.status === 'ready'
+        ? {
+            status: 'ready',
+            session: {
+              ...current.session,
+              participants: mergeNames(current.session.participants, names),
+            },
+          }
+        : current,
+    )
+  }, [])
+  const members = useLiveMembers({
+    running,
+    sessionId,
+    names: session?.participants ?? [],
+    onNames: addNames,
+    checkSession,
+  })
+  const { marks, participants } = members
 
   const courseTypes = useCourseItemTypes(preview.targetLanguage)
   const numbered = numberItems(preview.parts, courseTypes.types)
@@ -243,15 +264,7 @@ function Live({ sessionId }: { sessionId: string }) {
         }
         follow.apply(data)
         answers.start()
-        const participants = data.presence.participants ?? []
-        setMarks(
-          new Map(
-            participants.map(({ studentId, connected }) => [
-              studentId,
-              connected,
-            ]),
-          ),
-        )
+        members.state(data.presence.participants ?? [])
       },
       'state-changed': follow.apply,
       'answer-saved': ({ studentId, itemId }) => {
@@ -261,13 +274,10 @@ function Live({ sessionId }: { sessionId: string }) {
       },
       'presence-changed': (data) => {
         if (!('studentId' in data)) return
-        // Someone the last state did not name is not listed.
-        setMarks((current) =>
-          current?.has(data.studentId)
-            ? new Map(current).set(data.studentId, data.connected)
-            : current,
-        )
+        members.presenceChanged(data.studentId, data.connected)
       },
+      'participant-added': ({ studentId }) => members.added(studentId),
+      'participant-removed': ({ studentId }) => members.removed(studentId),
     },
     { sessionUrl, onLost: answers.start, onRestored: answers.restore },
   )
@@ -333,6 +343,11 @@ function Live({ sessionId }: { sessionId: string }) {
         }))}
         returnTo={returnTo?.studentId}
         returnOnlyIf={returnTo?.left ? panelHadFocus : undefined}
+        onAdd={(button) => {
+          // Emptied, so that the same count is read again (R17-S23).
+          setAnswerNews('')
+          setAdding(button)
+        }}
         onOpen={(studentId, name) => {
           // Emptied, so that the same text is read again later.
           setAnswerNews('')
@@ -553,6 +568,32 @@ function Live({ sessionId }: { sessionId: string }) {
         lessonArea()
       )}
       {dialog}
+      {/* The page stops running: the dialog goes, and a late answer with it. */}
+      {adding && running && lesson ? (
+        <LiveAddStudentsDialog
+          sessionId={sessionId}
+          courseId={lesson.courseId}
+          lessonId={lesson.lessonId}
+          courseHref={`/teacher/courses/${encodeURIComponent(lesson.courseId)}`}
+          members={
+            new Set(
+              marks?.keys() ??
+                session.participants.map(({ studentId }) => studentId),
+            )
+          }
+          mark={members.mark}
+          applyAnswer={members.applyAnswer}
+          checkSession={checkSession}
+          onEnded={() => setEnded(true)}
+          onAdded={(count) => {
+            setAdding(null)
+            setAnswerNews(t('live.add.done', { count }))
+          }}
+          onCancel={() => setAdding(null)}
+          opener={adding}
+          fallbackFocus={title}
+        />
+      ) : null}
       {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
       {ending && running ? (
         <ConfirmCloseDialog
