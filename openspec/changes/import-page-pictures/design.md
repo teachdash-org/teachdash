@@ -192,6 +192,7 @@ No other test changes.
 - A page with more pictures than the limits gives one image of the whole page instead of them; the teacher cuts pictures with "Convert by region" (D15, D16).
 - A drafted task whose picture does not fit the library stands without it; the page says `LIBRARY_FULL` with its `failed` count (D18).
 - A picture right of a wide exercise goes before it also when other blocks are printed beside that exercise, above the picture.
+- Photos in a right column that also has a box or a text at its foot, beside exercises in the left column, stand together after all exercises of the left column, right before that box (steps 8.3 and 8.4), and not each before its exercise. Nothing is lost; the teacher moves them. No simple rule was found that fixes this and keeps two-column pages right.
 - A picture under a task and outside its rectangle stands after the task; the task then keeps the refusal of a needed picture.
 
 ## Migration Plan
