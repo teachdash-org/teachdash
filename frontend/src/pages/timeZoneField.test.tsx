@@ -912,8 +912,12 @@ test.each(FORMS)(
     expect(clicked).not.toHaveBeenCalled()
     expect(written()).toEqual([])
 
-    // when, then: an Enter in the select is left to the browser
+    // when, then: an Enter in the select does not submit: the shared select prevents its
+    // keypress and leaves the other two events alone
     expect(enterDown(select)).toBe(true)
+    expect(fireEvent.keyPress(select, { key: 'Enter', charCode: 13 })).toBe(
+      false,
+    )
     expect(enterUp(select)).toBe(true)
     Reflect.deleteProperty(HTMLSelectElement.prototype, 'showPicker')
   },
@@ -970,6 +974,48 @@ test.each(FORMS)(
 
     // then
     expect(select.value).toBe('Europe/Moscow')
+    expect(region.textContent).toBe('1\u00a0time zone')
+    expect(written()).toEqual([])
+  },
+)
+
+test.each(FORMS)(
+  '[web-client/R2-S20] A composing Enter in %s acts on nothing, also after a press whose release never came',
+  async (form) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, 'zzzz')
+    enterDown(search)
+    fireEvent.change(search, { target: { value: 'tokyo' } })
+    const region = within(group).getByRole('status')
+
+    // when
+    enter(search, { isComposing: true })
+
+    // then
+    expect(select.value).toBe('Europe/Moscow')
+    expect(document.activeElement).toBe(search)
+    expect(region.textContent).toBe('1\u00a0time zone')
+    expect(written()).toEqual([])
+  },
+)
+
+test.each(FORMS)(
+  '[web-client/R2-S20] A release of Enter without its own press in %s does nothing',
+  async (form) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, 'zzzz')
+    enter(search)
+    fireEvent.change(search, { target: { value: 'tokyo' } })
+    const region = within(group).getByRole('status')
+
+    // when
+    enterUp(search)
+
+    // then
+    expect(select.value).toBe('Europe/Moscow')
+    expect(document.activeElement).toBe(search)
     expect(region.textContent).toBe('1\u00a0time zone')
     expect(written()).toEqual([])
   },

@@ -78,7 +78,7 @@ export function TimeZoneSelect({
 
   // Every Enter keydown is prevented, as Enter in a search field would submit the whole form.
   // The action waits for the release: a held key whose focus moved on the press would repeat in
-  // the select and submit from there.
+  // the select, and only the select's own handler would keep it from submitting there.
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter') {
       return
@@ -87,9 +87,8 @@ export function TimeZoneSelect({
     // A key that ends an input method composition can arrive after `compositionend`, told
     // apart only by the key code.
     const { isComposing, keyCode } = event.nativeEvent
-    if (!event.repeat && !isComposing && keyCode !== 229) {
-      armed.current = true
-    }
+    // Each new press replaces the arm, also one whose release never came.
+    if (!event.repeat) armed.current = !isComposing && keyCode !== 229
   }
 
   function onKeyUp(event: KeyboardEvent<HTMLInputElement>) {
