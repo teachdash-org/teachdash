@@ -2,6 +2,7 @@ import { isBlank } from '../isBlank'
 import { addOnce, firstCode, generic } from '../rowList/messageHelpers'
 import {
   MAX_ALT_LENGTH,
+  MAX_CAPTION_LENGTH,
   MAX_EXTRA_LABELS,
   MAX_PICTURES,
   MAX_TEXT_LENGTH,
@@ -21,6 +22,9 @@ export type Snapshot = {
     id: number
     mediaId: string
     label: string
+    caption?: string
+    // only in the typing mode: the other modes send none
+    otherAnswers?: readonly string[]
     // an open replacement that ended without a new file
     notReplaced: boolean
   }[]
@@ -40,6 +44,7 @@ export type Placed = {
   media: Map<number, Message>
   label: Map<number, Message>
   alt: Map<number, Message>
+  caption: Map<number, Message>
   list: Message[]
   // by the id of an extra label row
   extra: Map<number, Message>
@@ -48,9 +53,10 @@ export type Placed = {
 
 // The codes the check finds in the payload Save would send, under the backend's paths. Fewer
 // than 2 pictures: the list alone. Otherwise a row without a file or with a failed open
-// replacement, a blank label or extra label, and an exact repeat (no trim, no case fold) of
-// an earlier one, at the later one. A text over 100 UTF-16 units has the server's error and is
-// neither compared nor kept for later.
+// replacement, a blank label or extra label, and outside the typing mode an exact repeat (no
+// trim, no case fold) of an earlier one, at the later one: in the typing mode two pictures may
+// share a label. A text over 100 UTF-16 units has the server's error and is neither compared
+// nor kept for later.
 export function labelPicturesErrors({
   mode,
   pictures,
@@ -63,17 +69,18 @@ export function labelPicturesErrors({
   }
   const found: Record<string, string[]> = {}
   const seen = new Set<string>()
-  function text(path: string, value: string) {
+  function text(path: string, value: string, seenIn = seen) {
     if (isBlank(value)) found[path] = ['REQUIRED']
     else if (value.length > MAX_TEXT_LENGTH) return
-    else if (seen.has(value)) found[path] = ['INVALID_FORMAT']
-    else seen.add(value)
+    else if (seenIn.has(value)) found[path] = ['INVALID_FORMAT']
+    else seenIn.add(value)
   }
   pictures.forEach(({ mediaId, label, notReplaced }, index) => {
     const path = `payload.pictures[${index}]`
     if (mediaId === '') found[`${path}.mediaId`] = ['REQUIRED']
     else if (notReplaced) found[`${path}.mediaId`] = [NOT_REPLACED]
-    text(`${path}.label`, label)
+    // the typing mode compares within one picture only
+    text(`${path}.label`, label, mode === 'type' ? new Set() : seen)
   })
   // the typing mode sends no extra labels
   if (mode !== 'type') {
@@ -85,7 +92,7 @@ export function labelPicturesErrors({
 }
 
 const PATH =
-  /^payload\.(?:(mode)|pictures(?:\[(\d+)\](?:\.(mediaId|label|alt))?)?|extraLabels(?:\[(\d+)\])?)$/
+  /^payload\.(?:(mode)|pictures(?:\[(\d+)\](?:\.(mediaId|label|alt|caption))?)?|extraLabels(?:\[(\d+)\])?)$/
 
 const KEY = 'items.labelPictures.errors.'
 const TEXT_CODES = ['REQUIRED', 'TOO_LONG', 'INVALID_FORMAT']
@@ -139,6 +146,7 @@ export function labelPicturesMessages(
     media: new Map(),
     label: new Map(),
     alt: new Map(),
+    caption: new Map(),
     list: [],
     extra: new Map(),
     extraList: [],
@@ -169,6 +177,11 @@ export function labelPicturesMessages(
         placed.alt.set(
           row.id,
           controlMessage('alt', ['TOO_LONG'], code, MAX_ALT_LENGTH),
+        )
+      } else if (field === 'caption') {
+        placed.caption.set(
+          row.id,
+          controlMessage('caption', ['TOO_LONG'], code, MAX_CAPTION_LENGTH),
         )
       } else pictureLevel.set(row.id, generic(code))
     } else if (extraAt !== undefined) {

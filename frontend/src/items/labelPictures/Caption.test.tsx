@@ -1,14 +1,29 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import i18next from 'i18next'
-import { afterEach, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 import '../../i18n'
 import en from '../../i18n/en.json'
+import {
+  captionInput,
+  openStored,
+  picture,
+  preview,
+  setUpEditorTests,
+  type,
+} from './editorTestSupport'
 import { project } from './project'
 import { LabelPicturesView } from './View'
 
-// The captions of a picture labels item (web-item-label-pictures R8): the projection and the view.
+// The captions of a picture labels item (web-item-label-pictures R8): the projection, the view
+// and the Editor's preview.
 
-afterEach(cleanup)
+setUpEditorTests()
 
 const view = en.items.labelPictures.view
 const numbered = (text: string, number: number) =>
@@ -143,6 +158,51 @@ test.each(['type', 'pick', 'drag'])(
       expect((controlOf(mode, 1) as HTMLSelectElement).value).toBe('1')
     } else {
       expect(drop().textContent).toBe('word1')
+    }
+  },
+)
+
+test.each(['type', 'pick', 'drag'] as const)(
+  '[web-item-label-pictures/R8-S14] A caption typed in the editor keeps what was tried in the preview, %s',
+  async (mode) => {
+    await openStored({
+      mode,
+      pictures: [picture('A', { caption: 'Where is the bus?' }), picture('B')],
+    })
+    const shown = within(preview())
+    const name = numbered(view.answer, 1)
+    // the drop button under picture 1, not a label of the list
+    const drop = () =>
+      preview().querySelector('img')!.closest('li')!.querySelector('button')!
+    if (mode === 'type') {
+      type(shown.getByRole('textbox', { name }) as HTMLInputElement, 'a bus')
+    } else if (mode === 'pick') {
+      fireEvent.change(shown.getByRole('combobox', { name }), {
+        target: { value: '1' },
+      })
+    } else {
+      fireEvent.click(shown.getByRole('button', { name: 'B' }))
+      fireEvent.click(drop())
+      expect(drop().textContent).toBe('B')
+    }
+
+    type(captionInput(1), 'A new caption')
+
+    await waitFor(() =>
+      expect(preview().querySelector('figcaption')!.textContent).toBe(
+        'A new caption',
+      ),
+    )
+    if (mode === 'type') {
+      expect(
+        (shown.getByRole('textbox', { name }) as HTMLInputElement).value,
+      ).toBe('a bus')
+    } else if (mode === 'pick') {
+      expect(
+        (shown.getByRole('combobox', { name }) as HTMLSelectElement).value,
+      ).toBe('1')
+    } else {
+      expect(drop().textContent).toBe('B')
     }
   },
 )

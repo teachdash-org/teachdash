@@ -323,7 +323,7 @@ test.each(['en', 'ru'])(
     const hint = document.getElementById(
       group().getAttribute('aria-describedby')!,
     )!
-    expect(hint.textContent).toBe(copy().hint)
+    expect(hint.textContent).toBe(copy().hintType)
     expect(rows()).toHaveLength(2)
     expect(rows().map((item) => item.querySelector('h3')!.textContent)).toEqual(
       [rowName(1), rowName(2)],
@@ -361,7 +361,12 @@ test.each(['en', 'ru'])(
       const upload = within(row(number)).getByRole('group', {
         name: copy().file,
       })
-      const order = [up, down, remove, icon, labelInput(number)]
+      const caption = within(row(number)).getByRole('textbox', {
+        name: copy().caption,
+      }) as HTMLTextAreaElement
+      expect(caption.value).toBe('')
+      expect(caption.lang).toBe('en')
+      const order = [up, down, remove, icon, labelInput(number), caption]
       order.push(altInput(number), upload as HTMLInputElement)
       order.slice(1).forEach((element, at) => {
         expect(follows(order[at], element)).toBe(true)

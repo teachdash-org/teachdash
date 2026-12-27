@@ -9,7 +9,7 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 
 ## 2. The editor keeps both properties and edits the caption
 
-- [ ] 2.1 `LP/Editor.tsx`: `caption` and `otherAnswers` in the rows, `fieldsFrom`, `emit` and the check snapshot (answers left out outside `type`); the caption field with its error; the `type` group hint; the `type` label repeat rule in `LP/messages.ts`; the remove dialog's second body; the new keys of design.md "Copy" that these use, in `en.json` and `ru.json`; `MAX_CAPTION_LENGTH` in `LP/limits.ts`. Tests: R8-S1 (caption part), R8-S2, R8-S6, R8-S7, R8-S11 (its blank-answer case in 3.2), and the caption cases of R8-S10.
+- [x] 2.1 `LP/Editor.tsx`: `caption` and `otherAnswers` in the rows, `fieldsFrom`, `emit` and the check snapshot (answers left out outside `type`); the caption field with its error; the `type` group hint; the `type` label repeat rule in `LP/messages.ts`; the remove dialog's second body; the new keys of design.md "Copy" that these use, in `en.json` and `ru.json`; `MAX_CAPTION_LENGTH` in `LP/limits.ts`. Tests: R8-S1 (caption part), R8-S2, R8-S6, R8-S7, R8-S11 (its blank-answer case in 3.2), and the caption cases of R8-S10.
 - [ ] 2.2 In the R1-S2 test of `LP/Editor.test.tsx` change the assertion at line 326 from `copy().hint` to `copy().hintType` and add assertions for "Caption (optional)": its place in the row and its content `lang` (the "Add accepted answer" ones come with 3.2); never fewer assertions; a fresh `reviewer` checks the test diff.
 
 ## 3. Further answers in the editor

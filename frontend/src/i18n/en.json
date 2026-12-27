@@ -2020,12 +2020,15 @@
       },
       "label": "Pictures",
       "hint": "Add 2 to 12 pictures. Each label must differ.",
+      "hintType": "Add 2 to 12 pictures.",
       "rowName": "Picture {{number}}",
       "file": "Picture file",
       "replace": "Replace picture",
       "keep": "Keep the current picture",
       "uploaded": "Picture {{number}} uploaded.",
       "pictureLabel": "Label",
+      "caption": "Caption (optional)",
+      "captionHint": "Students see it under the picture.",
       "alt": "Alt text (optional)",
       "altHint": "Read by screen readers. Do not name the label.",
       "add": "Add picture",
@@ -2035,6 +2038,7 @@
       "removeDialog": {
         "title": "Remove picture {{number}}?",
         "body": "Picture {{number}}, its label and alt text are removed from the editor. The item changes when you save.",
+        "bodyTexts": "Picture {{number}} and all its texts are removed from the editor. The item changes when you save.",
         "cancel": "Keep picture",
         "confirm": "Remove picture"
       },
@@ -2103,6 +2107,9 @@
         },
         "alt": {
           "TOO_LONG": "The alt text is longer than {{max}} characters. Shorten it."
+        },
+        "caption": {
+          "TOO_LONG": "The caption is longer than {{max}} characters. Shorten it."
         },
         "extra": {
           "REQUIRED": "Enter the label or remove it.",
