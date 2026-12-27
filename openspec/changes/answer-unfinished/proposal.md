@@ -76,12 +76,19 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - The table also has `item_payload`, the payload at the save (D4), nullable (F12); the issue's column list lacks it.
 - `live-lesson` R15 is modified because its text ("one per stored or deleted answer") would forbid the event of D13; R12 is not, a reset of an unfinished answer is a deletion it already covers.
 
+### Tests phase: decided by the main agent on the engineer's delegation
+
+- **T1** `answers/R25-S13`: the row stored before unit counts existed is a correct answer; the word is added. By `answers` R31 a wrong old row has 0 attempts per unit and is not finished. No THEN changes.
+- **T2** (LOOK) Four more existing tests compare the exact keys of a homework item through the two shared key sets: `homework/R1-S5`, `R4-S7`, `R4-S8` and `R7-S10`. The sets gain `unfinished`; no assertion is removed or loosened. `homework` R1 needs no delta: R7 extends its list, as it already does for `answer`.
+- **T3** `answers/R26-S1`: the test sets the positions so that the lesson order always differs from the order by id.
+- **T4** `homework/R10-S12`: "keeps the row" at the lesson restart after the send means the answer that the send stored; the THEN now says so. The meaning is unchanged: the send has already used up the unfinished row.
+
 ## Changed scenario THENs
 
 For the tests gate and "Decisions to check".
 
 - **`answers/R23-S7`** (LOOK, forced by D1): with the student lock a restart can no longer answer while a submit of the same student is pending. It now waits, and the item `DELETE` of a then stored limited answer is 409. The scenario still proves that no answer is lost.
-- `homework/R4-S2`, `R4-S3` and `R7-S1`: the items gain `unfinished` (null there).
+- `homework/R4-S2`, `R4-S3` and `R7-S1`: the items gain `unfinished` (null there). The tests of `homework/R1-S5`, `R4-S7`, `R4-S8` and `R7-S10` follow through the shared key sets, with no changed THEN (T2).
 
 ## Research
 

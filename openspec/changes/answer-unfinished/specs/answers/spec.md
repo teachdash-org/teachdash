@@ -64,7 +64,7 @@
 - **THEN** all are 204 and each unfinished row holds the sent value
 
 #### Scenario: answers/R25-S13 A save when every unit is finished is refused
-- **GIVEN** one-gap and two-gap gap-fill items: one with `maxAttempts` 1 and a wrong answer of 1 attempt, one with no limit and both gaps right, one with `maxAttempts` 1 whose answer was stored before unit counts existed with `attempts` 1
+- **GIVEN** one-gap and two-gap gap-fill items: one with `maxAttempts` 1 and a wrong answer of 1 attempt, one with no limit and both gaps right, one with `maxAttempts` 1 whose correct answer was stored before unit counts existed with `attempts` 1
 - **WHEN** the student saves a different value to each
 - **THEN** each response is 409 `NO_ATTEMPTS_LEFT` with no `errors` property and no unfinished row exists
 

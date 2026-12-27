@@ -61,7 +61,7 @@ Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in h
 #### Scenario: homework/R10-S12 A send racing a save, a submit or a restart ends in one order
 - **GIVEN** `new` homeworks each with one item with an unfinished row, the test holding a lock that queues both requests
 - **WHEN** the send and a save, a submit of another value, an item restart and a lesson restart are sent in each order and released
-- **THEN** with the other first it is applied and the send submits what is then unfinished; with the send first a save, a submit and an item restart are 409 `HOMEWORK_LOCKED` and the lesson restart is 204 and keeps the row; no attempt is counted twice and no response is a 500
+- **THEN** with the other first it is applied and the send submits what is then unfinished; with the send first a save, a submit and an item restart are 409 `HOMEWORK_LOCKED` and the lesson restart is 204 and keeps the answer that the send stored; no attempt is counted twice and no response is a 500
 
 #### Scenario: homework/R10-S13 A send racing an item edit ends in one order
 - **GIVEN** a `new` homework with an item with an unfinished row, the test holding the teacher row
