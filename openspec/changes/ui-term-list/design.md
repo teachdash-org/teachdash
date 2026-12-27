@@ -181,6 +181,7 @@ Desktop 1280x800, by `.agents/zshots.md`; `before/` is taken before the first pr
 15. Preview, empty: no shot: unchanged line (R2-S3).
 16. Preview, draft: no shot: unchanged line (`web-content-items` R15-S2).
 17. Teacher live page, filled: no shot: same View as `preview-page` (R4-S9, live check).
+18. Editor, course unknown, a translation with a line break: no shot: the growing field of `editor-filled`, measured at 1280 and 360 (live check).
 
 No shot of 360 px and ru (live check, e2e) or of hover and focus (shared components unchanged).
 
