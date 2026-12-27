@@ -38,19 +38,29 @@ type ItemRecord = {
   droppedAnswers: unknown[]
   told?: { submittedAt, checkedAt, commentedAt }  // live announcement only
   removing?: boolean          // own DELETE not answered
+  unseenRemoval?: boolean     // a 204 whose frame was gone (C17); see below
   sending?: {                 // from the start of a send to its end (A17)
-    value, dropped            // what is sent; `dropped` as the send started (A26)
+    value                     // what is sent
+    at                        // number of the send's start; it names the send
+    dropped                   // `dropped` as the send started (A26)
     earlier?                  // `sent` as the send started (A26)
   }
-  ended?: SendEnd             // how the last send ended; set as `sending` goes
+  ended?: SendEnd             // how the last send ended; set as `sending` goes, until a frame shows it
 }
 type SendEnd = {
   value, at                   // what was sent and the number of its start
   dropped                     // `dropped` as the send started
   sent?: SentAnswer           // the PUT answered 200
-  failure?: unknown           // the PUT failed
+  failure?: {                 // the PUT failed
+    cause
+    at                        // number of the refusal: a read the 409 started is not older
+    submittedAt?              // the save the record knew then
+  }
 }
 ```
+
+`unseenRemoval` is true only for the read that drops the removed answer: the next read, a read
+that still holds an answer and a stored `PUT` end it, so a later reset is the teacher's again.
 
 Files lost by a later save of another device raise `dropped` through the item type's own
 comparison, which task 5.2 hands to the store; the store knows no answer shape.
@@ -86,12 +96,26 @@ Order rules:
 `submit` refuses while `record.sending` exists, and the frame is busy for the same reason. The
 function that started the send does the requests (`PUT`, after a 404 `recheck`, then the own read)
 and ends the send in a `finally`, whether or not its frame is still mounted: `sending` goes and
-`ended` is set in one store write. Every store write of a send carries the `sending` object it began
-with and does nothing when the record no longer holds that object, so a late outcome after a new
-session writes nothing and cannot end a newer send.
+`ended` is set in one store write. The writes of a send (`sendSaved`, the guarded 200, and
+`endSend`) carry the number of its start and do nothing when `sending.at` is another, so a late
+outcome after a new session writes nothing and cannot end a newer send.
 
-The mounted frame, the one that started the send or a later one, shows the end once, when `ended`
-changes (an `ended` already there at its mount is not replayed):
+The mounted frame, the one that started the send or a later one, shows the end once and takes it
+out of the record (`endShown`, only the end it has shown). A held frame has no record and takes
+nothing. A successful end already there at a mount is not shown: no late result word.
+
+A failed end still there at a mount was never shown, as when the send failed while the fields were
+held (C19, C25). The frame starts as at a mount during a send: the field from `ended.value`, which
+counts as unsent, a reset seen since the start staying (baseline unset, the dropped files leaving),
+and no recorder note for a take that is not stored (A27). It then shows the failure as below, and
+moves no focus. A homework that no longer takes answers stays with A25 (O17): the stored answer,
+nothing said, and the end is taken out too. After the end was shown, a "Reload" drops the unsent
+text as any other.
+
+On the live page a "Reload" whose answers read fails keeps the page and its frames
+(web-live-lesson R6-S21), so there the frame on screen shows the failure itself.
+
+What the frame does with an end:
 
 - `failure`: the one failure handling of today (banner, unit errors, lock line, "too large"). A frame
   that did not start the send runs the same unit-error fallback: when no `[aria-invalid="true"]` is
@@ -108,9 +132,9 @@ changes (an `ended` already there at its mount is not replayed):
   `record.dropped` is greater than `ended.dropped`: a reset or a later save seen since the send
   started stays, also in a remounted frame (A26). `dropped` never grows for files the frame's own save
   left out. A `submittedAt: null` still takes the value. The frame that sends makes the same write,
-  under the same two conditions, as soon as the `PUT` answers 200, before the own read, as today; so
-  does a remounted frame when `record.sent` appears. So a stored answer is not "Not saved" while its
-  own read runs;
+  as soon as the `PUT` answers 200, when `record.sent` appears and before the own read, under the
+  `dropped` condition only (a later save is looked at at the end), as today; so does a remounted
+  frame. So a stored answer is not "Not saved" while its own read runs;
 - announcement: if the record has `sent`, the "details could not be loaded" block speaks; else the
   result word of the held answer goes to the frame's live region, only when its `submittedAt` is the
   one the `PUT` returned (A18, O8). A later save of another device, a reset or a `submittedAt: null`
@@ -129,6 +153,7 @@ field's start value, the end's `dropped` count and the earlier details block com
 | 200, own read failed or timed out | removed | the sent value; baseline the sent value (not after O2 or A26) | `sent` alone with "details could not be loaded"; else the record's answer, or none after a reset | with `sent`, the block's alert; else the held result word, under the O8 condition | the same; before the `PUT` answers the field starts from `sending.value` |
 | 200, own read refused as older | removed | as "applied" | what the newer read or write left | the held result word, under the O8 condition | the same |
 | 200 with `submittedAt: null` | removed | the sent value | no `sent` | nothing | the same |
+| `PUT` failed while the fields were held (the answers read of a "Reload" failed, lesson page) | removed; `ended` stays until the fields open | the frame that opens them: the typed value, unsent (A25 as above) | as the `PUT` failed row | the same, once | it is the remount |
 | `PUT` answers 404 and `recheck` says the lesson is gone | removed | gone with the page's frames, or read-only on the ended live page | as the page's not-available or ended state | nothing at the item | the same |
 | A new session, another lesson or the page left | gone with its store | the new page starts from its own reads | nothing of the old send | nothing | a late outcome writes nothing |
 
@@ -177,6 +202,10 @@ Frame rules on the record:
 - Removed or replaced (A22): `RemovedProps` gets `replaced?: boolean`, true when the record still
   holds an answer (`answer` or `sent`) as `dropped` grows. The voice `View` then keeps the note "You
   already sent a recording" and still drops the deleted file; no new record field.
+- A mount during a send, or after a failed send that no frame showed, counts the drops since the
+  send started: with one, the baseline is unset and `removed` starts as `droppedAnswers`, so the
+  reset files leave. The value it starts from is not added to `removed`: a just sent photo would
+  leave with it.
 - `external` grew (A5): the stored answer becomes the baseline; the fitted value is kept if
   `sameAnswer`. For an `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is
   the one the own `PUT` returned is not external, so a finished unit that kept its old value (#1289)
@@ -193,13 +222,13 @@ Frame rules on the record:
   passed too and its ids are subtracted. Without that a kept photo would leave the field and the next
   "Save" would delete it on the server.
 - The voice note (A27): `RemovedProps` gets `unstored?: boolean`. The frame sets it while the value
-  it mounted with from `sending.value` is not the record's stored answer (`sent.value` when the record has `sent`, else `answer.answer`) (the A25 reset drops that
+  it mounted with from `sending.value` or `ended.value` is not the record's stored answer (`sent.value` when the record has `sent`, else `answer.answer`) (the A25 reset drops that
   value), and the voice `View` then shows no "You already sent a recording". So the note is hidden
   during the pending send and after a failed one, and shown once the record holds the take; with an
   older stored recording it is hidden too. About 10 lines: `View.tsx` 5, `registry.ts` 1, the frame 4.
 - A mount or remount takes its baseline from `sent.value` when the record has `sent`, else from
-  `record.answer.answer`. Its field starts from `sending.value` while a send is pending (A17), else
-  from the baseline.
+  `record.answer.answer`. Its field starts from `sending.value` while a send is pending (A17), from
+  `ended.value` after a failed send that no frame showed (C25), else from the baseline.
 
 ### The pages
 
@@ -234,6 +263,7 @@ Frame rules on the record:
 | A2 | loads are numbered; dropped files leave, kept ids stay |
 | A3 | `submittedAt: null` adds nothing |
 | Remount during a send (A17) | `sending` keeps the frame busy and its value; `ended` shows the outcome |
+| Send that fails while the fields are held (C19) | `ended` stays until a frame has shown it |
 | Unchanged send, own read failed (A18) | no read started after the send, so `sent` is added |
 
 Case 5 is dropped (A1).
@@ -264,7 +294,8 @@ except that a failed lesson or homework load shows its existing error state.
 | Load sent before an own "Send" or removal | lesson, live | refused for that item; the remounted frame starts from the newer record | as typed text |
 | Any remount while a send is pending ("Reload", "Try again", lesson restart, homework turning read-only) | all | starts from `sending.value`, busy | the same |
 | A send ends with a failure after such a remount | all | keeps the sent value, counts as unsent; a homework that no longer takes answers shows the stored answer (A25) | kept; the same exception shows the stored files |
-| "Reload" or "Try again" load applied | lesson, live | every frame remounts and starts from the record; unsent text is dropped, as today (web-student-content R4-S11) | unsent files are dropped, as today |
+| A send fails while its fields are held, then they open | lesson | the sent value, unsent, with the failure (C19); closed homework as above | kept, except files of a reset seen since the send started |
+| "Reload" or "Try again" load applied | lesson, live | every frame remounts and starts from the record; unsent text is dropped, as today (web-student-content R4-S11), also the text of a failure a frame has shown | unsent files are dropped, as today |
 | "Reload" of one item | homework | that item remounts from the record; others are kept | as typed text |
 | Read that turns the homework read-only or follows "Send to" | homework | every frame remounts with the stored answer (R14-S6), except one with a pending send (row above) | the same |
 | Held fields opened by a later read | live | the fields were held, nothing typed | none |
@@ -317,7 +348,8 @@ field, while web-live-lesson R6-S14 keeps typed text on a reset.
 New frame tests beside the scenarios (`ui/AnswerFrame.test.tsx`): a resend after a failed own read
 keeps the earlier block and "Try again", busy (A26); a remounted frame shows the "could not be sent"
 banner for a 400 whose units are not drawn, with no focus move (A26); a voice item remounted during
-its send shows no recorder note, nor after a failed `PUT`, and shows it after a 200 (A27).
+its send shows no recorder note, nor after a failed `PUT`, and shows it after a 200 (A27); a mount
+after a failed send that nobody saw (C25); the store takes out only the end that was shown.
 
 Existing tests that change, none weaker:
 
@@ -332,6 +364,8 @@ Existing tests that change, none weaker:
 - `a lock that the read still says stays` (A6): refuse with `HOMEWORK_LOCKED` and let the read bring
   another `submittedAt` with `locked: true`. With the same `submittedAt` the conflict keeps the lock
   by itself and the test cannot fail for `locked`.
+- `a send that ended before the mount is not shown again` seeds a successful end: a failed one
+  found at a mount is now shown (C25).
 - New (A7): the `focusInDetails` run with focus outside the frame, where focus stays.
 - Page mocks of a `PUT` 200 without `submittedAt` (the R4-S9 runs among them) get one, the same as
   in the listed entry, as a real server sends one for a stored answer; without it the guard of A13 treats the send as not stored. A
@@ -369,9 +403,9 @@ Changed production lines, without tests, by task group.
 | 1. Order helper, failed retry | 60 |
 | 2. Store, numbered loads | 180 |
 | 3. The frame renders the record (with A18, A20, A21) | 360 |
-| 4. A remount during a send (A17, A25 to A27) | 160 |
+| 4. A remount during a send (A17, A25 to A27), as built | 290 |
 | 5. Another device, deleted files, blank sends (with A19, A22) | 100 |
-| Total | about 860 |
+| Total | about 990 |
 
 A little above 800: it could be split after group 1 (case 7 alone). It is not split (A23: only above
 about 1000).
