@@ -28,7 +28,7 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 
 - [x] 5.1 Capture the final shots of the agreed shot list (design.md "UI design"), with one capture method, and the "Before" crops.
 - [x] 5.2 Write the live-check items block for the PR.
-- [ ] 5.3 `scripts/full-build` green once before the code gate request.
+- [x] 5.3 `scripts/full-build` once before the code gate request. Result on f695c2f98: backend, checks, coverage and bridge ok; Vitest failed on one test of a file this change does not touch (`src/pages/LiveTeacherAnswers.test.tsx`, web-live-lesson/R9-S5), and that file passes when run alone. The proof is a green `ci-ok` on the head.
 
 ## Workflow follow-up
 

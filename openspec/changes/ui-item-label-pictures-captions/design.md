@@ -61,7 +61,7 @@ New Vitest tests go to new files, not into `LP/Editor.test.tsx`.
 
 Modified scenarios: R1-S2 is proven by the existing test in `LP/Editor.test.tsx`, whose hint assertion changes (D18) and which gains assertions for "Add accepted answer" and "Caption (optional)": their place in the row and the content `lang` of the caption (D25; never fewer assertions); R3-S1 by the existing `LP/project.test.ts` test together with R8-S15; the bodies of R2 and R7 by R8-S5 to R8-S7 and R8-S16.
 
-R8-S7: the stored item of the test also holds `extraLabels: []`. Without it the payload back in "type" equals the stored one, the footer reads "Saved" and "Save" is disabled, so the third press could not send. The empty list is not sent again (as in D15), so the item stays unsaved; every step and THEN is as written.
+R8-S7: the stored item holds `extraLabels: []` (D27). Without it the payload back in "type" equals the stored one, the footer reads "Saved" and "Save" is disabled, so the third press could not send. The empty list is not sent again (as in D15), so the item stays unsaved.
 
 ## Risks / Trade-offs
 

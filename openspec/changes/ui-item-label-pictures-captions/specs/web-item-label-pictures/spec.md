@@ -407,7 +407,7 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 - **THEN** each run sends the `PATCH` with both labels "ran" and shows no message at a picture
 
 #### Scenario: web-item-label-pictures/R8-S7 The pick and drag modes still refuse a repeated label
-- **GIVEN** a stored "type" item whose two pictures are both labelled "ran"
+- **GIVEN** a "type" item stored with `extraLabels: []`, whose two pictures are both labelled "ran"
 - **WHEN** the teacher switches to "Pick from a list" and presses "Save", then switches to "Put labels on pictures" and presses "Save", then switches back to "Type the label" and presses "Save"
 - **THEN** the first two presses send nothing and show "This label repeats an earlier one. Each label must differ." under the label of picture 2
 - **AND** the third press sends the request with both labels "ran"
