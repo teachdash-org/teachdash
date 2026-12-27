@@ -1,6 +1,5 @@
 package com.teachdash.imports.domain.draft;
 
-import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,9 +35,6 @@ public class PageSaver {
 
 	/** The drafted types that can stand behind their pictures. */
 	private static final Set<String> OPEN_TASKS = Set.of("free-text", "voice-recording");
-
-	/** A save knows no page size: fractions of a rectangle are compared in whole numbers of this many a side. */
-	private static final int GRID = 10_000;
 
 	private final ImportCropService cropper;
 	private final ItemTypeRegistry itemTypes;
@@ -252,20 +248,13 @@ public class PageSaver {
 				behind = block;
 			}
 			else if (imaged.stream()
-					.anyMatch(image -> mostlyOn(block.rect(), image.rect())
-							|| (image.continues() != null && mostlyOn(block.rect(), image.continues())))
+					.anyMatch(image -> CropRect.mostlyOn(block.rect(), image.rect())
+							|| (image.continues() != null && CropRect.mostlyOn(block.rect(), image.continues())))
 					&& !(behind != null && behind.status() == PageAnalysis.Status.EXTRACTED
-							&& OPEN_TASKS.contains(behind.type()) && mostlyOn(block.rect(), behind.rect()))) {
+							&& OPEN_TASKS.contains(behind.type()) && CropRect.mostlyOn(block.rect(), behind.rect()))) {
 				shown.add(block.index());
 			}
 		}
 		return shown;
-	}
-
-	/** At least 90% of the area of {@code part} lies on {@code other}. */
-	private static boolean mostlyOn(CropRect part, CropRect other) {
-		Rectangle inner = part.pixels(GRID, GRID);
-		Rectangle common = inner.intersection(other.pixels(GRID, GRID));
-		return !common.isEmpty() && 10L * common.width * common.height >= 9L * inner.width * inner.height;
 	}
 }

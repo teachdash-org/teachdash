@@ -61,6 +61,7 @@ A picture is never a separator for B, and B does not change in steps 5 to 9.
 ### Saving
 
 - `prepare`, after `accepted`: a crop for each `FAILED` and `PICTURE` block, `afterCrop` after each. No picture is removed here.
+- The 90% of `save` below is `CropRect.mostlyOn`, the same measure as that of "The picture variant".
 - `outage`: pictures and `PICTURE_LIMIT` are not sent blocks, so a page whose every sent block met an outage fails (D9).
 - `save`, in this order:
   1. free library space goes to the crops of failed blocks, in block order;
@@ -113,7 +114,7 @@ Against today's text: the system text names pictures; the `picture` line; "excep
 
 ### The picture variant of the open tasks (D12)
 
-A block gets it when all hold: its type is `free-text` or `voice-recording`; it has no `continues`; and at least one picture block that stands directly before it (only pictures between) has at least 90% of its area on its `rect`. `<places>` is, for those pictures in item order, joined by ", ": `{"x": 0.25, "y": 0.50, "width": 0.50, "height": 0.25}`, the part of the picture inside the `rect` as fractions of the `rect`, two decimals, `Locale.ROOT`. No picture block exists on an overflow page or in region mode, so neither gets it.
+A block gets it when all hold: its type is `free-text` or `voice-recording`; it has no `continues`; and at least one picture block that stands directly before it (only pictures between) has at least 90% of its area on its `rect`. `<places>` is, for those pictures in item order, joined by ", ": `{"x": 0.25, "y": 0.50, "width": 0.50, "height": 0.25}`, the part of the picture inside the `rect` as fractions of the `rect`, two decimals, `Locale.ROOT`. No picture block exists on an overflow page or in region mode, so neither gets it. The 90% of a picture on a block is one measure here and in "Saving", `CropRect.mostlyOn` (whole numbers on the two rectangles rounded to a grid of 10000 by 10000), so the request of the block and the saver cannot disagree.
 
 The one replaced sentence, today:
 

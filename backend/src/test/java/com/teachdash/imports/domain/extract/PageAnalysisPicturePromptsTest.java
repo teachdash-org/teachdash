@@ -289,4 +289,20 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 				List.of(userText(FREE, REFUSES_PICTURE), userText(VOICE, REFUSES_PICTURE)), region, "region mode"));
 		assertAll(checks);
 	}
+
+	@Test
+	@DisplayName("[content-import/R34-S10] The request measures 90% on a task as the saver does")
+	void theRequestMeasures90PercentOnATaskAsTheSaverDoes() {
+		// given a picture that is 90.05% on its task in pixels of the page and 89.9% on the saver's grid
+		Scene a = scene("a@example.com");
+		UUID page = pageOf(a.teacherId(), 1240, 1754);
+
+		// when the page is analysed
+		String text = blockText(a.teacherId(), page, a.course(), FREE,
+				List.of(entry(FREE, "0,0,0.5,0.3"), pictureBlock("0.1,0.202,0.2,0.109")),
+				List.of(answer(Map.of("prompt", "Write two sentences about the boat."), null)));
+
+		// then the task is not told of a picture that the saver does not count as on it
+		assertEquals(userText(FREE, REFUSES_PICTURE), text);
+	}
 }

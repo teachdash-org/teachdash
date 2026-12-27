@@ -247,12 +247,8 @@ public class PageAnalyser {
 		}
 		Rectangle block = found.rect().pixels(page.width(), page.height());
 		return pictures.stream()
+				.filter(picture -> CropRect.mostlyOn(picture, found.rect()))
 				.map(picture -> picture.pixels(page.width(), page.height()))
-				.filter(picture -> {
-					Rectangle common = picture.intersection(block);
-					return !common.isEmpty()
-							&& 10L * common.width * common.height >= 9L * picture.width * picture.height;
-				})
 				.map(picture -> {
 					Rectangle common = picture.intersection(block);
 					return String.format(Locale.ROOT, "{\"x\": %.2f, \"y\": %.2f, \"width\": %.2f, \"height\": %.2f}",
