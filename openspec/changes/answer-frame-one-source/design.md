@@ -412,7 +412,7 @@ Changed production lines, without tests, by task group.
 | 2. Store, numbered loads | 180 |
 | 3. The frame renders the record (with A18, A20, A21) | 360 |
 | 4. A remount during a send (A17, A25 to A27), as built | 290 |
-| 5. Another device, deleted files, blank sends (with A19, A22) | 100 |
+| 5. Another device, deleted files, blank sends (with A19, A22), as built | 90 |
 | Total | about 990 |
 
 A little above 800: it could be split after group 1 (case 7 alone). It is not split (A23: only above
