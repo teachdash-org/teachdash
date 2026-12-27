@@ -176,8 +176,8 @@ public class VocabularyPracticeService {
 	}
 
 	/**
-	 * The next trainer batch of the student's words: up to {@code size} entries of one language pair that are not learned. With
-	 * no languages given it is the pair with most entries. Nothing is stored.
+	 * The next trainer batch of the student's words: up to {@code size} entries of one language pair that are not
+	 * learned. With no languages given it is the pair with most entries. Nothing is stored.
 	 */
 	public Batch batch(UUID studentId, boolean choose, int size, String sourceLanguage, String translationLanguage) {
 		List<PracticeEntry> entries = practice.entriesInServingOrder(studentId, "word");

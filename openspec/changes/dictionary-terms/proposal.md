@@ -39,6 +39,7 @@ Unattended run. Every point below is decided by the main agent on the engineer's
 - **D33** (run decision on the engineer's delegation, tests phase). The migration is V60, not V59 (corrects D16): the open PR #1336 now adds a V59. Compare again right before the merge.
 - **D34** (run decision on the engineer's delegation, tests phase, after the test review). Scenarios get cases for what the requirements and design.md already say; no behaviour changes: `vocabulary` R3-S10 (a word's line breaks stay in an edit, the same definition again changes nothing), R10-S14 (Ё=Е at the cap and in one paste), R13-S2 and R13-S4 (another student with terms in the same course), R13-S7 (a bad `groupId` with an unknown `kind`), and the new `item-wordlist` R1-S14 (an edit in a course with a target language).
 - **D35** (decided by the main agent on the engineer's delegation, code phase): the migration is V59 again, not V60 (replaces D33). Main ends at V58. The open PR #1336 also adds a V59, but is a draft in its tests phase, so this change merges first. If ours went in as V60, Flyway would refuse their V59 later; an equal number is seen at their comparison before the merge, and they take the next free one. Compare again right before the merge.
+- **D36** (decided by the main agent on the engineer's delegation, after reviewer-5 F58): the kind of a new entry comes from the course and is checked against the translation language before the write; not reachable through the API today, so no scenario.
 
 ## Research
 

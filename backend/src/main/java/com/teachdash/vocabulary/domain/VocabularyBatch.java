@@ -19,8 +19,8 @@ import com.teachdash.vocabulary.persistence.WordlistRepository.Keyed;
 
 /**
  * Adds many words to a dictionary inside the caller's transaction: duplicates are skipped and the cap holds
- * for the whole batch. The caller must hold the lock of the student row, which serialises the cap. A target with no
- * translation language takes terms of its course: their definitions are stored in one line.
+ * for the whole batch. The caller must hold the lock of the student row, which serialises the cap. A term target takes
+ * terms of its course: their definitions are stored in one line.
  */
 @Component
 class VocabularyBatch {
@@ -39,6 +39,7 @@ class VocabularyBatch {
 			UUID studentId,
 			UUID teacherId,
 			UUID courseId,
+			boolean term,
 			UUID lessonId,
 			UUID itemId,
 			String sourceLanguage,
@@ -75,7 +76,8 @@ class VocabularyBatch {
 
 	/** Empty when the batch would exceed the cap; nothing is written then. */
 	Optional<Outcome> add(Target target, List<Word> words) {
-		boolean term = target.translationLanguage() == null;
+		boolean term = target.term();
+		VocabularyRepository.requireKind(term, target.translationLanguage());
 		List<String> texts = words.stream().map(Word::text).toList();
 		List<Keyed> keyed = term
 				? wordlists.termKeys(target.studentId(), target.courseId(), texts)
@@ -102,7 +104,7 @@ class VocabularyBatch {
 
 		List<UUID> ids = fresh.stream().map(position -> UUID.randomUUID()).toList();
 		Set<UUID> inserted = new HashSet<>(wordlists.insertAll(target.studentId(), target.teacherId(),
-				target.courseId(), target.lessonId(), target.itemId(), ids,
+				target.courseId(), term, target.lessonId(), target.itemId(), ids,
 				fresh.stream().map(position -> words.get(position).text()).toList(),
 				fresh.stream()
 						.map(position -> words.get(position).translation())

@@ -95,8 +95,9 @@ public class VocabularyPracticeRepository {
 	}
 
 	/**
-	 * The student's entries of one kind ({@code word} or {@code term}) in serving order: never practised (newest first),
-	 * then last answered wrong, then the rest, both by the oldest practice; ties by id, in the order of the database.
+	 * The student's entries of one kind ({@code word} or {@code term}) in serving order: never practised (newest
+	 * first), then last answered wrong, then the rest, both by the oldest practice; ties by id, in the order of the
+	 * database.
 	 */
 	public List<PracticeEntry> entriesInServingOrder(UUID studentId, String kind) {
 		return jdbc.sql("""

@@ -104,6 +104,7 @@ public class WordlistRepository {
 			UUID studentId,
 			UUID teacherId,
 			UUID courseId,
+			boolean term,
 			UUID lessonId,
 			UUID itemId,
 			List<UUID> ids,
@@ -113,7 +114,6 @@ public class WordlistRepository {
 			String translationLanguage,
 			String addedBy,
 			Instant now) {
-		boolean term = translationLanguage == null;
 		return jdbc.sql("""
 				insert into vocabulary_entries (id, student_id, teacher_id, course_id, lesson_id, item_id, text,
 				    translation, context, source_language, translation_language, added_by, created_at, updated_at,
@@ -146,8 +146,9 @@ public class WordlistRepository {
 	/** The entries in the order of the ids, with their course and lesson, in one query. */
 	public List<VocabularyEntry> readBack(UUID studentId, List<UUID> ids) {
 		return jdbc.sql("""
-				select e.id, upper(e.kind) as kind, e.text, e.translation, e.context, e.source_language, e.translation_language,
-				    c.id as course_id, c.title as course_title, l.id as lesson_id, l.title as lesson_title,
+				select e.id, upper(e.kind) as kind, e.text, e.translation, e.context, e.source_language,
+				    e.translation_language, c.id as course_id, c.title as course_title, l.id as lesson_id,
+				    l.title as lesson_title,
 				    e.item_id, e.added_by, e.created_at, e.updated_at
 				from unnest(cast(:ids as uuid[])) with ordinality as o(id, ord)
 				join vocabulary_entries e on e.id = o.id and e.student_id = :studentId

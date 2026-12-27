@@ -46,7 +46,7 @@ create unique index vocabulary_entries_term_uq
 | File | Change |
 |---|---|
 | `VocabularyEntry`, `VocabularyEntryResponse`, both row mappers, `VIEW_COLUMNS`, `WordlistRepository.readBack` | carry `kind` (`WORD`/`TERM` in the API) |
-| `VocabularyRepository.insert`, `WordlistRepository.insertAll` | write `kind` and `term_course_id`, derived in Java from a null translation language |
+| `VocabularyRepository.insert`, `WordlistRepository.insertAll` | write `kind` and `term_course_id` from the `term` flag, which the caller takes from the course; `requireKind` throws before the SQL (for a batch before its keys query) when it does not agree with a null translation language (D36) |
 | `VocabularyService.insertChecked` | term path instead of 409 when there is no target language; definition in one line |
 | `VocabularyService.edit`, `findForUpdate` | read `kind`; definition of a term in one line before the "did it change" comparison; a duplicate comes from the index as today |
 | `VocabularyRepository.findPage`, `countFiltered`, `FILTER` | a `kind` filter; `count` (the cap) stays over both kinds |

@@ -128,7 +128,7 @@ public class VocabularyService {
 		}
 		UUID id = UUID.randomUUID();
 		try {
-			entries.insert(id, studentId, course.teacherId(), courseId, request.lessonId(), request.itemId(),
+			entries.insert(id, studentId, course.teacherId(), courseId, term, request.lessonId(), request.itemId(),
 					request.text(), term ? oneLine(request.translation()) : request.translation(),
 					blankToNull(request.context()), sourceLanguage, term ? null : translationLanguage, addedBy, now());
 		}

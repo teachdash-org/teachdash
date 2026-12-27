@@ -66,7 +66,7 @@ public class VocabularyImportService {
 
 		ImportLines.Parsed parsed = ImportLines.parse(text);
 		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, granted.course().teacherId(), courseId,
-				null, null, source, translation, addedBy);
+				term, null, null, source, translation, addedBy);
 		Optional<VocabularyBatch.Outcome> outcome = insert(target, parsed.candidates());
 		if (outcome.isEmpty()) {
 			log.info("Vocabulary import refused: student={} addedBy={} added=0 rejected={} "

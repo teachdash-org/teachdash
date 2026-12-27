@@ -100,8 +100,8 @@ public class WordlistAddService {
 			throw new ApiException(HttpStatus.CONFLICT, "TRANSLATION_NOT_APPLICABLE");
 		}
 
-		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, course.teacherId(), courseId, lessonId,
-				itemId, source, translation, "STUDENT");
+		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, course.teacherId(), courseId, term,
+				lessonId, itemId, source, translation, "STUDENT");
 		Optional<VocabularyBatch.Outcome> outcome = batch.add(target,
 				rows.stream().map(row -> new VocabularyBatch.Word(row.word(), row.translation())).toList());
 		if (outcome.isEmpty()) {

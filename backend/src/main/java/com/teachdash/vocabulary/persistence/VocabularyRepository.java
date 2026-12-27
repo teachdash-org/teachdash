@@ -229,11 +229,22 @@ public class VocabularyRepository {
 				.single();
 	}
 
+	/**
+	 * The course decides the kind; a term has no translation language and a word has one. A write that disagrees stops
+	 * here, with no value in the message: the database would log the failing row.
+	 */
+	public static void requireKind(boolean term, String translationLanguage) {
+		if (term != (translationLanguage == null)) {
+			throw new IllegalStateException("Entry kind does not match its translation language");
+		}
+	}
+
 	public void insert(
 			UUID id,
 			UUID studentId,
 			UUID teacherId,
 			UUID courseId,
+			boolean term,
 			UUID lessonId,
 			UUID itemId,
 			String text,
@@ -243,7 +254,7 @@ public class VocabularyRepository {
 			String translationLanguage,
 			String addedBy,
 			Instant now) {
-		boolean term = translationLanguage == null;
+		requireKind(term, translationLanguage);
 		jdbc.sql("""
 				insert into vocabulary_entries (id, student_id, teacher_id, course_id, lesson_id, item_id, text,
 				    translation, context, source_language, translation_language, added_by, created_at, updated_at,
