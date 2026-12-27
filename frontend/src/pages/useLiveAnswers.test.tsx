@@ -652,3 +652,27 @@ test('A leave aborts the running read of a student with no panel and resolves it
   await reads[0].answer(item('i1'))
   expect(entry('b')).toBeUndefined()
 })
+
+test('[web-content-structure/R31-S6] With nothing counted an event or a reconnect reads nothing until something counts again', async () => {
+  const { store, run, change } = await loaded()
+  await change({ enabled: false, nothingCounted: true })
+
+  await run(() => store().saved('a', 'i1'))
+  await run(() => store().restore())
+  expect(reads).toHaveLength(0)
+
+  await change({ enabled: true, nothingCounted: false })
+  expect(reads).toHaveLength(0)
+  await run(() => store().saved('a', 'i1'))
+  expect(students()).toEqual(['a'])
+})
+
+test('[web-content-structure/R31-S6] While the items of a part load an event and a reconnect still read', async () => {
+  const { store, run, change } = await loaded()
+  await change({ enabled: false, nothingCounted: false })
+
+  await run(() => store().saved('a', 'i1'))
+  expect(students()).toEqual(['a'])
+  await run(() => store().restore())
+  expect(students()).toEqual(['a', 'b'])
+})

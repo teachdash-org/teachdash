@@ -938,3 +938,245 @@ test('[web-live-lesson/R10-S23] A state read that is older than an event', async
   await waitFor(() => expect(alerts()).toEqual([CHANGED]))
   expect(current()).toEqual([heading('Практика'), block('Без названия.')])
 })
+
+// Items of a hidden part are teacher-only on the live page (web-content-structure R31).
+
+const HIDDEN_MARK = en.parts.hidden.mark
+const PART_HIDDEN = en.live.follow.partHidden
+
+// The parts read that answers each list in turn, the last one from then on; `null` fails.
+function partsInTurn(...lists: (ReturnType<typeof part>[] | null)[]): Route {
+  let count = 0
+  return () => {
+    const list = lists[Math.min(count++, lists.length - 1)]
+    return list ? Response.json(list) : problem(500, 'INTERNAL_ERROR')
+  }
+}
+const visible = () => [part('p1', 'Разминка', 1), part('p2', 'Практика', 2)]
+const concealed = (of: ReturnType<typeof part>) => ({ ...of, hidden: true })
+// The second part was hidden and renamed in another tab.
+const secondHidden = () => [
+  part('p1', 'Разминка', 1),
+  concealed(part('p2', 'Новое название', 2)),
+]
+
+const sectionOf = (name: string) => heading(name).parentElement!
+const texts = (name: string) =>
+  Array.from(sectionOf(name).children, (each) => each.textContent)
+// The part is its heading, described by the mark, and what stands under the mark.
+function expectHiddenPart(name: string, ...alert: string[]) {
+  expect(texts(name)).toEqual([name, HIDDEN_MARK + alert.join('')])
+  expect(within(sectionOf(name)).queryAllByRole('button')).toEqual([])
+  expect(
+    document.getElementById(heading(name).getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toBe(HIDDEN_MARK)
+}
+const focusSecond = () => button('Focus: Практика, item 1')
+
+test('[web-content-structure/R31-S4] The live page keeps the heading of a hidden part only', async () => {
+  const lists = [
+    [
+      part('p1', 'Разминка', 1),
+      concealed(part('p2', 'Практика', 2)),
+      part('p3', 'Итоги', 3),
+    ],
+    [
+      concealed(part('p1', 'Разминка', 1)),
+      concealed(part('p2', 'Практика', 2)),
+      concealed(part('p3', 'Итоги', 3)),
+    ],
+  ]
+  for (const [run, list] of lists.entries()) {
+    backend({
+      routes: {
+        [PARTS]: () => Response.json(list),
+        [`${PARTS}/p3/items`]: () => Response.json([]),
+      },
+    })
+    open()
+    await screen.findByRole('heading', { level: 2, name: 'Итоги' })
+    await waitFor(() => expect(screen.queryByText(en.ui.loading)).toBeNull())
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
+    state()
+
+    expectHiddenPart('Практика')
+    expect(screen.queryByText('Без названия.')).toBeNull()
+    if (run === 0) {
+      expect(screen.getByText('Утро.')).toBeTruthy()
+      expect(bring1()).toBeTruthy()
+      expect(focus1()).toBeTruthy()
+      expect(
+        within(sectionOf('Итоги')).getByText(en.studentLesson.partEmpty),
+      ).toBeTruthy()
+      expect(button('Bring students here: Итоги')).toBeTruthy()
+      expect(sectionOf('Разминка').textContent).not.toContain(HIDDEN_MARK)
+    } else {
+      expectHiddenPart('Разминка')
+      expectHiddenPart('Итоги')
+      expect(screen.queryByText('Утро.')).toBeNull()
+      expect(screen.queryByText(en.studentLesson.partEmpty)).toBeNull()
+    }
+    cleanup()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-content-structure/R31-S6] Following a part that was hidden meanwhile', async () => {
+  for (const moved of [false, true]) {
+    const read = held(() => Response.json(secondHidden()))
+    let count = 0
+    let answer: Route = () => problem(409, 'PART_HIDDEN')
+    backend({
+      put: (init) => answer(init),
+      routes: {
+        [PARTS]: (init) =>
+          count++ === 0 ? Response.json(visible()) : read.route(init),
+      },
+    })
+    await running(['p1'])
+
+    pressInChrome(bring2())
+    await waitFor(() => expect(count).toBe(2))
+    if (moved) bring1().focus()
+    await read.release()
+    await waitFor(() => expect(alerts()).toEqual([PART_HIDDEN]))
+
+    // The title stays, the other part keeps its items.
+    expectHiddenPart('Практика', PART_HIDDEN)
+    expect(screen.queryByText('Новое название')).toBeNull()
+    expect(screen.queryByText('Без названия.')).toBeNull()
+    expect(screen.getByText('Утро.')).toBeTruthy()
+    expect(focus1()).toBeTruthy()
+    expect(document.activeElement).toBe(moved ? bring1() : heading('Практика'))
+
+    const next = held()
+    answer = next.route
+    press(focus1())
+    expect(alerts()).toEqual([])
+    expect(writes()).toHaveLength(2)
+    await next.release()
+    cleanup()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+
+  // The parts read fails.
+  backend({
+    put: () => problem(409, 'PART_HIDDEN'),
+    routes: { [PARTS]: partsInTurn(visible(), null) },
+  })
+  await running(['p1'])
+
+  pressInChrome(bring2())
+  await waitFor(() => expect(alerts()).toEqual([FAILED]))
+  expect(under(bring2())).toBe(FAILED)
+  expect(screen.getByText('Без названия.')).toBeTruthy()
+  expect(focusSecond()).toBeTruthy()
+  expect(screen.queryByText(HIDDEN_MARK)).toBeNull()
+  expect(current()).toEqual([heading('Разминка')])
+  expect(document.activeElement).toBe(bring2())
+})
+
+test('[web-content-structure/R31-S7] Focusing an item of a part that was hidden, or an item hidden alone', async () => {
+  for (const [second, message] of [
+    [secondHidden(), PART_HIDDEN],
+    [visible(), CHANGED],
+    [null, FAILED],
+  ] as const) {
+    backend({
+      put: () => problem(409, 'ITEM_TEACHER_ONLY'),
+      get: () => Response.json({ partId: 'p2', itemId: null }),
+      routes: {
+        [PARTS]: partsInTurn(visible(), second ? [...second] : null),
+      },
+    })
+    await running(['p1'])
+
+    pressInChrome(focusSecond())
+    await waitFor(() => expect(alerts()).toEqual([message]))
+
+    expect(reads()).toHaveLength(1)
+    if (message === PART_HIDDEN) {
+      expectHiddenPart('Практика', PART_HIDDEN)
+      expect(screen.queryByText('Без названия.')).toBeNull()
+      expect(screen.getByText('Утро.')).toBeTruthy()
+      expect(document.activeElement).toBe(heading('Практика'))
+      press(bring1())
+      expect(alerts()).toEqual([])
+      await settle()
+    } else {
+      expect(under(focusSecond())).toBe(message)
+      expect(screen.getByText('Без названия.')).toBeTruthy()
+      expect(screen.queryByText(HIDDEN_MARK)).toBeNull()
+      // Only a read that could tell what was refused moves the marks.
+      expect(current()).toEqual([
+        heading(message === CHANGED ? 'Практика' : 'Разминка'),
+      ])
+      expect(document.activeElement).toBe(focusSecond())
+    }
+    cleanup()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R10-S24] A part that is refused as hidden and read as not hidden', async () => {
+  for (const [earlier, moved] of [
+    [false, false],
+    [false, true],
+    [true, false],
+  ]) {
+    const first = concealed(part('p1', 'Разминка', 1))
+    const list = earlier ? [first, part('p2', 'Практика', 2)] : visible()
+    const read = held(() => Response.json(list))
+    let count = 0
+    let hold = false
+    let answer: Route = () => problem(409, 'PART_HIDDEN')
+    backend({
+      put: (init) => answer(init),
+      routes: {
+        [PARTS]: (init) => {
+          if (count++ === 0) return Response.json(visible())
+          return hold ? read.route(init) : Response.json(list)
+        },
+      },
+    })
+    await running(['p1', 'i1'])
+    if (earlier) {
+      pressInChrome(bring1())
+      await waitFor(() => expect(alerts()).toEqual([PART_HIDDEN]))
+    }
+
+    hold = true
+    const write = held(() => problem(409, 'PART_HIDDEN'))
+    answer = write.route
+    pressInChrome(bring2())
+    // The press removes the earlier part's alert as the write is sent.
+    expect(alerts()).toEqual([])
+    await write.release()
+    if (moved) focusSecond().focus()
+    await read.release()
+    await waitFor(() => expect(alerts()).toEqual([FAILED]))
+
+    expect(under(bring2())).toBe(FAILED)
+    expect(screen.getByText('Без названия.')).toBeTruthy()
+    expect(focusSecond()).toBeTruthy()
+    expect(sectionOf('Практика').textContent).not.toContain(HIDDEN_MARK)
+    expect(current()).toEqual(
+      // The marks stay; a hidden part has its heading only.
+      earlier ? [heading('Разминка')] : [heading('Разминка'), block('Утро.')],
+    )
+    expect(document.activeElement).toBe(moved ? focusSecond() : bring2())
+
+    const next = held()
+    answer = next.route
+    press(bring2())
+    expect(alerts()).toEqual([])
+    await next.release()
+    cleanup()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})

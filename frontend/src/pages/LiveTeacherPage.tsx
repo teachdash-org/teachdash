@@ -20,7 +20,7 @@ import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
-import { FollowActions, FollowHead } from '../ui/FollowActions'
+import { FollowActions, FollowHead, FollowHidden } from '../ui/FollowActions'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { LiveHead } from '../ui/LiveHead'
@@ -147,16 +147,21 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const preview = useLessonPreview(
+    lesson?.courseId ?? null,
+    lesson?.lessonId ?? '',
+  )
+  const focusPart = useCallback((partId: string) => {
+    headings.current.get(partId)?.focus()
+  }, [])
   const follow = useLiveFollow({
     sessionId,
     ended,
     onEnded: () => setEnded(true),
     title,
+    rereadHidden: preview.rereadHidden,
+    focusPart,
   })
-  const preview = useLessonPreview(
-    lesson?.courseId ?? null,
-    lesson?.lessonId ?? '',
-  )
   // A participant the last state did not name has left the list; a later one can bring them
   // back.
   const participants = (session?.participants ?? [])
@@ -200,6 +205,10 @@ function Live({ sessionId }: { sessionId: string }) {
     lessonId: lesson?.lessonId ?? '',
     studentIds,
     enabled: numbered.size > 0,
+    nothingCounted:
+      numbered.size === 0 &&
+      preview.page !== 'loading' &&
+      preview.parts.every(({ items }) => items.status !== 'loading'),
     ended,
     checkSession,
     onNewAnswers: announceAnswers,
@@ -408,12 +417,20 @@ function Live({ sessionId }: { sessionId: string }) {
             onRetryPart={(partId) => void preview.retryPart(partId)}
             currentPartId={follow.shown?.partId}
             currentItemId={follow.shown?.itemId}
-            partExtra={(partId) => (
-              <FollowActions
-                {...follow.partRow(preview.parts, partId)}
-                onPress={follow.press}
-              />
-            )}
+            partExtra={(partId, hiddenMarkId) =>
+              hiddenMarkId ? (
+                <FollowHidden
+                  id={hiddenMarkId}
+                  mark={t('parts.hidden.mark')}
+                  error={follow.hiddenError(partId)}
+                />
+              ) : (
+                <FollowActions
+                  {...follow.partRow(preview.parts, partId)}
+                  onPress={follow.press}
+                />
+              )
+            }
             itemBefore={(item, partId) => (
               <FollowActions
                 {...follow.itemRow(preview.parts, partId, item.id)}

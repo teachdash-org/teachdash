@@ -5,7 +5,7 @@ import type { LiveAnswersEntry } from './useLiveAnswers'
 import type { PreviewPart } from './useLessonPreview'
 
 // What the teacher's live page counts (web-live-lesson R7): the answerable items it renders,
-// each with its part and its number there, and what the participants' answers hold of them.
+// none of a hidden part, each with its part and its number there, and what the participants' answers hold of them.
 
 export type NumberedItem = {
   partId: string
@@ -28,7 +28,7 @@ export function numberItems(
   const numbered = new Map<string, NumberedItem>()
   if (parts.some(({ items }) => items.status === 'loading')) return numbered
   for (const { part, items } of parts) {
-    if (items.status !== 'ready') continue
+    if (part.hidden || items.status !== 'ready') continue
     const places = itemPlaces(items.items)
     for (const item of items.items) {
       // A hidden item is not rendered: it takes no number.

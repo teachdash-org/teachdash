@@ -27,6 +27,9 @@ export type LiveAnswersOptions = {
   studentIds: readonly string[]
   // The lesson and every part's items have settled and there is something to answer.
   enabled: boolean
+  // Every part's items have settled and none of them is counted: `answer-saved` and a
+  // reconnect start no read.
+  nothingCounted?: boolean
   // The session has ended.
   ended: boolean
   // Reads the session and applies it to the page; rejects when that read fails. The signal
@@ -304,7 +307,7 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
     if (restored) {
       restored = false
       for (const [id, entry] of entries) {
-        if (!entry.listed || ended) continue
+        if (!entry.listed || ended || current.nothingCounted) continue
         entry.names.clear()
         request(id, entry)
       }
@@ -349,7 +352,7 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
     },
     saved(studentId: string, itemId: string) {
       const entry = entries.get(studentId)
-      if (!entry?.listed || ended) return
+      if (!entry?.listed || ended || options?.nothingCounted) return
       entry.names.set(itemId, {
         at: ++clock,
         first:

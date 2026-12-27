@@ -2806,7 +2806,8 @@
       "moved": "Your teacher moved to: {{place}}",
       "sent": "Students were brought to: {{place}}",
       "changed": "That part or item has changed. Reload the page.",
-      "failed": "The change could not be sent. Try again."
+      "failed": "The change could not be sent. Try again.",
+      "partHidden": "This part is hidden from students."
     },
     "answers": {
       "item": "Item {{n, number}}",
