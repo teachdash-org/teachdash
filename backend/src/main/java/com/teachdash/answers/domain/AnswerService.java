@@ -136,6 +136,16 @@ public class AnswerService {
 		return new AnswerContext(studentId, courseId, itemId, answerMedia, normalisation);
 	}
 
+	/** Whether no submit checks any unit of a stored answer that has the content the item has now. */
+	<P> boolean finished(UUID studentId, UUID courseId, AnswerableItem item, ItemType<P> type, P payload,
+			StoredRow answer) {
+		AnswerContext context = context(studentId, courseId, item.id(), type);
+		return StoredUnits.of(mapper, type, payload, context, answer)
+				.views(answer, item.maxAttempts(), locks.isRedo(studentId, item.id()))
+				.stream()
+				.allMatch(AnswerUnit::finished);
+	}
+
 	/**
 	 * A submit of a locked and visible item. It has no transaction of its own: a refusal, thrown before any write,
 	 * leaves the transaction of the caller usable.

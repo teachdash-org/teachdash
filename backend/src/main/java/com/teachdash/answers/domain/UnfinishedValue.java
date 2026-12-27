@@ -3,11 +3,16 @@ package com.teachdash.answers.domain;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.teachdash.items.domain.AnswerText;
+import com.teachdash.items.domain.ItemType;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * Reads an unfinished answer on its raw JSON. The value is not validated, so the item type cannot read its units.
@@ -56,8 +61,38 @@ final class UnfinishedValue {
 		return empty(value);
 	}
 
+	/**
+	 * The value with each empty unit in the form that its type accepts; a value that is no list of units is returned
+	 * as it is.
+	 */
+	static JsonNode normalised(ItemType<?> type, JsonNode value) {
+		if (!value.isArray()) {
+			return value;
+		}
+		if ("sort".equals(type.code())) {
+			ArrayNode columns = JsonNodeFactory.instance.arrayNode();
+			value.forEach(column -> columns.add(withoutEmptyWords(column)));
+			return columns;
+		}
+		Set<String> empty = IntStream.range(0, value.size())
+				.filter(i -> emptyUnit(type.code(), value.get(i)))
+				.mapToObj(Integer::toString)
+				.collect(Collectors.toSet());
+		return type.emptied(value, empty);
+	}
+
+	/** A column of sort stays a list or becomes null. */
+	private static JsonNode withoutEmptyWords(JsonNode column) {
+		if (!column.isArray()) {
+			return empty(column) ? JsonNodeFactory.instance.nullNode() : column;
+		}
+		ArrayNode words = JsonNodeFactory.instance.arrayNode();
+		column.values().stream().filter(word -> !empty(word)).forEach(words::add);
+		return words;
+	}
+
 	/** Null, blank text, an empty array, or an array of only such. */
-	private static boolean empty(JsonNode value) {
+	static boolean empty(JsonNode value) {
 		if (value.isString()) {
 			return AnswerText.isBlank(value.asString());
 		}

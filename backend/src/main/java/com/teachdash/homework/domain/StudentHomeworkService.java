@@ -17,6 +17,7 @@ import com.teachdash.answers.domain.AnswerReadService;
 import com.teachdash.answers.domain.AnswerReadService.StudentAnswer;
 import com.teachdash.answers.domain.UnfinishedAnswerService;
 import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
+import com.teachdash.answers.domain.UnfinishedSend;
 import com.teachdash.common.ApiException;
 import com.teachdash.homework.persistence.HomeworkRepository;
 import com.teachdash.homework.persistence.HomeworkRepository.CourseTeacher;
@@ -37,6 +38,8 @@ public class StudentHomeworkService {
 
 	private final UnfinishedAnswerService unfinished;
 
+	private final UnfinishedSend unfinishedSend;
+
 	private final HomeworkLockReader locks;
 
 	private final Clock clock;
@@ -46,12 +49,13 @@ public class StudentHomeworkService {
 	private final Notifications notifications;
 
 	StudentHomeworkService(HomeworkRepository homework, StudentLessonService lessons, AnswerReadService answers,
-			UnfinishedAnswerService unfinished, HomeworkLockReader locks, Clock clock, UserRepository users,
-			Notifications notifications) {
+			UnfinishedAnswerService unfinished, UnfinishedSend unfinishedSend, HomeworkLockReader locks,
+			Clock clock, UserRepository users, Notifications notifications) {
 		this.homework = homework;
 		this.lessons = lessons;
 		this.answers = answers;
 		this.unfinished = unfinished;
+		this.unfinishedSend = unfinishedSend;
 		this.locks = locks;
 		this.clock = clock;
 		this.users = users;
@@ -84,8 +88,9 @@ public class StudentHomeworkService {
 	}
 
 	/**
-	 * Locks the teacher's row first, as the teacher's writes do and as adding a notification needs, then the assignment
-	 * and the homework row.
+	 * Submits the unfinished answers while the items are not yet locked by the new status. Locks the teacher's row
+	 * first, as the teacher's writes do and as adding a notification needs, then the student's row, as a submit does,
+	 * the assignment and the homework row.
 	 */
 	@Transactional
 	public void send(UUID studentId, UUID homeworkId) {
@@ -93,6 +98,7 @@ public class StudentHomeworkService {
 				.orElseThrow(ApiException::notFound);
 		UUID courseId = target.courseId();
 		User teacher = users.findActiveByIdForUpdate(target.teacherId()).orElseThrow(ApiException::notFound);
+		User student = users.findByIdForUpdate(studentId).orElseThrow(ApiException::notFound);
 		if (!homework.lockAssignmentForUpdate(courseId, studentId)) {
 			throw ApiException.notFound();
 		}
@@ -101,12 +107,25 @@ public class StudentHomeworkService {
 		if (!status.equals("new") && !status.equals("returned")) {
 			throw ApiException.homeworkNotSendable();
 		}
+		submitUnfinished(studentId, courseId, homeworkId);
 		homework.markSent(homeworkId, Instant.now(clock).truncatedTo(ChronoUnit.MILLIS));
-		User student = users.findById(studentId).orElseThrow();
 		notifications.add(teacher.getId(), NotificationType.HOMEWORK_SENT,
 				Map.of("homeworkId", homeworkId, "studentId", studentId, "studentName", student.getName(),
 						"courseId", courseId),
 				new NotificationPair(teacher.getId(), studentId));
+	}
+
+	private void submitUnfinished(UUID studentId, UUID courseId, UUID homeworkId) {
+		List<HomeworkItemView> available = homework.findStudentItems(homeworkId)
+				.stream()
+				.filter(StudentHomeworkItemRow::available)
+				.map(StudentHomeworkItemRow::item)
+				.toList();
+		Set<UUID> locked = locks.lockedItems(studentId, available.stream().map(HomeworkItemView::itemId).toList());
+		unfinishedSend.submit(studentId, courseId, available.stream()
+				.filter(item -> !locked.contains(item.itemId()))
+				.map(item -> new UnfinishedSend.Item(item.itemId(), item.lessonId()))
+				.toList());
 	}
 
 	private StudentHomeworkItem toItem(StudentHomeworkItemRow row, Map<UUID, StudentItem> projections,

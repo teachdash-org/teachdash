@@ -25,7 +25,6 @@ import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.RequestBodyText;
 import com.teachdash.homework.domain.HomeworkLockReader;
-import com.teachdash.items.domain.AnswerContext;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
 import com.teachdash.media.domain.AnswerMediaService;
@@ -221,12 +220,7 @@ public class UnfinishedAnswerService {
 			return unfinished.delete(studentId, item.id());
 		}
 		if (autoChecked && sameContent) {
-			AnswerContext context = answerService.context(studentId, courseId, item.id(), type);
-			StoredUnits stored = StoredUnits.of(mapper, type, payload, context, answer);
-			boolean finished = stored.views(answer, item.maxAttempts(), locks.isRedo(studentId, item.id()))
-					.stream()
-					.allMatch(AnswerUnit::finished);
-			if (finished) {
+			if (answerService.finished(studentId, courseId, item, type, payload, answer)) {
 				throw ApiException.conflict("NO_ATTEMPTS_LEFT");
 			}
 		}
