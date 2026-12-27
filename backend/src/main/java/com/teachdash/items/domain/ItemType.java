@@ -25,6 +25,14 @@ public interface ItemType<P> {
 		return List.of();
 	}
 
+	/**
+	 * Checks that depend on the course of the item; {@code targetCourse} says that it has a target language. Unlike
+	 * {@link #extraChecks} they are reported together with the bean violations, so {@code payload} may break those.
+	 */
+	default List<FieldErrorDetail> courseChecks(P payload, boolean targetCourse) {
+		return List.of();
+	}
+
 	default List<MediaRef> mediaRefs(P payload) {
 		return List.of();
 	}
