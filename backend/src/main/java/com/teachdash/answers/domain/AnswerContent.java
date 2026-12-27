@@ -1,6 +1,9 @@
 package com.teachdash.answers.domain;
 
+import com.teachdash.answers.persistence.AnswerRepository.StoredRow;
+
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -13,6 +16,11 @@ final class AnswerContent {
 
 	static boolean same(JsonNode payload, JsonNode other) {
 		return content(payload).equals(content(other));
+	}
+
+	/** Whether the stored answer has the content that the item has in {@code payload}. */
+	static boolean sameAsStored(ObjectMapper mapper, JsonNode payload, StoredRow answer) {
+		return same(payload, mapper.readTree(answer.snapshot()).path("payload"));
 	}
 
 	/**

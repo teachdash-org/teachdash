@@ -215,7 +215,7 @@ public class UnfinishedAnswerService {
 		StoredRow answer = answers.lockRow(studentId, item.id()).orElse(null);
 		// The units and counts of the stored answer belong to this payload only while the content is the same.
 		boolean sameContent = answer != null
-				&& AnswerContent.same(storedPayload, mapper.readTree(answer.snapshot()).path("payload"));
+				&& AnswerContent.sameAsStored(mapper, storedPayload, answer);
 		if (nothingToKeep(item.type(), value, autoChecked, answer, sameContent)) {
 			return answers.deleteUnfinishedByStudentAndItem(studentId, item.id());
 		}

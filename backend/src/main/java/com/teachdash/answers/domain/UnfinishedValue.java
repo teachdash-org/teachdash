@@ -30,6 +30,9 @@ final class UnfinishedValue {
 	// Postgres writes a number out in full, and a much longer one than this is not read back.
 	private static final int MAX_NUMBER_DIGITS = 990;
 
+	// A number is short in a body and long in a read, so the limit per number does not limit a value.
+	private static final long MAX_TOTAL_DIGITS = 65_536;
+
 	// A valid answer has 2 levels; the writer of a response has a limit of its own, and a read adds to the depth.
 	private static final int MAX_LEVELS = 32;
 
@@ -38,28 +41,39 @@ final class UnfinishedValue {
 
 	/**
 	 * Whether the value can be stored and read back: no NUL, no lone surrogate, no number out of range, not nested too
-	 * deep.
+	 * deep, not too long with its numbers written out.
 	 */
 	static boolean storable(JsonNode value) {
-		return storable(value, 1);
+		return digitsLeft(value, 1, MAX_TOTAL_DIGITS) >= 0;
 	}
 
-	private static boolean storable(JsonNode value, int level) {
+	/** What the numbers of the value leave of {@code left}; negative when the value cannot be stored. */
+	private static long digitsLeft(JsonNode value, int level, long left) {
 		if (value.isString()) {
-			return !AnswerText.hasForbiddenCharacter(value.asString());
+			return AnswerText.hasForbiddenCharacter(value.asString()) ? -1 : left;
 		}
 		if (value.isFloatingPointNumber()) {
-			return Double.isFinite(value.asDouble(Double.NaN)) && digits(value.decimalValue()) <= MAX_NUMBER_DIGITS;
+			boolean readable = Double.isFinite(value.asDouble(Double.NaN))
+					&& digits(value.decimalValue()) <= MAX_NUMBER_DIGITS;
+			return readable ? left - digits(value.decimalValue()) : -1;
+		}
+		if (value.isNumber()) {
+			return left - digits(value.decimalValue());
 		}
 		if (value.isContainer() && level > MAX_LEVELS) {
-			return false;
+			return -1;
 		}
-		if (value.isObject()) {
-			return value.properties().stream()
-					.allMatch(member -> !AnswerText.hasForbiddenCharacter(member.getKey())
-							&& storable(member.getValue(), level + 1));
+		if (value.isObject() && value.propertyNames().stream().anyMatch(AnswerText::hasForbiddenCharacter)) {
+			return -1;
 		}
-		return value.valueStream().allMatch(element -> storable(element, level + 1));
+		long rest = left;
+		for (JsonNode element : value.values()) {
+			rest = digitsLeft(element, level + 1, rest);
+			if (rest < 0) {
+				break;
+			}
+		}
+		return rest;
 	}
 
 	/** The digits of the number written without an exponent. */

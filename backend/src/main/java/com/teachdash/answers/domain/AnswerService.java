@@ -219,7 +219,7 @@ public class AnswerService {
 
 	private <P> Outcome overwrite(CheckedSubmit<P> submit, List<Unit> sent, List<Unit> none, StoredRow row) {
 		// A count and a value belong to a unit of the stored payload only while the item still has that payload.
-		boolean same = AnswerContent.same(submit.storedPayload(), mapper.readTree(row.snapshot()).path("payload"));
+		boolean same = AnswerContent.sameAsStored(mapper, submit.storedPayload(), row);
 		StoredUnits known = same
 				? StoredUnits.of(mapper, submit.type(), submit.payload(), submit.context(), row)
 				: new StoredUnits(none, new LinkedHashMap<>());

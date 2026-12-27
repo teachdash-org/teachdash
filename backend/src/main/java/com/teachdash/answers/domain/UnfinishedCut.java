@@ -69,7 +69,7 @@ class UnfinishedCut {
 		}
 		// A stored answer counts only with the content that the item has now.
 		StoredRow answer = outcome.row();
-		if (answer != null && !AnswerContent.same(storedPayload, mapper.readTree(answer.snapshot()).path("payload"))) {
+		if (answer != null && !AnswerContent.sameAsStored(mapper, storedPayload, answer)) {
 			answer = null;
 		}
 		Set<String> done = new HashSet<>(outcome.checked());

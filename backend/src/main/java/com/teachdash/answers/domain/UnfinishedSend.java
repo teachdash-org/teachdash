@@ -138,7 +138,7 @@ public class UnfinishedSend {
 		}
 		// The check accepts such a value of a finished answer and would take the row away.
 		if (autoChecked && answer != null
-				&& AnswerContent.same(storedPayload, mapper.readTree(answer.snapshot()).path("payload"))
+				&& AnswerContent.sameAsStored(mapper, storedPayload, answer)
 				&& answerService.finished(studentId, courseId, item, type, payload, answer)) {
 			return null;
 		}
