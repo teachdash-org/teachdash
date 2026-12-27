@@ -31,7 +31,9 @@ rules (used by the vocabulary screens and the import list).
   copy inside `StudentsPage.tsx` (a third copy of the rules).
 - **Pin (D3, K2-K5, K8).** The shown list is the pinned students in the order added, then the
   page's other rows. For pinned ids absent from the response the page calls `getStudent` and keeps
-  the answer beside the page; the list never waits. A looked-up row stays while its repeated lookup
+  the answer beside the page; the list never waits. A pinned row that the response lists is kept
+  beside the page too, so that it stays while a later lookup of it runs. No lookup is sent for an
+  answer the list will not show (no rows past page 1, or none of a `total` above 0). A looked-up row stays while its repeated lookup
   runs (focus may be on it) and goes when that lookup fails. An answer for an earlier view is
   ignored, and only the newest lookup of a still-pinned id counts: a removal unpins the id, and a
   corrected address, a newer reload or a newer add makes the lookups sent before it outdated.
@@ -40,8 +42,10 @@ rules (used by the vocabulary screens and the import list).
 - **Late row answers (F3, K10).** `onViewChange` also clears `refocusId`. `onLink` notes the view
   it was pressed in; an answer that arrives after a change sets no row or page message
   (`rowMessages`), no `refocusId` and no `failedRow`. A focused control keeps focus; focus on
-  `<body>` goes to the search field, also when the new view's rows remove a focused row control
-  (browser Back; the page does this, held-row focus stays off). It still places its link box or
+  `<body>` goes to the search field (held-row focus stays off).
+  The page also does this on every view change, with or without a late answer, when the new view's
+  rows remove a focused row control, "Change email" included (browser Back). When the page's own
+  past-the-end replace takes a focused row control away, focus goes to "Add student" (R11-S26). It still places its link box or
   notice on success, still reloads the list where it does today, and a 401 ends the session. "Send
   again" and dialog failures stay in their notice or dialog.
 - **Count and empty states.** The count is `total`. With a load error there is no "Loading…" and no
@@ -180,6 +184,8 @@ Reused: `SearchField`, `Pager`, `Toolbar`, `LiveStatus`, `ErrorWithRetry`, `Data
 - Full 4: empty list with the field and the new copy.
 - Crop: bottom pager on the last page, Next disabled.
 - Crop: load error under the field with typed text.
+- Crop: a failed refresh that keeps the rows, from the search field to the first row (with the
+  count-failure line when both can be reached).
 - Crop: above the toolbar, the link box of a student the search does not list and a removal
   message, down to the search field (spacing to the new toolbar).
 - One page, pager hidden: no shot: scenario test (R11-S10) and the empty-state shot.
