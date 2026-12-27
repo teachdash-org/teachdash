@@ -45,6 +45,13 @@ class UnfinishedAnswerReadTest extends AnswerUnitApiTest {
 		return client.get(UnfinishedAnswers.teacherReadPath(course, student, lesson));
 	}
 
+	private void setPosition(UUID item, int position) {
+		jdbc.sql("update items set position = :position where id = :item")
+				.param("position", position)
+				.param("item", item)
+				.update();
+	}
+
 	private void close(UUID course, UUID student, UUID lesson) {
 		jdbc.sql(
 				"delete from lesson_access where course_id = :course and student_id = :student and lesson_id = :lesson")
@@ -85,8 +92,14 @@ class UnfinishedAnswerReadTest extends AnswerUnitApiTest {
 				"Первый", gap("эталон-один"));
 		UUID empty = createGapFillItem(teacher, open.part(), "Пустой", 2, 1, gap("эталон-два"));
 		UUID secondPart = createPart(teacher, open.lesson(), "Вторая", 2);
-		UUID third = createGapFillItem(teacher, secondPart, "Третий", 2, 1, gap("эталон-три"));
-		UUID second = createGapFillItem(teacher, secondPart, "Второй", 1, 1, gap("эталон-четыре"));
+		UUID one = createGapFillItem(teacher, secondPart, "Один", 3, 1, gap("эталон-три"));
+		UUID other = createGapFillItem(teacher, secondPart, "Другой", 4, 1, gap("эталон-три"));
+		// with the positions given so that lesson order is never the order by id: the larger id of the two is first
+		boolean oneIsLarger = one.toString().compareTo(other.toString()) > 0;
+		UUID second = oneIsLarger ? one : other;
+		UUID third = oneIsLarger ? other : one;
+		setPosition(second, 1);
+		setPosition(third, 2);
 		// and another student's row for each of the items
 		UUID boris = anotherOpenStudent(open, "Борис", "boris@example.com");
 		for (UUID item : List.of(open.item(), empty, second, third)) {
@@ -100,7 +113,7 @@ class UnfinishedAnswerReadTest extends AnswerUnitApiTest {
 		unfinished().insert(open.student(), open.item(), "[\"кот\"]");
 		// and the second item then edited in its title
 		loggedInAs("a@example.com").patch(itemUrl(open.course(), open.lesson(), secondPart, second),
-				editBody(1, "Новое название", gapFillPayload(gap("эталон-четыре"))))
+				editBody(1, "Новое название", gapFillPayload(gap("эталон-три"))))
 				.then()
 				.statusCode(200);
 		TestClient anna = loggedInAs("anna@example.com");

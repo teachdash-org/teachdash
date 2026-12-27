@@ -65,7 +65,7 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 		assertEquals(List.of("todo", "done", "todo", "todo"),
 				items.valueStream().map(i -> i.get("state").asString()).toList());
 		for (JsonNode item : items) {
-			assertEquals(HOMEWORK_READ_ITEM_UNFINISHED_KEYS, keysOf(item));
+			assertEquals(HOMEWORK_READ_ITEM_KEYS, keysOf(item));
 			assertTrue(item.get("unfinished").isNull());
 		}
 		assertEquals(List.of(cats, dogs, sayHi, untitled).stream().map(UUID::toString).toList(),
