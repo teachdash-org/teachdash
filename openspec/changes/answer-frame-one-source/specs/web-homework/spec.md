@@ -225,6 +225,18 @@
 - **THEN** A shows no result and no "Answer again", its field keeps the typed text, and the panel says "Not saved" for A
 - **AND** the same holds in a second run where the held read fails, with no "Your answer was saved, but the details of the result could not be loaded."
 
+#### Scenario: web-homework/R13-S38 A reset removes the focused control
+- **GIVEN** a `new` homework with an answered item 1 and an unanswered item 2
+- **WHEN** in this order: something is typed into item 2 and its "Save" is pressed, the `PUT` answers 200 and the read of the homework that follows is held; focus is moved to "Answer again" of item 1; the teacher has reset item 1, and the read answers with the answer of item 2 only
+- **THEN** item 1 shows no result and no "Answer again", and focus is on the heading of question 1, not on `<body>`
+- **AND** in a second run where item 1 showed "Your answer was saved, but the details of the result could not be loaded." and focus was moved to its "Try again", the block goes and focus is on the heading of question 1
+
+#### Scenario: web-homework/R13-S39 "Save" of an untouched empty field answered on another device
+- **GIVEN** a `new` homework with an unanswered test item 1 that the teacher checks, untouched, and an unanswered free-text item 2
+- **WHEN** in this order: another device saves an answer to item 1; something is typed into item 2 and its "Save" is pressed, the `PUT` answers 200 and the read that follows answers with both answers; then "Save" of item 1 is pressed
+- **THEN** no `PUT` of item 1 is sent, its "Save" is not busy, focus is on the result line of item 1, which still shows "Waiting for the teacher" with "Result of your previous answer", and the panel says "Answered" for it
+- **AND** in a second run with a gap-fill item whose stored answer "cat" is loaded, the student empties the gap and presses "Save": the `PUT` is sent with the empty gap
+
 ### Requirement: R14 The student sends a homework
 
 A `new` or `returned` homework with items SHALL offer "Send to <teacher>" in the bar, with a confirmation that counts unanswered and unsaved answers of available items and still allows the send. Confirming calls `POST /api/student/homework/{homeworkId}/send`, reads the homework again and leaves it read-only, "On review". An `on review` page is read-only, with no item states of the review. The `reviewComment` box shows only in `returned` and `completed`.

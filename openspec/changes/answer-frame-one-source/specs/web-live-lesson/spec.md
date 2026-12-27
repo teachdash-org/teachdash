@@ -178,6 +178,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **GIVEN** a running page with an unanswered free-text item `i1`
 - **WHEN** in this order: "Send" of `i1` is pressed with the `PUT` held; `answer-updated` arrives, and its re-read answers with the sent answer of `i1` checked `correct`; the `PUT` answers 200 `unchecked` with the same `submittedAt`; the item's own read fails with a server error
 - **THEN** `i1` shows "Correct", with no "Waiting for the teacher", no "Your answer was sent, but the details of the result could not be loaded." and no "Try again"
+- **AND** the live region of `i1` reads "Correct"
 
 #### Scenario: web-live-lesson/R6-S27 A reset between two re-reads during the item's own read
 - **GIVEN** a running page with an unanswered free-text item `i1`
@@ -211,7 +212,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **WHEN** another device sends "dog", and then in this order: `answer-updated` arrives and its re-read answers with "dog" and a newer `submittedAt`; the live lesson ends
 - **THEN** the field of `i1` is the same element and still holds "cat", the item shows the result of "dog" with "Result of your previous answer", the page's status region gets no text from the re-read, and the end notice holds "Some answers were not sent."
 - **AND** in a second run with `i1` unanswered and its empty field untouched, the field stays empty, the result is shown with "Result of your previous answer", and the end notice holds no "Some answers were not sent."
-- **AND** in a third run: "Send" of "cat" is pressed with the `PUT` held; `answer-updated` arrives and its re-read answers with "dog" and a later `submittedAt`; the `PUT` answers 200 with the earlier `submittedAt`; the own read fails. Then the result of "dog" stays with "Result of your previous answer", the field holds "cat", no "Your answer was sent, but the details of the result could not be loaded." is shown, and the end notice holds "Some answers were not sent."
+- **AND** in a third run: "Send" of "cat" is pressed with the `PUT` held; `answer-updated` arrives and its re-read answers with "dog" and a later `submittedAt`; the `PUT` answers 200 with the earlier `submittedAt`; the own read fails. Then the result of "dog" stays with "Result of your previous answer", the field holds "cat", no "Your answer was sent, but the details of the result could not be loaded." is shown, the live region of `i1` gets no text, and the end notice holds "Some answers were not sent."
 
 #### Scenario: web-live-lesson/R6-S32 A photo or recording replaced on another device
 - **GIVEN** a running page with a photo answer item whose stored answer of the photos A and B is loaded and untouched
@@ -219,9 +220,23 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **THEN** the photo field holds A only: B, whose file is deleted, is gone, and C is not added
 - **AND** the end notice holds "Some answers were not sent."
 - **AND** in a second run with a voice recording item whose stored recording is replaced by another one, the recording field is left empty and the end notice holds the same sentence
+- **AND** in that run "You already sent a recording. A new one replaces it." is still shown under "Record"
 
 #### Scenario: web-live-lesson/R6-S33 An all-blank send stores nothing
 - **GIVEN** a running page with an unanswered gap-fill item `i1`
 - **WHEN** in this order: "Check" is pressed with every gap empty; the `PUT` answers 200 with `result` and `submittedAt` null; the item's own read fails; `answer-updated` arrives and its re-read answers with no entry of `i1`
 - **THEN** `i1` shows no result and no "Your answer was sent, but the details of the result could not be loaded.", and the page's status region has no "Answer removed. You can answer again."
 - **AND** the same holds in a second run where the own read answers with no entry of `i1`
+
+#### Scenario: web-live-lesson/R6-S34 A "Reload" while a send is pending
+- **GIVEN** a running page with a free-text item `i1` whose stored answer is "cat", and `i2` showing "Reload" after a `PUT` answering 400 at `answer`
+- **WHEN** in this order: "dog" is typed into `i1` and "Send" is pressed with the `PUT` held; "Reload" of `i2` is pressed, and the reads of the lesson and the answers answer with `i1` still "cat"
+- **THEN** `i1` holds "dog", its "Send" is busy ("Sending…") and disabled, and a submit of its form dispatched in code sends no second `PUT`
+- **AND** when the `PUT` answers 200 `unchecked` with a newer `submittedAt` and the item's own read answers with "dog", `i1` holds "dog" and shows "Waiting for the teacher" with no "Result of your previous answer", its live region reads "Waiting for the teacher", and focus stays on the h1
+- **AND** in a second run where the `PUT` answers 500, `i1` holds "dog", "The answer could not be sent. Try again." is shown and "Send" is enabled, and when the live lesson ends the notice holds "Some answers were not sent."
+
+#### Scenario: web-live-lesson/R6-S35 A review is announced after a re-read that was refused
+- **GIVEN** a running page with an unanswered free-text item `i1`
+- **WHEN** in this order: "Send" of `i1` is pressed with the `PUT` held; the teacher marks the answer correct, `answer-updated` arrives and its re-read is sent and held, holding the entry of `i1` checked `correct`; the `PUT` answers 200 `unchecked` with the same `submittedAt`; the item's own read fails with a server error; then the held re-read answers, and the re-read that follows it answers with the same entry
+- **THEN** after the held re-read `i1` still shows "Waiting for the teacher", the page's status region has no "Your teacher reviewed an answer.", and the answers are read again
+- **AND** after the following re-read `i1` shows "Correct", and "Your teacher reviewed an answer." stands once in the page's status region

@@ -203,3 +203,15 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 - **WHEN** in this order: "Reload" of the second item is pressed, and its reads of the lesson and of the answers are held, the answers holding the old entry of `i1`; "gone" is typed into `i1` and "Check" is pressed; the `PUT` answers 200 with a newer `submittedAt` and the item's own read answers with "gone" and its result; then the held reads of "Reload" answer
 - **THEN** `i1` holds "gone" and shows the result of "gone", not "go" and not the old result, with no "Result of your previous answer"
 - **AND** in a second run where the own read of `i1` fails before the reads of "Reload" answer, `i1` still holds "gone" after them and shows the result of the `PUT` alone with "Your answer was sent, but the details of the result could not be loaded." and "Try again"
+
+#### Scenario: web-student-content/R4-S31 A "Reload" while a send is pending
+- **GIVEN** the lesson page with a free-text item `i1` whose stored answer is "cat", and a second item `i2` that shows "Reload" after a `PUT` answering 400 at `answer`
+- **WHEN** in this order: "dog" is typed into `i1` and "Send" is pressed with the `PUT` held; "Reload" of `i2` is pressed, and the reads of the lesson and of the answers answer with `i1` still "cat"
+- **THEN** `i1` holds "dog", its "Send" is busy ("Sending…") and disabled, and a submit of its form dispatched in code sends no second `PUT`
+- **AND** when the `PUT` answers 200 `unchecked` with a newer `submittedAt` and the item's own read answers with "dog", `i1` holds "dog" and shows "Waiting for the teacher" with no "Result of your previous answer", its live region reads "Waiting for the teacher", and focus stays on the h1
+- **AND** in a second run where the `PUT` answers 500, `i1` holds "dog", "The answer could not be sent. Try again." is shown and "Send" is enabled, and a press sends "dog"
+
+#### Scenario: web-student-content/R4-S32 An unchanged answer sent again, and the read after it fails
+- **GIVEN** the lesson page with a gap-fill item whose stored answer "goed" is `wrong`
+- **WHEN** "Check" is pressed with the field unchanged, the `PUT` answers 200 `wrong` with the `submittedAt` of the stored answer, and the item's own read fails with a server error
+- **THEN** the result "Not correct" of the `PUT` is shown alone, with "Your answer was sent, but the details of the result could not be loaded." and "Try again", and no "Result of your previous answer"
