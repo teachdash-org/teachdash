@@ -17,8 +17,9 @@ import { setWide } from '../../test-viewport'
 import { ITEM_TYPES, ItemTypesContext } from '../registry'
 import { matchingEntry } from './entry'
 
-// The preview of a matching item in the editor (web-item-matching R4-S1 and R4-S2) and the
-// keyboard order of R3-S8, over the application's registry, with the backend answered by `fetch` stubs.
+// The preview of a matching item in the editor (web-item-matching R4-S1 and R4-S2), the extras in
+// both previews (R7-S11) and the keyboard order through the editor and the box (R3-S8, R8-S4),
+// over the application's registry, with the backend answered by `fetch` stubs.
 
 const fetchMock = vi.fn()
 const registry = ITEM_TYPES

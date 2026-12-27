@@ -28,8 +28,8 @@ import { MatchingEditor, type MatchingPayload } from './Editor'
 import styles from './Editor.module.css'
 import buttonStyles from '../../ui/Button.module.css'
 
-// The matching Editor over a test registry (web-item-matching R1 and R2): the lesson page with
-// the backend answered by `fetch` stubs. The entry is registered by a later slice, so the tests
+// The matching Editor over a test registry (web-item-matching R1, R2, R7 and R8): the lesson
+// page with the backend answered by `fetch` stubs. The entry is registered by a later slice, so the tests
 // give the page a test entry whose Editor is the one under test, through `ItemTypesContext`.
 
 const fetchMock = vi.fn()
