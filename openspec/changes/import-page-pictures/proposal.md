@@ -93,6 +93,11 @@ Every "D" below is "decided by the main agent on the engineer's delegation" (tak
 
 No research angle: the run is unattended and the facts were read from the code and specs by the orchestrator (`.agents/reports/import-page-pictures/clarify.md`, "Facts from the code"): the API never shows a block type, so no frontend change is needed; the type select lists only extractor codes; a part holds 50 items.
 
+### Fix round 2 (low findings, decided by the main agent on the engineer's delegation)
+
+- F11: R34 says that it is a picture's `continues` that splits.
+- F12: R35-S2 has a picture that lies on a failed block and only 60% on a drafted task; it is not saved apart.
+
 ## Why
 
 Pages of a textbook drafted into a lesson keep the text and lose the pictures: the layout call lists only exercise and theory types, so a picture that is no failed block is gone, and a writing or speaking task that needs one can only stay an image.
