@@ -142,7 +142,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 #### Scenario: web-import/R2-S1 The rows
 - **GIVEN** the list answers, newest first, a processing PDF with `pageCount` null, a ready PDF of 12 pages, a ready JPEG and a failed PDF, two of them uploaded within one minute, in `en` and in `ru`
 - **WHEN** the page is shown on `?courseId=c1&lessonId=l1`
-- **THEN** the rows keep that order; each has a link with the upload date and time to `/teacher/imports/{id}?courseId=c1&lessonId=l1`, under it "PDF", "PDF, 12 pages", "Image, 1 page" and "PDF", a badge with icon and word "Processing", "Ready" or "Failed", "Deleted on <date>" and a button named "Delete: file of <date and time>"
+- **THEN** the rows keep that order; each has a link with the upload date and time to `/teacher/imports/{id}?courseId=c1&lessonId=l1`, under it "PDF", "PDF, 12 pages", "Image, 1 page" and "PDF", a badge with icon and word "Processing", "Ready" or "Failed", "Will be deleted on <date>" and a button named "Delete: file of <date and time>"
 - **AND** the time shows seconds, so the two links of one minute, and their "Delete" names, differ
 - **AND** in `ru` the badges read «Обрабатывается», «Готово», «Ошибка» and the page counts use Russian plural forms
 
@@ -211,7 +211,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 #### Scenario: web-import/R3-S1 A ready import of several pages
 - **GIVEN** a ready import of 3 pages, one of 1240 by 1754 pixels
 - **WHEN** the teacher opens it
-- **THEN** the h1 reads "Imported file", "Back to imports" leads to the list, the page shows "Deleted on <date>", thumbnail buttons "Page 1" to "Page 3" with the first marked current, a pager "Page 1 of 3" and the image "Page 1 of 3"
+- **THEN** the h1 reads "Imported file", "Back to imports" leads to the list, the page shows "Will be deleted on <date>", thumbnail buttons "Page 1" to "Page 3" with the first marked current, a pager "Page 1 of 3" and the image "Page 1 of 3"
 - **AND** the image's address is `/api/teacher/imports/{id}/pages/1/image`, it has the stored width and height as attributes, `image-orientation: none` and no upscaling, and thumbnails load lazily
 
 #### Scenario: web-import/R3-S2 One page

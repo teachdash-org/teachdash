@@ -212,10 +212,15 @@ export function lessonUrl(seed: Seeded, index = 0) {
   return `/student/courses/${seed.courseId}/lessons/${seed.lessons[index].id}`
 }
 
-// The student's frame reads the running live lesson at once and then every 15 s
-// (web-live-lesson R4): a list of the requests a page sends leaves that read out.
-export const isLivePoll = (url: string) =>
-  url.endsWith('/api/student/live-session')
+// The student's frame reads by itself the running live lesson, at once and then every 15 s
+// (web-live-lesson R4), and whether it shows "Dictionary" (web-client R36): a list of the
+// requests a page sends leaves those reads out. Matched to the end, so `courses/<id>` stays.
+export const isFrameRead = (url: string) =>
+  [
+    '/api/student/live-session',
+    '/api/student/courses',
+    '/api/student/vocabulary?page=0&size=1',
+  ].some((read) => url.endsWith(read))
 
 // The student's own requests for a lesson, as 'GET lesson', 'GET answers' and 'PUT answer',
 // in the order they are sent.

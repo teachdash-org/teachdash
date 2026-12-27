@@ -61,6 +61,10 @@ export function App() {
     setNavigated(true)
   }
 
+  // The sign-in whose navigation shows "Dictionary" (web-client R36). Above the routes, so
+  // that a visit to a public page keeps it.
+  const dictionaryEntry = useState<string>()
+
   return (
     <AuthProvider>
       <Routes>
@@ -86,7 +90,14 @@ export function App() {
           <Route path="/join" element={<JoinPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
         </Route>
-        <Route element={<AppFrame banner={<StudentLiveBanner />} />}>
+        <Route
+          element={
+            <AppFrame
+              banner={<StudentLiveBanner />}
+              dictionaryEntry={dictionaryEntry}
+            />
+          }
+        >
           <Route
             path="/admin"
             element={

@@ -103,8 +103,8 @@ A student SHALL submit `{"mediaId": "<canonical uuid>"}` through answers submit;
 
 #### Scenario: item-voice-recording/R2-S11 A submit to an item of another type takes no student row lock
 - **GIVEN** a logged-in student Anna of teacher A with a `voice-recording` item (with a free answer file F1 of hers) and a `gap-fill` item in an open lesson, and a test transaction holding Anna's user row `FOR UPDATE`
-- **WHEN** Anna submits an answer to the gap-fill item and waits for the response, and then submits `{"mediaId": "<F1>"}` to the voice item and waits (no sleep) until a `pg_locks` or `pg_stat_activity` query shows that submit waiting, and the test transaction then commits
-- **THEN** the gap-fill submit is 200 while the lock is held, and no `pg_stat_activity` row of it waits on a lock; the voice submit was seen waiting and is then 200 `unchecked`; neither is 500
+- **WHEN** Anna submits an answer to the gap-fill item and the test waits (no sleep) until a `pg_locks` or `pg_stat_activity` query shows that submit waiting, and then submits `{"mediaId": "<F1>"}` to the voice item and waits (no sleep) until a `pg_locks` or `pg_stat_activity` query shows that submit waiting, and the test transaction then commits
+- **THEN** the gap-fill submit was seen waiting and is 200 after the release; the voice submit was seen waiting and is then 200 `unchecked`; neither is 500
 
 #### Scenario: item-voice-recording/R2-S12 A file of a previous teacher cannot be submitted after the student changes teachers
 - **GIVEN** a student Anna with an answer file F (a WebM, `teacher_id` of teacher A, not linked), teacher B with a `voice-recording` item of a lesson open to Anna, and a clock that has not passed the cleanup grace

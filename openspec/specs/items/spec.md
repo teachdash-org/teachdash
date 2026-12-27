@@ -1,7 +1,7 @@
 # items Specification
 
 ## Purpose
-A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course, and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates. An automatically checked item gets an attempt limit of 3, which holds for each of its units, when it is created; the teacher changes or removes it, and also sets a hint and a teacher-only flag on an item. An item says whether the model proposed its answers, until the teacher confirms or edits them.
+A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course (a move to another lesson deletes the students' answers and unfinished answers to the item), and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates. An automatically checked item gets an attempt limit of 3, which holds for each of its units, when it is created; the teacher changes or removes it, and also sets a hint and a teacher-only flag on an item. An item says whether the model proposed its answers, until the teacher confirms or edits them.
 
 ## Requirements
 
@@ -479,7 +479,7 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 - **THEN** with the move first it is 200 and the homework call 409 `ITEM_TEACHER_ONLY`; with the homework call first it succeeds and the move is 409 `ITEM_IN_HOMEWORK`; never an item of a hidden part in a homework not completed
 
 ### Requirement: R11 A move to another lesson deletes the answers and homework of the item
-A move inside one lesson SHALL keep the answers and homework of the item. A move to another lesson (of the same or another course) SHALL delete the answers to the item of every student, also with the lesson closed, with their media links and files, and remove the item from every homework (a homework left empty is deleted); other answers and homework are unchanged. A live focus on the moved item is cleared.
+A move inside one lesson SHALL keep the answers, unfinished answers (`answers` R25) and homework of the item. A move to another lesson (of the same or another course) SHALL delete the answers and unfinished answers to the item of every student, also with the lesson closed, with their media links and files, and remove the item from every homework (a homework left empty is deleted); others are unchanged. A live focus on the moved item is cleared.
 
 #### Scenario: items/R11-S1 A move inside one lesson keeps the answers and the homework
 - **GIVEN** a logged-in teacher A with the student "Anna" assigned to the course "English B1" (instruction "en", target "en"), the lesson "Present Simple" open for her with the parts "Warm-up" (the photo-answer item "One" answered by Anna with a photo and its file) and "Reading" (the item "Two"), and a homework of Anna holding "One"
@@ -525,6 +525,21 @@ A move inside one lesson SHALL keep the answers and homework of the item. A move
 - **GIVEN** teacher A with the student "Anna" and the answered item "One" in the lesson "Verbs", the lesson "Nouns" with a part, and teacher B with a student "Вера" with an answered item "Вопрос" and a homework holding it
 - **WHEN** teacher B moves "One" (teacher A's item) under teacher B's own session, and then teacher A moves "One" to "Nouns"
 - **THEN** teacher B's move is 404 `NOT_FOUND` and changes nothing, teacher A's is 200, and "Вера"'s answer to "Вопрос" and her homework are unchanged
+
+#### Scenario: items/R11-S10 A move to another lesson deletes the unfinished answers, also of students with no answer
+- **GIVEN** an item with an answer of "Anna", an unfinished row of "Борис" who has no answer, and a row of "Anna" for another item
+- **WHEN** teacher A moves the first item to another lesson of the same course, and in a second run of another course
+- **THEN** it is 200, both students' rows of the moved item are gone and the other row stays
+
+#### Scenario: items/R11-S11 A move inside one lesson keeps the unfinished answers
+- **GIVEN** an item with an unfinished row
+- **WHEN** teacher A moves it to another part of the same lesson
+- **THEN** the row stays unchanged
+
+#### Scenario: items/R11-S12 A save racing a move leaves no row for the moved item
+- **GIVEN** an item with no unfinished row
+- **WHEN** the student saves and teacher A moves it to another lesson at the same time, repeated for 10 fresh items
+- **THEN** no response is a server error, each save is 204 or 404, each move is 200 and no unfinished row of a moved item remains
 
 ### Requirement: R8 A teacher sets and clears the teacher-only flag of an item
 `PUT` and `DELETE /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/teacher-only` SHALL set and clear `teacherOnly` (false on create) of the caller's item and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now. Setting it on an item of a homework not yet completed is 409 `ITEM_IN_HOMEWORK` with no `errors`. Checks: 403, 401, malformed id 404, unknown or mismatched id 404, homework 409.

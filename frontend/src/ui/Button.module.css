@@ -89,13 +89,16 @@
   font-size: var(--text-small);
 }
 
-.rowAction > .labels {
+.rowAction > .labels,
+.face > .labels {
   align-self: baseline;
   justify-items: start;
 }
 
 /* The baseline keeps the label on the row's name; this moves it down to the icon's centre. */
-.withIcon.rowAction > .labels {
+.withIcon.rowAction > .labels,
+.withIcon .face > .labels,
+.withIcon .ghost > * {
   margin-block-start: calc(
     (var(--icon-size) - var(--text-small) * var(--line-height-tight)) / 2
   );
@@ -114,8 +117,63 @@
   content: attr(data-label);
 }
 
-.rowAction:not(.danger) > svg {
+.rowAction:not(.danger) > svg,
+.face > svg {
   color: var(--color-text-muted);
+}
+
+/* A faced button is the hit area only. Its face, around the icon and the shown label, and
+   the ghost, which keeps the width of the other label, share one grid cell. */
+.face,
+.ghost {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+
+.face {
+  align-self: stretch;
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  align-content: center;
+  padding-inline: var(--space-group);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast),
+    opacity var(--duration-fast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    transition: none;
+  }
+}
+
+/* The face's padding and border. A border, not more padding: at a fractional device scale
+   only a border is rounded to whole device pixels. */
+.ghost {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  padding-inline: var(--space-group);
+  border: var(--border-width) solid transparent;
+  visibility: hidden;
+}
+
+/* An icon-led face has the icon-led start inset and the gap, and the ghost the icon's room. */
+.withIcon .face {
+  gap: var(--space-inline);
+  padding-inline-start: calc(var(--space-group) - var(--button-icon-inset));
+}
+
+.withIcon .ghost {
+  padding-inline-start: calc(
+    var(--space-group) - var(--button-icon-inset) + var(--icon-size) +
+      var(--space-inline)
+  );
 }
 
 .primary {
@@ -180,6 +238,17 @@
     color: var(--color-text);
   }
 
+  /* The state is the whole button's, so a pointer in the kept width lights the face. */
+  [data-faced]:hover:not(:disabled):not([aria-disabled='true']) > .face {
+    background: var(--color-surface-sunken);
+  }
+
+  :where([data-hover-row])
+    [data-faced]:hover:not(:disabled):not([aria-disabled='true'])
+    > .face {
+    background: var(--color-surface);
+  }
+
   .danger:hover:not(:disabled):not([aria-disabled='true']) {
     background: var(--color-danger-action-hover);
     border-color: var(--color-danger-action-hover);
@@ -196,6 +265,29 @@
 .dangerText:active:not(:disabled):not([aria-disabled='true']),
 .muted:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--color-neutral-background);
+}
+
+[data-faced]:active:not(:disabled):not([aria-disabled='true']) > .face {
+  background: var(--color-neutral-background);
+}
+
+/* After the quiet fills and with their specificity: the faced button itself paints none. */
+.button.quiet.rowAction[data-faced] {
+  align-content: normal;
+  align-items: stretch;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+/* Transparent, not removed: forced colours still draw it. */
+.button[data-faced]:focus-visible {
+  outline-color: transparent;
+}
+
+[data-faced]:focus-visible > .face {
+  outline: var(--border-width-strong) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .button:disabled {
@@ -227,7 +319,8 @@
 }
 
 .dimmed,
-.quiet[aria-disabled='true'] > svg {
+.quiet[aria-disabled='true'] > svg,
+.quiet[aria-disabled='true'] > .face > svg {
   opacity: var(--opacity-disabled);
 }
 

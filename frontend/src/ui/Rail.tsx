@@ -38,6 +38,8 @@ export type RoleItem = {
   current: { path: string; end: boolean }[]
 }
 
+const DICTIONARY_PATH = '/student/vocabulary'
+
 const roleItems: Record<User['role'], RoleItem[]> = {
   ADMIN: [
     {
@@ -87,10 +89,10 @@ const roleItems: Record<User['role'], RoleItem[]> = {
       current: [{ path: '/student/teachers', end: false }],
     },
     {
-      to: '/student/vocabulary',
+      to: DICTIONARY_PATH,
       icon: 'book',
       label: 'rail.dictionary',
-      current: [{ path: '/student/vocabulary', end: false }],
+      current: [{ path: DICTIONARY_PATH, end: false }],
     },
   ],
 }
@@ -160,7 +162,8 @@ export function Rail({
   profileButton,
   loggingOut,
   onLogout,
-  links = roleItems[user.role],
+  links: allLinks = roleItems[user.role],
+  hideDictionary = false,
 }: {
   user: User
   wide: boolean
@@ -169,6 +172,8 @@ export function Rail({
   onLogout: () => void
   /** The navigation links, in priority order; the role's own by default. */
   links?: RoleItem[]
+  /** Leaves the student's "Dictionary" link out (web-client R36). */
+  hideDictionary?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -178,6 +183,10 @@ export function Rail({
   const guard = useLeaveGuard()
   const { codes, labels, current } = useUiLanguages()
   const { pathname } = useLocation()
+  // Left out before the bar is split, so that "More" follows from the count.
+  const links = hideDictionary
+    ? allLinks.filter((item) => item.to !== DICTIONARY_PATH)
+    : allLinks
   // A bar that would pass the limit keeps its first links and puts the rest under "More".
   const overflows = !wide && links.length + 1 > TAB_BAR_MAX_COLUMNS
   const shownLinks = overflows ? links.slice(0, TAB_BAR_MAX_COLUMNS - 2) : links

@@ -81,6 +81,36 @@ export async function listStudents(signal?: AbortSignal): Promise<Student[]> {
   return fetchAllPages('teacher/students', toStudent, signal)
 }
 
+// One page of the list: `page` is 0-based, `q` (a name or an email) is left out when empty.
+// A body that is not `{items, total}` throws, so it is never read as an empty list.
+export async function listStudentsPage({
+  page,
+  size,
+  q,
+  signal,
+}: {
+  page: number
+  size: number
+  q?: string
+  signal?: AbortSignal
+}): Promise<{ items: Student[]; total: number }> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (q) {
+    params.set('q', q)
+  }
+  const response = await apiRequest(`teacher/students?${params.toString()}`, {
+    signal,
+  })
+  const body = (await readJson(response)) as {
+    items?: unknown
+    total?: unknown
+  } | null
+  if (!Array.isArray(body?.items) || typeof body.total !== 'number') {
+    throw new Error('Response is not a page')
+  }
+  return { items: body.items.map(toStudent), total: body.total }
+}
+
 // A usable value is a non-empty string; a number, `null` or an object counts as absent.
 function usableString(body: unknown, key: string): string | undefined {
   const value =

@@ -2,15 +2,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
-  createStudent,
   createTeacher,
   createTeacherAndLoginInUi,
   loginAsAdminInUi,
-  loginInUi,
   pageOf,
 } from './accounts'
 import { holdRequest } from './hold'
 import { iconRing, settle, stableBox } from './layout'
+import { seedStudent } from './studentSetup'
 
 async function loginWide(
   page: Page,
@@ -86,7 +85,9 @@ async function actAsStudent(page: Page) {
     route.fulfill({ json: [{ id: '7', name: 'Tina Teacher' }] }),
   )
   await page.route('**/api/student/courses', (route) =>
-    route.fulfill({ json: [{ id: '7', title: 'Basic English' }] }),
+    route.fulfill({
+      json: [{ id: '7', title: 'Basic English', targetLanguage: 'en' }],
+    }),
   )
   await page.route('**/api/student/courses/*/lessons', (route) =>
     route.fulfill({ json: [] }),
@@ -1092,15 +1093,8 @@ test("[web-client/R36-S34] Dictionary is current on the student's dictionary pag
   playwright,
   baseURL,
 }) => {
-  const teacher = await createTeacherAndLoginInUi(
-    page,
-    playwright,
-    baseURL,
-    'Anna Smith',
-  )
-  const student = await createStudent(playwright, baseURL, teacher)
-  await page.context().clearCookies()
-  await loginInUi(page, student, /\/student$/)
+  // a real student with a course that has a target language, so the entry is shown
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'en' })
 
   for (const width of [1280, 360]) {
     const narrow = width < 1024
@@ -1381,6 +1375,8 @@ test('[web-client/R36-S24] The last page control clears the phone bar during Tab
   // the student's bar: Tab goes to Home, Homework, "More" and then Profile
   await actAsStudent(page)
   await page.goto('/profile')
+  // the bar is as walked below only once the "Dictionary" entry has arrived
+  await expect(nav.getByRole('button', { name: en.rail.more })).toBeVisible()
   await checkLastControl(
     page.getByRole('button', { name: en.profile.changePassword }),
     page.getByRole('button', {

@@ -23,6 +23,8 @@ import com.teachdash.accounts.domain.User;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.domain.AnswerReadService;
 import com.teachdash.answers.domain.AnswerReadService.TeacherAnswer;
+import com.teachdash.answers.domain.UnfinishedAnswerService;
+import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
@@ -68,6 +70,8 @@ public class HomeworkService {
 
 	private final AnswerReadService answers;
 
+	private final UnfinishedAnswerService unfinished;
+
 	private final Notifications notifications;
 
 	HomeworkService(
@@ -79,6 +83,7 @@ public class HomeworkService {
 			ObjectMapper mapper,
 			Clock clock,
 			AnswerReadService answers,
+			UnfinishedAnswerService unfinished,
 			Notifications notifications) {
 		this.users = users;
 		this.courses = courses;
@@ -88,6 +93,7 @@ public class HomeworkService {
 		this.mapper = mapper;
 		this.clock = clock;
 		this.answers = answers;
+		this.unfinished = unfinished;
 		this.notifications = notifications;
 	}
 
@@ -128,10 +134,11 @@ public class HomeworkService {
 	}
 
 	private HomeworkView withAnswers(UUID studentId, UUID courseId, HomeworkView view) {
-		Map<UUID, TeacherAnswer> entries = answers.teacherEntriesForItems(studentId, courseId,
-				view.items().stream().map(HomeworkItemView::itemId).toList());
+		List<UUID> itemIds = view.items().stream().map(HomeworkItemView::itemId).toList();
+		Map<UUID, TeacherAnswer> entries = answers.teacherEntriesForItems(studentId, courseId, itemIds);
+		Map<UUID, UnfinishedEntry> unfinishedEntries = unfinished.teacherEntriesForItems(studentId, courseId, itemIds);
 		return view.withItems(view.items().stream()
-				.map(item -> item.withAnswer(entries.get(item.itemId())))
+				.map(item -> item.withAnswers(entries.get(item.itemId()), unfinishedEntries.get(item.itemId())))
 				.toList());
 	}
 

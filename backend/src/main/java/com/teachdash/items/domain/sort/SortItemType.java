@@ -252,6 +252,22 @@ public class SortItemType implements ItemType<SortPayload> {
 		return merged;
 	}
 
+	/** A unit is a word: it leaves its column, and the column stays. */
+	@Override
+	public JsonNode emptied(JsonNode value, Set<String> units) {
+		JsonNode result = value.deepCopy();
+		for (JsonNode column : result) {
+			if (column instanceof ArrayNode words) {
+				for (int i = words.size() - 1; i >= 0; i--) {
+					if (words.get(i).isString() && units.contains(words.get(i).asString())) {
+						words.remove(i);
+					}
+				}
+			}
+		}
+		return result;
+	}
+
 	private SortColumn owningColumn(List<SortColumn> columns, String word) {
 		return columns.stream()
 				.filter(column -> column.words().contains(word))

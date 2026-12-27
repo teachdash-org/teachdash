@@ -18,6 +18,8 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { TranslateProvider } from '../ui/TranslateProvider'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { LessonParts } from './LessonParts'
 import { ownLinkState } from './linkState'
 import { translationFor } from './translationFor'
@@ -117,7 +119,9 @@ function Preview({
     },
   )
 
-  return (
+  const courseTypes = useCourseItemTypes(preview.targetLanguage)
+
+  const page = (
     <Page layout="lesson">
       {wide ? (
         <BackLink to={lessonHref}>
@@ -188,5 +192,10 @@ function Preview({
         ) : null}
       </TranslateProvider>
     </Page>
+  )
+  return (
+    <CourseItemTypesProvider value={courseTypes}>
+      {page}
+    </CourseItemTypesProvider>
   )
 }

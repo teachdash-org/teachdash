@@ -41,8 +41,18 @@ async function actAsStudent(page: Page, answer: Parameters<Page['route']>[1]) {
         })
       : route.fallback(),
   )
+  // one course with a target language: the navigation shows "Dictionary" (web-client R36)
   await page.route('**/api/student/courses', (route) =>
-    route.fulfill({ json: [] }),
+    route.fulfill({
+      json: [
+        {
+          id: '7',
+          title: 'Basic English',
+          instructionLanguage: 'en',
+          targetLanguage: 'en',
+        },
+      ],
+    }),
   )
   await page.route('**/api/student/teachers', (route) =>
     route.fulfill({ json: [] }),
@@ -346,6 +356,8 @@ test('[web-homework/R12-S5] The page works by keyboard', async ({
 
   // with the list shown, Tab from the h1 stops once on each row's link, then on the bar
   await page.goto('/student/homework')
+  // the bar is as walked below only once the "Dictionary" entry has arrived
+  await expect(bar[2]).toBeVisible()
   const links = page
     .getByRole('list', { name: en.studentHomework.listLabel })
     .getByRole('link')
@@ -396,6 +408,7 @@ test('[web-homework/R12-S5] The page works by keyboard', async ({
   await page.goto('/student/homework')
   const retry = page.getByRole('button', { name: en.ui.tryAgain })
   await expect(retry).toBeVisible()
+  await expect(bar[2]).toBeVisible()
   await title.focus()
   await tab()
   await expect(retry).toBeFocused()

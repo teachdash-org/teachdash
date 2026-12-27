@@ -20,6 +20,19 @@ async function actAsStudent(page: Page, answer: Parameters<Page['route']>[1]) {
         })
       : route.fallback(),
   )
+  // one course with a target language: the navigation shows "Dictionary" (web-client R36)
+  await page.route('**/api/student/courses', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '7',
+          title: 'Basic English',
+          instructionLanguage: 'en',
+          targetLanguage: 'en',
+        },
+      ],
+    }),
+  )
   await page.route('**/api/student/teachers', answer)
 }
 

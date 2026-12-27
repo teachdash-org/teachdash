@@ -104,6 +104,7 @@ class StudentHomeworkController {
 				item.available(),
 				item.state(),
 				item.locked(),
-				answer);
+				answer,
+				item.unfinished());
 	}
 }

@@ -1476,7 +1476,7 @@ test('[web-teacher-students/R2-S1] The add dialog texts exist in both languages'
   expect(ru.students.justAdded).toBe('Только что добавлен')
 })
 
-test('A two-page student list shows every row', async () => {
+test('A two-page student list shows one page and reaches the next through the pager', async () => {
   const requested: string[] = []
   fetchMock.mockImplementation((url: string) => {
     const [path, query = ''] = String(url).replace('/api/', '').split('?')
@@ -1488,10 +1488,10 @@ test('A two-page student list shows every row', async () => {
       requested.push(page)
       return Promise.resolve(
         page === '0'
-          ? json({ items: [student()], total: 2 })
+          ? json({ items: [student()], total: 21 })
           : json({
               items: [student({ id: '11', name: 'Boris Ivanov' })],
-              total: 2,
+              total: 21,
             }),
       )
     }
@@ -1500,7 +1500,13 @@ test('A two-page student list shows every row', async () => {
   open()
 
   expect(await screen.findByText('Anna Smith')).toBeTruthy()
+  expect(screen.queryByText('Boris Ivanov')).toBeNull()
+  expect(requested).toEqual(['0'])
+  fireEvent.click(
+    screen.getAllByRole('button', { name: en.adminTeachers.pager.next })[0],
+  )
   expect(await screen.findByText('Boris Ivanov')).toBeTruthy()
+  expect(screen.queryByText('Anna Smith')).toBeNull()
   expect(requested).toEqual(['0', '1'])
 })
 
@@ -5936,7 +5942,7 @@ test('[web-teacher-students/R3-S12] Tab order of an invited row', async () => {
   ])
 })
 
-test('[web-teacher-students/R3-S12] The first stop from Add student is the just-added student', async () => {
+test('[web-teacher-students/R3-S12] After the search field the first stop from Add student is the just-added student', async () => {
   // given Zoe, added without a password
   const world = inviteWorld([invitedAnna()], {
     [LANGUAGES]: () => languages(),
@@ -5954,8 +5960,13 @@ test('[web-teacher-students/R3-S12] The first stop from Add student is the just-
   add.focus()
 
   // then
-  expect(stopNames(add, 3)).toEqual([
+  const stops = tabStops()
+  expect(stops[stops.indexOf(add) + 1]).toBe(
+    screen.getByRole('searchbox', { name: en.students.search.label }),
+  )
+  expect(stopNames(add, 4)).toEqual([
     en.students.add,
+    '',
     named(en.students.dictionary.aria, 'Zoe Young'),
     named(en.students.resendInvite.aria, 'Zoe Young'),
   ])

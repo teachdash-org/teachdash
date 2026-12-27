@@ -102,6 +102,11 @@
   border-radius: var(--radius);
 }
 
+/* A definition of a term list keeps its line breaks; a translation never does. */
+.translation[data-lines] {
+  white-space: pre-line;
+}
+
 .reserve {
   visibility: hidden;
 }
@@ -121,6 +126,15 @@
 
   .wordsWithActions {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  /* A list of terms: the definition takes two thirds. */
+  .words.terms {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .wordsWithActions.terms {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   }
 
   .row {

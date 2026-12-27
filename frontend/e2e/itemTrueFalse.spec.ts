@@ -15,7 +15,7 @@ import {
   expectNoSideScroll,
   lessonUrl,
   seedStudent,
-  isLivePoll,
+  isFrameRead,
 } from './studentSetup'
 
 // The True or false item type (web-item-true-false R1 to R3) against the real backend: the
@@ -1951,7 +1951,7 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(boxOf(views.nth(2), 0).locator('input')).toBeChecked()
       await settle(page)
       expect(
-        sent.map((request) => request.url()).filter((url) => !isLivePoll(url)),
+        sent.map((request) => request.url()).filter((url) => !isFrameRead(url)),
         at,
       ).toEqual([])
     }

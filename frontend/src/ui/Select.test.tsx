@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, test } from 'vitest'
 import styles from './Field.module.css'
@@ -189,6 +189,30 @@ test('a reserved hint keeps its line and describes nothing while empty', () => {
   rerender(view('Loading…'))
   expect(select.getAttribute('aria-describedby')).toBe(line.id)
   expect(line.textContent).toBe('Loading…')
+})
+
+test('Enter in a select does not submit the form it stands in', () => {
+  render(
+    <form>
+      <Select
+        label="Time zone"
+        value="UTC"
+        onChange={() => {}}
+        options={['UTC', 'Europe/Paris']}
+      />
+    </form>,
+  )
+  const select = screen.getByLabelText('Time zone')
+  // the keypress's default is what Chromium turns into a submit; the keydown is left alone
+  expect(fireEvent.keyDown(select, { key: 'Enter' })).toBe(true)
+  expect(fireEvent.keyPress(select, { key: 'Enter', charCode: 13 })).toBe(false)
+  expect(fireEvent.keyPress(select, { key: 'a', charCode: 97 })).toBe(true)
+})
+
+test('Enter in a select with no form around it is prevented too', () => {
+  const select = renderSelect()
+  expect(select.closest('form')).toBeNull()
+  expect(fireEvent.keyPress(select, { key: 'Enter', charCode: 13 })).toBe(false)
 })
 
 test('only `wrapValue` draws the chosen label over the select', () => {

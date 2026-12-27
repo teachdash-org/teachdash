@@ -53,9 +53,13 @@ public class AnswerResetService {
 		AnswerableItem item = answers.findItemInLesson(lessonId, itemId).orElseThrow(ApiException::notFound);
 		registry.find(item.type()).filter(ItemType::answerable).orElseThrow(ApiException::notFound);
 		answerMedia.replaceLinks(studentId, itemId, List.of());
-		if (answers.deleteByStudentAndItem(studentId, itemId) == 1) {
+		boolean answerDeleted = answers.deleteByStudentAndItem(studentId, itemId) == 1;
+		if (answerDeleted) {
 			events.publishEvent(new AnswerUpdated(studentId, lessonId, itemId));
 			events.publishEvent(new AnswerReset(studentId, lessonId, itemId));
+		}
+		if (answers.deleteUnfinishedByStudentAndItem(studentId, itemId) && !answerDeleted) {
+			events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true));
 		}
 	}
 
@@ -69,6 +73,10 @@ public class AnswerResetService {
 			events.publishEvent(new AnswerUpdated(studentId, lessonId, itemId));
 			events.publishEvent(new AnswerReset(studentId, lessonId, itemId));
 		});
+		answers.deleteUnfinishedByStudentAndLesson(studentId, lessonId)
+				.stream()
+				.filter(itemId -> !answered.contains(itemId))
+				.forEach(itemId -> events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true)));
 	}
 
 	/** The lock order of the unassign and the endings: teacher, course, assignment; no access row, a closed lesson may be reset. */

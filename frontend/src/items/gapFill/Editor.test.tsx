@@ -172,7 +172,11 @@ async function openDraft() {
   fireEvent.click(
     within(
       screen.getByRole('list', { name: bundle().items.picker.label }),
-    ).getAllByRole('button')[6],
+    ).getByRole('button', {
+      name: new RegExp(
+        `${en.items.types.gapFill.description}|${ru.items.types.gapFill.description}`,
+      ),
+    }),
   )
   await within(
     await screen.findByRole('region', { name: /^(Item|Элемент)$/ }),
@@ -1268,7 +1272,11 @@ test.each([
     fireEvent.click(
       within(
         screen.getByRole('list', { name: en.items.picker.label }),
-      ).getAllByRole('button')[6],
+      ).getByRole('button', {
+        name: new RegExp(
+          `${en.items.types.gapFill.description}|${ru.items.types.gapFill.description}`,
+        ),
+      }),
     )
     await within(
       await screen.findByRole('region', { name: en.items.editor.label }),
