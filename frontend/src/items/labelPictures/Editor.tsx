@@ -152,9 +152,10 @@ function emit({ mode, rows, extraLabels }: Form): LabelPicturesPayload {
 // The picture labels Editor (web-item-label-pictures R1, R2, R8): the mode, 2 to 12 picture rows
 // of a thumbnail, "Label", in the typing mode up to 4 other accepted answers, "Caption", "Alt
 // text" and an upload control, or "Replace picture" for a row with a file, and in the pick and
-// drag modes up to 5 extra labels. It holds the rows itself,
-// each with a local id, and emits the payload on each change, never on mount. The pane mounts it anew after a Discard or "Load saved version"; otherwise the
-// rows are re-derived only when the payload no longer matches them (design.md decision 2).
+// drag modes up to 5 extra labels. It holds the rows itself, each with a local id, and emits the
+// payload on each change, never on mount. The pane mounts it anew after a Discard or "Load saved
+// version"; otherwise the rows are re-derived only when the payload no longer matches them
+// (design.md decision 2).
 export function LabelPicturesEditor({
   payload,
   onChange,

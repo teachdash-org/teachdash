@@ -324,6 +324,11 @@ test.each(['en', 'ru'])(
       group().getAttribute('aria-describedby')!,
     )!
     expect(hint.textContent).toBe(copy().hintType)
+    expect(hint.textContent).toBe(
+      ui === 'ru'
+        ? 'Добавьте от 2 до 12\u00a0картинок.'
+        : 'Add 2 to 12 pictures.',
+    )
     expect(rows()).toHaveLength(2)
     expect(rows().map((item) => item.querySelector('h3')!.textContent)).toEqual(
       [rowName(1), rowName(2)],

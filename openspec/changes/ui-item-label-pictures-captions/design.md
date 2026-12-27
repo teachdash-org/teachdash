@@ -175,6 +175,9 @@ Desktop 1280x800, `en`, one capture method.
 11. Crop: student view cells without captions.
 12. Crop: marked input ("Check" with its label empty) that keeps its caption.
 13. Crop: mode group in `pick` with the extra-labels warning and the answers note together.
+14. Crop: pick editor row with an empty caption.
+15. Crop: "Extra labels" group in `pick` with one label.
+16. Crop: pick editor row with a caption error.
 
 Before (crops only, from `main`): editor picture row; student view cell; wrong result row.
 

@@ -289,6 +289,17 @@ test('[web-item-label-pictures/R9-S1] The new strings in Russian', async () => {
     },
     { ui: 'ru', course: 'en' },
   )
+  // the no-break spaces of the group hint and of the server errors, against literals
+  expect(copy().hintType).toBe('Добавьте от 2 до 12\u00a0картинок.')
+  expect(copy().errors.caption.TOO_LONG).toBe(
+    'Текст под картинкой длиннее {{max}}\u00a0символов. Сократите его.',
+  )
+  expect(copy().errors.answer.TOO_LONG).toBe(
+    'Ответ длиннее {{max}}\u00a0символов. Сократите его.',
+  )
+  expect(copy().errors.answers.tooMany).toBe(
+    'Других допустимых ответов может быть не больше\u00a0{{max}}.',
+  )
   expect(captionInput(1).labels![0].textContent).toBe(
     'Текст под картинкой (необязательно)',
   )

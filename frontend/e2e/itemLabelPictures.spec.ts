@@ -394,7 +394,6 @@ const token = (page: Page, property: string, name: string) =>
     ([property, name]) => {
       const probe = document.createElement('div')
       probe.style.setProperty(property, `var(${name})`)
-      probe.style.borderStyle = 'solid'
       document.body.append(probe)
       const value = getComputedStyle(probe).getPropertyValue(property)
       probe.remove()

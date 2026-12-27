@@ -11,7 +11,7 @@ import {
 } from './limits'
 import type { LabelPicturesMode } from './project'
 
-// The check and the messages of the picture labels Editor (web-item-label-pictures R2): one
+// The check and the messages of the picture labels Editor (web-item-label-pictures R2, R8): one
 // mapper for the errors of the registered check and for a backend 400, built once, when the
 // errors arrive, from the snapshot the Editor took when the Save was pressed (design.md
 // decisions 6 and 7).
