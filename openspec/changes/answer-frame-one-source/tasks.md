@@ -70,7 +70,7 @@ minimal because of #1349.
 - [x] 4.5 Keep the earlier details block during a resend and run the unit-error fallback in a
   remounted frame with no focus move (A26); add one `ui/AnswerFrame.test.tsx` case for each and verify
   the file
-- [ ] 4.6 Pass `unstored` to the voice `View` (A27, `items/registry.ts`,
+- [x] 4.6 Pass `unstored` to the voice `View` (A27, `items/registry.ts`,
   `items/voice-recording/View.tsx`); add an `ui/AnswerFrame.test.tsx` case: no recorder note while the
   take is pending or after a failed `PUT`, the note after a 200; verify it and
   `items/voice-recording/Review.test.tsx`

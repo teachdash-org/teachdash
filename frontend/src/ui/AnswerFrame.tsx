@@ -167,6 +167,11 @@ export function AnswerFrame({
   const [value, setValue] = useState(() =>
     record?.sending ? record.sending.value : start,
   )
+  // What the mount took from a pending send: a `View` says nothing of a stored file while the
+  // record does not hold it (A27).
+  const [fromSending, setFromSending] = useState(
+    () => record?.sending && { value: record.sending.value },
+  )
   // A frame mounted during a send counts the drops since the send started (A26).
   const [droppedDuringSend] = useState(
     () => !!record?.sending && record.dropped !== record.sending.dropped,
@@ -240,6 +245,14 @@ export function AnswerFrame({
       setBaseline(sending.value)
     }
   }
+
+  const unstored =
+    fromSending !== undefined &&
+    !sameAnswer(
+      entry,
+      fromSending.value,
+      record?.sent ? record.sent.value : answer?.answer,
+    )
 
   // Whether a stored entry is an answer of the current item with this value.
   const holds = (answer: StoredAnswer | undefined, value: unknown) =>
@@ -507,6 +520,7 @@ export function AnswerFrame({
     setValue(stored)
     setBaseline(stored)
     setViewKey((count) => count + 1)
+    setFromSending(undefined)
   }
 
   // How a send ended, shown by the frame that is mounted then, also one that did not start it.
@@ -748,7 +762,7 @@ export function AnswerFrame({
         disabled={busy || held || locked}
         errors={unitErrors}
         // Only a `View` with files reads it (`RemovedProps`).
-        {...{ removed }}
+        {...{ removed, unstored }}
         checked={
           entry.marksInView && !partial && answer?.itemChanged !== true
             ? answer

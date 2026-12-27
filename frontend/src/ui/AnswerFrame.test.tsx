@@ -1229,3 +1229,83 @@ test('nothing says the details are missing while the own read of a 200 runs', as
   expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 })
+
+// A voice item that takes the place of one whose send of the take `MEDIA` is pending.
+function recorderDuringSend(
+  stored?: StoredAnswer,
+  overrides: Partial<Props> = {},
+) {
+  vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true })
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: { getUserMedia: vi.fn() },
+    configurable: true,
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+    vi.unstubAllGlobals()
+  })
+  let at = 0
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    seed: (store) => {
+      if (stored) store.applyRead([stored], store.next())
+      at = store.startSend('i1', { mediaId: MEDIA })!
+    },
+    ...overrides,
+  })
+  const note = () => screen.queryByText(/replaces it/)
+  const fail = () =>
+    act(async () =>
+      frame.store.endSend('i1', at, {
+        failure: { cause: new Error('offline'), at: frame.store.next() },
+      }),
+    )
+  const succeed = () =>
+    act(async () => {
+      frame.store.sendSaved('i1', at, sent)
+      frame.store.endSend('i1', at, { sent })
+    })
+  return { note, fail, succeed }
+}
+
+test.each([
+  ['no stored recording', undefined],
+  ['an older one', storedAnswer({ mediaId: OTHER })],
+])(
+  'no recorder note for a take that is not stored, with %s: pending and after a failed send',
+  async (_, stored) => {
+    const { note, fail } = recorderDuringSend(stored)
+    expect(note()).toBeNull()
+
+    await fail()
+
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(note()).toBeNull()
+  },
+)
+
+test('the recorder note is shown once the record holds the take', async () => {
+  const { note, succeed } = recorderDuringSend()
+  expect(note()).toBeNull()
+
+  await succeed()
+
+  expect(note()).not.toBeNull()
+})
+
+test('the recorder note is shown for a stored recording sent again', () => {
+  const { note } = recorderDuringSend(storedAnswer({ mediaId: MEDIA }))
+
+  expect(note()).not.toBeNull()
+})
+
+test('a closed homework shows the note of the stored recording after a failed send', async () => {
+  const { note, fail } = recorderDuringSend(storedAnswer({ mediaId: OTHER }), {
+    takesNoAnswers: true,
+  })
+
+  await fail()
+
+  expect(note()).not.toBeNull()
+})

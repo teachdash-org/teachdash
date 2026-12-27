@@ -64,8 +64,12 @@ export type ViewProps<C, A> = {
 }
 
 // What the answer frame passes a `View` that holds files, beside `ViewProps`: the answers a
-// read found removed, a new array each time. The server deleted their files.
-export type RemovedProps = { removed?: readonly unknown[] }
+// read found removed, a new array each time (the server deleted their files), and whether the
+// value it was mounted with is not stored.
+export type RemovedProps = {
+  removed?: readonly unknown[]
+  unstored?: boolean
+}
 
 // `checked` is the answer the shown result was checked for, with its marks; given only to an
 // entry with `marksInView`, and never for a partial result or a changed item.

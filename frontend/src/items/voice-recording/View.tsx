@@ -41,6 +41,7 @@ export function VoiceRecordingView({
   disabled,
   errors,
   removed,
+  unstored,
 }: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer> & RemovedProps) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
@@ -103,6 +104,7 @@ export function VoiceRecordingView({
           disabled={disabled}
           errors={errors}
           removed={removed}
+          unstored={unstored}
         />
       )}
     </div>
@@ -181,6 +183,7 @@ function Recorder({
   disabled,
   errors,
   removed,
+  unstored,
 }: {
   limit: number
   answer: VoiceRecordingAnswer | undefined
@@ -188,6 +191,7 @@ function Recorder({
   disabled: boolean | undefined
   errors: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>['errors']
   removed: readonly unknown[] | undefined
+  unstored: boolean | undefined
 }) {
   const { t, i18n } = useTranslation()
   const [format] = useState<Format | null>(pickFormat)
@@ -383,7 +387,7 @@ function Recorder({
                 time: durationWords(seconds, t, true),
               })}
             </p>
-            {stored === null ? null : (
+            {stored === null || unstored ? null : (
               <p className={styles.muted}>
                 {t('items.voiceRecording.view.replaces')}
               </p>
