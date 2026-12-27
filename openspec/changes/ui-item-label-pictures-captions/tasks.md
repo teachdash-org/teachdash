@@ -20,13 +20,13 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 ## 4. The result list, Russian, phones and keyboard
 
 - [x] 4.1 Move `listOf` to `items/resultUnits.ts` (used by gap fill and `LP/AnswerResult.tsx`); the right answer of a wrong row lists all accepted answers. Tests: R8-S16 (its markup run shows the editor too) in `LP/AcceptedAnswers.test.tsx`; the gap fill result tests stay green unchanged.
-- [ ] 4.2 Layout fixes for 360 px and the keyboard path of the new controls. Write (do not run) the Playwright tests R9-S2 and R9-S4 in `frontend/e2e/itemLabelPictures.spec.ts`, R8-S17 and R9-S3 in `frontend/e2e/itemLabelPicturesAnswer.spec.ts`.
+- [x] 4.2 Layout fixes for 360 px and the keyboard path of the new controls (layout fixes not needed: the measure at 360 px in a real browser found no fault, and the Tab walk found none). Write (do not run) the Playwright tests R9-S2 and R9-S4 in `frontend/e2e/itemLabelPictures.spec.ts`, R8-S17 and R9-S3 in `frontend/e2e/itemLabelPicturesAnswer.spec.ts`.
 - [x] 4.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (the hint, the right-answer line, the repeated-label refusal) and update them (update not needed: none is made false by the change; only the `rows()` helper of `itemLabelPictures.spec.ts` changes); report any existing test changed with its reason.
 - [x] 4.4 `scripts/frontend-files check` and `format` on the changed files, and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 5. Shots and gates
 
-- [ ] 5.1 Capture the final shots of the agreed shot list (design.md "UI design"), with one capture method, and the "Before" crops.
+- [x] 5.1 Capture the final shots of the agreed shot list (design.md "UI design"), with one capture method, and the "Before" crops.
 - [ ] 5.2 Write the live-check items block for the PR.
 - [ ] 5.3 `scripts/full-build` green once before the code gate request.
 
