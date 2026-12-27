@@ -28,8 +28,8 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 
 ## 5. Word list of terms (backend)
 
-- [ ] 5.1 Payload, `courseChecks`, validator, `ItemController`, `ItemService`, view, `WordlistAddService` (design.md). Verify: the wordlist item, lesson read and word list add tests pass, R1-S1 to S9 unchanged.
-- [ ] 5.2 Breaks: the course always taken as one with a target (R1-S10, R1-S11); never (R1-S7, R1-S9; on the edit path alone R1-S14); the view keeping a null property (R2-S5); the item's language used for terms (R4-S2); the access checks after the term path (R4-S4). Verify: the report lists them.
+- [x] 5.1 Payload, `courseChecks`, validator, `ItemController`, `ItemService`, view, `WordlistAddService` (design.md). Verify: the wordlist item, lesson read and word list add tests pass, R1-S1 to S9 unchanged.
+- [x] 5.2 Breaks: the course always taken as one with a target (R1-S10, R1-S11); never (R1-S7, R1-S9; on the edit path alone R1-S14); the view keeping a null property (R2-S5); the item's language used for terms (R4-S2); the access checks after the term path (R4-S4). Verify: the report lists them.
 
 ## 6. Build
 
