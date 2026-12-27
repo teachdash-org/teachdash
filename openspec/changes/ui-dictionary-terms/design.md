@@ -22,10 +22,10 @@ sends no `kind`: the course sets it.
 
 ### Grouping: one pure function
 `pages/vocabularyGroups.ts`: `groupEntries(entries)` returns the groups in shown order,
-`{key, lesson?, course?, rows}`: first the runs of one lesson as received, then lessonless words,
-then lessonless terms per `course.id`, then terms with `course` null. The rendering and the focus
+`{key, lesson?, course?, rows}`: first the lesson entries and lessonless words, cut into runs as
+received (as today, D34), then lessonless terms per `course.id`, then terms with `course` null. The rendering and the focus
 rule both use it; the shown order is `groups.flatMap(rows)` (D12). React keys: `lesson:<id>`,
-`words`, `course:<id>`, `no-course`; never `lesson?.id ?? ''`, and never a row id (removing a row
+`words`, `course:<id>`, `no-course`, a repeated one with its number (`words:2`); never `lesson?.id ?? ''`, and never a row id (removing a row
 must not remount its group). A group's column header is chosen by the kinds of its rows.
 
 ### Texts by kind: one map per role
@@ -121,7 +121,8 @@ On a page whose courses are all without a target language the held blank line of
 - Delete: as today with term copy.
 
 ### Copy (i18n keys and text)
-New keys next to their section; nothing is reordered. "Edit", "Delete", "Cancel", "Add", "Save",
+New keys next to their section; nothing is reordered. One-letter Russian words take a no-break
+space after them in the file (`web-client` R15, D36). "Edit", "Delete", "Cancel", "Add", "Save",
 busy labels, "Import", the counter and "Search the dictionary" are reused.
 
 | Key | en | ru |
@@ -290,5 +291,9 @@ Routine:
   message counts only the imports into the last course; the dialog showed the earlier counts.
 - D15 "nothing is sent": a press with an empty choice sends a request with no `courseId`, as
   today, and the backend refuses it.
+- D34: words keep the received order as today; only lessonless terms are gathered, after them.
+- D35: R12-S14 names "the marker" for a term with practice null: such a term has none, as a word.
+- D37: the screen renders "Practise" itself, for the focus handoff.
+- D38: a definition shows its spaces as typed (`pre-wrap`).
 - A term shown once keeps "entries found" until the page is left.
 - The practice route by its address still says "No words to practise yet." until PR 2.

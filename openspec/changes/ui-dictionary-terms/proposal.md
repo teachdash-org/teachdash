@@ -46,6 +46,11 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 | D31 | The teacher's duplicate message for a term says only that the student already has this term in this course; the word string stays. | main agent |
 | D32 | A page whose courses are all without a target language loses the held blank line once per load: accepted, nothing is built. The word student's and word teacher's pages are as before. | main agent |
 | D33 | No issue for `openspec/constitution.md` §9 against terms: the engineer's file, named to the engineer with #1290; one line in "Decisions to check". | main agent |
+| D34 | Changes D11 (slice 1): lesson entries and lessonless words keep the received order as today (D3, D9, R4-S3); only lessonless terms are gathered, after them. With the backend's order (lessons first) both read the same; R12-S2 to S4 hold as written. | main agent |
+| D35 | R12-S14: a term with practice null has no marker, as a word today; the marker is checked on a second, learned term. | main agent |
+| D36 | New Russian strings have a no-break space after one-letter words (`web-client` R15). | main agent |
+| D37 | The screen renders "Practise" itself instead of the `extra` prop: the focus handoff needs the search field. | main agent |
+| D38 | A term's definition is shown with `white-space: pre-wrap`; a word's translation as before. | main agent |
 
 Research: one angle, `frontend-researcher` 1 (screens and behaviour). Conclusion: one list with
 `kind=ALL` works without a backend change; headings are per page; two PRs.
