@@ -53,13 +53,17 @@ class ImportExtractOpenTypesTest extends ImportExtractDraftTest {
 			"Answer \"other_type\" when the task speaks about underlined, coloured, highlighted or crossed-out words "
 					+ "or another mark that Markdown cannot show.");
 
+	private static final String REFUSES_SPEAKING = "Answer \"other_type\" when the task only asks to speak.";
+
+	private static final String REFUSES_WRITING = "Answer \"other_type\" when the task asks to write, also when it asks to speak too.";
+
 	private static final List<String> FREE_ONLY = List.of(
 			"This type is a task the student answers in own writing: open questions, writing, rewriting or giving an "
 					+ "opinion.",
 			"Copy into \"prompt\", as Markdown, everything printed for the task: the task line, its questions and "
 					+ "points, notes, tables, a box of words or phrases, an example answer or model text and a reading "
 					+ "passage.",
-			"Answer \"other_type\" when the task only asks to speak.",
+			REFUSES_SPEAKING,
 			"A task that asks both to speak and to write is of this type.");
 
 	private static final List<String> VOICE_ONLY = List.of(
@@ -71,7 +75,7 @@ class ImportExtractOpenTypesTest extends ImportExtractDraftTest {
 					+ "points, notes, tables, a box of words or phrases, an example answer or model text and a passage "
 					+ "that is only to be read or talked about.",
 			"Do not repeat the passage of \"text\" in \"prompt\".",
-			"Answer \"other_type\" when the task asks to write, also when it asks to speak too.");
+			REFUSES_WRITING);
 
 	/** The whole answer body of an extraction, with what came with it, and the status of the item create. */
 	private record Answered(
@@ -268,21 +272,22 @@ class ImportExtractOpenTypesTest extends ImportExtractDraftTest {
 			+ "cannot keep")
 	void theFreeTextPromptAsksForTheWholePrintedTaskAndRefusesWhatItCannotKeep() {
 		assertPrompt(FREE, "{\"prompt\": \"<the task as Markdown>\"}", Map.of("prompt", "Write about your street."),
-				FREE_ONLY);
+				FREE_ONLY, REFUSES_WRITING);
 	}
 
 	@Test
 	@DisplayName("[content-import/R26-S6] The voice-recording prompt separates the passage and refuses a writing task")
 	void theVoiceRecordingPromptSeparatesThePassageAndRefusesAWritingTask() {
 		assertPrompt(VOICE, "{\"prompt\": \"<the task as Markdown>\", \"text\": \"<the passage to read aloud>\"}",
-				Map.of("prompt", "Talk about your street."), VOICE_ONLY);
+				Map.of("prompt", "Talk about your street."), VOICE_ONLY, REFUSES_SPEAKING);
 	}
 
 	/**
 	 * Extracts the type for an en course with target ru and for a ru course, and compares what each request lacks: the
-	 * type, the shape, the shared sentences and those of the type.
+	 * type, the shape, the shared sentences and those of the type, and that the refusal of the other type is not there.
 	 */
-	private void assertPrompt(String type, String shape, Map<String, Object> valid, List<String> own) {
+	private void assertPrompt(String type, String shape, Map<String, Object> valid, List<String> own,
+			String otherRefusal) {
 		// given teacher A with an import, an en course with target ru and a ru course
 		Scene a = scene("a@example.com");
 		Map<String, UUID> courses = new LinkedHashMap<>();
@@ -308,9 +313,10 @@ class ImportExtractOpenTypesTest extends ImportExtractDraftTest {
 			List<LlmRequest> sent = requests.get(language);
 			String user = sent.isEmpty() ? "" : sent.get(0).userText().replaceAll("\\s+", " ");
 			String system = sent.isEmpty() ? "" : sent.get(0).systemText();
-			expected.put(language, "200 after 1, \"instruction\" false, missing []");
+			expected.put(language, "200 after 1, \"instruction\" false, other refusal false, missing []");
 			actual.put(language, outcomes.get(language) + " after " + sent.size() + ", \"instruction\" "
-					+ (system + user).contains("\"instruction\"") + ", missing "
+					+ (system + user).contains("\"instruction\"") + ", other refusal " + user.contains(otherRefusal)
+					+ ", missing "
 					+ wanted.stream().filter(sentence -> !user.contains(sentence)).toList());
 		});
 		assertEquals(expected, actual);

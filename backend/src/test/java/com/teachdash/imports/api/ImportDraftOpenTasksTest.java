@@ -70,8 +70,14 @@ class ImportDraftOpenTasksTest extends ImportDraftSaveTestBase {
 						visible(FREE, Map.of("prompt", letter))), seen(second)),
 				() -> assertEquals(List.of(false, false, false, false),
 						saved.stream().map(item -> storedAnswersSuggested(item.id())).toList(), "answersSuggested"),
-				() -> images.add(assertImage(items.get(1), a.teacher(), 400, 80, Color.GREEN)),
-				() -> images.add(assertImage(items.get(3), a.teacher(), 400, 80, Color.BLACK)));
+				() -> {
+					assertImage(items.get(1), a.teacher(), 400, 80, Color.GREEN);
+					images.add(items.get(1).id());
+				},
+				() -> {
+					assertImage(items.get(3), a.teacher(), 400, 80, Color.BLACK);
+					images.add(items.get(3).id());
+				});
 		assertTrue(isPartHidden(first), "Page 1 is hidden");
 		assertTrue(isPartHidden(second), "Page 2 is hidden");
 		assertEquals(draftView("done", pageView(1, "done", first, 3, 2, 0, images, null), donePage(2, second, 2)),
