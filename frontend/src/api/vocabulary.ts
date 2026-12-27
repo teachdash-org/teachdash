@@ -258,7 +258,7 @@ export const {
   remove: deleteVocabularyEntry,
 } = studentVocabulary
 
-// The courses the teacher can add a word for to this student, and the student's native
+// The courses the teacher can add an entry for to this student, and the student's native
 // language. A malformed body throws.
 export async function listStudentVocabularyCourses(studentId: string) {
   const response = await apiRequest(

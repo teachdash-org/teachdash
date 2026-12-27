@@ -203,7 +203,7 @@ export function VocabularyScreen({
   const afterRemoval = useRef<{ id?: string }>(undefined)
   const hintId = useId()
   const canAdd = !courses.failed && !!courses.offered?.length
-  // Why "Import" and "Add word" are disabled, where there is something to say: deactivated wins.
+  // Why "Import" and the add button are disabled, where there is something to say: deactivated wins.
   const addHint = courses.failed
     ? undefined
     : student?.active === false

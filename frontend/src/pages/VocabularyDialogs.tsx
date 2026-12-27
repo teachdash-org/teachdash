@@ -29,7 +29,7 @@ import { useSubmit } from './useSubmit'
 import { useDialogKind, type PageKind } from './useVocabularyCourses'
 import type { EntryTexts, KindTexts } from './vocabularyTexts'
 
-// "Add word": a course, the word or term, its translation or definition and an optional
+// The add dialog: a course, the word or term, its translation or definition and an optional
 // sentence or example, sent as typed with no check in the browser. A refusal about the course
 // reads the courses again.
 export function AddWordDialog({
@@ -54,7 +54,7 @@ export function AddWordDialog({
   // The label of a word's translation that names the language.
   translationLabel?: string
   opener: HTMLElement
-  // Takes the focus when "Add word" is disabled at the close.
+  // Takes the focus when the add button is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
   onRefreshCourses: RefreshCourses
   send: (entry: NewVocabularyEntry, kind: VocabularyKind) => Promise<void>

@@ -38,9 +38,9 @@ import {
 } from './useVocabularyCourses'
 import type { ImportTexts, KindTexts } from './vocabularyTexts'
 
-// "Import words": a course and a pasted list, sent unchanged. The browser parses no line; it
-// only counts, and refuses a blank text and one over the limits. Rejected lines stay in the
-// dialog with their reasons.
+// The import dialog: a course and a pasted list of words or terms, sent unchanged. The browser
+// parses no line; it only counts, and refuses a blank text and one over the limits. Rejected
+// lines stay in the dialog with their reasons.
 export function VocabularyImportDialog({
   courses,
   pageKind,

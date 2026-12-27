@@ -99,7 +99,7 @@ function StudentDictionary({ studentId }: { studentId: string }) {
                 : t('teacherVocabulary.emptyUnnamed'),
               deactivatedHint: t('teacherVocabulary.hint.deactivated'),
               deleteBody: t('teacherVocabulary.deleteBody'),
-              // A word is added only once the student has been read, so the name is known.
+              // An entry is added only once the student has been read, so the name is known.
               added: (word) => t('teacherVocabulary.added', { word, name }),
               errors: {
                 DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicate'),

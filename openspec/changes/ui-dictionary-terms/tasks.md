@@ -16,7 +16,7 @@ proven able to fail by the break of the table below. No e2e spec is run in any w
 
 - [x] 2.1 `texts.byKind` of both roles; add, edit and delete dialogs, messages, refusals (D4, D13, D14, D16, D20).
 - [x] 2.2 Import dialog (D4, D15, D25); both dialogs keep their kind (D29).
-- [ ] 2.3 Search `frontend/src` for older tests and texts of the changed behaviour and update them.
+- [x] 2.3 Search `frontend/src` for older tests and texts of the changed behaviour and update them.
 
 ## 3. E2e, shots, checks
 
