@@ -16,7 +16,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 3. Backend: store, delete and read
 
-- [ ] 3.1 `UnfinishedAnswer` repository and the empty rule; `PUT` and `DELETE` with the order of refusals, the storability walk, "nothing to keep" and `NO_ATTEMPTS_LEFT` (design.md "Save and delete"). Verify: answers/R25-S1 to S18, S27 and S28 pass, but their reads of 3.2
+- [x] 3.1 `UnfinishedAnswer` repository and the empty rule; `PUT` and `DELETE` with the order of refusals, the storability walk, "nothing to keep" and `NO_ATTEMPTS_LEFT` (design.md "Save and delete"). Verify: answers/R25-S1 to S18, S27 and S28 pass, but their reads of 3.2
 - [ ] 3.2 The two lesson reads and `unfinished` in both homework reads (design.md "Reads"). Verify: answers/R26, homework/R4-S2, S3, S10, R7-S1, S11 and R25-S18 pass
 
 ## 4. Backend: submit and locks
