@@ -54,7 +54,7 @@ create unique index vocabulary_entries_term_uq
 | `VocabularyImportService` | term path instead of 409; line splitting unchanged |
 | `VocabularyBatch`, `WordlistRepository.keys` | for terms: key and existing check `translate(text, 'Ёё', 'Ее')`, filtered by `kind = 'term'` and `term_course_id`; `seen` follows the key; definitions in one line here, for import and word list alike |
 | `WordlistAddService` | term path: ignore the item's language, no 409; a null language is corrupt only in a course with a target language |
-| `VocabularyPracticeRepository` | `entriesInServingOrder` takes the kind and, for terms, returns `term_course_id` and the assigned course; a second distractor query by `term_course_id`; `lockEntry` returns `kind` and `term_course_id` |
+| `VocabularyPracticeRepository` | `entriesInServingOrder` takes the kind and, for terms, returns `term_course_id` and the assigned course; a second distractor query by `term_course_id`; `lockEntry` returns `term_course_id` (set for terms only, so it says the kind too) |
 | `VocabularyPracticeService` | words unchanged; terms grouped by `term_course_id`; same `TranslationGroups`, over definitions |
 | controllers | `kind` on the two lists, the teacher's courses and practice; `groupId` on practice |
 
