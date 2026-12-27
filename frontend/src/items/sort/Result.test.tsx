@@ -140,7 +140,12 @@ function backend(extra: Record<string, Handler> = {}) {
         ],
       }),
     [`${LESSON}/answers`]: () => Response.json([]),
-    [PUT]: () => Response.json({ itemId: 'i2', result: 'wrong' }),
+    [PUT]: () =>
+      Response.json({
+        itemId: 'i2',
+        result: 'wrong',
+        submittedAt: '2026-01-01T00:00:00Z',
+      }),
     ...extra,
   }
   fetchMock.mockImplementation((url: string) => {
@@ -775,8 +780,9 @@ test.each(UIS)(
   '[web-item-sort/R6-S11] A marked word is named by itself and described by its result ($ui)',
   async ({ ui, other, copy }) => {
     await setUiLanguage(ui)
+    // "Check" sends the stored value again, so the save keeps its time.
     backend({
-      ...one(),
+      ...one({ submittedAt: '2026-01-01T00:00:00Z' }),
       'student/courses': () =>
         Response.json([
           {

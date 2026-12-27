@@ -16,9 +16,11 @@ import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
+import { attachPhoto, attachRecording, fakeMedia } from '../test-media'
 import { FakeEventSource } from '../test-eventsource'
 import { watchCallerRead, watchCallerReads } from '../test-caller-read'
 import { setWide } from '../test-viewport'
+import frameStyles from '../ui/AnswerFrame.module.css'
 import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
 import { restoreLayout, select, stubLayout } from '../ui/translateTestSupport'
@@ -30,6 +32,11 @@ vi.unmock('../api/liveSessions')
 vi.mock('../ui/overlayPosition', async (importActual) => ({
   ...(await importActual<typeof import('../ui/overlayPosition')>()),
   watchOverlayPosition: () => () => {},
+}))
+
+vi.mock('../media/prepareImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../media/prepareImage')>()),
+  prepareImage: vi.fn(() => Promise.resolve(new Blob(['x']))),
 }))
 
 const fetchMock = vi.fn()
@@ -2942,3 +2949,756 @@ test('[web-item-test/R7-S12] an unchecked item on the live page reads "Send" and
   ).toBe(button)
   await put.release()
 })
+
+// The line of the stored result of an item, and what its own live region says.
+const resultText = (title: string) =>
+  item(title).querySelector(`.${frameStyles.resultLine}`)?.textContent
+const itemSaid = (title: string) =>
+  within(item(title))
+    .queryAllByRole('status')
+    .map((region) => region.textContent)
+const itemRetry = (title: string) =>
+  within(item(title)).queryByRole('button', retryName)
+const SENT_AT = '2026-03-02T09:10:00Z'
+const sentEntry = (changes: Record<string, unknown> = {}) =>
+  stored({ submittedAt: SENT_AT, ...changes })
+const reviewed = () =>
+  sentEntry({ result: 'correct', checkedAt: '2026-03-02T09:11:00Z' })
+const endLesson = () =>
+  emit('ended', { sessionId: 's1', endedAt: '2026-03-02T10:00:00Z' })
+const unsentNotice = () => `${en.live.ended} ${en.live.unsent}`
+
+// What a page shows of `i1` once its sent text was reset by the teacher.
+function expectResetText() {
+  expect(resultText('Мой день')).toBeUndefined()
+  expect(restartButton()).toBeNull()
+  expect(notLoaded()).toBeNull()
+  expect(itemRetry('Мой день')).toBeNull()
+  expect(value('Мой день')).toBe('Я читал книгу')
+}
+
+// "Send" of `i1` whose own read is held, the server holding `body` for it.
+async function sendWithHeldRead(
+  server: ReturnType<typeof answersServer>,
+  read: { route: Handler },
+) {
+  server.failure = read.route
+  type('Мой день', 'Я читал книгу')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.failure = undefined
+}
+
+test("[web-live-lesson/R6-S25] the item's own read fails after a newer re-read", async () => {
+  const own = gate(failing)
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendWithHeldRead(server, own)
+  server.entries = [reviewed()]
+  await updated()
+  await reread()
+
+  await own.release()
+  await tick()
+
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.result.unchecked),
+  ).toBeNull()
+  expect(notLoaded()).toBeNull()
+  expect(itemRetry('Мой день')).toBeNull()
+  expect(pageSaid()).toBe(en.live.reviewed)
+  expect(times(en.live.reviewed)).toBe(1)
+})
+
+test('[web-live-lesson/R6-S26] a re-read brings the sent answer before the send answers', async () => {
+  const put = gate(accepted)
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: put.route })
+  type('Мой день', 'Я читал книгу')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.entries = [reviewed()]
+  await updated()
+  await reread()
+  server.failure = failing
+
+  await put.release()
+  await tick()
+
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.result.unchecked),
+  ).toBeNull()
+  expect(notLoaded()).toBeNull()
+  expect(itemRetry('Мой день')).toBeNull()
+  expect(itemSaid('Мой день')).toContain(en.studentLesson.result.correct)
+})
+
+test.each(['answers', 'fails'])(
+  "[web-live-lesson/R6-S27] a reset between two re-reads while the item's own read, which then %s, runs",
+  async (outcome) => {
+    const entry = sentEntry()
+    const own = outcome === 'fails' ? gate(failing) : slowRead([entry])
+    const server = answersServer()
+    await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+    await sendWithHeldRead(server, own)
+    server.entries = [entry]
+    await updated()
+    await reread()
+    server.entries = []
+    await updated()
+    await reread()
+    const count = reads()
+
+    await own.release()
+    await tick()
+
+    expectResetText()
+    expect(pageSaid()).toBe(restartDone)
+    expect(times(restartDone)).toBe(1)
+    await reread()
+    // The refused read is made again; a failed one is not.
+    expect(reads()).toBe(count + (outcome === 'answers' ? 1 : 0))
+    await endLesson()
+    expect(noticeText()).toBe(unsentNotice())
+  },
+)
+
+test("[web-live-lesson/R6-S28] the item's own read is the first to see a reset", async () => {
+  // given a `PUT` 200 and a server that holds nothing when the own read is made
+  await settled({ [PUT]: accepted })
+  type('Мой день', 'Я читал книгу')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+
+  await endLesson()
+
+  expectResetText()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('[web-live-lesson/R6-S28] the next re-read announces a reset the own read saw first', async () => {
+  await settled({ [PUT]: accepted })
+  type('Мой день', 'Я читал книгу')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+
+  await updated()
+  await reread()
+
+  expect(pageSaid()).toBe(restartDone)
+  expect(times(restartDone)).toBe(1)
+})
+
+const mediaLesson = (type: string, content: unknown) =>
+  lesson('l1', 'Прошедшее время', [
+    { id: 'i1', type, title: 'Мой день', content },
+    freeText('i2', 'Мой вечер'),
+  ])
+const photoLesson = mediaLesson('photo-answer', {
+  prompt: 'Снимите.',
+  maxPhotos: 3,
+})
+const voiceLesson = mediaLesson('voice-recording', {
+  prompt: 'Скажите.',
+  timeLimitSeconds: 60,
+})
+const photosIn = (title: string) =>
+  within(item(title)).queryAllByRole('button', { name: /^Remove photo/ })
+const recordButton = (title: string) =>
+  within(item(title)).queryByRole('button', { name: 'Record' })
+
+test.each([
+  ['photo', photoLesson, attachPhoto],
+  ['recording', voiceLesson, attachRecording],
+])(
+  "[web-live-lesson/R6-S28] a reset seen by the item's own read leaves the %s field empty",
+  async (kind, route, attach) => {
+    fakeMedia()
+    await settled({ [LESSON]: route, [PUT]: accepted })
+    await attach(item('Мой день'))
+    if (kind === 'photo') expect(photosIn('Мой день')).toHaveLength(1)
+    else expect(recordButton('Мой день')).toBeNull()
+
+    press('Мой день', en.studentLesson.send)
+    await tick()
+
+    expect(calls(PUT)).toHaveLength(1)
+    expect(resultText('Мой день')).toBeUndefined()
+    if (kind === 'photo') expect(photosIn('Мой день')).toHaveLength(0)
+    else expect(recordButton('Мой день')).not.toBeNull()
+  },
+)
+
+test('[web-live-lesson/R6-S28] a reset first seen by "Try again" shows the same', async () => {
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendUnread(server)
+
+  press('Мой день', en.ui.tryAgain)
+  await tick()
+  await endLesson()
+
+  expectResetText()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+// The reads of the lesson and the answers that a "Reload" of `i2` then makes.
+async function offerReloadOfSecond(routes: Record<string, Handler>) {
+  await settled({
+    [`${LESSON}/items/i2/answer`]: refused,
+    ...routes,
+  })
+  type('Мой вечер', 'Вечером я')
+  press('Мой вечер', en.studentLesson.send)
+  await tick()
+}
+
+test('[web-live-lesson/R6-S29] a slow read of one item after a "Reload" of another', async () => {
+  const own = slowRead([sentEntry()])
+  const server = answersServer()
+  await offerReloadOfSecond({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendWithHeldRead(server, own)
+  server.entries = [
+    { ...reviewed(), comment: 'Хорошо', commentedAt: '2026-03-02T09:11:00Z' },
+  ]
+  press('Мой вечер', en.studentLesson.reload)
+  await tick()
+  const count = reads()
+
+  await own.release()
+  await tick()
+
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+  expect(within(item('Мой день')).getByText('Хорошо')).not.toBeNull()
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.result.unchecked),
+  ).toBeNull()
+  await reread()
+  expect(reads()).toBe(count + 1)
+})
+
+test("[web-live-lesson/R6-S30] a load sent before the student's own removal", async () => {
+  const load = gate(() => Response.json([stored()]))
+  const server = answersServer(stored())
+  await offerReloadOfSecond({
+    [ANSWERS]: server.route,
+    [PUT]: noContent,
+  })
+  server.failure = load.route
+  press('Мой вечер', en.studentLesson.reload)
+  await tick()
+  server.failure = undefined
+  server.entries = []
+  fireEvent.click(restartButton()!)
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  await updated()
+
+  await load.release()
+  await reread()
+  await reread()
+
+  expect(resultText('Мой день')).toBeUndefined()
+  expect(restartButton()).toBeNull()
+  expect(value('Мой день')).toBe('')
+  expect(pageSaid()).toBe('')
+})
+
+// What the page shows of `i1` once another device saved "dog" over what this page knew.
+function expectOtherAnswer() {
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.previousResult),
+  ).not.toBeNull()
+}
+const otherDevice = () =>
+  stored({ answer: 'dog', submittedAt: '2026-03-02T09:20:00Z' })
+
+test.each([
+  ['a stored', 'cat', [stored({ answer: 'cat' })], unsentNotice()],
+  ['no', '', [], en.live.ended],
+])(
+  '[web-live-lesson/R6-S31] An answer changed on another device, over %s answer',
+  async (_, held, entries, notice) => {
+    const server = answersServer(...entries)
+    await settled({ [ANSWERS]: server.route })
+    expect(value('Мой день')).toBe(held)
+    const untouched = field('Мой день')
+
+    server.entries = [otherDevice()]
+    await updated()
+    await reread()
+
+    expect(field('Мой день')).toBe(untouched)
+    expect(value('Мой день')).toBe(held)
+    expectOtherAnswer()
+    expect(pageSaid()).toBe('')
+    await endLesson()
+    expect(noticeText()).toBe(notice)
+  },
+)
+
+test('[web-live-lesson/R6-S31] An answer changed on another device before the 200 of a later press', async () => {
+  const put = gate(accepted)
+  const server = answersServer(stored({ answer: 'cat' }))
+  await settled({ [ANSWERS]: server.route, [PUT]: put.route })
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.entries = [otherDevice()]
+  await updated()
+  await reread()
+  server.failure = failing
+
+  await put.release()
+  await tick()
+
+  expectOtherAnswer()
+  expect(value('Мой день')).toBe('cat')
+  expect(notLoaded()).toBeNull()
+  expect(itemSaid('Мой день').join('')).toBe('')
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+const PHOTO_A = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+const PHOTO_B = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72'
+const PHOTO_C = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f73'
+const photos = (...mediaIds: string[]) => stored({ answer: { mediaIds } })
+const later = (entry: ReturnType<typeof stored>) => ({
+  ...entry,
+  submittedAt: '2026-03-02T09:20:00Z',
+})
+
+test('[web-live-lesson/R6-S32] A photo replaced on another device', async () => {
+  fakeMedia()
+  const server = answersServer(photos(PHOTO_A, PHOTO_B))
+  await settled({ [LESSON]: photoLesson, [ANSWERS]: server.route })
+  expect(photosIn('Мой день')).toHaveLength(2)
+
+  server.entries = [later(photos(PHOTO_A, PHOTO_C))]
+  await updated()
+  await reread()
+
+  // A stays, B is gone and C is not added.
+  expect(photosIn('Мой день')).toHaveLength(1)
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('[web-live-lesson/R6-S32] A recording replaced on another device', async () => {
+  fakeMedia()
+  const recording = (mediaId: string) => stored({ answer: { mediaId } })
+  const server = answersServer(recording(PHOTO_A))
+  await settled({ [LESSON]: voiceLesson, [ANSWERS]: server.route })
+
+  server.entries = [later(recording(PHOTO_B))]
+  await updated()
+  await reread()
+
+  expect(recordButton('Мой день')).not.toBeNull()
+  expect(
+    within(item('Мой день')).queryByText(en.items.voiceRecording.view.replaces),
+  ).not.toBeNull()
+  // Nothing was chosen here: the emptied field cannot store over the other recording.
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  expect(calls(PUT)).toHaveLength(0)
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('a photo that the replaced answer still holds is what the next "Send" stores', async () => {
+  fakeMedia()
+  const server = answersServer(photos(PHOTO_A, PHOTO_B))
+  await settled({
+    [LESSON]: photoLesson,
+    [ANSWERS]: server.route,
+    [PUT]: accepted,
+  })
+  server.entries = [later(photos(PHOTO_A, PHOTO_C))]
+  await updated()
+  await reread()
+
+  press('Мой день', en.studentLesson.send)
+  await tick()
+
+  expect(JSON.parse(calls(PUT)[0][1]?.body as string)).toEqual({
+    mediaIds: [PHOTO_A],
+  })
+})
+
+const gapLesson = mediaLesson('gap-fill', {
+  segments: [{ type: 'text', text: 'I have a ' }, { type: 'gap' }],
+})
+
+test.each(['fails', 'answers with no entry'])(
+  '[web-live-lesson/R6-S33] An all-blank send stores nothing, when the own read %s',
+  async (outcome) => {
+    const server = answersServer()
+    const nothing = () =>
+      Response.json({
+        result: null,
+        units: [],
+        submittedAt: null,
+        locked: false,
+      })
+    await settled({
+      [LESSON]: gapLesson,
+      [ANSWERS]: server.route,
+      [PUT]: nothing,
+    })
+    if (outcome === 'fails') server.failure = failing
+    press('Мой день', en.studentLesson.check)
+    await tick()
+    expect(calls(PUT)).toHaveLength(1)
+    server.failure = undefined
+
+    await updated()
+    await reread()
+
+    expect(resultText('Мой день')).toBeUndefined()
+    expect(notLoaded()).toBeNull()
+    expect(times(restartDone)).toBe(0)
+  },
+)
+
+test('[web-live-lesson/R6-S35] a review is announced after a re-read that was refused', async () => {
+  const put = gate(accepted)
+  const held = slowRead([reviewed()])
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: put.route })
+  type('Мой вечер', 'Вечером я')
+  type('Мой день', 'Я читал книгу')
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.failure = held.route
+  await updated()
+  await reread()
+  server.failure = failing
+  await put.release()
+  await tick()
+  server.failure = undefined
+  server.entries = [reviewed()]
+  const typed = field('Мой вечер')
+  const count = reads()
+
+  await held.release()
+  await tick()
+
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.result.unchecked),
+  ).not.toBeNull()
+  expect(times(en.live.reviewed)).toBe(0)
+  // A refused item remounts nothing: what is typed elsewhere stays in its field.
+  expect(field('Мой вечер')).toBe(typed)
+  expect(value('Мой вечер')).toBe('Вечером я')
+  await reread()
+  expect(reads()).toBe(count + 1)
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+  expect(pageSaid()).toBe(en.live.reviewed)
+  expect(times(en.live.reviewed)).toBe(1)
+})
+
+test('[web-live-lesson/R6-S11] a re-read sent before the own read and applied while it ran leaves the own read taken', async () => {
+  const page = slowRead([sentEntry()])
+  const own = slowRead([reviewed()])
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendUnread(server)
+  server.failure = page.route
+  await updated()
+  await reread()
+  server.failure = own.route
+  press('Мой день', en.ui.tryAgain)
+  server.failure = undefined
+
+  await page.release()
+  await tick()
+  await own.release()
+  await tick()
+
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+})
+
+test('[web-live-lesson/R6-S11] a re-read sent after the own read, answering after it, is applied', async () => {
+  const own = slowRead([sentEntry()])
+  const page = slowRead([reviewed()])
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendWithHeldRead(server, own)
+  server.failure = page.route
+  await updated()
+  await reread()
+
+  await own.release()
+  await tick()
+  await page.release()
+  await tick()
+
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.correct)
+  expect(pageSaid()).toBe(en.live.reviewed)
+})
+
+test('[web-live-lesson/R6-S14] a reset keeps a newer photo that was not sent', async () => {
+  fakeMedia()
+  const earlier = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+  const server = answersServer(stored({ answer: { mediaIds: [earlier] } }))
+  await settled({ [LESSON]: photoLesson, [ANSWERS]: server.route })
+  await attachPhoto(item('Мой день'))
+  expect(photosIn('Мой день')).toHaveLength(2)
+
+  server.entries = []
+  await updated()
+  await reread()
+  await endLesson()
+
+  // The deleted file left; the newer photo stays and counts as not sent.
+  expect(photosIn('Мой день')).toHaveLength(1)
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('[web-live-lesson/R6-S14] a reset keeps a newer recording that was not sent', async () => {
+  fakeMedia()
+  const server = answersServer(stored({ answer: { mediaId: PHOTO_A } }))
+  await settled({ [LESSON]: voiceLesson, [ANSWERS]: server.route })
+  await attachRecording(item('Мой день'))
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  // The stored recording is gone, the new take stays and counts as not sent.
+  expect(resultText('Мой день')).toBeUndefined()
+  expect(restartButton()).toBeNull()
+  expect(recordButton('Мой день')).toBeNull()
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+test('[web-live-lesson/R6-S15] a removal that answers after a "Reload" remounted its item is not announced', async () => {
+  const del = gate(noContent)
+  const server = answersServer(stored())
+  await offerReloadOfSecond({ [ANSWERS]: server.route, [PUT]: del.route })
+  fireEvent.click(restartButton()!)
+  press('Мой вечер', en.studentLesson.reload)
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  await del.release()
+  await tick()
+  server.entries = []
+
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(pageSaid()).toBe('')
+})
+
+test('[web-live-lesson/R6-S24] a reset after a removal no frame saw and a new send still sends focus to the h1', async () => {
+  const del = gate(noContent)
+  const server = answersServer(stored())
+  await offerReloadOfSecond({
+    [ANSWERS]: server.route,
+    [PUT]: inTurn(del.route, accepted),
+  })
+  fireEvent.click(restartButton()!)
+  press('Мой вечер', en.studentLesson.reload)
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  server.entries = []
+  await del.release()
+  await tick()
+  expect(restartButton()).toBeNull()
+
+  type('Мой день', 'Я читал')
+  server.entries = [stored({ submittedAt: '2026-03-02T09:10:00Z' })]
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  restartButton()!.focus()
+  expect(document.activeElement).toBe(restartButton())
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(document.activeElement).toBe(h1())
+})
+
+test('[web-live-lesson/R6-S35] a refused item says nothing about a reset its own read saw', async () => {
+  const page = slowRead([sentEntry()])
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendUnread(server)
+  server.failure = page.route
+  await updated()
+  await reread()
+  server.failure = undefined
+  press('Мой день', en.ui.tryAgain)
+  await tick()
+
+  await page.release()
+  await tick()
+
+  expect(pageSaid()).toBe('')
+  await reread()
+  expect(pageSaid()).toBe(restartDone)
+})
+
+// "dog" is sent in `i1` over the stored "cat" with the `PUT` held, and "Reload" of `i2`
+// remounts both items.
+async function reloadedDuringSend(answer: () => Response) {
+  const put = gate(answer)
+  const server = answersServer(stored({ answer: 'cat' }))
+  await running({
+    [ANSWERS]: server.route,
+    [PUT]: put.route,
+    [`${LESSON}/items/i2/answer`]: refused,
+  })
+  await bodiesRead(ANSWERS, 2)
+  type('Мой вечер', 'Вечером я')
+  press('Мой вечер', en.studentLesson.send)
+  const reload = await within(item('Мой вечер')).findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+  type('Мой день', 'dog')
+  press('Мой день', en.studentLesson.send)
+  const before = field('Мой день')
+
+  await act(async () => void fireEvent.click(reload))
+  await waitFor(() => expect(field('Мой день')).not.toBe(before))
+  await act(async () => {})
+
+  expect(value('Мой день')).toBe('dog')
+  expect(disabled('Мой день')).toBe(true)
+  const busy = within(item('Мой день')).getByRole('button', {
+    name: en.studentLesson.sending,
+  })
+  expect(busy.matches(':disabled')).toBe(true)
+  await act(
+    async () => void fireEvent.submit(field('Мой день').closest('form')!),
+  )
+  expect(calls(PUT)).toHaveLength(1)
+  return { put, server }
+}
+
+test('[web-live-lesson/R6-S34] A "Reload" while a send is pending', async () => {
+  const { put, server } = await reloadedDuringSend(accepted)
+  server.entries = [sentEntry({ answer: 'dog' })]
+
+  await act(async () => put.release())
+
+  await waitFor(() => expect(disabled('Мой день')).toBe(false))
+  expect(value('Мой день')).toBe('dog')
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.previousResult),
+  ).toBeNull()
+  expect(itemSaid('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(document.activeElement).toBe(h1())
+})
+
+test('[web-live-lesson/R6-S34] A "Reload" while a send that then fails is pending', async () => {
+  const { put } = await reloadedDuringSend(failing)
+
+  await act(async () => put.release())
+
+  await within(item('Мой день')).findByText(en.studentLesson.sendFailed)
+  expect(value('Мой день')).toBe('dog')
+  expect(
+    within(item('Мой день'))
+      .getByRole('button', { name: en.studentLesson.send })
+      .matches(':disabled'),
+  ).toBe(false)
+  expect(document.activeElement).toBe(h1())
+  await end()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
+// A failed answers read keeps the live page's frames, so the frame shows the failure itself.
+test('a send that fails after a "Reload" that failed says so once, and the next load shows neither the failure nor the text', async () => {
+  const put = gate(failing)
+  const server = answersServer()
+  await running({
+    [ANSWERS]: server.route,
+    [PUT]: put.route,
+    [`${LESSON}/items/i2/answer`]: refused,
+  })
+  await bodiesRead(ANSWERS, 2)
+  type('Мой вечер', 'Вечером я')
+  press('Мой вечер', en.studentLesson.send)
+  const reload = await within(item('Мой вечер')).findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+  type('Мой день', 'dog')
+  press('Мой день', en.studentLesson.send)
+  const typed = field('Мой день')
+  server.failure = failing
+  await act(async () => void fireEvent.click(reload))
+  await screen.findByText(en.studentLesson.loadFailed)
+
+  await act(async () => put.release())
+
+  await within(item('Мой день')).findByText(en.studentLesson.sendFailed)
+  expect(field('Мой день')).toBe(typed)
+  expect(value('Мой день')).toBe('dog')
+  expect(disabled('Мой день')).toBe(false)
+
+  server.failure = undefined
+  await act(
+    async () => void fireEvent.click(screen.getByRole('button', retryName)),
+  )
+  await waitFor(() => expect(field('Мой день')).not.toBe(typed))
+  await act(async () => {})
+
+  expect(value('Мой день')).toBe('')
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.sendFailed),
+  ).toBeNull()
+})
+
+test.each([
+  ['and "Reload" is pressed', true],
+  ['without "Reload"', false],
+])(
+  '[web-live-lesson/R6-S36] A reset seen while a send is pending is not undone by its end, %s',
+  async (_, pressReload) => {
+    const own = slowRead([sentEntry()])
+    const server = answersServer()
+    await running({
+      [ANSWERS]: server.route,
+      [PUT]: accepted,
+      [`${LESSON}/items/i2/answer`]: refused,
+    })
+    await bodiesRead(ANSWERS, 2)
+    type('Мой вечер', 'Вечером я')
+    press('Мой вечер', en.studentLesson.send)
+    const reload = await within(item('Мой вечер')).findByRole('button', {
+      name: en.studentLesson.reload,
+    })
+    // Nothing unsent in the other item: the notice at the end speaks of this one.
+    type('Мой вечер', '')
+    vi.useFakeTimers()
+    await tick()
+    await sendWithHeldRead(server, own)
+    server.entries = []
+    await updated()
+    await reread()
+    if (pressReload) {
+      const before = field('Мой день')
+      await act(async () => void fireEvent.click(reload))
+      await tick()
+      expect(field('Мой день')).not.toBe(before)
+    }
+
+    await own.release()
+    await tick()
+
+    expect(disabled('Мой день')).toBe(false)
+    expectResetText()
+    await endLesson()
+    expect(noticeText()).toBe(unsentNotice())
+  },
+)

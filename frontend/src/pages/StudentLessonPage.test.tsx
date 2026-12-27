@@ -24,6 +24,8 @@ import {
 } from '../items/registry'
 import { theoryEntry } from '../items/theory/entry'
 import { longDate } from '../test-dates'
+import { attachPhoto, attachRecording, fakeMedia, MEDIA } from '../test-media'
+import frameStyles from '../ui/AnswerFrame.module.css'
 import { setWide } from '../test-viewport'
 import { waitForFocus } from '../test-focus'
 
@@ -31,6 +33,11 @@ import { waitForFocus } from '../test-focus'
 vi.mock('../ui/overlayPosition', async (importActual) => ({
   ...(await importActual<typeof import('../ui/overlayPosition')>()),
   watchOverlayPosition: () => () => {},
+}))
+
+vi.mock('../media/prepareImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../media/prepareImage')>()),
+  prepareImage: vi.fn(() => Promise.resolve(new Blob(['x']))),
 }))
 
 const fetchMock = vi.fn()
@@ -875,6 +882,9 @@ test('[web-student-content/R3-S14] An answers entry of an item that is not in th
 const PUT_I2 = `${LESSON}/items/i2/answer`
 const PUT_I3 = `${LESSON}/items/i3/answer`
 
+// The `submittedAt` of a stored answer: the `PUT` and the listed entry give the same one.
+const SENT = '2026-01-01T00:00:00Z'
+
 function entryOf(
   itemId: string,
   fields: Record<string, unknown> = {},
@@ -883,7 +893,7 @@ function entryOf(
     itemId,
     result: 'wrong',
     answer: ['go'],
-    submittedAt: '2026-01-01T00:00:00Z',
+    submittedAt: SENT,
     itemChanged: false,
     marks: ['wrong'],
     acceptedAnswers: [['went']],
@@ -1051,7 +1061,8 @@ test('[web-student-content/R4-S3] An empty answers list gives empty inputs and n
 test('[web-student-content/R4-S4] Send sends the answer in gap order, blanks as empty strings', async () => {
   // given a two-gap item with "kitty" typed into "Gap 1" and "Gap 2" left empty
   backend(lesson, {
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1072,7 +1083,8 @@ test('[web-student-content/R4-S4] Send sends the answer in gap order, blanks as 
 test('[web-student-content/R4-S4] The button is enabled with every gap empty and sends empty strings', async () => {
   // given
   backend(lesson, {
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1123,7 +1135,9 @@ test('[web-student-content/R4-S5] The frame is busy until the answers are read a
 
   // and only one PUT was sent
   expect(puts()).toHaveLength(1)
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
   await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 })
 
@@ -1136,7 +1150,8 @@ test('[web-student-content/R4-S5] The frame stays busy through the re-read', asy
       reads += 1
       return reads === 1 ? Response.json([]) : (held.promise as never)
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1172,7 +1187,9 @@ test('[web-student-content/R4-S6] Enter in a gap sends the form once, with no ke
     'utf8',
   )
   expect(source).not.toMatch(/onKey(Down|Up|Press)/)
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
   await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 })
 
@@ -1189,7 +1206,7 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
           acceptedAnswers: [['a'], ['b']],
         }),
       ]
-      return Response.json({ itemId: 'i3', result: 'wrong' })
+      return Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT })
     },
   })
   const { container } = open()
@@ -1235,7 +1252,9 @@ test('[web-student-content/R4-S7] Focus returns to the gap that had it and stays
   await waitFor(() => expect(puts()).toHaveLength(1))
 
   // when it ends
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
 
   // then focus is on "Gap 2"
   await waitFor(() => expect(document.activeElement).toBe(gap2))
@@ -1256,7 +1275,9 @@ test('[web-student-content/R4-S7] Nothing is restored when the student moved foc
 
   // when focus moves to the other item's input before the request ends
   other.focus()
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
   await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 
   // then it stays there
@@ -1279,7 +1300,9 @@ test('[web-student-content/R4-S7] Focus on a tabindex -1 ancestor of the form at
   region.focus()
 
   // when it ends
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
 
   // then focus is on "Check"
   await waitFor(() => expect(document.activeElement).toBe(button))
@@ -1301,7 +1324,8 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
       reads += 1
       return reads === 1 ? Response.json(stored) : (held.promise as never)
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT }),
   })
   const { container } = open()
   await ready()
@@ -1610,7 +1634,9 @@ test('[web-student-content/R5-S6] The result belongs to the stored answer, not t
 
   // and is gone when the new result is shown
   sent = true
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
   await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
   expect(within(form).queryByText(en.studentLesson.previousResult)).toBeNull()
 })
@@ -1686,7 +1712,8 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
       if (reads === 2) return failing()
       return held.promise as unknown as Response
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1745,7 +1772,8 @@ test('[web-student-content/R4-S9] A right answer to a changed item loses Check t
           ])
         : failing()
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1774,7 +1802,8 @@ test('[web-student-content/R4-S9] A failed retry keeps the text and focus; a 404
       reads += 1
       return reads === 1 ? Response.json([]) : failing()
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT }),
   })
   const view = open()
   await ready()
@@ -1802,7 +1831,8 @@ test('[web-student-content/R4-S9] A failed retry keeps the text and focus; a 404
       if (reads === 1) return Response.json([])
       return reads === 2 ? failing() : problem(404, 'NOT_FOUND')
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT }),
   })
   open()
   await ready()
@@ -1904,7 +1934,9 @@ test('[web-student-content/R4-S10] A 400 at a gap marks it, shows its message an
   fireEvent.click(sendButtons()[0])
   await waitFor(() => expect(inputs[1].getAttribute('aria-invalid')).toBeNull())
   expect(screen.queryByText(/Gap 2: the answer/)).toBeNull()
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
 })
 
 test('[web-student-content/R4-S10] The layout is read before the focus of the first marked gap', async () => {
@@ -2031,7 +2063,7 @@ test('[web-student-content/R4-S10] Unit marks drawn while focus was elsewhere do
       sends += 1
       return sends === 1
         ? (first.promise as unknown as Response)
-        : Response.json({ itemId: 'i3', result: 'correct' })
+        : Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT })
     },
     [ANSWERS]: () =>
       Response.json(
@@ -2233,7 +2265,9 @@ test('[web-student-content/R4-S13] A locked answer, a too large body and other f
     backend(lesson, { [PUT_I3]: () => held.promise as unknown as Response })
     fireEvent.click(sendOfSecond())
     await waitFor(() => expect(screen.queryByText(text)).toBeNull())
-    held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+    held.finish(
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+    )
     await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
     view.unmount()
     fetchMock.mockReset()
@@ -2566,7 +2600,9 @@ test('[web-student-content/R4-S20] A 400 at mediaIds[i] is shown at unit i like 
       await waitFor(() =>
         expect(units()[at].getAttribute('aria-invalid')).toBeNull(),
       )
-      held.finish(Response.json({ itemId: 'a1', result: 'unchecked' }))
+      held.finish(
+        Response.json({ itemId: 'a1', result: 'unchecked', submittedAt: SENT }),
+      )
     } else {
       // nothing is drawn: the banner of the run is shown, no unit is marked, the answer stays
       expect((await banner(run.banner!))?.textContent).toBe(run.banner)
@@ -2594,7 +2630,7 @@ test('[web-student-content/R4-S5] The result of a PUT alone stays with aria-busy
     [PUT_I3]: () => {
       sends += 1
       return sends === 1
-        ? Response.json({ itemId: 'i3', result: 'correct' })
+        ? Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT })
         : (second.promise as unknown as Response)
     },
   })
@@ -2620,7 +2656,13 @@ test('[web-student-content/R4-S5] The result of a PUT alone stays with aria-busy
   expect(retry.getAttribute('aria-disabled')).toBe('true')
   fireEvent.click(retry)
   expect(reads).toBe(2)
-  second.finish(Response.json({ itemId: 'i3', result: 'correct' }) as Response)
+  second.finish(
+    Response.json({
+      itemId: 'i3',
+      result: 'correct',
+      submittedAt: SENT,
+    }) as Response,
+  )
   await waitFor(() => expect(reads).toBe(3))
 })
 
@@ -2776,7 +2818,8 @@ test('[web-student-content/R5-S13] A partial result shows no mark until the answ
       reads += 1
       return reads === 2 ? failing() : Response.json([catDog()])
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   expect(marksOf(form)).toEqual(catDogMarks)
 
@@ -2834,7 +2877,11 @@ test('[web-student-content/R5-S14] After a 200 and the re-read both gaps are mar
       ]),
     [PUT_I3]: () => {
       sent = true
-      return Response.json({ itemId: 'i3', result: 'correct' })
+      return Response.json({
+        itemId: 'i3',
+        result: 'correct',
+        submittedAt: SENT,
+      })
     },
   })
   fireEvent.change(gapsOf(form)[1], { target: { value: 'dogs' } })
@@ -3090,7 +3137,7 @@ test.each([
         return Response.json([entryOf('a', { locked: true })])
       },
       [`${LESSON}/items/a/answer`]: () =>
-        Response.json({ itemId: 'a', result: 'wrong' }),
+        Response.json({ itemId: 'a', result: 'wrong', submittedAt: SENT }),
     })
     const { container } = open()
     await screen.findByText('Item d')
@@ -3278,7 +3325,9 @@ test('[web-student-content/R8-S1] No "Answer again" while a send is in flight', 
       within(a).queryByText(en.studentLesson.restart.item.action),
     ).toBeNull(),
   )
-  held.finish(Response.json({ itemId: 'a', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'a', result: 'wrong', submittedAt: SENT }),
+  )
   await within(a).findByText(en.studentLesson.restart.item.action)
 })
 
@@ -3762,8 +3811,9 @@ test('[web-student-content/R4-S18] An entry check stops the send, marks its unit
   }
   backend(() => Response.json(body), {
     [`${LESSON}/items/a1/answer`]: () =>
-      Response.json({ itemId: 'a1', result: 'wrong' }),
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+      Response.json({ itemId: 'a1', result: 'wrong', submittedAt: SENT }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
   })
   open(fromLink, { types: [...ITEM_TYPES, checkedEntry] })
   await ready()
@@ -3886,7 +3936,8 @@ test('[web-student-content/R4-S18] A failing check clears an earlier banner, and
   expect(puts()).toHaveLength(1)
 
   // when the check finds nothing as `{}` and as `undefined`
-  reply = () => Response.json({ itemId: 'a1', result: 'wrong' })
+  reply = () =>
+    Response.json({ itemId: 'a1', result: 'wrong', submittedAt: SENT })
   for (const none of [{}, undefined]) {
     checkedCheck.mockReturnValueOnce(none)
     fireEvent.click(sendButtons()[0])
@@ -4143,7 +4194,7 @@ test('[web-student-content/R9-S1] (g) An empty lesson shows the button once an a
   const forms = await openLessonWith(() => (sent ? [entryOf('d')] : []), {
     [PUT_D]: () => {
       sent = true
-      return Response.json({ itemId: 'd', result: 'wrong' })
+      return Response.json({ itemId: 'd', result: 'wrong', submittedAt: SENT })
     },
   })
   expect(lessonButton()).toBeNull()
@@ -4780,7 +4831,9 @@ test.each([['with', true] as const, ['without', false] as const])(
     expect(within(form).getByText('Look again')).toBeTruthy()
 
     // and after the re-read: the waiting line alone
-    held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
+    held.finish(
+      Response.json({ itemId: 'i3', result: 'unchecked', submittedAt: SENT }),
+    )
     await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
     expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
     expect(within(form).queryByText(/Comment from your teacher/)).toBeNull()
@@ -4827,7 +4880,8 @@ test('[web-student-content/R6-S8] A failed re-read shows the partial result with
           ])
         : failing()
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () =>
+      Response.json({ itemId: 'i3', result: 'correct', submittedAt: SENT }),
   })
   const { container } = open()
   await ready()
@@ -4953,7 +5007,9 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
   // when a re-send runs and the re-read brings the verdict and the comment again
   fireEvent.click(sendButtons()[1])
   await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
-  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  held.finish(
+    Response.json({ itemId: 'i3', result: 'wrong', submittedAt: SENT }),
+  )
   await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
   await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
   expect(within(resultBlock(form)).getByText('Hi')).toBeTruthy()
@@ -4980,4 +5036,647 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
   expect(position(quiz.querySelector('p')!, word)).toBeTruthy()
   expect(position(word, list)).toBeTruthy()
   expect(position(list, within(quiz).getByText('Hi'))).toBeTruthy()
+})
+
+// A lesson of the items `a` and `b`, each one part of its own.
+const twoItems = (a: Record<string, unknown>) => () =>
+  Response.json({
+    ...lessonBody,
+    parts: [
+      {
+        id: 'p1',
+        title: 'Practice',
+        items: [
+          { id: 'a', title: 'Item a', ...a },
+          {
+            id: 'b',
+            title: 'Item b',
+            type: 'gap-fill',
+            content: gapContent(1),
+          },
+        ],
+      },
+    ],
+  })
+const PUT_A = `${LESSON}/items/a/answer`
+const formOf = (at: number) => document.querySelectorAll('form')[at]
+const resultIn = (form: HTMLElement) =>
+  form.querySelector(`.${frameStyles.resultLine}`)?.textContent
+const sentAt = (result: string, submittedAt = SENT) =>
+  Response.json({ itemId: 'a', result, submittedAt })
+
+// What the item `a` shows once the read after its send found no answer.
+function expectUnanswered(form: HTMLElement) {
+  expect(resultIn(form)).toBeUndefined()
+  expect(within(form).queryByText(en.studentLesson.resultLoadFailed)).toBeNull()
+  expect(
+    within(form).queryByRole('button', { name: en.ui.tryAgain }),
+  ).toBeNull()
+  expect(
+    within(form).queryByRole('button', { name: /^Answer again/ }),
+  ).toBeNull()
+}
+
+const photoContent = {
+  type: 'photo-answer',
+  content: { prompt: 'Photograph it.', maxPhotos: 3 },
+}
+const voiceContent = {
+  type: 'voice-recording',
+  content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+}
+const removePhotos = (form: HTMLElement) =>
+  within(form).queryAllByRole('button', { name: /^Remove photo/ })
+const recordIn = (form: HTMLElement) =>
+  within(form).queryByRole('button', { name: 'Record' })
+
+async function openWithTake(
+  item: Record<string, unknown>,
+  attach: (block: HTMLElement) => Promise<void>,
+  routes: Record<string, Handler>,
+) {
+  fakeMedia()
+  backend(twoItems(item), {
+    [PUT_A]: () => sentAt('unchecked'),
+    ...routes,
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  await attach(formOf(0))
+}
+
+const send = async (form: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(within(form).getByRole('button', { name: 'Send' }))
+  })
+}
+
+test.each([
+  ['photo', photoContent, attachPhoto],
+  ['recording', voiceContent, attachRecording],
+])(
+  '[web-student-content/R4-S29] The read after a send is the first to see a reset: the %s field is left empty',
+  async (kind, item, attach) => {
+    await openWithTake(item, attach, {})
+    const left = () =>
+      kind === 'photo'
+        ? removePhotos(formOf(0)).length
+        : recordIn(formOf(0))
+          ? 0
+          : 1
+    expect(left()).toBe(1)
+
+    await send(formOf(0))
+
+    await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+    await waitFor(() => expect(left()).toBe(0))
+    expect(puts()).toHaveLength(1)
+    expectUnanswered(formOf(0))
+  },
+)
+
+test('[web-student-content/R4-S29] "Try again" that finds no answer leaves the field empty and focuses "Send"', async () => {
+  let reads = 0
+  await openWithTake(photoContent, attachPhoto, {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([])
+    },
+  })
+  await send(formOf(0))
+  await screen.findByText(en.studentLesson.resultLoadFailed)
+  const retry = tryAgain()
+  retry.focus()
+
+  await act(async () => {
+    fireEvent.click(retry)
+  })
+
+  await waitFor(() => expect(removePhotos(formOf(0))).toHaveLength(0))
+  expectUnanswered(formOf(0))
+  expect(document.activeElement).toBe(
+    within(formOf(0)).getByRole('button', { name: 'Send' }),
+  )
+})
+
+test('[web-student-content/R4-S29] A reset leaves the typed text of a free-text item', async () => {
+  backend(
+    twoItems({
+      type: 'free-text',
+      content: { prompt: 'Write.', maxLength: 100 },
+    }),
+    { [PUT_A]: () => sentAt('unchecked') },
+  )
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  const box = () => within(formOf(0)).getByRole('textbox') as HTMLInputElement
+  fireEvent.change(box(), { target: { value: 'typed' } })
+
+  await send(formOf(0))
+
+  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+  await act(async () => {})
+  expect(box().value).toBe('typed')
+  expectUnanswered(formOf(0))
+})
+
+test.each(['answers', 'fails'])(
+  '[web-student-content/R4-S30] A "Reload" sent before a "Check" whose own read %s first',
+  async (outcome) => {
+    // given a stored wrong "go" and a second item that offers "Reload"
+    const lessonRead = pending()
+    const answersRead = pending()
+    const old = () =>
+      Response.json([entryOf('a', { answer: ['go'], marks: ['wrong'] })])
+    const newer = '2026-02-01T00:00:00Z'
+    let loads = 0
+    let reads = 0
+    backend(
+      () => {
+        loads += 1
+        return loads === 1
+          ? twoItems({ type: 'gap-fill', content: gapContent(1) })()
+          : (lessonRead.promise as unknown as Response)
+      },
+      {
+        [ANSWERS]: () => {
+          reads += 1
+          if (reads === 1) return old()
+          if (reads === 2) {
+            return answersRead.promise as unknown as Response
+          }
+          return outcome === 'fails'
+            ? failing()
+            : Response.json([
+                entryOf('a', {
+                  answer: ['gone'],
+                  result: 'correct',
+                  submittedAt: newer,
+                }),
+              ])
+        },
+        [PUT_A]: () => sentAt('correct', newer),
+        [`${LESSON}/items/b/answer`]: () =>
+          withErrors(400, 'VALIDATION_FAILED', [
+            { field: 'answer', code: 'TOO_SHORT' },
+          ]),
+      },
+    )
+    open()
+    await screen.findByText('Item b')
+    await act(async () => {})
+    fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+    await banner(en.studentLesson.answerInvalid)
+    fireEvent.click(
+      within(formOf(1)).getByRole('button', {
+        name: en.studentLesson.reload,
+      }),
+    )
+    await waitFor(() => expect(reads).toBe(2))
+
+    // when "gone" is sent and its own read ends before the reads of "Reload"
+    const box = () => within(formOf(0)).getByRole('textbox') as HTMLInputElement
+    fireEvent.change(box(), { target: { value: 'gone' } })
+    await act(async () => {
+      fireEvent.click(within(formOf(0)).getByRole('button', { name: 'Check' }))
+    })
+    if (outcome === 'fails') {
+      await screen.findByText(en.studentLesson.resultLoadFailed)
+    } else {
+      await waitFor(() =>
+        expect(resultIn(formOf(0))).toBe(en.studentLesson.result.correct),
+      )
+    }
+    const sent = box()
+    lessonRead.finish(twoItems({ type: 'gap-fill', content: gapContent(1) })())
+    answersRead.finish(old())
+
+    // then the remounted item keeps the newer answer
+    await waitFor(() => expect(box()).not.toBe(sent))
+    expect(box().value).toBe('gone')
+    expect(resultIn(formOf(0))).toBe(en.studentLesson.result.correct)
+    expect(
+      within(formOf(0)).queryByText(en.studentLesson.previousResult),
+    ).toBeNull()
+    expect(
+      within(formOf(0)).queryByText(en.studentLesson.resultLoadFailed) !== null,
+    ).toBe(outcome === 'fails')
+    expect(
+      within(formOf(0)).queryByRole('button', { name: en.ui.tryAgain }) !==
+        null,
+    ).toBe(outcome === 'fails')
+  },
+)
+
+test('[web-student-content/R4-S32] An unchanged answer sent again, and the read after it fails', async () => {
+  let reads = 0
+  backend(twoItems({ type: 'gap-fill', content: gapContent(1) }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 1
+        ? Response.json([entryOf('a', { answer: ['goed'] })])
+        : failing()
+    },
+    [PUT_A]: () => sentAt('wrong'),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+
+  await act(async () => {
+    fireEvent.click(within(formOf(0)).getByRole('button', { name: 'Check' }))
+  })
+
+  await screen.findByText(en.studentLesson.resultLoadFailed)
+  expect(resultIn(formOf(0))).toBe(en.studentLesson.result.wrong)
+  expect(within(formOf(0)).queryByText(/Right answer/)).toBeNull()
+  expect(
+    within(formOf(0)).getByRole('button', { name: en.ui.tryAgain }),
+  ).toBeTruthy()
+  expect(
+    within(formOf(0)).queryByText(en.studentLesson.previousResult),
+  ).toBeNull()
+})
+
+test('[web-student-content/R4-S14] fields held after a "Reload" show nothing of an earlier read', async () => {
+  let reads = 0
+  backend(twoItems({ type: 'gap-fill', content: gapContent(1) }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 1 ? Response.json([entryOf('a')]) : failing()
+    },
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  const box = () => within(formOf(0)).getByRole('textbox') as HTMLInputElement
+  expect(box().value).toBe('go')
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+
+  fireEvent.click(
+    within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+  )
+
+  await screen.findByText(en.studentLesson.answersFailed)
+  expect(box().disabled).toBe(true)
+  expect(box().value).toBe('')
+  expect(resultIn(formOf(0))).toBeUndefined()
+})
+
+// "Reload" remounts the frames while the restart of item `a` is pending: the answers read of
+// that load still has the entry, and the 204 comes after it.
+async function removedAfterReload({
+  item = { type: 'gap-fill', content: gapContent(1) },
+  entry = entryOf('a', { answer: ['go'] }),
+  afterDelete = () => Response.json([]),
+  meanwhile = async () => {},
+}: {
+  item?: Record<string, unknown>
+  entry?: ReturnType<typeof entryOf>
+  afterDelete?: Handler
+  // Runs on the new frames before the 204.
+  meanwhile?: () => Promise<void>
+} = {}) {
+  const held = pending()
+  const slow = pending()
+  let loads = 0
+  let reads = 0
+  backend(
+    () => {
+      loads += 1
+      return loads === 1
+        ? twoItems(item)()
+        : (slow.promise as unknown as Response)
+    },
+    {
+      [ANSWERS]: () => {
+        reads += 1
+        return reads < 3 ? Response.json([entry]) : afterDelete()
+      },
+      [`${LESSON}/items/b/answer`]: () =>
+        withErrors(400, 'VALIDATION_FAILED', [
+          { field: 'answer', code: 'TOO_SHORT' },
+        ]),
+    },
+  )
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  deleting(() => held.promise as never)
+  fireEvent.click(startAgain(formOf(0), 'Answer again: Item a'))
+  const before = formOf(0)
+  fireEvent.click(
+    within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+  )
+  await waitFor(() => expect(loads).toBe(2))
+  fireEvent.click(
+    within(itemDialog()).getByRole('button', { name: 'Answer again' }),
+  )
+  slow.finish(twoItems(item)())
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  expect([loads, reads]).toEqual([2, 2])
+  await meanwhile()
+
+  await act(async () => held.finish(noContent()))
+  await waitFor(() => expect(reads).toBe(3))
+  await act(async () => {})
+}
+
+test('[web-student-content/R8-S1] A 204 after a Reload remounted the item: the answers read again decide what it shows', async () => {
+  await removedAfterReload()
+
+  await waitFor(() => expectUnanswered(formOf(0)))
+  expect(
+    (within(formOf(0)).getByRole('textbox') as HTMLInputElement).value,
+  ).toBe('go')
+  expect(within(formOf(0)).getByRole('button', { name: 'Check' })).toBeTruthy()
+  expect(lessonButton()).toBeNull()
+  expect(deletes()).toHaveLength(1)
+})
+
+test.each([
+  ['"Answer again"', () => startAgain(formOf(0), 'Answer again: Item a')],
+  [
+    'the result line',
+    () => formOf(0).querySelector<HTMLElement>(`.${frameStyles.resultLine}`)!,
+  ],
+])(
+  '[web-student-content/R8-S1] Such a read takes %s from under the focus: "Check" takes it',
+  async (_, target) => {
+    await removedAfterReload({
+      meanwhile: async () => {
+        act(() => target().focus())
+        expect(document.activeElement).toBe(target())
+      },
+    })
+
+    await waitFor(() => expectUnanswered(formOf(0)))
+    expect(document.activeElement).toBe(
+      within(formOf(0)).getByRole('button', { name: 'Check' }),
+    )
+  },
+)
+
+test('[web-student-content/R8-S1] Such a read leaves focus that is elsewhere', async () => {
+  const other = () => within(formOf(1)).getByRole('textbox')
+
+  await removedAfterReload({
+    meanwhile: async () => act(() => other().focus()),
+  })
+
+  await waitFor(() => expectUnanswered(formOf(0)))
+  expect(document.activeElement).toBe(other())
+})
+
+test('[web-student-content/R8-S1] A failed read after such a 204 leaves the page as it was', async () => {
+  await removedAfterReload({ afterDelete: failing })
+
+  expect(resultIn(formOf(0))).toBe(en.studentLesson.result.wrong)
+  expect(startAgain(formOf(0), 'Answer again: Item a')).toBeTruthy()
+  expect(
+    (within(formOf(0)).getByRole('textbox') as HTMLInputElement).value,
+  ).toBe('go')
+  expect(lessonButton()).toBeTruthy()
+})
+
+test('[web-student-content/R8-S1] After such a 204 the removed photo leaves the field and a newer unsent one stays', async () => {
+  const removed = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+  fakeMedia()
+
+  await removedAfterReload({
+    item: photoContent,
+    entry: entryOf('a', {
+      answer: { mediaIds: [removed] },
+      result: 'unchecked',
+    }),
+    meanwhile: async () => {
+      await attachPhoto(formOf(0))
+      expect(removePhotos(formOf(0))).toHaveLength(2)
+    },
+  })
+
+  await waitFor(() => expect(removePhotos(formOf(0))).toHaveLength(1))
+  await send(formOf(0))
+  const sent = fetchMock.mock.calls
+    .filter((call) => String(call[0]) === `/api/${PUT_A}`)
+    .at(-1)![1] as RequestInit
+  expect(sent.body).toBe(JSON.stringify({ mediaIds: [MEDIA] }))
+})
+
+// "dog" is sent in the free-text item over the stored "cat" with the `PUT` held, and "Reload"
+// of the other item remounts both.
+async function reloadedDuringSend() {
+  const put = pending()
+  let listed = entryOf('a', {
+    answer: 'cat',
+    result: 'unchecked',
+    marks: null,
+    acceptedAnswers: null,
+  })
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => Response.json([listed]),
+    [PUT_A]: () => put.promise as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  const before = formOf(0)
+
+  await act(async () => {
+    fireEvent.click(
+      within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+    )
+  })
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  await act(async () => {})
+
+  expect(box().value).toBe('dog')
+  expect(box().matches(':disabled')).toBe(true)
+  expect(
+    within(formOf(0))
+      .getByRole('button', { name: en.studentLesson.sending })
+      .matches(':disabled'),
+  ).toBe(true)
+  await act(async () => void fireEvent.submit(formOf(0)))
+  expect(puts().filter((call) => String(call[0]).includes(PUT_A))).toHaveLength(
+    1,
+  )
+  return {
+    box,
+    answer: async (response: Response) => {
+      if (response.ok) listed = { ...listed, answer: 'dog', submittedAt: LATER }
+      await act(async () => put.finish(response))
+    },
+  }
+}
+
+const LATER = '2026-01-02T00:00:00Z'
+
+test('[web-student-content/R4-S31] A "Reload" while a send is pending', async () => {
+  const { box, answer } = await reloadedDuringSend()
+
+  await answer(sentAt('unchecked', LATER))
+
+  await waitFor(() => expect(box().matches(':disabled')).toBe(false))
+  expect(box().value).toBe('dog')
+  expect(resultIn(formOf(0))).toBe(en.studentLesson.result.unchecked)
+  expect(
+    within(formOf(0)).queryByText(en.studentLesson.previousResult),
+  ).toBeNull()
+  expect(
+    within(formOf(0))
+      .queryAllByRole('status')
+      .map((region) => region.textContent),
+  ).toContain(en.studentLesson.result.unchecked)
+  expect(document.activeElement).toBe(lessonH1())
+})
+
+test('[web-student-content/R4-S31] A "Reload" while a send that then fails is pending', async () => {
+  const { box, answer } = await reloadedDuringSend()
+
+  await answer(problem(500, 'INTERNAL_ERROR'))
+
+  await within(formOf(0)).findByText(en.studentLesson.sendFailed)
+  expect(box().value).toBe('dog')
+  expect(document.activeElement).toBe(lessonH1())
+  await send(formOf(0))
+  const sent = puts().filter((call) => String(call[0]).includes(PUT_A))
+  expect(sent).toHaveLength(2)
+  expect(String((sent[1][1] as RequestInit).body)).toContain('dog')
+})
+
+test('a send pending while the answers read of a "Reload" fails keeps its value for the fields that open again', async () => {
+  const put = pending()
+  let reads = 0
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([])
+    },
+    [PUT_A]: () => put.promise as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  await act(async () => {
+    fireEvent.click(
+      within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+    )
+  })
+  await screen.findByText(en.studentLesson.answersFailed)
+
+  // Held: empty, and nothing can be sent.
+  expect(box().value).toBe('')
+  expect(box().matches(':disabled')).toBe(true)
+  await act(async () => void fireEvent.submit(formOf(0)))
+  expect(puts().filter((call) => String(call[0]).includes(PUT_A))).toHaveLength(
+    1,
+  )
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  })
+  await waitFor(() => expect(box().value).toBe('dog'))
+  expect(
+    within(formOf(0)).getByRole('button', { name: en.studentLesson.sending }),
+  ).toBeTruthy()
+})
+
+// "dog" is sent in `a`, the "Reload" of `b` fails on the answers read, the send fails while the
+// fields are held, and "Try again" opens them.
+async function failedWhileHeld() {
+  const put = pending()
+  let reads = 0
+  let sends = 0
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([])
+    },
+    [PUT_A]: () =>
+      (++sends === 1 ? put.promise : new Promise(() => {})) as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  const reload = async () => {
+    fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+    await banner(en.studentLesson.answerInvalid)
+    await act(async () => {
+      fireEvent.click(
+        within(formOf(1)).getByRole('button', {
+          name: en.studentLesson.reload,
+        }),
+      )
+    })
+  }
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  await reload()
+  await screen.findByText(en.studentLesson.answersFailed)
+
+  await act(async () => put.finish(failing()))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  })
+  await waitFor(() => expect(box().matches(':disabled')).toBe(false))
+
+  expect(box().value).toBe('dog')
+  expect(within(formOf(0)).getAllByRole('alert')).toHaveLength(1)
+  expect(within(formOf(0)).getByText(en.studentLesson.sendFailed)).toBeTruthy()
+  return { box, reload }
+}
+
+test('a send that failed while its fields were held leaves its text unsent in the opened field, with the failure, and a press sends it', async () => {
+  await failedWhileHeld()
+
+  await send(formOf(0))
+
+  const sent = puts().filter((call) => String(call[0]).includes(PUT_A))
+  expect(sent).toHaveLength(2)
+  expect(String((sent[1][1] as RequestInit).body)).toContain('dog')
+})
+
+test('a failure shown once is gone at the next "Reload", and its text is dropped', async () => {
+  const { box, reload } = await failedWhileHeld()
+  const before = formOf(0)
+
+  await reload()
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  await act(async () => {})
+
+  expect(box().value).toBe('')
+  expect(within(formOf(0)).queryByText(en.studentLesson.sendFailed)).toBeNull()
 })

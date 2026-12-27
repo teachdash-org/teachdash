@@ -17,6 +17,7 @@ import { statusTexts } from '../test-status'
 import { setWide } from '../test-viewport'
 import { FakeXhr } from '../items/photo-answer/testKit'
 import { icons, type IconName } from '../ui/icons'
+import frameStyles from '../ui/AnswerFrame.module.css'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
@@ -1840,8 +1841,12 @@ test('[web-homework/R14-S4] Items of closed lessons are not counted', async () =
 // A save of item 1 in flight, then a confirmed send answered `response`: its read, and then the
 // save's, are held, to be finished in either order. With `saveFirst` the save has answered
 // before the send, so its read is the first one held.
-async function sendBesideSave(response: () => Response, saveFirst = false) {
-  const data = server({ items: [item({ id: 'a' })] })
+async function sendBesideSave(
+  response: () => Response,
+  saveFirst = false,
+  others: ReturnType<typeof item>[] = [],
+) {
+  const data = server({ items: [item({ id: 'a' }), ...others] })
   const save = pending()
   const reading: ReturnType<typeof pending>[] = []
   let hold = false
@@ -1981,6 +1986,49 @@ test('a retry overtaken by a read that fails does not stay busy', async () => {
   await run.finish(3, run.data.read)
   await waitForFocus(await h1('Week 1'))
   expectReadOnly()
+})
+
+// The load error of the send's read, then "Try again", whose read is held while the read of
+// the save brings the sent homework.
+async function retryBesideSave() {
+  const run = await sendBesideSave(noContent, false, [
+    item({ id: 'b', answer: answer('b') }),
+  ])
+  await run.finish(0, failing)
+  expect(screen.getByText(en.homeworkPage.loadFailed)).toBeTruthy()
+  await run.saveAnswers()
+  press(tryAgain())
+  await waitFor(() => expect(run.reading).toHaveLength(3))
+  run.data.setItem('a', { answer: answer('a', { answer: ['cat'] }) })
+  await run.finish(1, run.data.read)
+  await waitForFocus(statusLine)
+  return run
+}
+
+test('[web-homework/R14-S15] A failed retry keeps the page that another read brought', async () => {
+  const run = await retryBesideSave()
+
+  await run.finish(2, failing)
+
+  expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+  expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
+  expect(within(main()).getAllByRole('textbox')).toHaveLength(2)
+  expectReadOnly()
+  expect(document.activeElement).toBe(statusLine())
+})
+
+test('[web-homework/R14-S15] A retry answered 404 shows that the homework is gone', async () => {
+  const run = await retryBesideSave()
+
+  await run.finish(2, notFound)
+
+  expect(screen.getByRole('alert').textContent).toBe(en.homeworkPage.notFound)
+  expect(
+    within(main()).getByRole('link', { name: 'Go to homework' }),
+  ).toBeTruthy()
+  expect(within(main()).queryByRole('textbox')).toBeNull()
+  noPanelNoBar()
+  await waitForFocus(await h1('Homework'))
 })
 
 // A `new` homework with a saved, an unanswered and a changed item; the send turns it.
@@ -2747,3 +2795,445 @@ test('[web-homework/R16-S2] The counts have Russian plural forms', async () => {
     fetchMock.mockReset()
   }
 }, 30_000)
+
+const freeTextItem = (id: string, fields: Record<string, unknown> = {}) =>
+  item({
+    id,
+    type: 'free-text',
+    content: { prompt: 'Write.', maxLength: 100 },
+    ...fields,
+  })
+const written = (id: string, fields: Record<string, unknown> = {}) =>
+  answer(id, {
+    answer: 'My text',
+    result: 'unchecked',
+    submittedAt: '2026-03-21T12:00:00Z',
+    ...fields,
+  })
+
+// The first read answers at once; each later one is the handler the test queues for it.
+function queuedReads(first: Record<string, unknown>) {
+  const queue: Handler[] = []
+  let count = 0
+  return {
+    queue,
+    read: () => (++count === 1 ? serves(first)() : queue.shift()!()),
+  }
+}
+
+// What item 1 shows once nothing of an answer is left.
+function expectNoAnswer() {
+  expect(question(1).queryByText('Waiting for the teacher')).toBeNull()
+  expect(question(1).queryByText('Correct')).toBeNull()
+  expect(
+    question(1).queryByRole('button', {
+      name: en.studentLesson.restart.item.action,
+    }),
+  ).toBeNull()
+  expect(question(1).queryByText(en.homeworkPage.resultLoadFailed)).toBeNull()
+  expect(question(1).queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+}
+
+test('[web-homework/R13-S35] An answer saved on another device', async () => {
+  const stored = answer('a', { result: 'unchecked' })
+  const data = server({
+    items: [
+      item({ id: 'a', answer: stored }),
+      item({ id: 'b' }),
+      item({ id: 'c' }),
+    ],
+  })
+  const later = '2026-03-21T11:00:00Z'
+  backend(data.read, {
+    [answerPath('11', 'b')]: () => {
+      data.setItem('a', {
+        answer: { ...stored, answer: ['dog'], submittedAt: later },
+      })
+      data.setItem('b', { answer: answer('b') })
+      data.setItem('c', {
+        answer: answer('c', { answer: ['fish'], submittedAt: later }),
+      })
+      return saved('b')()
+    },
+  })
+  open()
+  await h1('Week 1')
+  type(2, 'cat')
+  press(saveButton(2))
+  await waitFor(() => expect(panelStates()[1]).toBe('Answered'))
+  await settle()
+
+  expect(box(1).value).toBe('cat')
+  expect(box(3).value).toBe('')
+  for (const number of [1, 3]) {
+    expect(
+      question(number).getByText(en.studentLesson.previousResult),
+    ).toBeTruthy()
+  }
+  expect(panelStates()).toEqual(['Not saved', 'Answered', 'Answered'])
+  expect(counts()).toContain('Not saved: 1')
+  expect(confirmationLines()).toEqual([
+    '1 answer is not saved and will not be sent.',
+  ])
+})
+
+test('[web-homework/R13-S39] "Save" of an untouched empty field answered on another device', async () => {
+  const testItem = (fields: Record<string, unknown> = {}) =>
+    item({
+      id: 'a',
+      type: 'test',
+      content: {
+        unchecked: true,
+        questions: [
+          {
+            text: 'Pick one',
+            multiple: false,
+            options: [{ text: 'run' }, { text: 'table' }],
+          },
+        ],
+      },
+      ...fields,
+    })
+  const data = server({ items: [testItem(), freeTextItem('b')] })
+  backend(data.read, {
+    [answerPath('11', 'b')]: () => {
+      data.setItem('a', {
+        answer: written('a', {
+          answer: [[0]],
+          submittedAt: '2026-03-21T11:00Z',
+        }),
+      })
+      data.setItem('b', { answer: written('b') })
+      return saved('b')()
+    },
+  })
+  const first = open()
+  await h1('Week 1')
+  type(2, 'My text')
+  press(saveButton(2))
+  await waitFor(() => expect(panelStates()).toEqual(['Answered', 'Answered']))
+  await settle()
+
+  await act(async () => press(saveButton(1)))
+
+  expect(calls('PUT')).toHaveLength(1)
+  expect(saveButton(1).getAttribute('aria-busy')).toBeNull()
+  const line = question(1).getByText('Waiting for the teacher')
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+  expect(question(1).getByText(en.studentLesson.previousResult)).toBeTruthy()
+  expect(panelStates()[0]).toBe('Answered')
+
+  // and in a second run a gap that the student emptied is sent
+  first.unmount()
+  fetchMock.mockReset()
+  backend(serves({ items: [item({ answer: answer('i1') })] }), {
+    [answerPath('11', 'i1')]: saved('i1'),
+  })
+  open()
+  await h1('Week 1')
+  type(1, '')
+  await act(async () => press(saveButton(1)))
+
+  expect(calls('PUT')).toHaveLength(1)
+  expect(JSON.parse(calls('PUT')[0][1]?.body as string)).toEqual({
+    answer: [''],
+  })
+})
+
+test('[web-homework/R13-S36] The read after a save fails after a newer read', async () => {
+  const items = [freeTextItem('a'), freeTextItem('b')]
+  const data = queuedReads({ items })
+  const held = pending()
+  data.queue.push(
+    () => held.promise,
+    serves({
+      items: [
+        freeTextItem('a', {
+          answer: written('a', {
+            result: 'correct',
+            checkedAt: '2026-03-21T12:05:00Z',
+          }),
+        }),
+        freeTextItem('b', { answer: written('b') }),
+      ],
+    }),
+  )
+  backend(data.read, {
+    [answerPath('11', 'a')]: saved('a'),
+    [answerPath('11', 'b')]: saved('b'),
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'My text')
+  press(saveButton(1))
+  await waitFor(() => expect(reads()).toHaveLength(2))
+  type(2, 'My text')
+  press(saveButton(2))
+  await waitFor(() => expect(reads()).toHaveLength(3))
+  await settle()
+
+  held.finish(failing())
+  await settle()
+  await settle()
+
+  expect(question(1).getAllByText('Correct').length).toBeGreaterThan(0)
+  expect(question(1).queryByText('Waiting for the teacher')).toBeNull()
+  expect(question(1).queryByText(en.homeworkPage.resultLoadFailed)).toBeNull()
+  expect(question(1).queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  expect(panelStates()[0]).toBe('Answered')
+})
+
+test.each(['answers', 'fails'])(
+  '[web-homework/R13-S37] A reset seen by a newer read before the read after a save %s',
+  async (outcome) => {
+    const items = [freeTextItem('a'), freeTextItem('b')]
+    const data = queuedReads({ items })
+    const held = pending()
+    data.queue.push(
+      () => held.promise,
+      serves({
+        items: [freeTextItem('a'), freeTextItem('b', { answer: written('b') })],
+      }),
+    )
+    backend(data.read, {
+      [answerPath('11', 'a')]: saved('a'),
+      [answerPath('11', 'b')]: saved('b'),
+    })
+    open()
+    await h1('Week 1')
+    type(1, 'My text')
+    press(saveButton(1))
+    await waitFor(() => expect(reads()).toHaveLength(2))
+    type(2, 'My text')
+    press(saveButton(2))
+    await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
+
+    held.finish(
+      outcome === 'fails'
+        ? failing()
+        : serves({
+            items: [
+              freeTextItem('a', { answer: written('a') }),
+              freeTextItem('b'),
+            ],
+          })(),
+    )
+    await settle()
+    await settle()
+
+    expectNoAnswer()
+    expect(box(1).value).toBe('My text')
+    expect(panelStates()[0]).toBe('Not saved')
+  },
+)
+
+test.each(['Answer again', 'Try again'])(
+  '[web-homework/R13-S38] A reset removes the focused "%s": the question heading takes focus',
+  async (control) => {
+    const answered = item({ id: 'a', answer: answer('a') })
+    const items = [control === 'Try again' ? item({ id: 'a' }) : answered]
+    const second = item({ id: 'b' })
+    const data = queuedReads({ items: [...items, second] })
+    const held = pending()
+    if (control === 'Try again') data.queue.push(failing)
+    data.queue.push(() => held.promise)
+    backend(data.read, {
+      [answerPath('11', 'a')]: saved('a'),
+      [answerPath('11', 'b')]: saved('b'),
+    })
+    open()
+    await h1('Week 1')
+    if (control === 'Try again') {
+      type(1, 'cat')
+      press(saveButton(1))
+      await question(1).findByText(en.homeworkPage.resultLoadFailed)
+    }
+    type(2, 'cat')
+    press(saveButton(2))
+    await waitFor(() =>
+      expect(reads()).toHaveLength(control === 'Try again' ? 3 : 2),
+    )
+    question(1).getByRole('button', { name: control }).focus()
+
+    held.finish(
+      serves({
+        items: [item({ id: 'a' }), item({ id: 'b', answer: answer('b') })],
+      })(),
+    )
+
+    await waitForFocus(() => heading(1))
+    expectNoAnswer()
+  },
+)
+
+test('an item first answered on another device shows its answer after a read', async () => {
+  const items = [item({ id: 'a' }), item({ id: 'b' })]
+  const data = queuedReads({ items })
+  data.queue.push(
+    serves({
+      items: [
+        item({ id: 'a', answer: answer('a') }),
+        item({ id: 'b', answer: answer('b') }),
+      ],
+    }),
+  )
+  backend(data.read, { [answerPath('11', 'a')]: saved('a') })
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+
+  await waitFor(() => expect(panelStates()[1]).toBe('Answered'))
+  expect(question(2).getAllByText('Correct').length).toBeGreaterThan(0)
+})
+
+// "Reload" remounts item 1 while its restart is pending; the read of the reload still has the
+// answer. The test ends the restart.
+async function restartPendingOverReload() {
+  const data = server({
+    items: [
+      item({ id: 'a', answer: answer('a', { result: 'wrong' }) }),
+      item({ id: 'b' }),
+    ],
+  })
+  const removal = pending()
+  const reloaded = pending()
+  let hold = false
+  backend(() => (hold ? reloaded.promise : data.read()), {
+    [answerPath('11', 'a')]: () =>
+      calls('DELETE').length > 0 ? removal.promise : invalidAnswer(),
+  })
+  open()
+  await h1('Week 1')
+  await act(async () => press(saveButton(1)))
+  press(
+    question(1).getByRole('button', {
+      name: en.studentLesson.restart.item.action,
+    }),
+  )
+  const before = box(1)
+  hold = true
+  press(question(1).getByRole('button', { name: en.studentLesson.reload }))
+  press(
+    restartDialog().getByRole('button', {
+      name: en.studentLesson.restart.item.action,
+    }),
+  )
+  hold = false
+  reloaded.finish(data.read())
+  await waitFor(() => expect(box(1)).not.toBe(before))
+  expect(panelStates()[0]).toBe('Answered')
+  return { data, removal }
+}
+
+test('[web-homework/R13-S31] A restart answered after "Reload" remounted the item: the homework is read again', async () => {
+  const { data, removal } = await restartPendingOverReload()
+  const focused = document.activeElement
+
+  data.setItem('a', { answer: null })
+  await act(async () => removal.finish(noContent()))
+
+  await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
+  expectNoAnswer()
+  expect(box(1).value).toBe('cat')
+  expect(counts()).toEqual(['Answered: 0 of 2', 'Not saved: 1'])
+  expect(document.activeElement).toBe(focused)
+})
+
+test('a 200 with a failed read counts the item as answered', async () => {
+  const data = queuedReads({ items: [item()] })
+  data.queue.push(failing)
+  backend(data.read, { [answerPath('11', 'i1')]: saved('i1') })
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+
+  await question(1).findByText(en.homeworkPage.resultLoadFailed)
+  expect(panelStates()).toEqual(['Answered'])
+  expect(counts()).toEqual(['Answered: 1 of 1'])
+})
+
+test('the read after such a restart takes the focused "Answer again" and focus goes to the heading', async () => {
+  const { data, removal } = await restartPendingOverReload()
+  question(1)
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .focus()
+
+  data.setItem('a', { answer: null })
+  await act(async () => removal.finish(noContent()))
+
+  await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
+  expect(restartButtons()).toHaveLength(0)
+  expect(document.activeElement).toBe(heading(1))
+})
+
+test('a reset that the own read of a save brings, with focus on the old result line, leaves focus on "Save"', async () => {
+  const data = server({ items: [item({ answer: answer('i1') })] })
+  const put = pending()
+  const own = pending()
+  let reads = 0
+  backend(() => (++reads === 1 ? data.read() : own.promise), {
+    [answerPath('11', 'i1')]: () => put.promise,
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'dog')
+  press(saveButton(1))
+  const line = main().querySelector<HTMLElement>(`.${frameStyles.resultLine}`)!
+  act(() => line.focus())
+  expect(document.activeElement).toBe(line)
+  await act(async () => put.finish(saved('i1')()))
+  await waitFor(() => expect(reads).toBe(2))
+
+  data.setItem('i1', { answer: null })
+  await act(async () => own.finish(data.read()))
+  await act(async () => {})
+
+  expect(line.isConnected).toBe(false)
+  expect(document.activeElement).toBe(saveButton(1))
+})
+
+test.each([
+  ['409 HOMEWORK_LOCKED', locked],
+  ['500', failing],
+])(
+  '[web-homework/R14-S16] A save refused after the homework turned read-only, answered %s',
+  async (_, refusal) => {
+    const data = server({
+      items: [item({ answer: answer('i1') }), photoItem({ answer: null })],
+    })
+    const held = pending()
+    fakeMedia()
+    backend(data.read, {
+      [answerPath('11', 'i1')]: () => held.promise,
+      'student/homework/5/send': () => {
+        data.set({ status: 'on review' })
+        return noContent()
+      },
+    })
+    open()
+    await h1('Week 1')
+    type(1, 'dog')
+    press(saveButton(1))
+    await confirmSend()
+    await waitFor(() => expect(statusLine()).toBeTruthy())
+    await act(async () => {})
+
+    expect(box(1).value).toBe('dog')
+    expect(box(1).disabled).toBe(true)
+    expect(question(1).queryByRole('button', { name: 'Save' })).toBeNull()
+    const focused = document.activeElement
+
+    await act(async () => held.finish(refusal()))
+    await act(async () => {})
+
+    expect(box(1).value).toBe('cat')
+    expect(box(1).disabled).toBe(true)
+    expect(panelStates()).toEqual(['Answered', 'Not answered'])
+    expect(counts().join()).not.toContain('Not saved')
+    expect(within(main()).queryByRole('alert')).toBeNull()
+    expect(statusLine()).toBeTruthy()
+    expect(document.activeElement).toBe(focused)
+  },
+)

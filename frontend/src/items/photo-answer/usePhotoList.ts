@@ -172,6 +172,7 @@ export function usePhotoList({
   counter,
   errors,
   removed,
+  kept,
 }: {
   answer: unknown
   // The usable limit, or `undefined` for an item with none.
@@ -181,8 +182,9 @@ export function usePhotoList({
   counter: RefObject<HTMLElement | null>
   // The frame's `errors` of the last send; each object is applied once (see `seen`).
   errors: ErrorsInput
-  // Answers whose files the server deleted.
+  // Answers the server held before; the files of `kept`, which it holds now, stay.
   removed: readonly unknown[] | undefined
+  kept: unknown
 }) {
   const { t } = useTranslation()
   const [state, dispatch] = useReducer(reducer, undefined, () => ({
@@ -277,11 +279,10 @@ export function usePhotoList({
   // The tiles of deleted files go; a photo that is not one of them stays.
   useEffect(() => {
     if (removed === undefined) return
-    const ids = new Set(
-      removed.flatMap(
-        (one) => (one as PhotoAnswer | undefined)?.mediaIds ?? [],
-      ),
-    )
+    const idsOf = (one: unknown) =>
+      (one as PhotoAnswer | undefined)?.mediaIds ?? []
+    const ids = new Set(removed.flatMap(idsOf))
+    for (const id of idsOf(kept)) ids.delete(id)
     const keys = state.tiles
       .filter((tile) => tile.mediaId !== undefined && ids.has(tile.mediaId))
       .map((tile) => tile.key)

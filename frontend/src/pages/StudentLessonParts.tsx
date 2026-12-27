@@ -5,7 +5,6 @@ import {
   deleteItemAnswer,
   listAnswers,
   submitAnswer,
-  type SentAnswer,
   type StoredAnswer,
   type LessonItem as LessonItemData,
   type StudentLessonView,
@@ -17,6 +16,7 @@ import { LessonItemView } from '../ui/LessonItemView'
 import { Section } from '../ui/Section'
 import { Text } from '../ui/Text'
 import { TranslateProvider } from '../ui/TranslateProvider'
+import type { AnswerStore } from './answerStore'
 import type { translationFor } from './translationFor'
 
 // The parts of a student's lesson with their answerable items. It stays mounted with no parts,
@@ -25,7 +25,7 @@ export function StudentLessonParts({
   courseId,
   lessonId,
   parts,
-  answers,
+  store,
   held,
   generation,
   lang,
@@ -36,11 +36,8 @@ export function StudentLessonParts({
   onNotFound,
   onStoredChange,
   readOnly,
-  onSaved,
   onUnsavedChange,
   readOwn,
-  onRemove,
-  removedSaves,
   partExtra,
   itemBadge,
   anchorOf,
@@ -49,8 +46,8 @@ export function StudentLessonParts({
   courseId: string
   lessonId: string
   parts: StudentLessonView['parts']
-  // The stored answers by item id.
-  answers: ReadonlyMap<string, StoredAnswer>
+  // What the page holds about the stored answers.
+  store: AnswerStore
   // The answers read failed: the frames are held.
   held: boolean
   // A new value remounts the items.
@@ -64,17 +61,12 @@ export function StudentLessonParts({
   onStoredChange: (itemId: string, change: StoredChange) => void
   // Every frame is locked and says nothing about it: the page says why.
   readOnly?: boolean
-  onSaved?: (itemId: string, sent: SentAnswer) => void
   onUnsavedChange?: (itemId: string, unsaved: boolean) => void
-  // Runs a frame's own re-read; the page may answer it with a newer read of its own.
-  readOwn?: (
+  // Runs a frame's own re-read and records it.
+  readOwn: (
     itemId: string,
     read: () => Promise<StoredAnswer[]>,
-  ) => Promise<StoredAnswer[]>
-  // A frame's own removal started.
-  onRemove?: (itemId: string, request: Promise<void>) => void
-  // By item id, the `submittedAt` of a saved answer the page no longer finds.
-  removedSaves?: ReadonlyMap<string, string>
+  ) => Promise<unknown>
   // After a part's heading, and before an item's title.
   partExtra?: (partId: string) => ReactNode
   itemBadge?: (itemId: string) => ReactNode
@@ -114,18 +106,16 @@ export function StudentLessonParts({
               content={item.content}
               lang={lang}
               title={item.title}
-              stored={answers.get(item.id)}
+              // Held fields stay empty, whatever the store still holds.
+              record={held ? undefined : store.get(item.id)}
+              store={store}
               send={(itemId, body) =>
                 submitAnswer(courseId, lessonId, itemId, body)
               }
-              remove={(itemId) => {
-                const request = deleteItemAnswer(courseId, lessonId, itemId)
-                onRemove?.(itemId, request)
-                return request
-              }}
-              reread={() => {
-                const read = () => listAnswers(courseId, lessonId)
-                return readOwn ? readOwn(item.id, read) : read()
+              remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
+              reread={async () => {
+                await readOwn(item.id, () => listAnswers(courseId, lessonId))
+                return store.get(item.id)
               }}
               held={held}
               recheck={recheck}
@@ -135,8 +125,6 @@ export function StudentLessonParts({
               onStoredChange={onStoredChange}
               readOnly={readOnly}
               hideLockLine={readOnly}
-              onSaved={onSaved}
-              removedSave={removedSaves?.get(item.id)}
               onUnsavedChange={onUnsavedChange}
             />
           )}

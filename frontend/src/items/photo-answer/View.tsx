@@ -33,6 +33,7 @@ export const PhotoAnswerView: ComponentType<
   disabled,
   errors,
   removed,
+  kept,
 }) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
@@ -50,6 +51,7 @@ export const PhotoAnswerView: ComponentType<
         disabled={disabled}
         errors={errors}
         removed={removed}
+        kept={kept}
       />
     )
   }
@@ -84,6 +86,7 @@ function Form({
   disabled,
   errors,
   removed,
+  kept,
 }: {
   prompt: string | undefined
   lang: ViewProps<PhotoAnswerContent, PhotoAnswer>['lang']
@@ -93,6 +96,7 @@ function Form({
   disabled?: boolean
   errors: ViewProps<PhotoAnswerContent, PhotoAnswer>['errors']
   removed: readonly unknown[] | undefined
+  kept: unknown
 }) {
   const { t, i18n } = useTranslation()
   const max =
@@ -110,6 +114,7 @@ function Form({
     counter,
     errors,
     removed,
+    kept,
   })
   const ids = useId()
   const countId = `${ids}-count`

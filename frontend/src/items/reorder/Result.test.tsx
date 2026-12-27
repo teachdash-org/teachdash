@@ -140,7 +140,12 @@ function backend(
         ],
       }),
     [`${LESSON}/answers`]: () => Response.json([]),
-    [PUT]: () => Response.json({ itemId: 'i2', result: 'wrong' }),
+    [PUT]: () =>
+      Response.json({
+        itemId: 'i2',
+        result: 'wrong',
+        submittedAt: '2026-01-01T00:00:00Z',
+      }),
     ...extra,
   })
 }
@@ -409,7 +414,9 @@ test('[web-item-reorder/R6-S4] A changed line loses its mark, a restored one get
   let reads = 0
   backend([two], {
     [`${LESSON}/answers`]: () =>
-      ++reads === 1 ? Response.json([stored()]) : reread.promise,
+      ++reads === 1
+        ? Response.json([stored({ submittedAt: '2025-12-31T00:00:00Z' })])
+        : reread.promise,
   })
   const { container } = await open()
   expect(marked()).toEqual([WRONG_ONE, OK])
@@ -470,6 +477,7 @@ test('[web-item-reorder/R6-S4] A changed line loses its mark, a restored one get
     reread.finish(
       Response.json([
         stored({
+          submittedAt: '2026-01-01T00:00:00Z',
           result: 'correct',
           answer: [['apples', 'green', 'like', 'I'], RIGHT[1]],
           marks: ['correct', 'correct'],
@@ -764,8 +772,9 @@ test.each(UIS.map((run) => ({ ...run, lang: run.ui === 'en' ? 'ru' : 'en' })))(
   '[web-item-reorder/R6-S11] A marked box has its name and a description, and the result is said once ($ui)',
   async ({ ui, copy, lang }) => {
     await setUiLanguage(ui)
+    // "Check" sends the stored value again, so the save keeps its time.
     backend([two], {
-      ...answers(),
+      ...answers({ submittedAt: '2026-01-01T00:00:00Z' }),
       'student/courses': () =>
         Response.json([
           {
