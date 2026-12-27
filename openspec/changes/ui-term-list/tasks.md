@@ -12,9 +12,9 @@ Frontend only: no "Failing tests" section and no test review stop. Each group la
 
 ## 2. The term editor
 
-- [ ] 2.1 `ui/TextArea` `autoGrow` (decision 7); verify in `ui/TextArea.test.tsx`
-- [ ] 2.2 The Editor's term case, the payload rule without an added key, limits, messages and `items.wordlist.terms` keys (decisions 5, 6, 8); verify R4-S1 (draft and first Save: exactly one `POST`, no `translationLanguage` key), R4-S2 to R4-S5 and R4-S13 in Vitest, each half of S5 (with and without a language, exact `PATCH` bodies, nothing on mount) proven able to fail; the word list tests (R1-S3 to R1-S8) pass unchanged; verify R1-S9 (rewritten in `items/wordlist/Page.test.tsx`)
-- [ ] 2.3 The known answer, flag and content language together, holds on the lesson page (decision 4); verify R4-S11, proven able to fail by resetting the flag on the failed answer and, separately, the content language
+- [x] 2.1 `ui/TextArea` `autoGrow` (decision 7); verify in `ui/TextArea.test.tsx`
+- [x] 2.2 The Editor's term case, the payload rule without an added key, limits, messages and `items.wordlist.terms` keys (decisions 5, 6, 8); verify R4-S1 (draft and first Save: exactly one `POST`, no `translationLanguage` key), R4-S2 to R4-S5 and R4-S13 in Vitest, each half of S5 (with and without a language, exact `PATCH` bodies, nothing on mount) proven able to fail; the word list tests (R1-S3 to R1-S8) pass unchanged; verify R1-S9 (rewritten in `items/wordlist/Page.test.tsx`)
+- [x] 2.3 The known answer, flag and content language together, holds on the lesson page (decision 4); verify R4-S11, proven able to fail by resetting the flag on the failed answer and, separately, the content language
 
 ## 3. The view, the student and the teacher views
 

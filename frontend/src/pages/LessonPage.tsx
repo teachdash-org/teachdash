@@ -488,7 +488,8 @@ function LessonView({
 
   // The course, the lessons and the parts load together. A 404 from any is the not-found
   // state, any other failure of the lessons or the parts is the load error, and a failure of
-  // the course alone only means the course name falls back to "Course". Only the newest load
+  // the course alone only means the course name falls back to "Course" (what an earlier answer
+  // said of its languages is kept). Only the newest load
   // may change the state, and none after unmount.
   async function load(): Promise<boolean> {
     const seq = ++loadSeq.current
@@ -502,7 +503,7 @@ function LessonView({
     if (!mounted.current || seq !== loadSeq.current) {
       return true
     }
-    setCourse(
+    setCourse((known) =>
       courseResult.status === 'fulfilled'
         ? {
             title: courseResult.value.title,
@@ -513,7 +514,12 @@ function LessonView({
             hasTargetLanguage: Boolean(courseResult.value.targetLanguage),
             failed: false,
           }
-        : { failed: true },
+        : // A failed re-read keeps what an answer said of the course's languages.
+          {
+            failed: true,
+            language: known?.language,
+            hasTargetLanguage: known?.hasTargetLanguage,
+          },
     )
     const results = [courseResult, lessonsResult, partsResult]
     const missing = results.some(

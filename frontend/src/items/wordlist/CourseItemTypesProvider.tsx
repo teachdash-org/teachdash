@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ItemTypesContext } from '../registry'
-import { TermListContext, type CourseItemTypes } from './termList'
+import type { CourseItemTypes } from './termList'
+import { TermListContext } from './TermListContext'
 
 // Stands at the same place whatever the course is: only its values change.
 export function CourseItemTypesProvider({

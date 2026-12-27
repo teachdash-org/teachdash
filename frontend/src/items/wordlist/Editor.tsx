@@ -1,4 +1,5 @@
 import {
+  use,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,9 +14,12 @@ import { FieldError } from '../../ui/FieldError'
 import { FieldErrors } from '../../ui/FieldErrors'
 import { IconButton } from '../../ui/IconButton'
 import { LanguageSelect } from '../../ui/LanguageSelect'
+import { TextArea } from '../../ui/TextArea'
 import { TextInput } from '../../ui/TextInput'
 import type { EditorProps } from '../registry'
 import {
+  DEFINITION_COUNTER_FROM,
+  MAX_DEFINITION_LENGTH,
   MAX_TRANSLATION_LENGTH,
   MAX_WORD_LENGTH,
   MAX_WORDS,
@@ -23,6 +27,7 @@ import {
   WORD_COUNTER_FROM,
 } from './limits'
 import { wordlistMessages, type Message, type Row } from './messages'
+import { TermListContext } from './TermListContext'
 import styles from './Editor.module.css'
 
 export type WordlistPayload = {
@@ -100,6 +105,7 @@ function Field({
   max,
   error,
   inputRef,
+  multiline,
   onChange,
 }: {
   label: string
@@ -109,29 +115,48 @@ function Field({
   max: number
   error: string | undefined
   inputRef?: (element: HTMLInputElement | null) => void
+  // A field of several lines that grows with its text: the definition of a term.
+  multiline?: boolean
   onChange: (value: string) => void
 }) {
   const counterId = useId()
+  const describedBy = value.length >= from ? counterId : undefined
   return (
     <div className={styles.cell}>
-      <TextInput
-        flush
-        label={label}
-        value={value}
-        lang={lang}
-        autoComplete="off"
-        inputRef={inputRef}
-        error={error}
-        describedBy={value.length >= from ? counterId : undefined}
-        onChange={onChange}
-      />
+      {multiline ? (
+        <TextArea
+          flush
+          autoGrow
+          label={label}
+          value={value}
+          lang={lang}
+          error={error}
+          describedBy={describedBy}
+          onChange={onChange}
+        />
+      ) : (
+        <TextInput
+          flush
+          label={label}
+          value={value}
+          lang={lang}
+          autoComplete="off"
+          inputRef={inputRef}
+          error={error}
+          describedBy={describedBy}
+          onChange={onChange}
+        />
+      )}
       <Counter id={counterId} length={value.length} from={from} max={max} />
     </div>
   )
 }
 
 // The word list Editor: the translation language and 1 to 50 rows of a word and its
-// translation (web-item-wordlist R1). It holds the rows itself, each with a local id, and
+// translation (web-item-wordlist R1). In a course known to have no target language it is the
+// Editor of a list of terms: no language select, and rows of a term and its definition (R4).
+// Either way it adds no `translationLanguage` to a payload that has none, unless one is
+// chosen. It holds the rows itself, each with a local id, and
 // emits the payload on each change, never on mount; the rows are re-derived only when the
 // payload no longer matches them (Discard, "Load saved version"). The backend alone checks a
 // list: the registered check finds nothing and only keeps the rows of the Save press, so a
@@ -146,6 +171,10 @@ export function WordlistEditor({
   const { t, i18n } = useTranslation()
   const hintId = useId()
   const listId = useId()
+  const termList = use(TermListContext)
+  const maxTranslation = termList
+    ? MAX_DEFINITION_LENGTH
+    : MAX_TRANSLATION_LENGTH
   const translationLanguage =
     typeof payload?.translationLanguage === 'string'
       ? payload.translationLanguage
@@ -193,7 +222,9 @@ export function WordlistEditor({
       return t(message.key, values)
     }
     // eslint-disable-next-line react-hooks/refs -- the Save press's snapshot, read when the errors arrive
-    const placed = wordlistMessages(errors, snapshot.current ?? latest.current)
+    const sent = snapshot.current ?? latest.current
+    // eslint-disable-next-line react-hooks/refs
+    const placed = wordlistMessages(errors, sent, termList)
     const each = (messages: Map<number, Message>) =>
       new Map([...messages].map(([id, message]) => [id, text(message)]))
     return {
@@ -203,13 +234,25 @@ export function WordlistEditor({
       list: placed.list.flatMap((message) => text(message) ?? []),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [errors, i18n.language])
+  }, [errors, i18n.language, termList])
 
   const format = new Intl.NumberFormat(i18n.language)
 
-  function change(next: Row[], language = translationLanguage) {
+  function change(next: Row[], chosen?: string) {
     setRows(next)
-    onChange({ translationLanguage: language, words: wordsOf(next) })
+    const words = wordsOf(next)
+    // A list of terms sends a stored language back as it is, and never an empty one.
+    const sendsLanguage = termList
+      ? translationLanguage !== ''
+      : chosen !== undefined ||
+        (payload !== null &&
+          payload !== undefined &&
+          'translationLanguage' in payload)
+    onChange(
+      sendsLanguage
+        ? { translationLanguage: chosen ?? translationLanguage, words }
+        : { words },
+    )
   }
 
   function edit(id: number, side: 'word' | 'translation', value: string) {
@@ -234,33 +277,61 @@ export function WordlistEditor({
     else inputs.current.set(id, element)
   }
 
+  const texts = termList
+    ? {
+        rows: t('items.wordlist.terms.rows'),
+        hint: 'items.wordlist.terms.hint',
+        word: t('items.wordlist.terms.term'),
+        translation: t('items.wordlist.terms.definition'),
+        wordN: 'items.wordlist.terms.termN',
+        translationN: 'items.wordlist.terms.definitionN',
+        remove: 'items.wordlist.terms.remove',
+        removeN: 'items.wordlist.terms.removeN',
+        add: t('items.wordlist.terms.add'),
+        count: 'items.wordlist.terms.count',
+      }
+    : {
+        rows: t('items.wordlist.words'),
+        hint: 'items.wordlist.hint',
+        word: t('items.wordlist.word'),
+        translation: t('items.wordlist.translation'),
+        wordN: 'items.wordlist.wordN',
+        translationN: 'items.wordlist.translationN',
+        remove: 'items.wordlist.remove',
+        removeN: 'items.wordlist.removeN',
+        add: t('items.wordlist.add'),
+        count: 'items.wordlist.count',
+      }
+
   return (
     <>
-      <LanguageSelect
-        label={t('items.wordlist.language')}
-        value={translationLanguage}
-        onChange={(value) => change(rows, value)}
-        error={shown.language}
-      />
+      {termList ? null : (
+        <LanguageSelect
+          label={t('items.wordlist.language')}
+          value={translationLanguage}
+          onChange={(value) => change(rows, value)}
+          error={shown.language}
+        />
+      )}
       <fieldset className={styles.group} aria-describedby={hintId}>
-        <legend className={styles.legend}>{t('items.wordlist.words')}</legend>
+        <legend className={styles.legend}>{texts.rows}</legend>
         <div className={styles.body}>
           <p id={hintId} className={styles.hint}>
-            {t('items.wordlist.hint', {
+            {t(texts.hint, {
               words: format.format(MAX_WORDS),
               word: format.format(MAX_WORD_LENGTH),
-              translation: format.format(MAX_TRANSLATION_LENGTH),
+              translation: format.format(maxTranslation),
             })}
           </p>
           <div className={styles.list}>
-            <div className={styles.grid}>
+            <div
+              className={
+                termList ? `${styles.grid} ${styles.terms}` : styles.grid
+              }
+            >
               <div className={styles.headings} aria-hidden="true">
-                <span className={styles.heading}>
-                  {t('items.wordlist.word')}
-                </span>
-                <span className={styles.heading}>
-                  {t('items.wordlist.translation')}
-                </span>
+                <span className={styles.heading}>{texts.word}</span>
+                <span className={styles.heading}>{texts.translation}</span>
               </div>
               <ol className={styles.rows}>
                 {rows.map((row, index) => {
@@ -268,7 +339,7 @@ export function WordlistEditor({
                   return (
                     <li key={row.id} className={styles.row}>
                       <Field
-                        label={t('items.wordlist.wordN', { n })}
+                        label={t(texts.wordN, { n })}
                         value={row.word}
                         lang={lang || undefined}
                         from={WORD_COUNTER_FROM}
@@ -278,11 +349,19 @@ export function WordlistEditor({
                         onChange={(value) => edit(row.id, 'word', value)}
                       />
                       <Field
-                        label={t('items.wordlist.translationN', { n })}
+                        label={t(texts.translationN, { n })}
                         value={row.translation}
-                        lang={translationLanguage || undefined}
-                        from={TRANSLATION_COUNTER_FROM}
-                        max={MAX_TRANSLATION_LENGTH}
+                        // A definition with no stored language is in the course's.
+                        lang={
+                          translationLanguage || (termList && lang) || undefined
+                        }
+                        multiline={termList}
+                        from={
+                          termList
+                            ? DEFINITION_COUNTER_FROM
+                            : TRANSLATION_COUNTER_FROM
+                        }
+                        max={maxTranslation}
                         error={shown.translation.get(row.id)}
                         onChange={(value) => edit(row.id, 'translation', value)}
                       />
@@ -290,8 +369,8 @@ export function WordlistEditor({
                         <IconButton
                           icon="close"
                           compact
-                          labelKey="items.wordlist.remove"
-                          accessibleName={t('items.wordlist.removeN', { n })}
+                          labelKey={texts.remove}
+                          accessibleName={t(texts.removeN, { n })}
                           disabled={rows.length <= 1}
                           onClick={() => remove(index)}
                         />
@@ -309,10 +388,10 @@ export function WordlistEditor({
               disabled={rows.length >= MAX_WORDS}
               onClick={add}
             >
-              {t('items.wordlist.add')}
+              {texts.add}
             </Button>
             <span className={styles.count}>
-              {t('items.wordlist.count', {
+              {t(texts.count, {
                 n: format.format(rows.length),
                 max: format.format(MAX_WORDS),
               })}

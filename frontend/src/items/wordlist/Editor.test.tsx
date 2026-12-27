@@ -13,6 +13,7 @@ import '../../i18n'
 import en from '../../i18n/en.json'
 import ru from '../../i18n/ru.json'
 import { WordlistEditor, type WordlistPayload } from './Editor'
+import { TermListContext } from './TermListContext'
 
 // The word list Editor alone (web-item-wordlist R1-S4 to R1-S6), with the languages answered
 // by a `fetch` stub. The page runs are in `Page.test.tsx`.
@@ -269,4 +270,136 @@ test('[web-item-wordlist/R1-S8] A payload that changes from outside replaces the
   expect(screen.queryByRole('textbox', { name: 'Word 2' })).toBeNull()
   expect(select().value).toBe('en')
   expect(onChange).not.toHaveBeenCalled()
+})
+
+// A list of terms (web-item-wordlist R4): the same Editor in a course with no target language.
+function Terms({ words }: { words: Word[] }) {
+  const [payload, setPayload] = useState<WordlistPayload>({ words })
+  return (
+    <TermListContext value>
+      <WordlistEditor
+        payload={payload}
+        onChange={(next) => {
+          onChange(next)
+          setPayload(next)
+        }}
+        errors={{}}
+        lang="ru"
+        onBusy={() => {}}
+        registerCheck={() => {}}
+      />
+    </TermListContext>
+  )
+}
+
+test.each([
+  {
+    ui: 'en',
+    group: 'Terms',
+    hint: 'Up to 50 terms. A term is up to 100 characters, a definition up to 500.',
+    count: (n: number) => `Terms: ${n} of 50`,
+    term: 'Term',
+    meaning: 'Definition',
+    add: 'Add term',
+    remove: 'Remove term',
+  },
+  {
+    ui: 'ru',
+    group: 'Термины',
+    hint: 'До 50 терминов. Термин — до 100 символов, определение — до 500.',
+    count: (n: number) => `Терминов: ${n} из 50`,
+    term: 'Термин',
+    meaning: 'Определение',
+    add: 'Добавить термин',
+    remove: 'Удалить термин',
+  },
+])(
+  '[web-item-wordlist/R4-S2] The rows of terms, their focus and their payload, $ui',
+  async ({ ui, group, hint, count, term, meaning, add, remove }) => {
+    await i18next.changeLanguage(ui)
+    const emitted = () => onChange.mock.lastCall![0] as WordlistPayload
+    const terms = (n: number) => input(`${term} ${n}`)
+    render(<Terms words={[word('Force'), word('Mass'), word('Time')]} />)
+    const rows = screen.getByRole('group', { name: group })
+    expect(within(rows).getByText(hint)).toBeTruthy()
+    expect(within(rows).getByText(count(3))).toBeTruthy()
+    for (const n of [1, 2, 3]) {
+      expect(terms(n).tagName).toBe('INPUT')
+      expect(input(`${meaning} ${n}`).tagName).toBe('TEXTAREA')
+    }
+    expect(onChange).not.toHaveBeenCalled()
+    // each change sends every row in order, and no language
+    const sent = (words: Word[]) => {
+      expect(Object.keys(emitted())).toEqual(['words'])
+      expect(emitted().words).toEqual(words)
+    }
+
+    fireEvent.click(button(add))
+    expect(within(rows).getByText(count(4))).toBeTruthy()
+    expect(document.activeElement).toBe(terms(4))
+    expect(terms(4).value).toBe('')
+    sent([word('Force'), word('Mass'), word('Time'), word('')])
+
+    fireEvent.click(button(`${remove} 2`))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(terms(2))
+    expect(terms(2).value).toBe('Time')
+    sent([word('Force'), word('Time'), word('')])
+
+    fireEvent.click(button(`${remove} 3`))
+    expect(document.activeElement).toBe(terms(2))
+    expect(within(rows).getByText(count(2))).toBeTruthy()
+    sent([word('Force'), word('Time')])
+
+    fireEvent.change(input(`${meaning} 1`), {
+      target: { value: 'A push.\nUnit: newton.' },
+    })
+    sent([word('Force', 'A push.\nUnit: newton.'), word('Time')])
+    expect(onChange).toHaveBeenCalledTimes(4)
+    expect(fetchMock).not.toHaveBeenCalled()
+    cleanup()
+
+    // one row, then 50 rows
+    render(<Terms words={[word('Force')]} />)
+    expect(button(`${remove} 1`).disabled).toBe(true)
+    expect(button(add).disabled).toBe(false)
+    cleanup()
+    render(<Terms words={Array.from({ length: 50 }, () => word('a'))} />)
+    expect(button(add).disabled).toBe(true)
+    expect(button(`${remove} 50`).disabled).toBe(false)
+  },
+)
+
+test('[web-item-wordlist/R4-S12] The word list Editor adds no language to a payload that has none until one is chosen', async () => {
+  function Unknown() {
+    const [payload, setPayload] = useState<WordlistPayload>({
+      words: [word('Force')],
+    })
+    return (
+      <WordlistEditor
+        payload={payload}
+        onChange={(next) => {
+          onChange(next)
+          setPayload(next)
+        }}
+        errors={{}}
+        lang="ru"
+        onBusy={() => {}}
+        registerCheck={() => {}}
+      />
+    )
+  }
+  render(<Unknown />)
+  const emitted = () => onChange.mock.lastCall![0] as WordlistPayload
+  fireEvent.change(input('Translation 1'), { target: { value: 'push' } })
+  expect(Object.keys(emitted())).toEqual(['words'])
+
+  await waitFor(() => expect(select().options).toHaveLength(CODES.length + 1))
+  fireEvent.change(select(), { target: { value: 'ru' } })
+  expect(emitted().translationLanguage).toBe('ru')
+  fireEvent.change(input('Translation 1'), { target: { value: 'a push' } })
+  expect(emitted()).toEqual({
+    translationLanguage: 'ru',
+    words: [word('Force', 'a push')],
+  })
 })

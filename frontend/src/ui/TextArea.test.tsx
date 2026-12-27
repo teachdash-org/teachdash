@@ -221,3 +221,25 @@ test('spellCheck turns the spelling check off, and a hint may hold parts in othe
   expect(part.getAttribute('lang')).toBe('fr')
   expect(field.getAttribute('aria-describedby')).toBe(part.parentElement!.id)
 })
+
+test('With autoGrow the textarea grows with its text, and is 3 rows where it cannot', () => {
+  const { rerender } = render(
+    <TextArea label="Text" value="" autoGrow onChange={() => {}} />,
+  )
+  const field = screen.getByRole('textbox', { name: 'Text' })
+  expect(field.className).toContain(styles.autoGrow)
+  expect(field.getAttribute('rows')).toBe('3')
+  expect(field.hasAttribute('maxlength')).toBe(false)
+  rerender(<TextArea label="Text" value="" onChange={() => {}} />)
+  expect(field.className).not.toContain(styles.autoGrow)
+  expect(field.getAttribute('rows')).toBe('12')
+
+  // the rule stands under @supports and sets no maximum height
+  const css = readFileSync(
+    join(process.cwd(), 'src/ui/Field.module.css'),
+    'utf8',
+  )
+  expect(css).toMatch(
+    /@supports \(field-sizing: content\) \{\s*\.autoGrow \{\s*field-sizing: content;\s*\}\s*\}/,
+  )
+})

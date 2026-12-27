@@ -108,6 +108,11 @@
     row-gap: var(--space-inline);
   }
 
+  /* A list of terms: the definition takes two thirds. */
+  .grid.terms {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  }
+
   .headings,
   .rows,
   .row {
