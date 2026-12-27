@@ -16,7 +16,7 @@ import {
 } from '../api/studentLessons'
 import type { StoredChange } from '../ui/AnswerFrame'
 import { focusUnmoved } from '../ui/focusUnmoved'
-import { createAnswerStore } from './answerStore'
+import { createAnswerStore, type ItemRecord } from './answerStore'
 
 type Loaded =
   | { status: 'loading' }
@@ -59,7 +59,6 @@ export function useStudentLesson(
     retryRef,
     identity,
     onGone,
-    onLoad,
   }: {
     // The h1 and the "Try again" button: where focus goes after a read.
     titleRef: RefObject<HTMLHeadingElement | null>
@@ -67,8 +66,6 @@ export function useStudentLesson(
     identity?: string
     // Must be stable.
     onGone?: () => void
-    // A load or a reload took these answers. Must be stable.
-    onLoad?: (answers: ReadonlyMap<string, StoredAnswer>) => void
   },
 ) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
@@ -95,12 +92,13 @@ export function useStudentLesson(
   // Another lesson or identity takes a new store. `loaded.answers` is taken from it only when a
   // read is applied, so the new store takes nothing off the page.
   const storeFor = JSON.stringify([identity, courseId, lessonId])
-  const [book, setBook] = useState(() => ({
-    storeFor,
-    store: createAnswerStore(),
-  }))
+  // The records are read from the store at render: a write only has to render.
+  const [, setWrites] = useState(0)
+  const newStore = () =>
+    createAnswerStore(() => setWrites((count) => count + 1))
+  const [book, setBook] = useState(() => ({ storeFor, store: newStore() }))
   if (book.storeFor !== storeFor) {
-    setBook({ storeFor, store: createAnswerStore() })
+    setBook({ storeFor, store: newStore() })
   }
   const { store } = book
   const storeNow = useRef(store)
@@ -164,7 +162,6 @@ export function useStudentLesson(
         setLoaded({ status: 'failed' })
       } else {
         const list = answers.status === 'fulfilled' ? answers.value : []
-        onLoad?.(new Map(list.map((answer) => [answer.itemId, answer])))
         // A failed answers read leaves the records, and the held fields get none of them. The
         // store is written here, not in the updater, which React may run twice.
         const read = new Map<string, StoredAnswer>()
@@ -190,7 +187,7 @@ export function useStudentLesson(
         isRetry ? { to: failedAgain ? 'retry' : 'title', pressed } : undefined,
       )
     },
-    [courseId, lessonId, identity, onGone, onLoad, store],
+    [courseId, lessonId, identity, onGone, store],
   )
 
   useEffect(() => {
@@ -291,10 +288,11 @@ export function useStudentLesson(
     }: {
       signal: AbortSignal
       stale: () => boolean
-      // Called just before the page takes the read, with the answers before and after it.
+      // Called just before the page takes the read, with the records before and after it.
       apply: (
-        before: ReadonlyMap<string, StoredAnswer>,
-        after: ReadonlyMap<string, StoredAnswer>,
+        before: ReadonlyMap<string, ItemRecord>,
+        after: ReadonlyMap<string, ItemRecord>,
+        refused: boolean,
       ) => void
     }) => {
       if (courseId === null || lessonId === null) return
@@ -315,9 +313,10 @@ export function useStudentLesson(
       }
       const kept = latest.current
       if (overtaken() || kept.status !== 'ready') return
-      store.applyRead(list, start)
+      const before = store.records()
+      const { refused } = store.applyRead(list, start)
       const answers = store.answers()
-      apply(kept.answers, answers)
+      apply(before, store.records(), refused)
       setLoaded((before) =>
         before.status === 'ready'
           ? {
@@ -340,8 +339,8 @@ export function useStudentLesson(
   // What a frame read for its own item, so that a later read without it is a change.
   const recordAnswer = useCallback(
     (itemId: string, entry: StoredAnswer | undefined, start: number) => {
-      if (storeNow.current !== store) return
-      if (!store.applyOwn(itemId, entry, start)) return
+      if (storeNow.current !== store) return true
+      if (!store.applyOwn(itemId, entry, start)) return false
       setLoaded((before) => {
         if (before.status !== 'ready') return before
         const answers = new Map(before.answers)
@@ -349,16 +348,30 @@ export function useStudentLesson(
         else answers.delete(itemId)
         return { ...before, answers }
       })
+      return true
     },
     [store],
+  )
+
+  // A frame's own read of its item. `false`: the item holds something newer.
+  const readOwn = useCallback(
+    async (itemId: string, request: () => Promise<StoredAnswer[]>) => {
+      const start = startRead()
+      const list = await request()
+      const entry = list.find((answer) => answer.itemId === itemId)
+      return recordAnswer(itemId, entry, start)
+    },
+    [startRead, recordAnswer],
   )
 
   return {
     loaded,
     course,
     refreshAnswers,
+    store,
     startRead,
     recordAnswer,
+    readOwn,
     retrying,
     retry,
     reload,

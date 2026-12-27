@@ -9,7 +9,7 @@ import {
 } from 'react-router'
 import { translateStudentItem } from '../api/translate'
 import { createVocabularyEntry } from '../api/vocabulary'
-import { deleteLessonAnswers, type StoredAnswer } from '../api/studentLessons'
+import { deleteLessonAnswers } from '../api/studentLessons'
 import { useAuth } from '../auth/AuthProvider'
 import type { Lang } from '../items/registry'
 import { FrameBanner } from '../ui/AppFrame'
@@ -62,8 +62,6 @@ function hasRemovable(loaded: ReadyStudentLesson) {
   })
 }
 
-const noAnswers: ReadonlyMap<string, StoredAnswer> = new Map()
-
 function Lesson({
   courseId,
   lessonId,
@@ -101,6 +99,8 @@ function Lesson({
     probe,
     recheck,
     notAvailable,
+    store,
+    readOwn,
   } = useStudentLesson(courseId, lessonId, {
     titleRef: title,
     retryRef: retryButton,
@@ -219,7 +219,8 @@ function Lesson({
         courseId={courseId}
         lessonId={lessonId}
         parts={ready?.lesson.parts ?? []}
-        answers={ready?.answers ?? noAnswers}
+        store={store}
+        readOwn={readOwn}
         held={ready?.answersFailed ?? false}
         generation={ready?.generation ?? 0}
         lang={lang}

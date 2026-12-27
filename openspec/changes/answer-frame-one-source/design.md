@@ -52,6 +52,9 @@ type SendEnd = {
 }
 ```
 
+Files lost by a later save of another device raise `dropped` through the item type's own
+comparison, which task 5.2 hands to the store; the store knows no answer shape.
+
 The store is readable synchronously after an `await` (a ref mirrors the state), so the announcement
 and the lock focus do not use a stale record.
 
@@ -59,6 +62,9 @@ Order rules:
 
 - A read, a load or an own read has the number of its start. It is applied to an item only if its
   start is greater than the record's `at` (an item never seen: than the newest whole read).
+- Among whole-lesson loads the newest started one wins, and an earlier one is dropped whole: two
+  "Reload" presses can run at once, and applying the earlier answer first would remount every frame
+  twice and lose what was typed between the two.
 - A `PUT` 200 and a `DELETE` 204 take their number when the answer arrives (A11).
 - A `PUT` 200 that stored something always moves `at`, also when it adds no `sent` (below), so a read
   sent before it cannot bring the previous answer back.

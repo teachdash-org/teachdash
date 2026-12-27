@@ -114,7 +114,10 @@ test('a page read sent before an own read leaves that item as it is', async () =
   expect(ready().answers.get('i1')).toBe(own)
   expect(ready().generation).toBe(0)
   // What the page announces from: the refused item shows no change.
-  expect(apply.mock.calls[0]?.[1].get('i1')).toBe(own)
+  const [before, after, refused] = apply.mock.calls[0]
+  expect(after.get('i1')).toBe(before.get('i1'))
+  expect(after.get('i1').answer).toBe(own)
+  expect(refused).toBe(true)
 })
 
 test('an own read sent before an applied page read is not taken', async () => {
