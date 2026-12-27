@@ -308,7 +308,10 @@ export function useRecorder({
   useEffect(() => {
     const { next } = region
     if (next === undefined) return
-    const timer = setTimeout(() => setRegion({ text: next }), 0)
+    const timer = setTimeout(
+      () => setRegion((one) => (one === region ? { text: next } : one)),
+      0,
+    )
     return () => clearTimeout(timer)
   }, [region])
 

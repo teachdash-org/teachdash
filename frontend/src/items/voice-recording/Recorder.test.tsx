@@ -9,7 +9,7 @@ import type { VoiceRecordingContent } from './project'
 // The recorder states of the controlled View (web-item-voice-recording R2-S1 to R2-S6, R2-S8 to
 // R2-S10, R2-S12, R2-S13). Nothing here uses a real microphone: `MediaRecorder`,
 // `navigator.mediaDevices` and `URL.createObjectURL` are fakes. Of R2-S7, only the clear before
-// a text under a slow render is checked here; its timer, its announcements by the clock and the
+// a text and a newer text over a due write, both under a slow render, are checked here; its timer, its announcements by the clock and the
 // shown times are Playwright tests with `page.clock` (itemVoiceRecording.spec).
 
 const View = voiceRecordingEntry.View
@@ -348,6 +348,40 @@ test('[web-item-voice-recording/R2-S7] A slow render does not lose the clear bef
     })
   }
   expect(log).toEqual([asking, '', asking])
+})
+
+test('[web-item-voice-recording/R2-S7] A write already due does not overwrite a newer text that is not rendered yet', async () => {
+  vi.useFakeTimers()
+  const made = fakeStream()
+  let grant: (stream: MediaStream) => void = () => {}
+  getUserMedia.mockReturnValue(
+    new Promise<MediaStream>((resolve) => (grant = resolve)),
+  )
+  renderView()
+  const region = live()
+  const log: string[] = []
+  new MutationObserver(() => log.push(region.textContent ?? '')).observe(
+    region,
+    { childList: true, characterData: true, subtree: true },
+  )
+  await press('Record')
+  // the write of the asking text is scheduled and has not run
+  expect(vi.getTimerCount()).toBe(1)
+  expect(log).toEqual([])
+  // one `act`: the start text is said before the due write runs, and neither is rendered between
+  await act(async () => {
+    grant(made.stream)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(recorder().start).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(100)
+  })
+  for (let step = 0; step < 5; step++) {
+    await act(async () => {
+      vi.advanceTimersByTime(10)
+    })
+  }
+  expect(log).toEqual(['Recording started. You can record up to 1 minute.'])
 })
 
 test.each(['NotAllowedError', 'SecurityError'])(
