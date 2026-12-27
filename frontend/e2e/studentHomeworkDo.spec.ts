@@ -231,6 +231,41 @@ test('[web-homework/R13-S25] The panel is beside the text or behind a disclosure
   expect(await offsets()).toEqual(withPanel)
 })
 
+test("[web-client/R52-S3] The student's homework page", async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the case sets a desktop window width')
+  // given
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna Smith')
+  await page.setViewportSize({ width: 1023, height: 800 })
+
+  for (const questions of [true, false]) {
+    const run = questions ? 'with questions' : 'with none'
+    // when
+    await openHomework(page, questions ? {} : { items: [] })
+    const first = questions
+      ? page.getByRole('heading', { level: 2, name: 'Question 1' })
+      : page.getByText(en.homeworkPage.empty)
+    await expect(first).toBeVisible()
+
+    // then
+    const bar = await stableBox(
+      page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::div[2]'),
+    )
+    const main = await stableBox(page.getByRole('main'))
+    expect(bar.x, `title bar left, ${run}`).toBeCloseTo(main.x, 0)
+    expect(bar.width, `title bar width, ${run}`).toBeCloseTo(main.width, 0)
+    const left = (await stableBox(first)).x
+    for (const text of ['English B1', 'Do all of it.']) {
+      const box = await stableBox(page.getByText(text, { exact: true }))
+      expect(box.x, `${text}, ${run}`).toBeCloseTo(left, 0)
+    }
+  }
+})
+
 test('[web-homework/R14-S5] Cancelling sends nothing', async ({
   page,
   playwright,

@@ -97,11 +97,14 @@
     );
   }
 
-  /* Below 64rem the head spans both columns, with a panel or without. */
+  /* Below 64rem the head spans both columns, with a panel or without, so centring in it would
+     miss the text's column. Its gutter is the one that column has, the same on both sides: the
+     title bar spans `main` only then. */
   @media (max-width: 63.999rem) {
+    .head,
     .noPanel > .head {
       margin-inline-end: 0;
-      padding-inline: max(var(--space-page), (100% - var(--reading-width)) / 2);
+      padding-inline: var(--space-page);
     }
   }
 
