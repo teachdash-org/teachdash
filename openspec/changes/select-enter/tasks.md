@@ -1,0 +1,20 @@
+# Tasks
+
+## 1. Frontend: Enter on a closed select
+
+- [ ] 1.1 Add the `keypress` handler and its comment to the `<select>` of `ui/Select.tsx` (design.md). Test in `ui/Select.test.tsx`, a select inside a form: `keyDown` of Enter is not prevented, `keyPress` of Enter (`charCode: 13`) is prevented, `keyPress` of another key is not. Verified by: the test passes, and fails with the handler removed (the break and the failure are in the report).
+- [ ] 1.2 Test in `items/labelPictures/AnswerPage.test.tsx`, titled with `[web-item-label-pictures/R5-S10]`. Verified by: it passes, and fails with the handler of `ui/Select` removed (the break and the failure are in the report).
+- [ ] 1.3 Remove the `onKeyPress` handler and its comment from `ui/ItemSettingsForm.tsx`. Verified by: the existing `[web-content-items/R29-S3]` test in `LessonPageSettings.test.tsx` passes unchanged.
+- [ ] 1.4 Search `frontend/e2e` and `frontend/src` for older tests and texts that expect a submit or an opened list from Enter on a `ui/Select`. No existing test changes; the two stale e2e comments stay unless their lines are touched anyway (D12). Verified by: the result of the search is in the report.
+- [ ] 1.5 Run `scripts/frontend-files check` and `scripts/frontend-files format` on the changed files. Verified by: both are clean.
+
+## 2. Gate preparation
+
+- [ ] 2.1 Record in the PR the final screenshot set: "no screenshots: no markup, CSS, copy or token change". Verified by: the line is in the PR.
+- [ ] 2.2 Run `scripts/full-build`, with the scenario coverage check, before the code gate request. Verified by: it is green.
+
+## Workflow follow-up
+
+- Code review gate.
+- Archive in the same PR (sync the `web-item-label-pictures` spec).
+- Mark the PR ready for the final code owner review.
