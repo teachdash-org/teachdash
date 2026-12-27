@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R10 The send submits the unfinished answers that are valid
-Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in homework order, the unfinished answer (`answers` R25) of each available, not locked item. It skips one saved for another payload, with every unit finished, with nothing filled or refused by the type; a skipped one is kept and the item's answer stays as it is. No item fails the send; a database error fails it whole.
+Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in homework order, the unfinished answer (`answers` R25) of each available, not locked item. It skips one saved for another payload or barred by R25, with every unit finished, with nothing filled or refused by the type; a skipped one is kept and the item's answer stays as it is. No item fails the send; a database error fails it whole.
 
 #### Scenario: homework/R10-S1 The send checks the unfinished answers and counts an attempt
 - **GIVEN** an English homework `new` with a two-gap item with a stored wrong gap one and an unfinished row ["", "dog"], a numeric item with no answer and a row ["5"], an item with no row, the student's teacher with open streams and an active session
@@ -73,15 +73,15 @@ Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in h
 - **WHEN** the student sends it
 - **THEN** it is 204 and the log holds neither string nor the item payload
 
-#### Scenario: homework/R10-S15 A newer submit drops the value of other content, so a reverted edit does not bring it back
-- **GIVEN** a `new` homework with a two-gap item with an unfinished row ["a", "b"], the gaps then edited
-- **WHEN** the student submits ["x", "y"], the teacher takes the edit back, and the student sends the homework
-- **THEN** the submit leaves no unfinished row, the send is 204, and the stored answer still holds ["x", "y"] with the `submittedAt` and attempts of the submit
+#### Scenario: homework/R10-S15 A newer submit keeps the value of other content out of the send, also after a reverted edit
+- **GIVEN** a `new` homework with two two-gap items, each with an unfinished row ["a", "b"], the gaps of both then edited
+- **WHEN** the student submits ["x", ""] to both, the teacher takes both edits back, and the student reads the homework, saves ["", "c"] to the second and sends the homework
+- **THEN** the read holds `unfinished` ["a", "b"] with `itemChanged` true for both; the send is 204; the first item keeps its row, and its answer still holds ["x", ""] with the `submittedAt` and attempts of the submit; gap two of the second is checked with "c" and its row is gone
 
 #### Scenario: homework/R10-S16 An empty test selection is sent as `answers` R31 decides
 - **GIVEN** a `new` homework with a test item of two questions, the first with one right option and the second with none, with a row [[], []], a test item whose questions have right options with a row [[]], and an unchecked test with a row [[], null]
 - **WHEN** the student sends the homework
-- **THEN** it is 204; the first item's question two is checked and counted once and its row holds [[], null]; the second and third have no answer and their rows are unchanged
+- **THEN** it is 204; the first item's question two is checked and counted once, its answer holds [[], []] and its row is gone; the second and third have no answer and their rows are unchanged
 
 #### Scenario: homework/R10-S17 A skipped item keeps its stored answer, which counts as before
 - **GIVEN** a `new` homework with a `maxAttempts` 1 item with a complete wrong answer and a row, and an item with no answer and a row saved before a payload edit

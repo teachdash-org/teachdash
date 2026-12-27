@@ -26,7 +26,7 @@ create table unfinished_answers (
     item_id      uuid        not null references items (id) on delete cascade,
     course_id    uuid        not null,
     item_version bigint      not null,
-    item_payload jsonb       not null,
+    item_payload jsonb,
     answer       jsonb       not null,
     saved_at     timestamptz not null,
     primary key (student_id, item_id),
@@ -37,7 +37,7 @@ create index unfinished_answers_course_student_idx on unfinished_answers (course
 create index unfinished_answers_item_idx on unfinished_answers (item_id);
 ```
 
-A flag or nullable result on `answers` was rejected: every reader in the table below would have to filter it. `item_version` serves `itemChanged`; `item_payload` serves "other content" (D4), compared by the `content()` rule of `AnswerService`. "Same content" and "other content" below mean this. `item_payload` holds the accepted answers and is never put in a response.
+A flag or nullable result on `answers` was rejected: every reader in the table below would have to filter it. `item_version` serves `itemChanged`; `item_payload` serves "other content" (D4), compared by the `content()` rule of `AnswerService`. "Same content" and "other content" below mean this. A null `item_payload` means "content unknown": it equals no content and has no other meaning; only the cut writes it, and a save always writes the payload. `item_payload` holds the accepted answers and is never put in a response.
 
 ### Save and delete
 
@@ -78,7 +78,7 @@ The shape is right when the value is an array of exactly the unit count of the p
 - The core, public and **without** a transaction annotation: takes the student, course, lesson, the locked item and the parsed body `{"answer": X}`; validates, checks the homework lock, stores; returns the stored row after it (or null), the keys of the checked units, whether it wrote the answer, and the response as a supplier that only `submit` calls. An exception through it does not mark the caller's transaction rollback-only; no bean method it calls that can throw may be `@Transactional`.
 - Nothing that can throw runs between the write of an answer and the end of the core. Today the response, which parses the stored payload and row, is built after the write (also on the `redo` path, after `markSubmitted`): it moves into the supplier, so the send never builds it and a skipped item keeps no half write. In `submit` a failing response still rolls the transaction back, as today.
 - The cut (D2, D3), after every successful core call, also one that wrote nothing: not automatically checked: delete the row. Else:
-  - a row for other content: deleted whole when the core wrote the answer (the unchanged `redo` submit included), kept when it wrote nothing. So after a newer submit no edit taken back can bring the older value to the send.
+  - a row for other content: deleted when its whole value equals what was sent. Else kept with its value: when the core wrote the answer (the unchanged `redo` submit included) `item_payload` is set to null, when it wrote nothing the row is untouched. So after a newer submit no edit taken back can bring the older value to the send, and typed text is not deleted.
   - a row of the right shape and the same content: empty each unit that was just checked, is finished, is empty or equals the stored unit, and delete the row when all units are empty.
   - a row of the wrong shape for the same content: kept whole, unless its whole value equals what was sent.
   - In memory it never throws.
@@ -88,7 +88,7 @@ The shape is right when the value is an array of exactly the unit count of the p
 `StudentHomeworkService.send` takes the student row after the teacher row, and after the status check, before `markSent`, calls a method of `answers` with the items of `findStudentItems` that are available and not in `locks.lockedItems`, in homework order. Per item with an unfinished row:
 
 1. `lockOpenLesson` false, or `findVisibleItemInLesson` empty: skip.
-2. Content differs (D4), nothing filled, or (with a stored answer) every unit finished: skip. For a checked test a `[]` counts as filled and R31 decides in the core, as in a direct submit: where the question has a right option it is not checked and stays in the row. An unchecked test with only `[]` and `null` is nothing filled. The finished check must precede the core: the core answers 200 for such a value and the cut would remove the row.
+2. Content differs (D4, a null `item_payload` included), nothing filled, or (with a stored answer) every unit finished: skip. For a checked test a `[]` counts as filled and R31 decides in the core, as in a direct submit: where the question has a right option it is not checked. If the core writes the answer, that `[]` is stored with it, equals the stored unit and leaves the row; if the core writes nothing, it stays in the row. An unchecked test with only `[]` and `null` is nothing filled. The finished check must precede the core: the core answers 200 for such a value and the cut would remove the row.
 3. Normalise the empty units to the type's empty form (gap-fill `""`, others `null`, a sort column `[]` or `null`; a test `[]` stays).
 4. Core, then the cut with the normalised value.
 
@@ -108,7 +108,7 @@ The two lesson reads copy the joins of `AnswerReadRepository` (`STUDENT_TREE` wi
 
 ### Live events (D13)
 
-A new event `UnfinishedChanged(studentId, lessonId, itemId, tellStudent)`, delivered after commit through `LiveEventListener` and a new `LiveEventHub` method that finds the session with `findActiveSessionIdForParticipant`. It sends `unfinished-changed` to the teacher streams; `tellStudent` (a restart or reset that removed only the unfinished row; not for a teacher-only item) also `answer-updated` to the student's. Published: by a save that stored a row and by a save or delete that removed one; by a submit or send whose core did not announce an answer but whose cut changed or removed a row. A save of the same value again stores the row (new `savedAt`) and sends `unfinished-changed`. No live draft is touched.
+A new event `UnfinishedChanged(studentId, lessonId, itemId, tellStudent)`, delivered after commit through `LiveEventListener` and a new `LiveEventHub` method that finds the session with `findActiveSessionIdForParticipant`. It sends `unfinished-changed` to the teacher streams; `tellStudent` (a restart or reset that removed only the unfinished row; not for a teacher-only item) also `answer-updated` to the student's. Published: by a save that stored a row and by a save or delete that removed one; by a submit or send whose core did not announce an answer but whose cut changed or removed a row. A save of the same value again stores the row (new `savedAt`) and sends `unfinished-changed`. Setting `item_payload` to null changes nothing a read returns, so it has no event of its own (`answer-saved` is sent anyway). No live draft is touched.
 
 ### Locks (D1)
 
@@ -165,7 +165,7 @@ Not readers: homework waiting count (status only), delete impact (counts access)
 
 1. **Migration on old data.** V59 creates one empty table and alters and updates nothing. Every old answer, homework of every status and review stays byte for byte, so none goes from right to wrong.
 2. **Two submits, submit and save, submit and send at once.** The pair table above. The student row serialises them; no answer is lost, no attempt counted twice, no 500. Proven by answers/R25-S24, homework/R10-S12 and the existing R31-S31 to S34.
-3. **Item edited between two attempts.** Counting is unchanged (`answers` R31: a new payload restarts the counts). The send skips a row saved for other content (R10-S3, S13), so a row saved for one payload is never checked against another. A submit that writes the answer deletes such a row (R2-S30, homework/R10-S15), one that writes nothing keeps it (R2-S31). The exception is a stale page that saves after the edit (Risks).
+3. **Item edited between two attempts.** Counting is unchanged (`answers` R31: a new payload restarts the counts). The send skips a row saved for other content (R10-S3, S13), so a row saved for one payload is never checked against another. A submit that writes the answer keeps such a row with no `item_payload`, so it is never checked, also after the edit is taken back (R2-S30, homework/R10-S15); one that writes nothing leaves it as it is (R2-S31). The exception is a stale page that saves after the edit (Risks).
 4. **No right answer of a gap with attempts left.** The reads return the student's own typed value only; the writes return 204; `item_payload` stays in the database; the student's homework `unfinished` has no `item` (R26-S1, homework/R4-S10). The submit response is unchanged.
 5. **Readers of `result` and `attempts`** (progress, group results, homework counts, live lesson, teacher review): the table above. None reads the new table. The send changes `result` and `attempts` only through the submit core.
 
@@ -178,14 +178,15 @@ New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28),
 - [A late save of an older value after a newer submit (D10)] It is kept. The send then checks it: at most one attempt per unit not finished, a finished unit is safe, but an older free text would replace the newer one. No cheap server rule helps: arrival times say nothing about typing order, a quiet period after a submit would refuse real typing, and a sequence needs a new client field. The client keeps one queue per item for save, delete, submit and restart, and settles pending saves before a restart, the send and a submit (proposal "Contract for the client").
 - [The cut drops a checked unit even when the row holds another value for it] By D10 the row is then the older one.
 - [A page loaded before an item edit saves afterwards] The save counts as typed for the present content, exactly as a submit of that page does today: the send may check the old input against the new gaps and count an attempt, with `itemChanged` false. No version field; the client reloads a changed item before the next save and does not send back a value read with `itemChanged` true.
-- [A test `[]` on a question with a right option] It is stored and stays in the row, as R31 never checks it. A client sends `null` for an untouched question.
+- [A test `[]` on a question with a right option] R31 never checks or counts it. Nothing the student chose is lost: it stays in the row, or, once the core writes the answer, it is in the stored answer, which the reads return. A client sends `null` for an untouched question.
+- [A row of unknown content] It is never sent and stays readable, `itemChanged` true as an edit lies between the save and the submit, until the next save replaces it with its own content or a remover takes it.
 - [`[1,0]` against a stored `[0,1]`] Raw comparison (D2) keeps it in the row; the send then finds nothing to count (`sameValue`). `TestItemType.sameValue` is not used on raw values: `asInt()` throws on an unchecked element such as `"a"`, and a string in place of the list reads as an empty selection.
 - [Submits of one student now queue] See Locks. A student has one person typing, so the queue is short.
 - [The send takes one check per item] At most 50 items.
 
 ## Size (D18)
 
-Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 100; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 790: not past the 800 of D18, so **one PR**. The margin is very small; past 800 the send (split and send, about 135) is the part that would move to a second PR.
+Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 105; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 795: not past the 800 of D18, so **one PR**. The margin is very small; past 800 the send (split and send, about 135) is the part that would move to a second PR.
 
 ## Migration Plan
 

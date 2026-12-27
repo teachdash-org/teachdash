@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R25 A student stores and deletes an unfinished answer
-`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer of the item, or delete it: 204. Lookup as R2 (404 for a file-linking type too), then 413, 400, 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or nothing new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). Never an answer. A submit trims it; one writing the answer drops it if for another payload.
+`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer of the item, or delete it: 204. Lookup as R2 (404 for a file-linking type too), then 413, 400, 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or nothing new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). Never an answer. A submit trims it; a writing one bars another payload's row from the send.
 
 #### Scenario: answers/R25-S1 A save stores the value as sent and a second save replaces it
 - **GIVEN** a logged-in student "Анна Иванова" with an open Russian lesson holding a gap-fill item with two gaps and no answer, and the injected clock fixed
@@ -326,15 +326,15 @@
 - **WHEN** the student submits ["a", ""]
 - **THEN** the row holds ["", "b"]
 
-#### Scenario: answers/R2-S30 A submit that writes the answer drops a row saved for other content
-- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row saved before that payload
-- **WHEN** the student submits ["x", ""] to the first and the stored value again to the second
-- **THEN** both are 200 and both answers are written, and no unfinished row remains
+#### Scenario: answers/R2-S30 A submit that writes the answer keeps a row saved for other content, of unknown content
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row ["a", "b"], not equal to it, saved before that payload
+- **WHEN** the student submits ["x", ""] to the first and the stored value again to the second, then ["y", ""] to the first, reads the unfinished answers, and saves ["", "c"] to the first
+- **THEN** every submit is 200 and writes the answer; before the save both rows hold their values with no item payload and the read returns them with `itemChanged` true; after the save the first row holds ["", "c"] with the present payload
 
 #### Scenario: answers/R2-S31 A submit that writes nothing keeps a row saved for other content
 - **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
 - **WHEN** the student submits ["", ""]
-- **THEN** it is 200, no answer is stored and the unfinished row is unchanged
+- **THEN** it is 200, no answer is stored and the unfinished row is unchanged, with the payload it was saved for
 
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
 `DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer and unfinished answer (R25) of one answerable item, or of one open lesson, with 204, also if none, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps it and teacher-only items. Misses are R2's 404, teacher or admin 403, a race never a 500.

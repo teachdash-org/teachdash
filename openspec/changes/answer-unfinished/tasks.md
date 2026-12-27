@@ -4,7 +4,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage") and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18, S27 and S28. Verify: they compile and each new behaviour fails at its THEN step
+- [ ] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage", `item_payload` nullable) and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18, S27 and S28. Verify: they compile and each new behaviour fails at its THEN step
 - [ ] 1.2 Submit and removers: answers/R2-S19 to S31, R15-S15 to S17, R16-S11, R25-S19 to S22, items/R11-S10, S11. Verify: as 1.1
 - [ ] 1.3 Reads: answers/R26-S1 to S6, homework/R4-S10, R7-S11. Add `unfinished` to the exact key sets (`homework/support/StudentHomeworkApiTest`, `HomeworkApiTest`) for homework/R4-S2, R4-S3 and R7-S1. R26-S3, homework/R4-S10 and R7-S11 each hold another student's row on the same items. Verify: as 1.1
 - [ ] 1.4 Send: homework/R10-S1 to S11 and S14 to S18. Verify: as 1.1
@@ -22,7 +22,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 ## 4. Backend: submit and locks
 
 - [ ] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the response into a supplier that only `submit` calls, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass; answers/R23-S7 passes
-- [ ] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
+- [ ] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit, the null `item_payload` of a row of other content included. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
 
 ## 5. Backend: removers and events
 
@@ -35,7 +35,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 7. Proofs
 
-- [ ] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, the delete of a row of other content on a writing submit only, the test `[]` rule in the save, the cut and the send, the content condition of "equals the stored answer", `item_payload` in a student response, the catch of a non-database `RuntimeException`, the uncaught `DataAccessException`, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
+- [ ] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, the null `item_payload` of a row of other content on a writing submit only, a null payload never equal to a content (in the cut and the send), the test `[]` rule in the save, the cut and the send (a `[]` the core wrote leaves the row, another stays), the content condition of "equals the stored answer", `item_payload` in a student response, the catch of a non-database `RuntimeException`, the uncaught `DataAccessException`, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
 
 ## Workflow follow-up
 
