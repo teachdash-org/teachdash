@@ -39,8 +39,8 @@ The face applies only to a `variant="quiet"` `rowAction` button with a `busyLabe
 ### D5 Implementation constraint (from the research; not spec text)
 
 **B2 shape that keeps the tests (implementation constraint, not spec text):**
-- `button.rowAction[data-faced]` (an attribute, not a class: proposal D12; padding 0, no border, transparent, one grid cell) > `span.face` [svg, `span.label`] + `span.ghost` [the other label: `span.busyReserve[data-label]` idle, `span.inactive` busy].
-- This keeps `:scope > span > span` = shown + hidden. In the busy state put `aria-hidden` on the ghost wrapper: `Button.test.tsx:120-123` takes the first span whose text is the idle label.
+- `button.rowAction[data-faced]` (an attribute, not a class: proposal D12; padding 0, no border, transparent, one grid cell) > `span.face` [svg, `span.labels` > `span.label`] + `span.ghost` [the other label: `span.busyReserve[data-label]` idle, `span.inactive` busy].
+- This keeps `:scope > span > span` = shown + hidden, and `svg + span > span` = the shown label with the class names of `ButtonLink`'s label, which web-teacher-students/R7-S1 compares (proposal D14). Without an icon the face and the ghost keep no room for one (proposal D15). In the busy state put `aria-hidden` on the ghost wrapper: `Button.test.tsx:120-123` takes the first span whose text is the idle label.
 - `.face`: the button's padding (with the icon-led start inset `calc(var(--space-group) - var(--button-icon-inset))`, which the faced button no longer applies), the `--space-inline` gap, border width and radius, the `.button` `transition` with `transition: none` under `prefers-reduced-motion: reduce` (neither is inherited), `justify-self: start`, stretched height, `align-items` and `align-content: center`; `.labels` keeps `align-self: baseline`. Measured: width, height, icon, label and row baseline identical.
 - Tokens: `--space-group`, `--button-icon-inset`, `--icon-size`, `--space-inline`, `--border-width`, `--radius`, the three focus tokens and the existing fill colours. None added or changed.
 
