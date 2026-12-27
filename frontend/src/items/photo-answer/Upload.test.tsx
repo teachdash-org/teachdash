@@ -466,24 +466,6 @@ test('[web-item-photo-answer/R3-S10] Polite announcements go through one live re
   expect(written.join(' ')).not.toMatch(/%/)
 })
 
-// The frame with the real store, which a page would render it from. The sends here store
-// nothing, so no read follows one.
-function Framed(
-  props: Omit<ComponentProps<typeof AnswerFrame>, 'record' | 'store'> & {
-    stored?: StoredAnswer
-  },
-) {
-  const [, setWrites] = useState(0)
-  const [store] = useState(() => {
-    const store = createAnswerStore(() => setWrites((count) => count + 1))
-    store.applyRead(props.stored ? [props.stored] : [], store.next())
-    return store
-  })
-  return (
-    <AnswerFrame {...props} record={store.get(props.itemId)} store={store} />
-  )
-}
-
 // The answer frame around the View, with a stubbed `send`.
 function frame(
   options: {
@@ -536,6 +518,24 @@ function frame(
     </MemoryRouter>,
   )
   return send
+}
+
+// The frame with the real store, which a page would render it from. The sends here store
+// nothing, so no read follows one.
+function Framed(
+  props: Omit<ComponentProps<typeof AnswerFrame>, 'record' | 'store'> & {
+    stored?: StoredAnswer
+  },
+) {
+  const [, setWrites] = useState(0)
+  const [store] = useState(() => {
+    const store = createAnswerStore(() => setWrites((count) => count + 1))
+    store.applyRead(props.stored ? [props.stored] : [], store.next())
+    return store
+  })
+  return (
+    <AnswerFrame {...props} record={store.get(props.itemId)} store={store} />
+  )
 }
 const sendButton = () => button('Send')
 const sendPress = async () => {
