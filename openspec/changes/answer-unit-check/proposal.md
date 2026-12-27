@@ -13,7 +13,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - The submit response, the student and teacher entries and the homework answers gain `complete` and `units`.
 - An answer that is not complete counts as not answered in progress, group results and homework counts. The homework page still shows it as "Answered" until #596 (C3).
 - A submit also turns a stored `result` into `correct` when every unit is right (C1).
-- Migration `V57__answer_unit_attempts.sql` adds `answers.unit_attempts` and `answers.complete`. No data update.
+- Migration `V58__answer_unit_attempts.sql` adds `answers.unit_attempts` and `answers.complete`. No data update.
 
 ## Clarifications
 
@@ -90,7 +90,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 ### Open pull requests (2026-12-26)
 
-None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration was V55; #1308 (import-file-name) took V55 on `main` in the tests phase, so it was V56; #1315 (import-suggested-answers) took V56 on `main` in the code phase, so it is V57 now. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only, but what its editor saves led to T7. #1320 (item-matching-extra-rights) was merged in the code phase; this change counts its extra rights (T9) and follows its text in `item-matching` R4. The migration number is compared with `main` again right before the merge. One PR.
+None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration was V55; #1308 (import-file-name) took V55 on `main` in the tests phase, so it was V56; #1315 (import-suggested-answers) took V56 on `main` in the code phase, so it was V57; #1328 (vocabulary-practice-repeat) took V57 on `main` after the code gate, so it is V58 now, with the same content. #1328 changes `vocabulary` only and reads no answer. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only, but what its editor saves led to T7. #1320 (item-matching-extra-rights) was merged in the code phase; this change counts its extra rights (T9) and follows its text in `item-matching` R4. The migration number is compared with `main` again right before the merge. One PR.
 
 ## Research
 
