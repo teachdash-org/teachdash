@@ -33,7 +33,7 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 
 ## 6. Build
 
-- [ ] 6.1 `scripts/check-scenario-coverage.sh`: no scenario of this change is missing. Then the main agent runs `scripts/full-build` once, before the first code gate request. No e2e and no frontend work.
+- [x] 6.1 `scripts/check-scenario-coverage.sh`: no scenario of this change is missing. Then the main agent runs `scripts/full-build` once, before the first code gate request. No e2e and no frontend work.
 
 ## Workflow follow-up
 
