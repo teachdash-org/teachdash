@@ -24,7 +24,7 @@ final class ExerciseAnswers {
 			+ "Never leave out or shorten a sentence, gap, option, question, statement or pair to fit a limit: when "
 			+ "the exercise has more, answer \"other_type\".";
 
-	/** Part of every exercise prompt. */
+	/** Part of the prompt of every exercise with answers. */
 	static final String EXERCISE_RULES = String.join(" ", KEEP_ANSWERS_OUT, REFUSE_RECORDINGS, NEVER_SHORTEN);
 
 	private ExerciseAnswers() {
