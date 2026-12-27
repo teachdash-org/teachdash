@@ -16,8 +16,8 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 
 ## 3. Playwright cases
 
-- [ ] 3.1 `frontend/e2e/itemMatching.spec.ts` (and `itemMatchingAnswer.spec.ts` for the student cases): web-item-matching/R7-S9 and R7-S13 against the real backend, R8-S2, R8-S3 (the editor's "How students see it" box included) and R8-S6. New cases scope pair rows to the "Pairs" group and extra rows to the extras' group; `rowsOf` stays unchanged. Written, not run. Verify: `scripts/frontend-files check` passes on the files.
-- [ ] 3.2 In `frontend/e2e/itemMatching.spec.ts` follow the two changes of task 4.1: R2-S6 (the right message with 500, the left with 100; today one `'100'` for both, near line 895) and the Tab order of R3-S8. Verify: `scripts/frontend-files check` passes on the file and every assertion is still there.
+- [x] 3.1 `frontend/e2e/itemMatching.spec.ts` (and `itemMatchingAnswer.spec.ts` for the student cases): web-item-matching/R7-S9 and R7-S13 against the real backend, R8-S2, R8-S3 (the editor's "How students see it" box included) and R8-S6. New cases scope pair rows to the "Pairs" group and extra rows to the extras' group; `rowsOf` stays unchanged. Written, not run. Verify: `scripts/frontend-files check` passes on the files.
+- [x] 3.2 In `frontend/e2e/itemMatching.spec.ts` follow the two changes of task 4.1: R2-S6 (the right message with 500, the left with 100; today one `'100'` for both, near line 895) and the Tab order of R3-S8. Verify: `scripts/frontend-files check` passes on the file and every assertion is still there.
 
 ## 4. Existing tests that change (D11)
 
