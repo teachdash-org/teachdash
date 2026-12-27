@@ -41,6 +41,18 @@ export function numberItems(
   return numbered
 }
 
+// Every part's items have settled and none of them is counted. While one still loads nothing
+// is numbered yet, which is not the same.
+export function nothingCounted(
+  parts: readonly PreviewPart[],
+  numbered: ReadonlyMap<string, NumberedItem>,
+) {
+  return (
+    numbered.size === 0 &&
+    parts.every(({ items }) => items.status !== 'loading')
+  )
+}
+
 export function countAnswers(
   numbered: ReadonlyMap<string, NumberedItem>,
   studentIds: readonly string[],

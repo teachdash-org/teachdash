@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import type { ReRead } from '../ui/useRowReview'
+import { nothingCounted } from './liveAnswerCounts'
 import {
   useLiveAnswers,
   type LiveAnswersOptions,
@@ -669,7 +670,17 @@ test('[web-content-structure/R31-S6] With nothing counted an event or a reconnec
 
 test('[web-content-structure/R31-S6] While the items of a part load an event and a reconnect still read', async () => {
   const { store, run, change } = await loaded()
-  await change({ enabled: false, nothingCounted: false })
+  // A part whose items still load: nothing is numbered yet.
+  const loading = [
+    {
+      part: { id: 'p1', title: '', position: 1, createdAt: '', updatedAt: '' },
+      items: { status: 'loading' as const },
+    },
+  ]
+  await change({
+    enabled: false,
+    nothingCounted: nothingCounted(loading, new Map()),
+  })
 
   await run(() => store().saved('a', 'i1'))
   expect(students()).toEqual(['a'])

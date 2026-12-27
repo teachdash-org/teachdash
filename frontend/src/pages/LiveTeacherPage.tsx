@@ -33,7 +33,7 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
-import { countAnswers, numberItems } from './liveAnswerCounts'
+import { countAnswers, nothingCounted, numberItems } from './liveAnswerCounts'
 import { LiveStudentAnswers } from './LiveStudentAnswers'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
@@ -205,10 +205,7 @@ function Live({ sessionId }: { sessionId: string }) {
     lessonId: lesson?.lessonId ?? '',
     studentIds,
     enabled: numbered.size > 0,
-    nothingCounted:
-      numbered.size === 0 &&
-      preview.page !== 'loading' &&
-      preview.parts.every(({ items }) => items.status !== 'loading'),
+    nothingCounted: nothingCounted(preview.parts, numbered),
     ended,
     checkSession,
     onNewAnswers: announceAnswers,
