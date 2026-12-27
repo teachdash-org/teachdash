@@ -160,10 +160,11 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		JsonNode items = body.get("items");
 		assertEquals(3, items.size());
 		for (JsonNode item : items) {
-			assertEquals(STUDENT_ITEM_KEYS, keysOf(item));
+			assertEquals(STUDENT_ITEM_UNFINISHED_KEYS, keysOf(item));
 			assertTrue(item.get("hint").isNull());
 			assertTrue(item.get("maxAttempts").isNull());
 			assertTrue(item.get("available").asBoolean());
+			assertTrue(item.get("unfinished").isNull());
 		}
 		assertEquals(List.of(forest.toString(), voice.toString(), house.toString()),
 				List.of(items.get(0).get("id").asString(), items.get(1).get("id").asString(),
@@ -234,14 +235,14 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		JsonNode closed = okHomework(closedRead).get("items");
 		assertEquals(2, closed.size());
 		assertTrue(closed.get(0).get("available").asBoolean());
-		assertEquals(STUDENT_ITEM_KEYS, keysOf(closed.get(0)));
+		assertEquals(STUDENT_ITEM_UNFINISHED_KEYS, keysOf(closed.get(0)));
 		assertEquals("Say it to a friend", closed.get(0).get("hint").asString());
 		assertEquals(lessonItem(greetingsLesson, hello).get("hint"), closed.get(0).get("hint"));
 		assertEquals(lessonItem(greetingsLesson, hello).get("content"), closed.get(0).get("content"));
 		assertEquals(entryOf(greetingsAnswers, hello), closed.get(0).get("answer"));
 		// and the second keeps id, type, title, lessonId and lessonTitle, with no hint, no content, no answer, state redo and locked false
 		JsonNode second = closed.get(1);
-		assertEquals(STUDENT_ITEM_KEYS, keysOf(second));
+		assertEquals(STUDENT_ITEM_UNFINISHED_KEYS, keysOf(second));
 		assertEquals(article.toString(), second.get("id").asString());
 		assertEquals("gap-fill", second.get("type").asString());
 		assertEquals("Article", second.get("title").asString());
@@ -252,6 +253,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertTrue(second.get("maxAttempts").isNull());
 		assertTrue(second.get("content").isNull());
 		assertTrue(second.get("answer").isNull());
+		assertTrue(second.get("unfinished").isNull());
 		assertEquals("redo", second.get("state").asString());
 		assertFalse(second.get("locked").asBoolean());
 		// and the list entry has itemCount 2 and answeredCount 2

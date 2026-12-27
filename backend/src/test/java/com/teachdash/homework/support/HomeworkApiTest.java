@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.teachdash.answers.support.AnswersReadApiTest;
 import com.teachdash.support.TestClient;
@@ -56,6 +58,11 @@ public abstract class HomeworkApiTest extends AnswersReadApiTest {
 	/** The items of the teacher's read also hold the student's answer. */
 	protected static final Set<String> HOMEWORK_READ_ITEM_KEYS = Set.of("itemId", "lessonId", "lessonTitle", "type",
 			"title", "state", "answer");
+
+	/** The item of the teacher's read with the unfinished answer (homework R7). */
+	protected static final Set<String> HOMEWORK_READ_ITEM_UNFINISHED_KEYS = Stream
+			.concat(HOMEWORK_READ_ITEM_KEYS.stream(), Stream.of("unfinished"))
+			.collect(Collectors.toSet());
 
 	protected static final Set<String> HOMEWORK_LIST_KEYS = Set.of("id", "title", "dueDate", "status", "itemCount",
 			"createdAt");

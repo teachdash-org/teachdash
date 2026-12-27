@@ -11,6 +11,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.teachdash.support.TestClient;
 
@@ -31,6 +33,11 @@ public abstract class StudentHomeworkApiTest extends HomeworkApiTest {
 	protected static final Set<String> STUDENT_ITEM_KEYS = Set.of("id", "type", "title", "hint", "maxAttempts",
 			"content", "lessonId",
 			"lessonTitle", "available", "state", "locked", "answer");
+
+	/** The item of the student's read with its unfinished answer (homework R4). */
+	protected static final Set<String> STUDENT_ITEM_UNFINISHED_KEYS = Stream
+			.concat(STUDENT_ITEM_KEYS.stream(), Stream.of("unfinished"))
+			.collect(Collectors.toSet());
 
 	protected static String studentHomeworkPath() {
 		return "/api/student/homework";
