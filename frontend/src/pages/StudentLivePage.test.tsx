@@ -3429,6 +3429,8 @@ test.each([
     const reload = await within(item('Мой вечер')).findByRole('button', {
       name: en.studentLesson.reload,
     })
+    // Nothing unsent in the other item: the notice at the end speaks of this one.
+    type('Мой вечер', '')
     vi.useFakeTimers()
     await tick()
     await sendWithHeldRead(server, own)
