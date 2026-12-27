@@ -6,10 +6,10 @@ Frontend only: no "Failing tests" section and no test review stop. Run only the 
 
 ## 1. The entry and its Vitest tests
 
-- [ ] 1.1 Before any production change: the `before/` shot `student-home-no-language` by `.agents/zshots.md`; verify the file exists
-- [ ] 1.2 `api/dictionaryEntry.ts`, the state in `App`, the hook read by `AppFrame`, the `Rail` flag and the focus hand-over (design.md decisions 1-4)
-- [ ] 1.3 `test-setup.ts` mocks `./api/dictionaryEntry` so that `readDictionaryEntry` resolves `true`, as for the live-session read; the new test file calls `vi.unmock`. Verify the existing frame, "More" menu, practice and student-teachers tests pass (a `findBy` may be needed, no changed Then). Break for D8: remove the mock and see an existing student test end on the login page
-- [ ] 1.4 One Vitest test per scenario R36-S35 to R36-S43, the title starting with `[web-client/R36-S<n>]`, each red under the breaks below, one break for each Then
+- [x] 1.1 Before any production change: the `before/` shot `student-home-no-language` by `.agents/zshots.md`; verify the file exists
+- [x] 1.2 `api/dictionaryEntry.ts`, the state in `App`, the hook read by `AppFrame`, the `Rail` flag and the focus hand-over (design.md decisions 1-4)
+- [x] 1.3 `test-setup.ts` mocks `./api/dictionaryEntry` so that `readDictionaryEntry` resolves `true`, as for the live-session read; the new test file calls `vi.unmock`. Verify the existing frame, "More" menu, practice and student-teachers tests pass (a `findBy` may be needed, no changed Then). Break for D8: remove the mock and see an existing student test end on the login page
+- [x] 1.4 One Vitest test per scenario R36-S35 to R36-S43, the title starting with `[web-client/R36-S<n>]`, each red under the breaks below, one break for each Then
 
 | Scenario and Then | Break |
 | --- | --- |
