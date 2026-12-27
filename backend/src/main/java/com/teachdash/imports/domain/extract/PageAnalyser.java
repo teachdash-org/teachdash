@@ -25,7 +25,7 @@ import com.teachdash.llm.LlmRequest;
 import com.teachdash.llm.MeteredLlmClient;
 
 /**
- * Finds the blocks of a whole imported page with one call and extracts each of them, storing nothing. Not
+ * Finds the blocks of a whole imported page with one call and extracts each that is no picture, storing nothing. Not
  * transactional: no database connection is held while the model is asked. It takes no permit of
  * {@link ExtractionPermits} and does not check that the teacher is active: the caller does. No image, prompt, answer,
  * payload or unknown type reaches a log or an exception.
@@ -88,7 +88,7 @@ public class PageAnalyser {
 			String stoppedBy,
 			String causeCode) {
 
-		private static final LayoutParser.Parsed NOTHING = new LayoutParser.Parsed(List.of(), 0, 0);
+		private static final LayoutParser.Parsed NOTHING = new LayoutParser.Parsed(List.of(), 0, 0, 0);
 
 		static Layout of(LayoutParser.Parsed parsed) {
 			return new Layout(parsed, null, null);
@@ -104,7 +104,9 @@ public class PageAnalyser {
 	}
 
 	/**
-	 * The blocks of the page in reading order, each extracted or failed. {@code afterCall} runs after every call that
+	 * The blocks of the page in reading order, each extracted, failed or a picture, for which no call is made. A page
+	 * with more pictures than can be kept has none of them and starts with a failed block of the whole page,
+	 * {@code PICTURE_LIMIT}. {@code afterCall} runs after every call that
 	 * was sent to the provider; what it throws reaches the caller unchanged and ends the analysis. Refuses an import or a
 	 * course that is not the teacher's, an import that is not ready and a page that cannot be read.
 	 */
@@ -119,16 +121,25 @@ public class PageAnalyser {
 		}
 		// outside every try: the callback's exception is neither mapped nor replaced
 		afterCall.run();
-		if (layout.blocks().isEmpty()) {
+		boolean overPictureLimit = layout.parsed().leftOut() > 0;
+		if (layout.blocks().isEmpty() && !overPictureLimit) {
 			return finished(target, new PageAnalysis(List.of(), null, LAYOUT_INVALID, layout.causeCode()), layout);
 		}
 
 		List<PageAnalysis.Block> blocks = new ArrayList<>();
 		String stoppedBy = null;
 		int calls = 1;
+		if (overPictureLimit) {
+			blocks.add(new PageAnalysis.Block(
+					0, WHOLE_PAGE, null, null, PageAnalysis.Status.FAILED, null, null, "PICTURE_LIMIT"));
+		}
 		for (LayoutParser.Block found : layout.blocks()) {
 			int index = blocks.size();
-			if (found.type() == null) {
+			if (LayoutParser.PICTURE.equals(found.type())) {
+				blocks.add(new PageAnalysis.Block(index, found.rect(), null, found.type(), PageAnalysis.Status.PICTURE,
+						null, null, null));
+			}
+			else if (found.type() == null) {
 				blocks.add(failed(index, found, "UNKNOWN_TYPE"));
 			}
 			else if (stoppedBy != null) {
@@ -245,12 +256,17 @@ public class PageAnalyser {
 				.stream()
 				.filter(block -> block.status() == PageAnalysis.Status.EXTRACTED)
 				.count();
+		long pictures = result.blocks()
+				.stream()
+				.filter(block -> block.status() == PageAnalysis.Status.PICTURE)
+				.count();
 		String outcome = Optional.ofNullable(result.stoppedBy())
 				.or(() -> Optional.ofNullable(result.failureCode()))
 				.orElse("OK");
-		log.info("Page analysis: import {} page {} blocks {} extracted {} outcome {}"
+		log.info("Page analysis: import {} page {} blocks {} extracted {} pictures {} left out {} outcome {}"
 				+ " ignored continuations {} dropped by continuations {}",
-				target.importId(), target.page().n(), result.blocks().size(), extracted, outcome,
+				target.importId(), target.page().n(), result.blocks().size(), extracted, pictures,
+				layout.parsed().leftOut(), outcome,
 				layout.parsed().ignoredContinuations(), layout.parsed().droppedByContinuations());
 		return result;
 	}

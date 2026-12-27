@@ -14,7 +14,7 @@ Backend scenarios only, one test per scenario, the scenario ID at the start of t
 
 ## 3. Layout answer and analysis (backend)
 
-- [ ] 3.1 Picture entries in `LayoutParser` (design.md "Geometry, in order"), `PageAnalysis.Status.PICTURE`, the analyser (no call, no callback, page block on overflow, log line). Verify: R34-S1 to S5 and S8 pass, and the tests of R11, R12, R20 and R21 still pass
+- [x] 3.1 Picture entries in `LayoutParser` (design.md "Geometry, in order"), `PageAnalysis.Status.PICTURE`, the analyser (no call, no callback, page block on overflow, log line). Verify: R34-S1 to S5 and S8 pass, and the tests of R11, R12, R20 and R21 still pass
 
 ## 4. Saving (backend)
 
