@@ -631,14 +631,19 @@ function LessonView({
     return 'failed'
   }
 
-  // Releases the lock of this kind once the newest list request has answered, which may be
-  // one started after the caller's own. A lock another action set meanwhile stays.
-  async function releaseLock(kind: 'move' | 'reload') {
+  // Resolves once the newest list request has answered, which may be one started meanwhile.
+  async function partsSettled() {
     let seen
     do {
       seen = latestReload.current
       await seen
     } while (seen !== latestReload.current)
+  }
+
+  // Releases the lock of this kind once the newest list request has answered, which may be
+  // one started after the caller's own. A lock another action set meanwhile stays.
+  async function releaseLock(kind: 'move' | 'reload') {
+    await partsSettled()
     if (lock.current === kind) lock.current = undefined
   }
 
@@ -971,6 +976,21 @@ function LessonView({
     )
   }
 
+  // After a refusal that a hidden part may have caused (web-content-structure R31): the parts
+  // are read again, and only `hidden` and `updatedAt` are taken from the read, so nothing else
+  // on the page changes. A list read or a show or hide answer of meanwhile is newer and wins.
+  async function rereadVisibility() {
+    await partsSettled()
+    const seq = partsSeq.current
+    let list: Part[]
+    try {
+      list = await listParts(courseId, lessonId)
+    } catch {
+      return
+    }
+    if (mounted.current && seq === partsSeq.current) mergeVisibility(list)
+  }
+
   // Show all hidden parts (web-content-structure R29). It holds the page as a move does.
   async function onShowAll(button: HTMLButtonElement) {
     if (lock.current || items.busy()) return
@@ -1199,11 +1219,11 @@ function LessonView({
     }
   }
   // The ticked items as the lesson lists them now, in outline order: one that left the list
-  // or cannot be ticked is not counted.
+  // or cannot be ticked is not counted. An item of a hidden part is treated as teacher-only.
   const selectedIds =
     parts?.flatMap((part) => {
       const entry = items.of(part.id)
-      return entry?.status === 'ready'
+      return entry?.status === 'ready' && !part.hidden
         ? entry.items
             .filter(
               (item) =>
@@ -1221,7 +1241,9 @@ function LessonView({
         entry?.status === 'ready' &&
         entry.items.every(
           (item) =>
-            item.teacherOnly || catalogueRow(item.type)?.group === 'material',
+            part.hidden ||
+            item.teacherOnly ||
+            catalogueRow(item.type)?.group === 'material',
         )
       )
     }) ?? false
@@ -2735,9 +2757,10 @@ function LessonView({
     })
   }
 
-  // A homework request answered 404: the items of every part are requested again, the rows
-  // staying meanwhile; a part's own 404 reads the parts.
+  // A homework request answered 404: the parts' visibility and the items of every part are
+  // requested again, the rows staying meanwhile; a part's own 404 reads the parts.
   function reloadAllItems() {
+    void rereadVisibility()
     for (const part of parts ?? []) {
       void items.reload(part.id).then((answer) => {
         if (answer === 'notFound') void reloadPartsFor(part.id, false)
@@ -4212,7 +4235,11 @@ function LessonView({
                             afterSelected={skipLinkSecond}
                             select={
                               selecting
-                                ? { checked: ticked, onToggle: toggleTicked }
+                                ? {
+                                    checked: ticked,
+                                    onToggle: toggleTicked,
+                                    partHidden: part.hidden,
+                                  }
                                 : undefined
                             }
                             draft={
@@ -4442,6 +4469,7 @@ function LessonView({
             onCancel={() => setHomeworkDialog(undefined)}
             onAdded={onHomeworkAdded}
             onGone={reloadAllItems}
+            onRefusedHidden={() => void rereadVisibility()}
           />
         ) : null}
         {startingLive ? (
@@ -4541,6 +4569,7 @@ function LessonView({
               )
             }
             onMove={(place) => moveOpenItem(movingItem, place)}
+            onInHomework={() => void rereadVisibility()}
           />
         ) : null}
         {discarding ? (

@@ -17,10 +17,12 @@ import {
 } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
+import { ApiError } from '../api/client'
 import { App } from '../App'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
+import { refusalReason } from './homeworkRefusal'
 
 // The "Add to homework" dialog of the lesson page (web-homework R2 and R3). The POST and the
 // PUT against the real backend and the busy dialog are in e2e/homeworkSelect.spec.ts, as are
@@ -1567,5 +1569,149 @@ test('[web-homework/R3-S13] A 404 reads the items and students again', async () 
     }
     cleanup()
     fetchMock.mockClear()
+  }
+})
+
+// Parts of a lesson, one of which another tab may hide (web-content-structure R31).
+const hiddenRow = (id: string, title: string, position: number) => ({
+  ...row(id, title, position),
+  hidden: true,
+})
+
+const partHead = (name: string) =>
+  screen.getByRole('heading', { level: 2, name, hidden: true }).closest('li')!
+
+const boxesOf = (partId: string) =>
+  Array.from(
+    document.querySelectorAll<HTMLInputElement>(
+      `[data-part-id="${partId}"] input[type="checkbox"]`,
+    ),
+  )
+
+test('[web-content-structure/R31-S1] Select mode cannot tick items of a hidden part', async () => {
+  // given a visible part with one item and a hidden part with two
+  backend({
+    [`GET ${lesson}/parts`]: () =>
+      json([row('p1', 'Vocabulary', 1), hiddenRow('p2', 'Grammar', 2)]),
+    [`GET ${lesson}/parts/p1/items`]: () => json([item('i1', 1)]),
+    [`GET ${lesson}/parts/p2/items`]: () =>
+      json([item('i2', 1), item('i3', 2)]),
+  })
+
+  // when the teacher enters select mode and ticks every box
+  await selectAll()
+
+  // then the hidden part's boxes are disabled, with the reason, and are not counted
+  await waitFor(() => expect(boxesOf('p2')).toHaveLength(2))
+  for (const box of boxesOf('p2')) {
+    expect(box.disabled).toBe(true)
+    expect(box.checked).toBe(false)
+    expect(
+      document.getElementById(box.getAttribute('aria-describedby')!)!
+        .textContent,
+    ).toBe(en.homeworkSelect.hidden)
+  }
+  expect(boxesOf('p1')[0].disabled).toBe(false)
+  screen.getByText('Selected: 1', { selector: ':not([role="status"])' })
+  expect(screen.queryByText(en.homeworkSelect.nothing)).toBeNull()
+
+  // and when every part is hidden the bar says that nothing can be selected
+  cleanup()
+  backend({
+    [`GET ${lesson}/parts`]: () =>
+      json([hiddenRow('p1', 'Vocabulary', 1), hiddenRow('p2', 'Grammar', 2)]),
+    [`GET ${lesson}/parts/p1/items`]: () => json([item('i1', 1)]),
+    [`GET ${lesson}/parts/p2/items`]: () => json([item('i2', 1)]),
+  })
+  await selectAll()
+  await screen.findByText(en.homeworkSelect.nothing)
+  expect(boxesOf('p1')[0].disabled).toBe(true)
+  expect(boxesOf('p2')[0].disabled).toBe(true)
+})
+
+test('[web-content-structure/R31-S2] A homework refused for a part hidden meanwhile', async () => {
+  const refusalOf = (status: number, code: string) =>
+    refusalReason(
+      new ApiError({ message: code, status, code }),
+      i18next.t.bind(i18next),
+    )
+  const runs = [
+    { existing: false, status: 409, code: 'ITEM_TEACHER_ONLY' },
+    { existing: true, status: 409, code: 'ITEM_TEACHER_ONLY' },
+    { existing: false, status: 404, code: 'NOT_FOUND' },
+  ]
+  for (const { existing, status, code } of runs) {
+    cleanup()
+    fetchMock.mockClear()
+    // given a title and a due date typed and items of two parts ticked, the second part
+    // hidden in another tab, whose read also answers another title
+    let hiddenElsewhere = false
+    const answer = () => (hiddenElsewhere ? problem(status, code) : json({}))
+    backend({
+      [`GET ${lesson}/parts`]: () =>
+        json([
+          row('p1', 'Vocabulary', 1),
+          hiddenElsewhere
+            ? hiddenRow('p2', 'Renamed elsewhere', 2)
+            : row('p2', 'Grammar', 2),
+        ]),
+      [`GET ${lesson}/parts/p1/items`]: () => json([item('i1', 1)]),
+      [`GET ${lesson}/parts/p2/items`]: () => json([item('i2', 1)]),
+      [`POST ${homeworkOf('s1')}`]: answer,
+      [putPath('h1', 'i1')]: () => json({}),
+      [putPath('h1', 'i2')]: answer,
+    })
+    await selectAll()
+    openDialog()
+    if (existing) {
+      await chooseWeek()
+    } else {
+      await chooseStudent()
+      type(title(), 'Week 2')
+      type(due(), '2027-01-15')
+    }
+    hiddenElsewhere = true
+    expect(times(`GET ${lesson}/parts`)).toBe(1)
+
+    // when
+    fireEvent.click(submit())
+
+    // then the alert gives the reason, and the dialog stays with what was typed
+    await inDialog().findByText(refusalOf(status, code), { exact: false })
+    await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(2))
+    if (existing) {
+      expect(shown(which())).toBe('Week 1')
+    } else {
+      expect(title().value).toBe('Week 2')
+      expect(due().value).toBe('2027-01-15')
+    }
+    expect(student().value).toBe('s1')
+    // and the part is marked, keeps its title, and its items no longer count
+    await waitFor(() =>
+      within(partHead('Grammar')).getByText(en.parts.hidden.mark),
+    )
+    expect(screen.queryByText('Renamed elsewhere')).toBeNull()
+    expect(boxesOf('p2')[0].disabled).toBe(true)
+    expect(boxesOf('p2')[0].checked).toBe(false)
+    screen.getByText('Selected: 1', { selector: ':not([role="status"])' })
+
+    // and a further send holds none of them
+    fetchMock.mockClear()
+    hiddenElsewhere = false
+    routes[`POST ${homeworkOf('s1')}`] = () => json({})
+    await waitFor(() => expect(submit().disabled).toBe(false))
+    fireEvent.click(submit())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    if (existing) {
+      expect(writes()).toEqual([putPath('h1', 'i1')])
+    } else {
+      expect(writes()).toEqual([`POST ${homeworkOf('s1')}`])
+      const [, init] = fetchMock.mock.calls.find(
+        ([, options]) => (options as RequestInit).method === 'POST',
+      )!
+      expect(JSON.parse(String((init as RequestInit).body)).itemIds).toEqual([
+        'i1',
+      ])
+    }
   }
 })

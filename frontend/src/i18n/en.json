@@ -1405,6 +1405,7 @@
       "impact_one": "The lesson is open for {{count, number}} student. Their answers to this item will be deleted.",
       "impact_other": "The lesson is open for {{count, number}} students. Their answers to this item will be deleted.",
       "limit": "“{{part}}” has reached the item limit. Choose another part or delete an item there.",
+      "inHomework": "An item in a homework that is not finished cannot be moved into a hidden part.",
       "gone": "This item is no longer in this part. It may have been moved or deleted.",
       "targetGone": "That choice no longer exists. The list has been updated.",
       "loadFailed": "Lessons and parts could not be loaded.",

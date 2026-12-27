@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import i18n from '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
+import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 import { statusTexts } from '../test-status'
 
@@ -2725,3 +2726,127 @@ test('[web-content-structure/R26-S2] The count sentence in Russian', async () =>
     await act(() => i18n.changeLanguage('en'))
   }
 }, 20_000)
+
+// A part another tab has hidden, and the move dialog (web-content-structure R31).
+const concealed = <T extends object>(part: T) => ({ ...part, hidden: true })
+
+const copies = { en, ru } as const
+
+// The move dialog of the open item, opened and read, in the language of `copy`.
+async function openMoveIn(copy: typeof en) {
+  open()
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: copy.items.move.actionFor.replace('{{title}}', 'Theory'),
+    }),
+  )
+  const box = screen.getByRole('dialog')
+  const field = (name: string) =>
+    within(box).getByRole<HTMLSelectElement>('combobox', { name })
+  await waitFor(() =>
+    expect(field(copy.items.moveTo.part).disabled).toBe(false),
+  )
+  return { box, field, partField: () => field(copy.items.moveTo.part) }
+}
+
+const describedBy = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent)
+
+test('[web-content-structure/R31-S3] A move into a hidden part with an item of an unfinished homework', async () => {
+  const messages = {
+    en: 'An item in a homework that is not finished cannot be moved into a hidden part.',
+    ru: 'Элемент из незавершённого домашнего задания нельзя переместить в скрытую часть.',
+  }
+  try {
+    for (const lang of ['en', 'ru'] as const) {
+      reset()
+      await i18n.changeLanguage(lang)
+      const copy = copies[lang] as typeof en
+      // given: the page read "Dialogues" as visible, later reads answer it hidden, and the
+      // read after the refusal answers another title too
+      let reads = 0
+      backend({
+        [PARTS]: () => {
+          reads++
+          const second =
+            reads === 1
+              ? dialogues
+              : concealed({
+                  ...dialogues,
+                  title: reads === 2 ? 'Dialogues' : 'Renamed elsewhere',
+                })
+          return json([vocabulary, second, quiz])
+        },
+        [MOVE]: () => problem(409, 'ITEM_IN_HOMEWORK'),
+      })
+      const { box, partField } = await openMoveIn(copy)
+      choose(partField(), 'p2')
+
+      // when
+      fireEvent.click(
+        within(box).getByRole('button', { name: copy.items.moveTo.submit }),
+      )
+
+      // then the dialog stays with its choice and says why
+      await within(box).findByText(messages[lang])
+      expect(screen.getByRole('dialog')).toBe(box)
+      expect(partField().value).toBe('p2')
+      // and the item stays in its part
+      expect(rowsOf('p1')).toEqual(['i1', 'i3'])
+      expect(rowsOf('p2')).toEqual(['i2'])
+      // and the read parts mark the part, whose title is not taken over
+      const head = () =>
+        screen
+          .getByRole('heading', { level: 2, name: 'Dialogues', hidden: true })
+          .closest('li')!
+      await waitFor(() => within(head()).getByText(copy.parts.hidden.mark))
+      expect(reads).toBe(3)
+      expect(screen.queryByText('Renamed elsewhere')).toBeNull()
+    }
+  } finally {
+    await i18n.changeLanguage('en')
+  }
+})
+
+test('[web-content-structure/R31-S8] The move dialog says that the chosen part is hidden', async () => {
+  try {
+    for (const lang of ['en', 'ru'] as const) {
+      const copy = copies[lang] as typeof en
+      const mark = copy.parts.hidden.mark
+      expect(mark).toBe(
+        lang === 'en' ? 'Hidden from students' : 'Скрыто от учеников',
+      )
+
+      // given a lesson with a hidden and a visible part
+      reset()
+      await i18n.changeLanguage(lang)
+      backend({
+        [PARTS]: () => json([vocabulary, concealed(dialogues), quiz]),
+      })
+      const first = await openMoveIn(copy)
+      expect(describedBy(first.partField())).not.toContain(mark)
+
+      // when the hidden part is chosen
+      choose(first.partField(), 'p2')
+
+      // then the hint describes the select, and goes with a visible part
+      expect(describedBy(first.partField())).toEqual([mark])
+      choose(first.partField(), 'p3')
+      expect(describedBy(first.partField())).toEqual([])
+      expect(within(first.box).queryByText(mark)).toBeNull()
+
+      // and in a lesson whose only part is hidden, and so chosen by itself
+      reset()
+      backend({ [partsOf('c1', 'l2')]: () => json([concealed(prices)]) })
+      const second = await openMoveIn(copy)
+      choose(second.field(copy.items.moveTo.lesson), 'l2')
+      await waitFor(() => expect(second.partField().value).toBe('p9'))
+      expect(describedBy(second.partField())).toEqual([mark])
+    }
+  } finally {
+    await i18n.changeLanguage('en')
+  }
+})
