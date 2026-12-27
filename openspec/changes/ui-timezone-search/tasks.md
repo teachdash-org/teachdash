@@ -2,13 +2,13 @@
 
 A frontend change: no "Failing tests" section and no tests gate. One slice; tests first, then code.
 
-Binding rule for every Vitest run (also `scripts/check-scenario-coverage.sh` and `scripts/full-build`, which start Vitest): never start it directly, nor through `scripts/frontend-files test` or `late`, unlocked. From the `frontend` folder:
+Binding rule for every Vitest run (also `scripts/check-scenario-coverage.sh`, which starts Vitest): never start it directly, nor through `scripts/frontend-files test` or `late`, unlocked. From the `frontend` folder:
 
 ```
 python3 -c 'import fcntl,subprocess,sys; f=open("/tmp/teachdash-vitest.lock","a"); fcntl.flock(f,fcntl.LOCK_EX); sys.exit(subprocess.call(sys.argv[1:]))' npx --no-install vitest run <arguments>
 ```
 
-Use the same python wrapper before the two scripts, with the script as the command. It waits for other clones; that is not a hang. Start no e2e run. Never read `.env`.
+Use the same python wrapper before the coverage script, with the script as the command. It waits for other clones; that is not a hang. `scripts/full-build` has its own lock and runs plain, without the wrapper. Start no e2e run. Never read `.env`.
 
 ## 1. Abbreviations and Enter in the time zone search (frontend)
 
@@ -23,7 +23,7 @@ Use the same python wrapper before the two scripts, with the script as the comma
 ## Workflow follow-up
 
 - The final shot of the shot list.
-- `scripts/full-build` once, under the lock wrapper.
+- `scripts/full-build` once, plain (it has its own lock).
 - The reviews and the code gate.
 - Archive the change in the same PR.
 - Mark the PR ready for the final code owner review.

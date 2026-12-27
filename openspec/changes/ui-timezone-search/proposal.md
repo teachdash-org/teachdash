@@ -6,7 +6,7 @@ An admin typed "CET" in the time zone search and got no match, and Enter did not
 
 ## Clarifications
 
-Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D11 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
+Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D12 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
 
 ### Written decisions of the engineer (#1277)
 
@@ -65,6 +65,10 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
   - Option: type a text without a match and keep the assertion (loses the check of the new behaviour).
   - Reason: E3 changes exactly this; it is no weakening, the engineer's written decision changed the behaviour.
   - Undo: revert the assertion together with E3.
+- **D12 BST and the Crown dependencies.** The list of BST (and of GMT, D3) holds "Europe/London" and its old name "Europe/Belfast" only; Guernsey, the Isle of Man and Jersey are left out although they use BST.
+  - Option: keep the three.
+  - Reason: E5 says "the United Kingdom only", and they are not part of it. They are still found by name, id and offset, and "BST" then has one match, which Enter picks.
+  - Undo: add three ids.
 
 ## Research
 

@@ -14,18 +14,18 @@ See proposal.md "Why". `ui/TimeZoneSelect.tsx` is the one time zone control of t
 
 ### The table in its own file
 
-`frontend/src/zoneAbbreviations.ts`, beside `zoneText.ts`: one array of ids per family and a `Map` from the folded abbreviation (`cet`, `cest`, ..., `мск`) to the family's set. A comment names IANA tzdata 2026f and the membership rule (2025 or 2027; CST North America only; BST and GMT the London group; old names included) and says that the table is updated by hand. About 160 ids, one per line after Prettier, would double `zoneText.ts`.
+`frontend/src/zoneAbbreviations.ts`, beside `zoneText.ts`: one array of ids per family and a `Map` from the folded abbreviation (`cet`, `cest`, ..., `мск`) to the family's set. A comment names IANA tzdata 2026f and the membership rule (2025 or 2027; CST North America only; BST and GMT the United Kingdom only; old names included) and says that the table is updated by hand. About 160 ids, one per line after Prettier, would double `zoneText.ts`.
 
 Rejected: a library (E1); deriving from `Intl`'s `short` names, which give offsets such as "GMT+1" for most zones and differ by locale and engine; a list per abbreviation instead of per family, twice the lists and still in need of a rule for "found all year".
 
 ### The lists (D1)
 
-Generated from tzdata 2026f.
+Generated from tzdata 2026f; Europe/Guernsey, Europe/Isle_of_Man and Europe/Jersey, which also use BST, are left out (D12).
 
 - **CET/CEST** (36): Africa/Algiers, Africa/Ceuta, Africa/Tunis, Arctic/Longyearbyen, Atlantic/Jan_Mayen, Europe/Amsterdam, Europe/Andorra, Europe/Belgrade, Europe/Berlin, Europe/Bratislava, Europe/Brussels, Europe/Budapest, Europe/Busingen, Europe/Copenhagen, Europe/Gibraltar, Europe/Ljubljana, Europe/Luxembourg, Europe/Madrid, Europe/Malta, Europe/Monaco, Europe/Oslo, Europe/Paris, Europe/Podgorica, Europe/Prague, Europe/Rome, Europe/San_Marino, Europe/Sarajevo, Europe/Skopje, Europe/Stockholm, Europe/Tirane, Europe/Vaduz, Europe/Vatican, Europe/Vienna, Europe/Warsaw, Europe/Zagreb, Europe/Zurich
 - **EET/EEST** (23): Africa/Cairo, Africa/Tripoli, Asia/Beirut, Asia/Famagusta, Asia/Gaza, Asia/Hebron, Asia/Nicosia, Europe/Athens, Europe/Bucharest, Europe/Chisinau, Europe/Helsinki, Europe/Kaliningrad, Europe/Kiev, Europe/Kyiv, Europe/Mariehamn, Europe/Nicosia, Europe/Riga, Europe/Sofia, Europe/Tallinn, Europe/Tiraspol, Europe/Uzhgorod, Europe/Vilnius, Europe/Zaporozhye
 - **WET/WEST** (5): Atlantic/Canary, Atlantic/Faeroe, Atlantic/Faroe, Atlantic/Madeira, Europe/Lisbon
-- **BST** (5): Europe/Belfast, Europe/Guernsey, Europe/Isle_of_Man, Europe/Jersey, Europe/London
+- **BST** (2): Europe/Belfast, Europe/London
 - **MSK** (4): Europe/Kirov, Europe/Moscow, Europe/Simferopol, Europe/Volgograd
 - **EST/EDT** (30): America/Atikokan, America/Cancun, America/Cayman, America/Coral_Harbour, America/Detroit, America/Fort_Wayne, America/Grand_Turk, America/Indiana/Indianapolis, America/Indiana/Marengo, America/Indiana/Petersburg, America/Indiana/Vevay, America/Indiana/Vincennes, America/Indiana/Winamac, America/Indianapolis, America/Iqaluit, America/Jamaica, America/Kentucky/Louisville, America/Kentucky/Monticello, America/Louisville, America/Montreal, America/Nassau, America/New_York, America/Nipigon, America/Panama, America/Pangnirtung, America/Port-au-Prince, America/Rainy_River, America/Thunder_Bay, America/Toronto, America/Winnipeg
 - **CST/CDT** (31): America/Bahia_Banderas, America/Belize, America/Chicago, America/Chihuahua, America/Costa_Rica, America/Edmonton, America/El_Salvador, America/Guatemala, America/Havana, America/Indiana/Knox, America/Indiana/Tell_City, America/Inuvik, America/Knox_IN, America/Managua, America/Matamoros, America/Menominee, America/Merida, America/Mexico_City, America/Monterrey, America/North_Dakota/Beulah, America/North_Dakota/Center, America/North_Dakota/New_Salem, America/Ojinaga, America/Rainy_River, America/Rankin_Inlet, America/Regina, America/Resolute, America/Swift_Current, America/Tegucigalpa, America/Winnipeg, America/Yellowknife
@@ -53,13 +53,14 @@ Rejected: acting on keydown, because a held Enter then repeats in the select and
 
 ### No overlap with PR #1333
 
-#1333 changes `web-client` R27-S8, R29 and R29-S10 and `Button`. This change shares no requirement and no source file with it, only `openspec/specs/web-client/spec.md`, in distant places.
+#1333, merged into `main` after this branch started, changes `web-client` R27-S8, R29 and R29-S10 and `Button`. This change shares no requirement and no source file with it, only `openspec/specs/web-client/spec.md`, in distant places.
 
 ### Proof
 
 No Flyway migration, no new dependency.
 
 - Vitest: the matcher and the table (`zoneText.test.ts`, with a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing, repeat and blur, focus, value and status text.
+- The expected zones of R2-S17 rest on the runtime's zone names in two places only: "Western European Time" (en, "EST" and "WEST" find "Atlantic/Canary") and «Омск» (ru, «МСК» finds "Asia/Omsk"). The other hits come from the table or an id. The tests use a stubbed list and a fixed clock, and run on the Node of `frontend/.nvmrc` as in CI; a renamed zone in a new ICU would fail them visibly, as it would R2-S6. The unit tests of the table check ids only.
 - A browser only: jsdom has no implicit submission and moves no key between elements, so "does not submit" and the held key are shown by `e2e/timeZone.spec.ts` (written, run on `main` only) and the live check.
 
 ## Risks / Trade-offs
