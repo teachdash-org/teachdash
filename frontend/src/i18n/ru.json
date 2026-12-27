@@ -96,7 +96,8 @@
     "matches_one": "{{count, number}}\u00a0часовой пояс",
     "matches_few": "{{count, number}}\u00a0часовых пояса",
     "matches_many": "{{count, number}}\u00a0часовых поясов",
-    "matches_other": "{{count, number}}\u00a0часового пояса"
+    "matches_other": "{{count, number}}\u00a0часового пояса",
+    "picked": "Выбран часовой пояс: {{zone}}"
   },
   "languages": {
     "choose": "Выберите язык",

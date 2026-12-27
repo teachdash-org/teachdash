@@ -1,4 +1,11 @@
-import { useId, useMemo, useState, type Ref } from 'react'
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { orderedZones, zoneHint, zoneLabel, zoneMatcher } from '../zoneText'
 import field from './Field.module.css'
@@ -41,6 +48,10 @@ export function TimeZoneSelect({
   // The status region joins the page when the search is first used, so that a form where
   // nobody searches keeps its single status region.
   const [announces, setAnnounces] = useState(false)
+  // The zone that Enter picked, announced until the search or the choice changes.
+  const [picked, setPicked] = useState<string>()
+  // Set by a press of Enter in the search, so that only its release there acts.
+  const armed = useRef(false)
 
   const ordered = useMemo(() => orderedZones(zones, lang), [zones, lang])
   const labels = useMemo(
@@ -65,6 +76,41 @@ export function TimeZoneSelect({
         : t('timeZone.matches', { count: matches.length })
   }
 
+  // Every Enter keydown is prevented, as Enter in a search field would submit the whole form.
+  // The action waits for the release: a held key whose focus moved on the press would repeat in
+  // the select, and only the select's own handler would keep it from submitting there.
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') {
+      return
+    }
+    event.preventDefault()
+    // A key that ends an input method composition can arrive after `compositionend`, told
+    // apart only by the key code.
+    const { isComposing, keyCode } = event.nativeEvent
+    // Each new press replaces the arm, also one whose release never came.
+    if (!event.repeat) armed.current = !isComposing && keyCode !== 229
+  }
+
+  function onKeyUp(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter' || !armed.current) {
+      return
+    }
+    armed.current = false
+    if (!searching || matches.length === 0) {
+      return
+    }
+    if (matches.length > 1) {
+      document.getElementById(selectId)?.focus()
+      return
+    }
+    const only = matches[0].id
+    // As a native select, which fires no change for the value it has.
+    if (only !== value) {
+      onChange(only)
+    }
+    setPicked(only)
+  }
+
   return (
     <fieldset className={styles.group}>
       <legend className={`${styles.legend} ${field.label}`}>{label}</legend>
@@ -83,12 +129,14 @@ export function TimeZoneSelect({
               aria-controls={selectId}
               aria-describedby={searching ? resultId : undefined}
               onFocus={() => setAnnounces(true)}
-              onChange={(event) => setQuery(event.target.value)}
-              // Enter in a search field would submit the whole form.
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                }
+              onChange={(event) => {
+                setPicked(undefined)
+                setQuery(event.target.value)
+              }}
+              onKeyDown={onKeyDown}
+              onKeyUp={onKeyUp}
+              onBlur={() => {
+                armed.current = false
               }}
             />
             <span
@@ -110,7 +158,10 @@ export function TimeZoneSelect({
           hideLabel
           flush
           value={value}
-          onChange={onChange}
+          onChange={(next) => {
+            setPicked(undefined)
+            onChange(next)
+          }}
           options={options}
           labels={labels}
           hint={chosen ? zoneHint(chosen) : undefined}
@@ -120,7 +171,15 @@ export function TimeZoneSelect({
           inputRef={inputRef}
         />
       </div>
-      {announces ? <LiveStatus message={result} /> : null}
+      {announces ? (
+        <LiveStatus
+          message={
+            picked === value
+              ? t('timeZone.picked', { zone: labels[value] })
+              : result
+          }
+        />
+      ) : null}
     </fieldset>
   )
 }

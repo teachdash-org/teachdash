@@ -1,6 +1,8 @@
 // What a time zone id is shown as, ordered by and found by (web-client R2). The stored and
 // sent value stays the id; the name comes from `Intl`, not from the translation resources.
 
+import { zonesByAbbreviation } from './zoneAbbreviations'
+
 export type Zone = {
   id: string
   // The `longGeneric` name `Intl` gives, which can be only an offset ("GMT-03:00").
@@ -143,12 +145,14 @@ function offsetForms(offset: string): string[] {
 }
 
 // A test of one zone against a search text: a case-insensitive substring of the name, of the
-// id (`_` read as a space) or of the offset. A text of spaces only matches every zone.
+// id (`_` read as a space) or of the offset, or, for a text that is a whole abbreviation such
+// as "CET", one of that abbreviation's zones. A text of spaces only matches every zone.
 export function zoneMatcher(query: string, lang: string) {
   const fold = (text: string) => text.toLocaleLowerCase(lang)
   const wanted = fold(query.trim()).replaceAll('_', ' ')
+  const abbreviated = zonesByAbbreviation.get(wanted)
   return (zone: Zone): boolean => {
-    if (wanted === '') {
+    if (wanted === '' || abbreviated?.has(zone.id)) {
       return true
     }
     const name = shownName(zone)
