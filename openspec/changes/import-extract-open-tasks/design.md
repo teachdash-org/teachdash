@@ -66,10 +66,10 @@ The two prompts share their middle part word for word; it may be one constant.
 `PageAnalyser.userText` gets this paragraph after the passage paragraph. The shape, the passage paragraph and the hints of the other types do not change.
 
 ```
-The types "free-text" and "voice-recording" are only for a task that fits no other exercise type: a task with blanks to fill, choices, pairs or statements to mark keeps the type of that exercise, also when it asks to speak or write about it afterwards. Answer lines and the empty cells of a table to fill in own words are not blanks, and choosing a topic, a question or a title to write or speak about is not such a choice and does not make a "test". A task to both speak and write is "free-text". The rectangle of a "free-text" or "voice-recording" task also includes its notes, tables, word list or box of phrases, example answer and model text. A passage that is only to be read aloud is not a reading passage in the sense above: it is part of the task and no "theory" block; when questions are also about it, it is a reading passage. Whatever type a writing or speaking task gets, its rectangle includes the pictures printed for it when it then covers no part of another block. A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph has the type "unknown"; when its rectangle cannot include that picture, the picture is a block of type "unknown" of its own, listed once, also when two tasks need it.
+The types "free-text" and "voice-recording" are only for a task that fits no other exercise type: a task with blanks to fill, choices, pairs or statements to mark keeps the type of that exercise, also when it asks to speak or write about it afterwards. Answer lines and the empty cells of a table to fill in own words are not blanks, and choosing a topic, a question or a title to write or speak about is not such a choice and does not make a "test". A task to both speak and write is "free-text". The rectangle of a "free-text" or "voice-recording" task also includes its notes, tables, word list or box of phrases, example answer and model text. A passage that is only to be read aloud is not a reading passage in the sense above: it is part of the task and no "theory" block; when questions are also about it, it is a reading passage. Whatever type a writing or speaking task gets, its rectangle includes the pictures printed for it when it then covers no part of another block. A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph has the type "unknown"; when its rectangle cannot include that picture, the picture is a block of type "unknown" of its own, listed once, also when two tasks need it, unless it lies behind the text of other blocks.
 ```
 
-The sentence about the read-aloud passage is worded as an exception, because the paragraph above it forbids a reading passage in the rectangle of an exercise. The picture sentences keep "The blocks do not overlap" of that paragraph: a rectangle that reached over another block for a picture would lose text, as R11 drops the smaller of two blocks that share more than half of it, and a rectangle over 90% of the page. So a picture that a rectangle cannot take is a block of its own, and nothing is dropped.
+The sentence about the read-aloud passage is worded as an exception, because the paragraph above it forbids a reading passage in the rectangle of an exercise. The picture sentences keep "The blocks do not overlap" of that paragraph: a rectangle that reached over another block for a picture would lose text, as R11 drops the smaller of two blocks that share more than half of it, and a rectangle over 90% of the page. So a picture that a rectangle cannot take is a block of its own. A picture behind the text of other blocks gets no block: its block would be dropped as page-sized, or drop the exercises that lie on it (see Risks).
 
 A passage with open questions under it stays a `theory` block followed by `free-text` (D10). In region mode a passage inside the region is copied into the prompt, not dropped as in the list types.
 
@@ -134,9 +134,10 @@ Useful phrases                                      (heading and the line under 
 at the weekend    we decided to    the best part was
 Example: Last Saturday we took the early boat to the island.
 (five ruled lines)
+(right of the questions: a small drawn boat, a decoration the task does not speak about)
 ```
 
-Rule: exactly one block, `free-text`, extracted; first line equals the task line; `prompt` holds the three questions, the three phrases and the example sentence, and no `___` (the ruled lines are left out); printed only.
+Rule: exactly one block, `free-text`, extracted, in spite of the decoration; first line equals the task line; `prompt` holds the three questions, the three phrases and the example sentence, and no `___` (the ruled lines are left out); printed only.
 
 **(b) `import speaking tasks`** (en, target en):
 
@@ -293,6 +294,7 @@ Existing tests that change: none. `LlmCheckPages` finds extractors on the class 
 
 - [Several new sentences in one layout prompt move old cases] → `llmCheck` once, baseline 34 cases all 3/3; a case that got worse is a finding (D15).
 - [A model drafts a picture task as text in spite of the prompt, and the picture is lost in a page draft] → the rule is in both prompts, "in doubt `other_type`" on the extractor side; `llmCheck` (d) and (k).
+- [A picture printed behind the text of other blocks gets no block of its own] → each block that lies on it shows its part of the picture when it stays an image; a task that needs it stays an image (`unknown` or `other_type`). The parts under no block are lost, as today.
 - [A picture that is its own block stands apart from its task in the drafted part] → both are images in reading order, so nothing is lost; the teacher sees both.
 - [The types listed in D13 are the only guard against `free-text` taking a task of a type that has no extractor yet (order, sort, numeric)] → such a task becomes an open text the teacher checks; nothing is lost. #1233 adds those types and their layout wording.
 - [A read-aloud passage with no task line gives a blank `prompt`] → `EXTRACTION_INVALID`, so the block stays an image in a draft.

@@ -75,6 +75,11 @@ What an image kept, and what happens to it now:
 
 None agreed: the run is unattended and the orchestrator read the code and the specs, no researcher was needed.
 
+### Fix round 2 (low findings, decided by the main agent on the engineer's delegation)
+
+- F10: a picture printed behind the text of other blocks gets no block of its own; the limit is in the design risks.
+- F11: page (a) of `llmCheck` has a small decoration beside the task and must still be extracted.
+
 ## Why
 
 The importer has no extractor for writing and speaking tasks, so such a block becomes an image the student cannot answer. In two real books they are about 60% of the exercises, and the item types `free-text` and `voice-recording` exist.
