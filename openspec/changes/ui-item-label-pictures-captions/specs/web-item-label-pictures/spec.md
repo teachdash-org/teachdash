@@ -366,7 +366,7 @@ After a send and after a reload the item SHALL show its stored labels in the `Vi
 ## ADDED Requirements
 
 ### Requirement: R8 The teacher adds captions and further answers, and students see captions and accepted answers
-The Editor SHALL give each picture an optional caption and, in "type", up to 4 other accepted answers, kept through every edit; a Save omits a blank caption, an empty list and, outside "type", the answers. The view SHALL show a caption as plain text under its picture and name it in the description of the control. A wrong result row SHALL list every accepted answer.
+The Editor SHALL give each picture an optional caption and, in "type", up to 4 other accepted answers, kept through edits. Save SHALL omit blank captions, empty lists and non-"type" answers, and refuse a blank "type" answer or a repeat in its picture. A mode switch SHALL warn, note and restore the answers; "Remove picture" SHALL mention these texts. The view SHALL show a caption as plain text under its picture, describing its control. A wrong result row SHALL list all accepted answers.
 
 #### Scenario: web-item-label-pictures/R8-S1 The caption and the further answers of a row, in each mode
 - **GIVEN** a stored "type" item of two pictures, the first with a caption of two lines and the `otherAnswers` ["sprinted", "jogged"], the second with neither, and stored "pick" and "drag" items with a caption, in an English and in a Russian course, UI language `en`
@@ -415,9 +415,11 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 #### Scenario: web-item-label-pictures/R8-S8 A mode switch warns, keeps the further answers and restores them
 - **GIVEN** a stored "type" item with the further answers "sprinted" and "jogged" on picture 1, UI language `en`, and in a second run `ru`
 - **WHEN** the teacher reads the Mode group, moves to "Pick from a list" with an arrow key, moves to "Put labels on pictures", and moves back to "Type the label"
-- **THEN** in "type" the Mode group shows "Pick and drag modes remove the other accepted answers." only while an answer input exists, and the group is described by it
+- **THEN** in "type" the Mode group shows "Other accepted answers exist only in typing mode: the other modes remove them." only while an answer input exists, and the group is described by it
 - **AND** after the switch the answer controls are gone, no dialog opens, and in "pick" and "drag" a note with the info icon reads "Other accepted answers were removed: only typing mode has them. Switch back to restore them.", announced politely
 - **AND** back in "type" the note is gone, both answers stand in their order under picture 1, and the footer reads "Saved"
+- **AND** in a further run a stored "type" item with no further answer shows no such warning; "Add accepted answer" shows it while the added blank input stands, and removing that input takes it away
+- **AND** a switch to "pick" with no answer input then shows no warning and no note
 
 #### Scenario: web-item-label-pictures/R8-S9 A Save in pick or drag sends no further answers, and what is kept after it
 - **GIVEN** a "type" item with distinct labels and further answers, one of them blank, switched to "Pick from a list"
@@ -437,6 +439,8 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 - **GIVEN** a stored "type" item of three pictures, the first with a caption only, the second with a further answer only, the third with neither, UI language `en`, and in a second run `ru`
 - **WHEN** the teacher presses the "Remove picture" button of each
 - **THEN** the dialogs of pictures 1 and 2 read "Picture n and all its texts are removed from the editor. The item changes when you save." and the dialog of picture 3 reads the text of R1-S11
+- **AND** after the teacher types a caption of spaces only in picture 3 and adds a blank answer to it, its dialog still reads the text of R1-S11
+- **AND** after a switch to "pick" the dialog of picture 2, whose answer is kept and hidden, still reads "Picture 2 and all its texts are removed from the editor. The item changes when you save."
 
 #### Scenario: web-item-label-pictures/R8-S12 Discard and "Load saved version" set captions and further answers back
 - **GIVEN** a stored "type" item with captions and further answers, with a changed caption, an added answer and a removed one; in a second run the Save is answered 409 `VERSION_CONFLICT` and the server holds other captions and answers (a component test)
@@ -446,7 +450,7 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 #### Scenario: web-item-label-pictures/R8-S13 The view shows each caption under its picture as plain text
 - **GIVEN** the view in each of "type", "pick" and "drag" with three pictures: the first with the caption "<b>Who</b> **runs**? $x^2$" and a second line "[l](u)", the second with a caption, the third with none, in an English and in a Russian course, UI language `en` (a component test)
 - **WHEN** it is shown, as "How students see it", in the lesson preview, on the student page and on its failed picture
-- **THEN** each caption stands under its picture's frame and above its input, select or drop button, in the content `lang`, the first as literal text on two lines with no `b`, `strong`, `a` or formula element, and it stays when the picture fails to load
+- **THEN** each caption stands under its picture's frame and above its input, select or drop button, in the content `lang`, the first as literal text whose DOM text keeps the line break, with no `b`, `strong`, `a` or formula element, and it stays when the picture fails to load
 - **AND** the third picture has no caption element and no added description
 - **AND** the input, select or drop button of a captioned picture has the caption in its accessible description, on a marked input or select after the error message
 - **AND** the names of the images, inputs, selects and drop buttons are as without captions (R3-S4)
@@ -463,15 +467,24 @@ The Editor SHALL give each picture an optional caption and, in "type", up to 4 o
 - **AND** no key `otherAnswers` and neither "sprinted" nor "мчался" is anywhere in the result, the label list included
 
 #### Scenario: web-item-label-pictures/R8-S16 A wrong row lists every accepted answer
-- **GIVEN** the `AnswerResult` of a "type" item of four captioned pictures with `marks` ["wrong", "wrong", "wrong", "correct"] and `acceptedAnswers` [["ran"], ["ran", "sprinted"], ["ran", "sprinted", "jogged"], ["sat", "sits"]], content language `en`, in a second run `ru`, and in a third `lang` `''` with the UI language `en` (the teacher's results)
+- **GIVEN** the `AnswerResult` of a "type" item of four captioned pictures with `marks` ["wrong", "wrong", "wrong", "correct"] and `acceptedAnswers` [["ran"], ["ran", "sprinted"], ["ran", "sprinted", "jogged"], ["sat", "sits"]], UI language `en` in every run, content language `en`, in a second run content language `ru`, and in a third `lang` `''` (the teacher's results)
 - **WHEN** it is shown, on the lesson page and on the teacher's results page
 - **THEN** rows 1 to 3 read "Right answer: ran", "Right answer: ran or sprinted" and "Right answer: ran, sprinted, or jogged" (in the second run the list is joined as `Intl.ListFormat` of `ru` joins a disjunction, «ran, sprinted или jogged», and in the third as in the UI language), the label first and the others in stored order
 - **AND** row 4 has no right-answer line, and no row shows a caption
+- **AND** in a further run whose further answers are `<b>x</b>`, `$$a$$` and `[l](u)`, the result line shows them through `PlainText` as literal text in the content `lang`, the editor of that item shows each as typed in its input, with the content `lang`, and in the name of its remove button, and none of these has a `b`, `a` or formula element; a further answer stands nowhere else (R8-S15)
 
 #### Scenario: web-item-label-pictures/R8-S17 A further answer is correct for the student, against the real backend
 - **GIVEN** a teacher's "type" item with two uploaded pictures labelled "ran" and "sat" and a student of the course (Playwright)
 - **WHEN** the teacher adds the caption "What did she do?" to picture 1 and the further answer "sprinted", presses "Save", and the student opens the lesson, types "sprinted" and "sat" and presses "Check"
 - **THEN** the student sees "What did she do?" under picture 1 and the result is "Correct"
+
+#### Scenario: web-item-label-pictures/R8-S18 Kept further answers and extra labels together
+- **GIVEN** a stored "type" item with distinct labels, further answers on picture 1 and no extra label, UI language `en`
+- **WHEN** the teacher switches to "Pick from a list", adds the extra label "a ferry", switches back to "Type the label", switches to "Pick from a list" again and presses "Save"; and in a second run, back in "Type the label" with the kept extra label, changes a label and presses "Save"
+- **THEN** in "pick" the Mode group shows the note that the other accepted answers were removed, joined by "The typing mode removes the extra labels." once the extra label is added, and is described by that warning
+- **AND** back in "type" both further answers stand again under their warning, their note is gone, the note that the extra labels were removed shows and the footer reads "Saved"
+- **AND** after each switch the polite status reads only the note that appears with it
+- **AND** the "pick" `PATCH` payload has `extraLabels` ["a ferry"] and no `otherAnswers` key, and that of the second run has the `otherAnswers` and no `extraLabels` key
 
 ### Requirement: R9 Captions and further answers work in Russian, on phones and by keyboard
 The caption and further-answer controls, the captions in the view and the answer lists SHALL work in `en` and `ru`, fit 360 CSS px without horizontal scroll, long texts included, and work by keyboard, with a visible focus ring, shared control sizes and an accessible name for each control.
@@ -479,7 +492,7 @@ The caption and further-answer controls, the captions in the view and the answer
 #### Scenario: web-item-label-pictures/R9-S1 The new strings in Russian
 - **GIVEN** the UI language `ru` and a "type" item of two pictures in an English course, the first with a caption and one further answer
 - **WHEN** the teacher opens it, adds an answer to picture 2, presses "Save" with it blank, switches to "Pick from a list" and back, and presses "Remove picture 1"
-- **THEN** the texts are «Текст под картинкой (необязательно)», «Ученики видят его под картинкой.», «Добавить допустимый ответ» (named «Добавить допустимый ответ: картинка 2»), «Других ответов: 1 из 4», «Другой допустимый ответ 1», «Удалить ответ», «Введите ответ или удалите строку.», «В других режимах дополнительные ответы удаляются.», «Другие допустимые ответы убраны: они есть только в режиме ввода. Вернитесь к нему, чтобы восстановить их.» and «Картинка 1 и все её тексты удаляются из редактора. Задание изменится, когда вы сохраните.»
+- **THEN** the texts are «Текст под картинкой (необязательно)», «Ученики видят его под картинкой.», «Добавить допустимый ответ» (named «Добавить допустимый ответ: картинка 2»), «Другие допустимые ответы: 1 из 4», «Другой допустимый ответ 1», «Удалить ответ», «Введите ответ или удалите строку.», «Другие допустимые ответы есть только в режиме ввода: в остальных режимах они удаляются.», «Другие допустимые ответы убраны: они есть только в режиме ввода. Вернитесь к нему, чтобы восстановить их.» and «Картинка 1 и все её тексты удаляются из редактора. Задание изменится, когда вы сохраните.»
 - **AND** the answers and captions typed by the teacher keep the content `lang` "en"
 
 #### Scenario: web-item-label-pictures/R9-S2 The editor fits 360 px
@@ -488,9 +501,10 @@ The caption and further-answer controls, the captions in the view and the answer
 - **THEN** the fields stand under the thumbnail, the add button, counter, warning and messages wrap, each remove button stands beside its input without touching it, and the page has no horizontal scroll
 
 #### Scenario: web-item-label-pictures/R9-S3 Captions and answer lists fit 360 px
-- **GIVEN** items of 12 pictures in "type", "pick" and "drag" with captions of 300 characters, one an unbroken word, and a "type" result with wrong rows listing five accepted answers of 100 letters, at 360 CSS px, UI language `en`, and in a second run `ru` (`phone-chrome` and `phone-safari`, against the real backend)
+- **GIVEN** items of 12 pictures in "type", "pick" and "drag" with captions of 300 characters, one an unbroken word, and one of two short lines, and a "type" result with wrong rows listing five accepted answers of 100 letters, at 360 CSS px, UI language `en`, and in a second run `ru` (`phone-chrome` and `phone-safari`, against the real backend)
 - **WHEN** the student opens the lesson and reads the result
 - **THEN** the captions and the right-answer lines wrap anywhere and are not clipped or truncated, the pictures stand in one column, and the page has no horizontal scroll
+- **AND** the two lines of the caption of two lines stand one under the other
 
 #### Scenario: web-item-label-pictures/R9-S4 The new controls by keyboard
 - **GIVEN** a "type" editor with a picture of two further answers

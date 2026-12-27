@@ -40,8 +40,15 @@ Answers (all decided by the main agent on the engineer's delegation):
 - D15 (decided by the main agent on the engineer's delegation): a stored `otherAnswers: []` behaves as `extraLabels: []` does today.
 - D16 (decided by the main agent on the engineer's delegation; engineer must look: visible): in the two-column view, controls under captions of different length are not aligned.
 - D17 (decided by the main agent on the engineer's delegation; engineer must look: deviation from the issue): R1, R2, R3 and R7 are MODIFIED beside ADDED R8 and R9, each copied whole from current `main`, with new scenario ids after S15, S21, S10 and S10.
-- D18 (decided by the main agent on the engineer's delegation): the assertion at `Editor.test.tsx:326` changes from the old hint to the `type` hint. The number of assertions stays; a `reviewer` checks the test diff before the code gate.
+- D18 (decided by the main agent on the engineer's delegation): the assertion at `Editor.test.tsx:326` changes from the old hint to the `type` hint. A `reviewer` checks the test diff before the code gate. Corrected by D25: the test also gains assertions, so their number does not stay; never fewer.
 - D19 (decided by the main agent on the engineer's delegation): the four slices of the researcher are the plan for `tasks.md`.
+- D20 (decided by the main agent on the engineer's delegation): the second body text of the remove dialog shows when the row holds a non-blank caption or at least one non-blank further answer. Further answers kept but hidden in `pick` and `drag` count, because they are lost with the row too. Blank fields do not count.
+- D21 (decided by the main agent on the engineer's delegation): the shot list gains "view without captions", "marked control keeps its caption" and "list-level too-many error under the Add row". A state that cannot be reached locally gets a `no shot: <reason>` line instead.
+- D22 (decided by the main agent on the engineer's delegation): the critic's findings F1-F10 are accepted, each fixed as its report writes it. F11 is not filed and gets a "Not filed" line.
+- D23 (decided by the main agent on the engineer's delegation; follows from D6 and from R2-S3 to R2-S5, one rule for each kind of text on its own): a warning shows while its rows stand on the screen, a note shows while its texts are kept hidden by the present mode, and both can show together. "type" with further answers, then "pick": the answers note. An extra label added there: the extra-labels warning as well. Back to "type": the answers are back with their warning, the answers note is gone and the extra-labels note shows. Each switch announces only the note that appears with it. A Save sends only the texts of the present mode. The footer reads "Saved" when the sent payload equals the stored one, so back in "type" with the kept extra label it reads "Saved".
+- D24 (decided by the main agent on the engineer's delegation; engineer must look: copy): one term, "other accepted answers" / «другие допустимые ответы», in every text. `answers.willRemove`: "Other accepted answers exist only in typing mode: the other modes remove them." / «Другие допустимые ответы есть только в␣режиме ввода: в␣остальных режимах они удаляются.» `answers.counter` ru: «Другие допустимые ответы: {{count}} из␣{{max}}». `errors.answers.tooMany` ru: «Других допустимых ответов может быть не больше␣{{max}}.» (␣ = U+00A0.)
+- D25 (decided by the main agent on the engineer's delegation; amends D18): the R1-S2 test changes its hint assertion and gains assertions for "Add accepted answer" and "Caption (optional)" (place in the row, content `lang` of the caption); never fewer assertions, a `reviewer` checks the diff.
+- D26 (decided by the main agent on the engineer's delegation): R8-S13 speaks of the DOM text with its line break; R9-S3 proves in the e2e that the lines of a caption stand under each other.
 
 Also confirmed as decided by the sources: plain text, never Markdown; content `lang` on the caption; the caption is not in the drag button's name; `correct` rows have no right-answer line.
 
@@ -49,10 +56,11 @@ Not filed:
 
 - `openspec/specs/student-content/spec.md:100` names only `url` and `alt` (M3).
 - No "Translate" on the caption (D12).
+- A remount of `ui/EditorPane` at 64rem would lose answers kept hidden in `pick` and `drag`; `main` does the same with extra labels; read from a comment, not traced (D22).
 
 ## Research
 
-One angle: a `frontend-researcher` on the editor, view and result together. Conclusions: the view hides captions, any change made inside the type editor drops `caption` and `otherAnswers` (opening an item and a title-only edit keep the stored payload), and a repeated label is refused in every mode. R1-S2, the body of R2, R3-S1 and the body of R7 become untrue; R4, R5 and R6 stay true and are extended by R8 and R9; no other web capability becomes untrue. No new token, dependency or shared control. One existing assertion changes.
+One angle: a `frontend-researcher` on the editor, view and result together. Conclusions: the view hides captions, any change made inside the type editor drops `caption` and `otherAnswers` (opening an item and a title-only edit keep the stored payload), and a repeated label is refused in every mode. R1-S2, the body of R2, R3-S1 and the body of R7 become untrue; R4, R5 and R6 stay true and are extended by R8 and R9; no other web capability becomes untrue. No new token, dependency or shared control. One existing assertion changes (and its test gains assertions, D25).
 
 ## What Changes
 

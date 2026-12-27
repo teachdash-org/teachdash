@@ -25,14 +25,15 @@ The D numbers are those of the proposal's Clarifications.
 - **Only "Add accepted answer" until the first entry; counter from the first entry (D4).** Up to 12 pictures, progressive disclosure. Rejected: one empty input always; a disclosure. It departs from "Extra labels", whose counter always shows.
 - **Names (D5).** Field "Other accepted answer n"; the Add button's `aria-label` starts with its visible text and ends with the picture number; a remove button is "Remove answer: <text or field name>, picture n". The row is already a group "Picture n".
 - **Mode switch (D6).** As the extra labels: the answers stay in row state, `emit` omits them outside `type`, a warning before, a note with a polite status after, restored on switching back, dropped by "Discard changes" and "Load saved version". A kept answer is left out of the check snapshot outside `type`. Rejected: a confirmation dialog; disabling `pick` and `drag`.
+- **Both kinds of kept text (D23).** Each kind follows its own rule: its warning shows while its rows stand on the screen, its note while its texts are kept hidden by the present mode. So in `type` the warning is the answers' and the note the extra labels', in `pick` and `drag` the other way round; a warning and a note can stand together. `LP/Editor.tsx` today has one `warned` flag, one `cleared` string and one `LiveStatus`, all about extra labels: the warning text and the `cleared` string are now chosen by the mode, and one warning paragraph (the group's description), one note paragraph and one `LiveStatus` still serve, so each switch announces only the note that appears with it (`pick` to `drag` changes no string and announces nothing). A Save sends only the texts of the present mode; "Saved" is read when that payload equals the stored one, kept texts aside (R8-S18).
 - **Payload.** Caption and answers are sent as typed, line breaks kept; a blank caption and an empty list are omitted. A blank answer entry is not omitted: the client check refuses it in `type`.
-- **Client check.** In `type` the repeat check is per picture (label, then its answers, exact match; a text over 100 is not compared); across pictures repeats are allowed. In `pick` and `drag` one set for all labels and extra labels, as today. Lengths and the count of 4 are not checked by the client (Add is disabled at 4).
+- **Client check.** In `type` the repeat check is per picture (label, then its answers, exact match; a text over 100 is not compared); across pictures repeats are allowed. In `pick` and `drag` one set for all labels and extra labels, as today. Lengths and the count of 4 are not checked by the client (Add is disabled at 4). The further answers of a picture in `Snapshot` are an optional field, so the hand-built snapshot of the R2-S8 test stays as it is.
 - **Server errors.** `PATH` learns `pictures[i].caption` and `pictures[i].otherAnswers` (`[j]`). An entry or caption error stands at its control. A list-level error stands under that picture's Add row; it marks no control, so the pane shows the banner too (D9). In `pick` and `drag` no answers control exists, so only the banner shows. Rejected: a marked group without a banner.
 - **Group hint in `type` (D7):** "Add 2 to 12 pictures."; `pick` and `drag` keep theirs.
-- **Remove dialog (D8):** a second body key for a row with a caption or further answers; the title and buttons stay. Rejected: the same body for all, silent about the new texts; a changed body for all.
-- **Caption in the view (D10, D11).** `<figure>` holding the frame and a `<figcaption>` only when a caption exists, muted `--text-base`, `white-space: pre-wrap`, `overflow-wrap: anywhere`, content `lang`, `PlainText`. The input, select and drop button get `aria-describedby` to it, after their error if they have one (`TextInput`, `Select` take `describedBy`). Rejected: `pre-line`; collapsed white space; figure only, which Tab users would miss. The caption is not in the drag button's name and not part of the view's state key, so editing it keeps the texts tried in the preview.
+- **Remove dialog (D8, D20):** a second body key for a row with a non-blank caption or at least one non-blank further answer, the answers kept hidden in `pick` and `drag` included (they are lost with the row); blank fields do not count. The title and buttons stay. Rejected: the same body for all, silent about the new texts; a changed body for all.
+- **Caption in the view (D10, D11).** `<figure>` holding the frame and a `<figcaption>` only when a caption exists, muted `--text-base`, `white-space: pre-wrap`, `overflow-wrap: anywhere`, content `lang`, `PlainText`. The input, select and drop button get `aria-describedby` to it, after their error if they have one (`TextInput`, `Select` take `describedBy`). The line break is proven in the DOM text (R8-S13) and as lines in the browser (R9-S3, D26). Rejected: `pre-line`; collapsed white space; figure only, which Tab users would miss. The caption is not in the drag button's name and not part of the view's state key, so editing it keeps the texts tried in the preview.
 - **No "Translate" on the caption (D12).** The result list keeps today's rule: translatable for `pick` and `drag` (one label), not for `type`.
-- **Right answer list (D13).** `listOf` moves from `items/gapFill/entry.tsx` to `items/resultUnits.ts` and fills `result.rightAnswer`'s `{{answer}}`: content language, else the UI language; label first, then stored order. Rejected: "Right answer: ran" plus a second line "Also accepted: …", which would avoid MODIFIED R7 but differs from gap fill.
+- **Right answer list (D13).** `listOf` moves from `items/gapFill/entry.tsx` to `items/resultUnits.ts` and fills `result.rightAnswer`'s `{{answer}}`: content language, else the UI language; label first, then stored order. The joined list is one string shown through `PlainText`. Rejected: "Right answer: ran" plus a second line "Also accepted: …", which would avoid MODIFIED R7 but differs from gap fill.
 - **No caption in result rows (D14);** the thumbnail and "Picture n" identify the row.
 - **Stored `otherAnswers: []` (D15):** as `extraLabels: []` today: opens "Saved", omitted on a Save after any edit; an edit and revert reads "Unsaved changes". Rejected: a `normalisePayload`.
 - **Two columns (D16):** controls under captions of different length are not aligned. Rejected: subgrid.
@@ -53,12 +54,12 @@ New Vitest tests go to new files, not into `LP/Editor.test.tsx`.
 |---|---|
 | `LP/Caption.test.tsx` (new) | view and projection: R8-S13, R8-S14, R8-S15 |
 | `LP/CaptionEditor.test.tsx` (new) | R8-S1, R8-S2, R8-S3, R8-S11, R8-S12, R9-S1 |
-| `LP/OtherAnswers.test.tsx` (new) | R8-S4 to R8-S10 |
+| `LP/OtherAnswers.test.tsx` (new) | R8-S4 to R8-S10, R8-S18 |
 | `LP/AcceptedAnswers.test.tsx` (new) | R8-S16 |
 | `frontend/e2e/itemLabelPictures.spec.ts` | R9-S2, R9-S4 |
 | `frontend/e2e/itemLabelPicturesAnswer.spec.ts` | R8-S17, R9-S3 |
 
-Modified scenarios: R1-S2 is proven by the existing test in `LP/Editor.test.tsx` with its one assertion changed (D18), and the new parts of the row by R8-S1; R3-S1 by the existing `LP/project.test.ts` test together with R8-S15; the bodies of R2 and R7 by R8-S5 to R8-S7 and R8-S16.
+Modified scenarios: R1-S2 is proven by the existing test in `LP/Editor.test.tsx`, whose hint assertion changes (D18) and which gains assertions for "Add accepted answer" and "Caption (optional)": their place in the row and the content `lang` of the caption (D25; never fewer assertions); R3-S1 by the existing `LP/project.test.ts` test together with R8-S15; the bodies of R2 and R7 by R8-S5 to R8-S7 and R8-S16.
 
 ## Risks / Trade-offs
 
@@ -101,23 +102,24 @@ A `␣` is a no-break space (U+00A0).
 | `answers.item` | "Other accepted answer {{number}}" | «Другой допустимый ответ {{number}}» |
 | `answers.add` | "Add accepted answer" | «Добавить допустимый ответ» |
 | `answers.addFor` | "Add accepted answer: picture {{number}}" | «Добавить допустимый ответ: картинка {{number}}» |
-| `answers.counter` | "Other accepted answers: {{count}} of {{max}}" | «Других ответов: {{count}} из␣{{max}}» |
+| `answers.counter` | "Other accepted answers: {{count}} of {{max}}" | «Другие допустимые ответы: {{count}} из␣{{max}}» |
 | `answers.remove` | "Remove answer" | «Удалить ответ» |
 | `answers.removeContext` | "{{answer}}, picture {{number}}" | «{{answer}}, картинка {{number}}» |
-| `answers.willRemove` | "Pick and drag modes remove the other accepted answers." | «В␣других режимах дополнительные ответы удаляются.» |
+| `answers.willRemove` | "Other accepted answers exist only in typing mode: the other modes remove them." | «Другие допустимые ответы есть только в␣режиме ввода: в␣остальных режимах они удаляются.» |
 | `answers.cleared` | "Other accepted answers were removed: only typing mode has them. Switch back to restore them." | «Другие допустимые ответы убраны: они есть только в␣режиме ввода. Вернитесь к␣нему, чтобы восстановить их.» |
 | `removeDialog.bodyTexts` | "Picture {{number}} and all its texts are removed from the editor. The item changes when you save." | «Картинка {{number}} и␣все её тексты удаляются из редактора. Задание изменится, когда вы сохраните.» |
 | `errors.caption.TOO_LONG` | "The caption is longer than {{max}} characters. Shorten it." | «Текст под картинкой длиннее {{max}}␣символов. Сократите его.» |
 | `errors.answer.REQUIRED` | "Enter the answer or remove it." | «Введите ответ или удалите строку.» |
 | `errors.answer.TOO_LONG` | "The answer is longer than {{max}} characters. Shorten it." | «Ответ длиннее {{max}}␣символов. Сократите его.» |
 | `errors.answer.INVALID_FORMAT` | "This answer repeats the label or an earlier answer." | «Такой ответ уже есть: он совпадает с␣подписью или ответом выше.» |
-| `errors.answers.tooMany` | "Use at most {{max}} other accepted answers." | «Допускается не больше {{max}}␣других ответов.» |
+| `errors.answers.tooMany` | "Use at most {{max}} other accepted answers." | «Других допустимых ответов может быть не больше␣{{max}}.» |
 
 ### a11y (focus order, keyboard, aria-*)
 
 - Tab order follows the DOM: Up, Down, Remove picture, Label, answers (input, remove)*, Add answer, Caption, Alt, upload. All native, no key handlers.
 - Add focuses the new input; Remove the input that took its place, else the one before, else that picture's Add button; never `<body>`.
 - The Add and Remove buttons carry the picture number in `aria-label`; the mode group is described by the warning; the note is announced by a polite status.
+- With both kinds of kept text (D23) a warning and a note stand together: the group is described by the one warning, and the status reads only the note that appears with the switch.
 - A captioned control is described by its caption (`figure`/`figcaption` plus `aria-describedby`), the error first.
 
 ### Components and tokens
@@ -133,8 +135,8 @@ Tokens: no new token.
   - Answer row: input flex 1, remove button beside it at `--space-button-gap`, offset below the label as `.extraRemove`. Add row: quiet "Add accepted answer" + muted `--text-small` counter, wrapping, `--space-inline`/`--space-group`; not shifted (as the extra-label add row).
   - 0 entries: button only. 1-3: rows, button, counter. 4: button disabled. Errors: danger border and message under the input or textarea; list message under the Add row.
 - **Editor, `pick`/`drag` row:** Label, Caption, Alt; no answers control.
-- **Editor, mode group:** warning line (muted `--text-small`, group described by it) under the mode hint while `type` has any answer row; after switching to pick/drag the info-icon note plus polite status, same classes as the extra-label note. Rows hint: `type` "Add 2 to 12 pictures."
-- **Remove dialog:** same layout; second body text when the row has a caption or answers.
+- **Editor, mode group:** warning line (muted `--text-small`, group described by it) under the mode hint while `type` has any answer row; after switching to pick/drag the info-icon note plus polite status, same classes as the extra-label note; the warning of one kind and the note of the other can stand together, warning first (D23). Rows hint: `type` "Add 2 to 12 pictures."
+- **Remove dialog:** same layout; second body text when the row has a non-blank caption or answer (D20).
 - **View, type and pick:** cell = figure (frame, caption; gap `--space-adjacent`), then the control; gap figure to control `--space-inline`. Without a caption the DOM and spacing are unchanged. Caption: muted `--color-text-muted`, `--text-base`, `--line-height`, `pre-wrap`, `overflow-wrap: anywhere`. Primary: picture; then control; caption quiet.
 - **View, drag:** same figure and caption, the drop button under it at `--space-inline`; bank and "Start again" unchanged.
 - **View, states:** loading/failed frame unchanged, caption stays; marked or disabled control: caption unchanged, full opacity; no captions: as today.
@@ -152,6 +154,7 @@ All on a teacher and a student of one course; `en` and `ru`.
 - Same route, student, screen reader (VoiceOver): the caption is read with the input, select and drag button. Not a shot: audio.
 - `/student/homework/:homeworkId`, student, `en`: caption and result list. Not a shot: same component as the lesson page.
 - `/teacher/live/:sessionId` and `/student/live`: captions shown; teacher rows list the answers. Not a shot: same components.
+- `/teacher/courses/:courseId/lessons/:lessonId/preview`, teacher: captions shown. Not a shot: same component as the lesson page.
 
 ### Shot list
 
@@ -167,10 +170,13 @@ Desktop 1280x800, `en`, one capture method.
 8. Crop: remove dialog with the second body text.
 9. Crop: pick view cell with a multi-line caption.
 10. Crop: teacher results row with the answer list (shows the second caller of the rows).
+11. Crop: student view cells without captions.
+12. Crop: marked input ("Check" with its label empty) that keeps its caption.
+13. Crop: mode group in `pick` with the extra-labels warning and the answers note together.
 
 Before (crops only, from `main`): editor picture row; student view cell; wrong result row.
 
-No shot: type-mode draft hint (Editor test R1-S2); `ru` and 360 px (e2e and live check); loading/failed frame (unchanged, R3-S6); disabled controls while busy (unchanged, R5-S7).
+No shot: type-mode draft hint (Editor test R1-S2); `ru` and 360 px (e2e and live check); loading/failed frame (unchanged, R3-S6); disabled controls while busy (unchanged, R5-S7); the list-level "too many answers" error under the Add row (cannot be reached locally: the client sends at most 4; R8-S10 with a mocked answer).
 
 ### Design rules in play
 
