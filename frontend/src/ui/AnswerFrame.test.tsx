@@ -1830,3 +1830,41 @@ test('the recorder note comes back once a later take of the same frame is stored
 
   expect(screen.queryByText(/replaces it/)).not.toBeNull()
 })
+
+test.each([
+  ['an answer that the student emptied', storedAnswer(['car'])],
+  ['a blank answer that is stored blank', storedAnswer([''])],
+  ['an item with no stored answer', undefined],
+])('a blank value is sent: %s', async (_, stored) => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  setup({ stored, send })
+  type('x')
+  type('')
+
+  await press('Check')
+
+  expect(send).toHaveBeenCalledWith('i1', { answer: [''] })
+})
+
+test('an untouched empty field is not sent over an answer the record holds', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({ send })
+  // Before the frame renders the read: the record alone says what is stored.
+  await act(async () => {
+    frame.store.applyRead([storedAnswer(['car'])], frame.store.next())
+    fireEvent.submit(gap().closest('form')!)
+  })
+
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('typed text is sent over an answer that the field never held', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({ send })
+  frame.update({ stored: storedAnswer(['car']) })
+  type('bus')
+
+  await press('Check')
+
+  expect(send).toHaveBeenCalledWith('i1', { answer: ['bus'] })
+})

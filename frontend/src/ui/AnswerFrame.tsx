@@ -657,6 +657,18 @@ export function AnswerFrame({
       setRestore((count) => count + 1)
       return
     }
+    // An untouched empty field beside another answer, as of another device: its send would store
+    // blanks over that one (A19). A field that the student emptied has a baseline, so it is sent.
+    const stored = storedValue(store.get(itemId))
+    if (
+      isBlankValue(value) &&
+      isBlankValue(baseline) &&
+      stored !== undefined &&
+      !sameAnswer(entry, value, stored)
+    ) {
+      resultLine.current?.focus()
+      return
+    }
     // Refused by the record: a send of this item is pending, also one of a frame that is gone.
     const at = store.startSend(itemId, value)
     if (at === undefined) return

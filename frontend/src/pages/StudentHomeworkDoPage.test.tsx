@@ -2877,6 +2877,69 @@ test('[web-homework/R13-S35] An answer saved on another device', async () => {
   ])
 })
 
+test('[web-homework/R13-S39] "Save" of an untouched empty field answered on another device', async () => {
+  const testItem = (fields: Record<string, unknown> = {}) =>
+    item({
+      id: 'a',
+      type: 'test',
+      content: {
+        unchecked: true,
+        questions: [
+          {
+            text: 'Pick one',
+            multiple: false,
+            options: [{ text: 'run' }, { text: 'table' }],
+          },
+        ],
+      },
+      ...fields,
+    })
+  const data = server({ items: [testItem(), freeTextItem('b')] })
+  backend(data.read, {
+    [answerPath('11', 'b')]: () => {
+      data.setItem('a', {
+        answer: written('a', {
+          answer: [[0]],
+          submittedAt: '2026-03-21T11:00Z',
+        }),
+      })
+      data.setItem('b', { answer: written('b') })
+      return saved('b')()
+    },
+  })
+  const first = open()
+  await h1('Week 1')
+  type(2, 'My text')
+  press(saveButton(2))
+  await waitFor(() => expect(panelStates()).toEqual(['Answered', 'Answered']))
+  await settle()
+
+  await act(async () => press(saveButton(1)))
+
+  expect(calls('PUT')).toHaveLength(1)
+  expect(saveButton(1).getAttribute('aria-busy')).toBeNull()
+  const line = question(1).getByText('Waiting for the teacher')
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+  expect(question(1).getByText(en.studentLesson.previousResult)).toBeTruthy()
+  expect(panelStates()[0]).toBe('Answered')
+
+  // and in a second run a gap that the student emptied is sent
+  first.unmount()
+  fetchMock.mockReset()
+  backend(serves({ items: [item({ answer: answer('i1') })] }), {
+    [answerPath('11', 'i1')]: saved('i1'),
+  })
+  open()
+  await h1('Week 1')
+  type(1, '')
+  await act(async () => press(saveButton(1)))
+
+  expect(calls('PUT')).toHaveLength(1)
+  expect(JSON.parse(calls('PUT')[0][1]?.body as string)).toEqual({
+    answer: [''],
+  })
+})
+
 test('[web-homework/R13-S36] The read after a save fails after a newer read', async () => {
   const items = [freeTextItem('a'), freeTextItem('b')]
   const data = queuedReads({ items })

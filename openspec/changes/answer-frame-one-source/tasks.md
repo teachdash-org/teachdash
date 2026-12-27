@@ -88,7 +88,7 @@ minimal because of #1349.
   store of 2.1 returns early (no `sent`, no `told`), the end takes the value and announces nothing;
   add `[web-live-lesson/R6-S33]`. The page mocks of a stored `PUT` 200: not needed, those with a
   listed entry already carry its `submittedAt` (groups 3 and 4, C27)
-- [ ] 5.4 Skip the blank send of A19 in `ui/AnswerFrame.tsx`; add `[web-homework/R13-S39]` to
+- [x] 5.4 Skip the blank send of A19 in `ui/AnswerFrame.tsx`; add `[web-homework/R13-S39]` to
   `StudentHomeworkDoPage.test.tsx` and an `AnswerFrame.test.tsx` case that an emptied answer is sent;
   verify both files and R4-S4 unchanged
 
