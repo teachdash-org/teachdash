@@ -46,8 +46,10 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
    selected item or of the action source, `holdPosition` takes only an element inside a part, and a
    measurement older than 500 ms is dropped. So: the hook also takes the parts' hidden state (for
    example the ids of the hidden parts) as a trigger of that effect, and the 200 of show or hide
-   calls `holdPosition(pressed button)` right before the merge, not at the press. The time the
-   answer takes therefore does not matter, also above 500 ms. The "Show all" button itself leaves:
+   calls `holdPosition(pressed button)` right before the merge, not only at the press. The time the
+   answer takes therefore does not matter, also above 500 ms. The button is also held at the press
+   itself, with a count of the presses in the trigger (D29): the press removes a status banner above
+   the list, and Safari gives a clicked button no focus, so `markAction` alone holds nothing. The "Show all" button itself leaves:
    focus goes to the `h1` and nothing is held (it is outside every part). The re-read after a failed
    call holds nothing.
 6. **Outline and tree.** `PartHead` takes the badge (in `.identity`, after the count) and ties it to
@@ -57,7 +59,9 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
 7. **Select mode.** `selectedIds`, `nothingSelectable` and the row (`ItemRows`) treat an item of a
    hidden part as `teacherOnly`. The row badge and the editor are unchanged.
 8. **Homework dialog.** On 409 `ITEM_TEACHER_ONLY` (and on 404, with the items as today) the page
-   also reads the parts (`reloadParts`). `homeworkRefusal.ts` is not changed: #1321, merged to
+   also reads the parts with `rereadVisibility` and merges only `hidden` and `updatedAt` by id, as
+   after a refused move (decision 9), not with `reloadParts` (D30). A newer read of the list wins,
+   and a read that fails changes nothing and says nothing: the dialog already shows the refusal. `homeworkRefusal.ts` is not changed: #1321, merged to
    `main`, gives `ITEM_TEACHER_ONLY` a text that also covers a hidden part (D24).
 9. **Move dialog.** `MoveItemDialog` shows its notice for 409 `ITEM_IN_HOMEWORK`, as it does for
    `ITEM_LIMIT_REACHED`, and then has the page read the parts and merge only `hidden` and
