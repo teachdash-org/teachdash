@@ -9,7 +9,13 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  loginContext,
+  loginInUi,
+  tabKey,
+} from './accounts'
 import { csrf } from './itemSetup'
 import { settle } from './layout'
 import { pngFile } from './pictureFiles'
@@ -444,6 +450,196 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   expect(bodies).toHaveLength(4)
   expect(bodies[3]).toEqual({ answer: ['cat', 'dog', 'Fox'] })
 })
+
+// R8 and R9: captions and further answers.
+
+test('[web-item-label-pictures/R8-S17] A further answer is correct for the student, against the real backend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', ['ran', 'sat']),
+  ])
+
+  // the teacher adds the caption and the further answer in the editor
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher/)
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}?item=${seeded.lessons[0].itemIds[0]}`,
+  )
+  const editor = page.getByRole('region', { name: en.items.editor.label })
+  const first = editor
+    .getByRole('group', { name: en.items.labelPictures.label })
+    .locator(':scope > div > ol > li')
+    .nth(0)
+  await first
+    .getByRole('textbox', {
+      name: en.items.labelPictures.caption,
+      exact: true,
+    })
+    .fill('What did she do?')
+  await first
+    .getByRole('button', {
+      name: en.items.labelPictures.answers.addFor.replace('{{number}}', '1'),
+      exact: true,
+    })
+    .click()
+  await first
+    .getByRole('textbox', {
+      name: en.items.labelPictures.answers.item.replace('{{number}}', '1'),
+      exact: true,
+    })
+    .fill('sprinted')
+  await editor
+    .getByRole('button', { name: en.items.editor.save, exact: true })
+    .click()
+  await expect(
+    editor.getByText(en.items.editor.note.saved, { exact: true }),
+  ).toBeVisible()
+
+  // the student reads the caption and answers with the further answer
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.student, /\/student$/)
+  await openLesson(page, seeded)
+  const caption = form(page).locator('figcaption')
+  await expect(caption).toHaveText(['What did she do?'])
+  const picture = (await form(page).locator('figure img').boundingBox())!
+  const under = (await caption.boundingBox())!
+  const control = (await inputs(page).nth(0).boundingBox())!
+  expect(under.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1)
+  expect(under.y + under.height).toBeLessThanOrEqual(control.y)
+  await inputs(page).nth(0).fill('sprinted')
+  await inputs(page).nth(1).fill('sat')
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+})
+
+// A caption of two short lines, one of 300 letters with no space and one of 300 characters.
+const captionLines = ['Look here.', 'What is it?']
+const captions = Array.from({ length: 12 }, (_, at) =>
+  at === 0
+    ? captionLines.join('\n')
+    : at === 1
+      ? 'z'.repeat(300)
+      : `${at} ${'what did she do '.repeat(20)}`.slice(0, 300),
+)
+// Five accepted answers of 100 letters for each picture: its label and four further ones.
+const accepted = (at: number) =>
+  ['a', 'b', 'c', 'd', 'e'].map((letter) =>
+    `${letter}${at}`.padEnd(100, letter),
+  )
+
+// A 12-picture item with a caption on each picture.
+const captioned = (mode: 'type' | 'pick' | 'drag'): SeedItem => ({
+  type: 'label-pictures',
+  payload: async (page: Page) => {
+    const pictures = []
+    for (const [at, caption] of captions.entries()) {
+      const response = await page.request.post('/api/teacher/media', {
+        headers: await csrf(page),
+        multipart: { file: pngFile(`p${at}.png`) },
+      })
+      expect(response.status()).toBe(201)
+      const [label, ...otherAnswers] = accepted(at)
+      pictures.push({
+        mediaId: ((await response.json()) as { id: string }).id,
+        label: mode === 'type' ? label : `label ${at}`,
+        caption,
+        ...(mode === 'type' ? { otherAnswers } : {}),
+      })
+    }
+    return { mode, pictures }
+  },
+})
+
+// The text of the element wraps inside the screen: nothing is cut or ended with an ellipsis.
+async function expectWrapped(element: Locator) {
+  const found = await element.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    const text = node.querySelector('span') ?? node
+    return {
+      left: box.left,
+      right: box.right,
+      cut: Math.max(
+        node.scrollWidth - node.clientWidth,
+        node.scrollHeight - node.clientHeight,
+      ),
+      wrap: getComputedStyle(text).overflowWrap,
+      ellipsis: getComputedStyle(text).textOverflow,
+    }
+  })
+  expect(found.left).toBeGreaterThanOrEqual(0)
+  expect(found.right).toBeLessThanOrEqual(360)
+  expect(found.cut).toBeLessThanOrEqual(0)
+  expect(found.wrap).toBe('anywhere')
+  expect(found.ellipsis).not.toBe('ellipsis')
+}
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-label-pictures/R9-S3] Captions and answer lists fit 360 px, UI language ${lang}`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const seeded = await seed(
+      page,
+      playwright,
+      baseURL,
+      [captioned('type'), captioned('pick'), captioned('drag')],
+      360,
+    )
+    await putAnswer(
+      page,
+      seeded,
+      0,
+      seeded.lessons[0].itemIds[0],
+      captions.map(() => 'x'),
+    )
+    if (lang === 'ru') await chooseLanguage(page, 'ru')
+    await openLesson(page, seeded, lang)
+
+    for (const at of [0, 1, 2]) {
+      const shown = form(page, at).locator('figcaption')
+      await expect(shown).toHaveCount(12)
+      await expect(shown).toHaveText(captions, { useInnerText: true })
+      for (const caption of await shown.all()) await expectWrapped(caption)
+      // one column
+      const lefts = await form(page, at)
+        .locator('figure')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+        )
+      expect(new Set(lefts).size).toBe(1)
+      // the two lines of the first caption stand one under the other
+      const [first, second] = await shown.nth(0).evaluate((node, texts) => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+        const text = walker.nextNode()!
+        return texts.map((line) => {
+          const start = text.textContent!.indexOf(line)
+          const range = document.createRange()
+          range.setStart(text, start)
+          range.setEnd(text, start + line.length)
+          const { top, bottom, left } = range.getBoundingClientRect()
+          return { top, bottom, left }
+        })
+      }, captionLines)
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom - 1)
+      expect(Math.abs(second.left - first.left)).toBeLessThan(1)
+    }
+
+    const rowsOfType = rowsList(page, lang).getByRole('listitem')
+    await expect(rowsOfType).toHaveCount(12)
+    for (const [at, row] of (await rowsOfType.all()).entries()) {
+      const line = row.locator('p').filter({ hasText: accepted(at)[4] })
+      // the whole list is there, the last answer included
+      for (const answer of accepted(at))
+        await expect(line).toContainText(answer)
+      await expectWrapped(line)
+    }
+    await expectNoSideScroll(page, `${lang} captions and lists at 360`)
+  })
+}
 
 // 12 pictures with labels of 100 letters, one with no space.
 const longLabels = Array.from({ length: 12 }, (_, at) =>

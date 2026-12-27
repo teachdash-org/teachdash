@@ -10,7 +10,7 @@ import {
   tabKey,
 } from './accounts'
 import { csrf, expectTitleFocused, post } from './itemSetup'
-import { settle } from './layout'
+import { fieldMessage, settle } from './layout'
 import { pngFile } from './pictureFiles'
 import {
   expectNoSideScroll,
@@ -63,10 +63,11 @@ async function uploadPicture(page: Page, name: string) {
 
 const pane = (page: Page, lang: Lang = 'en') =>
   page.getByRole('region', { name: copy(lang).items.editor.label })
+// The picture rows only: a row holds a list of its own, of the other accepted answers.
 const rows = (page: Page, lang: Lang = 'en') =>
   pane(page, lang)
     .getByRole('group', { name: copy(lang).items.labelPictures.label })
-    .locator('ol > li')
+    .locator(':scope > div > ol > li')
 const labelOf = (row: Locator, lang: Lang = 'en') =>
   row.getByRole('textbox', {
     name: copy(lang).items.labelPictures.pictureLabel,
@@ -246,6 +247,287 @@ for (const lang of ['en', 'ru'] as const) {
     }
   })
 }
+
+// The boxes of the other accepted answers of a row, and the texts around them, at 360 px: each
+// remove button stands beside its input without touching it.
+async function expectAnswerRows(row: Locator, lang: Lang, count: number) {
+  const text = copy(lang).items.labelPictures.answers
+  for (let at = 1; at <= count; at += 1) {
+    const input = (await answerOf(row, at, lang).boundingBox())!
+    const remove = (await row
+      .getByRole('button', { name: new RegExp(`^${text.remove}: `) })
+      .nth(at - 1)
+      .boundingBox())!
+    expect(remove.x - (input.x + input.width)).toBeGreaterThan(0)
+    expect(remove.y + remove.height / 2).toBeGreaterThan(input.y)
+    expect(remove.y + remove.height / 2).toBeLessThan(input.y + input.height)
+    expect(remove.x + remove.width).toBeLessThanOrEqual(360)
+  }
+}
+
+// The element is inside the screen and cuts none of its text.
+async function expectWhole(element: Locator) {
+  const box = (await element.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(360)
+  expect(
+    await element.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(0)
+}
+
+const answerOf = (row: Locator, number: number, lang: Lang = 'en') =>
+  row.getByRole('textbox', {
+    name: copy(lang).items.labelPictures.answers.item.replace(
+      '{{number}}',
+      String(number),
+    ),
+    exact: true,
+  })
+const addAnswerOf = (row: Locator, picture: number, lang: Lang = 'en') =>
+  row.getByRole('button', {
+    name: copy(lang).items.labelPictures.answers.addFor.replace(
+      '{{number}}',
+      String(picture),
+    ),
+    exact: true,
+  })
+
+// Four answers of 100 letters, one with no space.
+const longAnswers = [
+  'q'.repeat(100),
+  ...['first ', 'second ', 'third '].map((word) =>
+    word.repeat(30).slice(0, 100),
+  ),
+]
+// A caption of 300 characters with line breaks.
+const longCaption = 'What did she do? Look at it.\n'.repeat(11).slice(0, 300)
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-label-pictures/R9-S2] The editor fits 360 px, UI language ${lang}`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { itemsPath, url } = await setup(page, playwright, baseURL, lang)
+    const pictures = [
+      {
+        mediaId: await uploadPicture(page, 'one'),
+        label: 'ran',
+        otherAnswers: longAnswers,
+        caption: longCaption,
+      },
+      {
+        mediaId: await uploadPicture(page, 'two'),
+        label: 'sat',
+        otherAnswers: ['sits'],
+      },
+    ]
+    const { id } = await post(page, itemsPath, {
+      type: 'label-pictures',
+      payload: { mode: 'type', pictures },
+    })
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(`${url}?item=${id}`)
+    const text = copy(lang).items.labelPictures
+    await expect(rows(page, lang)).toHaveCount(2)
+    const second = rows(page, lang).nth(1)
+    // picture 2 gets an answer that repeats its label
+    await addAnswerOf(second, 2, lang).click()
+    await answerOf(second, 2, lang).fill('sat')
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') sent.push(request.url())
+    })
+    await saveButton(page, lang).click()
+    const message = await fieldMessage(answerOf(second, 2, lang))
+    await expect(message).toHaveText(text.errors.answer.INVALID_FORMAT)
+    expect(sent).toEqual([])
+    await settle(page)
+
+    for (const [at, count] of [4, 2].entries()) {
+      const row = rows(page, lang).nth(at)
+      const frame = (await row.locator('[class*=frame]').boundingBox())!
+      const field = (await labelOf(row, lang).boundingBox())!
+      expect(frame.y + frame.height).toBeLessThanOrEqual(field.y)
+      await expectAnswerRows(row, lang, count)
+      // the counter wraps under "Add accepted answer"
+      const add = addAnswerOf(row, at + 1, lang)
+      const counter = row.getByText(
+        text.answers.counter
+          .replace('{{count}}', String(count))
+          .replace('{{max}}', '4'),
+      )
+      await expectWhole(counter)
+      const button = (await add.boundingBox())!
+      expect(button.x + button.width).toBeLessThanOrEqual(360)
+      expect((await counter.boundingBox())!.y).toBeGreaterThanOrEqual(
+        button.y + button.height - 1,
+      )
+      expect(
+        await row.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0)
+    }
+    await expectWhole(message)
+    const warning = pane(page, lang).getByText(text.answers.willRemove)
+    await expectWhole(warning)
+    // the warning is longer than the screen is wide: it wraps
+    expect(
+      await warning.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return range.getClientRects().length
+      }),
+    ).toBeGreaterThan(1)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0)
+  })
+}
+
+// What a token resolves to for a property, read from a probe element on the page.
+const token = (page: Page, property: string, name: string) =>
+  page.evaluate(
+    ([property, name]) => {
+      const probe = document.createElement('div')
+      probe.style.setProperty(property, `var(${name})`)
+      probe.style.borderStyle = 'solid'
+      document.body.append(probe)
+      const value = getComputedStyle(probe).getPropertyValue(property)
+      probe.remove()
+      return value
+    },
+    [property, name],
+  )
+
+test('[web-item-label-pictures/R9-S4] The new controls by keyboard', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'phone-safari', 'no Tab focus')
+  const { itemsPath, url } = await setup(page, playwright, baseURL)
+  const pictures = [
+    {
+      mediaId: await uploadPicture(page, 'one'),
+      label: 'ran',
+      otherAnswers: ['sprinted', 'jogged'],
+    },
+    { mediaId: await uploadPicture(page, 'two'), label: 'sat' },
+    { mediaId: await uploadPicture(page, 'three'), label: 'sang' },
+  ]
+  const { id } = await post(page, itemsPath, {
+    type: 'label-pictures',
+    payload: { mode: 'type', pictures },
+  })
+  await page.goto(`${url}?item=${id}`)
+  await expect(rows(page)).toHaveCount(3)
+  const text = en.items.labelPictures
+  const first = rows(page).nth(0)
+  const tab = () => page.keyboard.press(tabKey(browserName))
+  const back = () => page.keyboard.press(`Shift+${tabKey(browserName)}`)
+  const ring = {
+    width: await token(page, 'width', '--border-width-strong'),
+    colour: await token(page, 'color', '--color-focus-ring'),
+  }
+  const focused = async (control: Locator) => {
+    await expect(control).toBeFocused()
+    await expect(control).toHaveCSS('outline-style', 'solid')
+    await expect(control).toHaveCSS('outline-width', ring.width)
+    await expect(control).toHaveCSS('outline-color', ring.colour)
+  }
+  const move = (key: 'up' | 'down', picture: number) =>
+    rows(page)
+      .nth(picture - 1)
+      .getByRole('button', {
+        name: en.items.move[`${key}For`].replace(
+          '{{title}}',
+          text.rowName.replace('{{number}}', String(picture)),
+        ),
+        exact: true,
+      })
+  const removeRow = first.getByRole('button', {
+    name: text.removeFor.replace('{{number}}', '1'),
+    exact: true,
+  })
+  const removeAnswer = (answer: string) =>
+    first.getByRole('button', {
+      name: `${text.answers.remove}: ${answer}, picture 1`,
+      exact: true,
+    })
+  const add = addAnswerOf(first, 1)
+  const caption = first.getByRole('textbox', {
+    name: text.caption,
+    exact: true,
+  })
+  const replace = first.getByRole('button', { name: text.replace })
+
+  // the row in order; "Up" of the first picture is disabled and skipped
+  await pane(page)
+    .getByRole('radio', { name: text.mode.type, exact: true })
+    .focus()
+  await expect(move('up', 1)).toBeDisabled()
+  const order = [
+    move('down', 1),
+    removeRow,
+    labelOf(first),
+    answerOf(first, 1),
+    removeAnswer('sprinted'),
+    answerOf(first, 2),
+    removeAnswer('jogged'),
+    add,
+    caption,
+    altOf(first),
+    replace,
+    move('up', 2),
+  ]
+  for (const control of order) {
+    await tab()
+    await focused(control)
+  }
+  // back to "Add accepted answer"
+  for (const control of [replace, altOf(first), caption, add]) {
+    await back()
+    await focused(control)
+  }
+
+  // the shared sizes: inputs and "Add" the control height, a remove button the row action size
+  const height = await token(page, 'height', '--control-height')
+  const action = await token(page, 'width', '--row-action-size')
+  for (const control of [answerOf(first, 1), answerOf(first, 2), add]) {
+    await expect(control).toHaveCSS('height', height)
+  }
+  for (const control of [removeAnswer('sprinted'), removeAnswer('jogged')]) {
+    await expect(control).toHaveCSS('width', action)
+    await expect(control).toHaveCSS('height', action)
+  }
+
+  // Enter adds an input, which takes the focus; its button, pressed with Space, removes it
+  await page.keyboard.press('Enter')
+  await focused(answerOf(first, 3))
+  await tab()
+  await focused(removeAnswer('Other accepted answer 3'))
+  await page.keyboard.press('Space')
+  await expect(answerOf(first, 3)).toHaveCount(0)
+  await focused(answerOf(first, 2))
+  for (const control of [removeAnswer('sprinted'), answerOf(first, 1)]) {
+    await back()
+    await focused(control)
+  }
+  // the first answer removed by Enter: the focus goes to the one that took its place
+  await tab()
+  await page.keyboard.press('Enter')
+  await focused(answerOf(first, 1))
+  await expect(answerOf(first, 1)).toHaveValue('jogged')
+  // and the only one left: to "Add accepted answer"
+  await tab()
+  await page.keyboard.press('Space')
+  await focused(add)
+})
 
 test('[web-item-label-pictures/R2-S21] A pick item with extra labels is saved and reopened, against the real backend', async ({
   page,
