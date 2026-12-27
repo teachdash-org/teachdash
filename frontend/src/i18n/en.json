@@ -741,7 +741,7 @@
       "pdf": "PDF",
       "pages_one": "{{count, number}}\u00a0page",
       "pages_other": "{{count, number}}\u00a0pages",
-      "expires": "Deleted on {{date}}",
+      "expires": "Will be deleted on {{date}}",
       "statusChanged": "File of {{date}}: {{status}}",
       "deleted": "File deleted.",
       "gone": "This file no longer exists."
