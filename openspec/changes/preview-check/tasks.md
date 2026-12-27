@@ -11,11 +11,11 @@ Backend only. Scenario IDs below are short for `answers/R30-S<n>`; see design.md
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP.
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP.
 
 ## 3. The check (backend)
 
-- [ ] 3.1 `AnswerCheckRepository`, `AnswerCheckService`, `dto/AnswerCheckResponse` and the controller in place of the stub, as design.md "Decisions", with no change to an existing production file. Verify: R30-S1 to R30-S17 pass, each proven able to fail, and `git diff origin/main -- backend/src/main` lists new files only.
+- [x] 3.1 `AnswerCheckRepository`, `AnswerCheckService`, `dto/AnswerCheckResponse` and the controller in place of the stub, as design.md "Decisions", with no change to an existing production file. Verify: R30-S1 to R30-S17 pass, each proven able to fail, and `git diff origin/main -- backend/src/main` lists new files only.
 - [ ] 3.2 Slice review.
 
 ## 4. Verification
