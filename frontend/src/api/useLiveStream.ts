@@ -23,6 +23,9 @@ export type LiveEvents = {
   'answer-saved': { studentId: string; itemId: string }
   'answer-updated': { itemId: string }
   'draft-changed': { studentId: string; itemId: string }
+  // Sent to the teacher only.
+  'participant-added': { studentId: string }
+  'participant-removed': { studentId: string }
   ended: { sessionId: string; endedAt: string }
 }
 
@@ -37,6 +40,8 @@ const EVENT_NAMES: readonly (keyof LiveEvents)[] = [
   'answer-saved',
   'answer-updated',
   'draft-changed',
+  'participant-added',
+  'participant-removed',
   'ended',
 ]
 

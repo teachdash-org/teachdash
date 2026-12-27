@@ -8,7 +8,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each slice writes i
 
 - [x] 1.1 Extract `src/pages/useStudentPick.ts` from `StartLiveDialog` (design.md "Components and state") with no change of behaviour; verify `src/pages/StartLiveDialog.test.tsx` passes unchanged.
 - [x] 1.2 Add the add request and the presence read to `src/api/liveSessions.ts`; verify in `src/api/liveSessions.test.ts`: path, method and body, the parsed answers, a wrong shape rejected.
-- [ ] 1.3 Add `participant-added` and `participant-removed` to `LiveEvents` and `EVENT_NAMES` in `src/api/useLiveStream.ts`; verify with a case added to `src/api/useLiveStream.test.tsx` that each reaches its handler, its existing tests unchanged.
+- [x] 1.3 Add `participant-added` and `participant-removed` to `LiveEvents` and `EVENT_NAMES` in `src/api/useLiveStream.ts`; verify with a case added to `src/api/useLiveStream.test.tsx` that each reaches its handler, its existing tests unchanged.
 
 ## 2. The page follows the events (R18, R2)
 
