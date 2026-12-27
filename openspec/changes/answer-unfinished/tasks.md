@@ -8,7 +8,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 - [x] 1.2 Submit and removers: answers/R2-S19 to S31, R15-S15 to S17, R16-S11, R25-S19 to S22, items/R11-S10, S11. Verify: as 1.1
 - [x] 1.3 Reads: answers/R26-S1 to S6, homework/R4-S10, R7-S11. Add `unfinished` to the exact key sets (`homework/support/StudentHomeworkApiTest`, `HomeworkApiTest`) for homework/R4-S2, R4-S3 and R7-S1. R26-S3, homework/R4-S10 and R7-S11 each hold another student's row on the same items. Verify: as 1.1
 - [x] 1.4 Send: homework/R10-S1 to S11 and S14 to S18. Verify: as 1.1
-- [ ] 1.5 Races and events: answers/R25-S23 to S26, R16-S12, items/R11-S12, homework/R10-S12, S13, live-lesson/R5-S9 to S14; change `AnswerRestartLimitRaceTest` for answers/R23-S7 (the restart waits; item `DELETE` 409, lesson `DELETE` 204). Verify: as 1.1; no race test passes because a request never waited
+- [x] 1.5 Races and events: answers/R25-S23 to S26, R16-S12, items/R11-S12, homework/R10-S12, S13, live-lesson/R5-S9 to S14; change `AnswerRestartLimitRaceTest` for answers/R23-S7 (the restart waits; item `DELETE` 409, lesson `DELETE` 204). Verify: as 1.1; no race test passes because a request never waited
 
 ## 2. Test review
 
