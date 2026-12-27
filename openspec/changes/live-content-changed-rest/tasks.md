@@ -1,0 +1,28 @@
+# Tasks: live-content-changed-rest
+
+Test classes are under `backend/src/test/java/com/teachdash/`. Design: D3 lists why each existing test
+file changes.
+
+## 1. Failing tests (pass 1)
+
+- [ ] 1.1 New tests for live-lesson/R19-S12, S13 and S14 in `live/api/LiveContentChangedApiTest`, or in a class of their own if that file gets too long. No stub is needed. Verify each fails at THEN.
+- [ ] 1.2 Change items/R12-S5 in `items/api/ItemAttemptsAnswersTest` (A9): read each `content-changed` of the English item before the next write, no other event besides `ping`, nothing for the Russian item. Verify it fails at THEN.
+- [ ] 1.3 Change live-lesson/R7-S18 in `live/api/HiddenPartLiveStateApiTest` (A7): after the show, `assertContentChangedOnly` on both streams. Verify it fails at THEN.
+- [ ] 1.4 Change the steps of live-lesson/R19-S6 in `live/api/LiveContentChangedApiTest` (A8); its THEN checks stay. It stays green in pass 1, as none of its writes publishes today. Verify it passes, and prove it can fail by two temporary breaks, each restored: `showAll` publishes without the `shown > 0` condition, and `setMaxAttempts` publishes on its no-write path.
+
+## 2. Test review
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Backend: the three publishes
+
+- [ ] 3.1 `ItemService.setMaxAttempts` publishes `LessonContentChanged` after the write only (D1). Verify R19-S14, R12-S5 and R19-S6 pass.
+- [ ] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass.
+- [ ] 3.3 `scripts/full-build` is green, scenario coverage included.
+
+## Workflow follow-up
+
+- The PR is opened with a plain `scripts/flow/pr-draft` (`Closes #1242`).
+- Code review gate.
+- At archive, in the same PR: re-diff `items` R12 and `live-lesson` R19 against `main`.
+- Mark the PR ready for the final code owner review.
