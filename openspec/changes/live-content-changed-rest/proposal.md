@@ -4,8 +4,8 @@
 
 Run mode: unattended; the engineer delegated gates and questions to the main agent.
 
-A1 to A4 were decided by the main agent on the engineer's delegation, A5 to A9 by the orchestrator
-in the unattended run.
+A1 to A4, A10 and A11 were decided by the main agent on the engineer's delegation, A5 to A9 by the
+orchestrator in the unattended run.
 
 - A1: attempt-limit writes send `content-changed`; a path that stores nothing does not. This is the
   engineer's scope in #1242.
@@ -30,8 +30,15 @@ in the unattended run.
   write of the English item, each read before the next write, and no other event besides `ping`, and
   nothing for the Russian item, whose lesson has no session. `ItemAttemptsAnswersTest` follows.
   Engineer must look.
-- Seen, not changed: R12-S1 lists "exactly the properties" without `answersSuggested`, which #1315
-  added to R1. It is outside the rule being changed; low, not filed.
+- A10: the critic's fix (F1), verbatim: "after the repeat each stream receives no event for a few
+  heartbeats (as items/R16-S9), then the rename if still wanted. Fix touches: R19-S13 in the delta,
+  task 1.1; task 1.4's `shown > 0` break may then name S13 too." A wrong event of the repeat could
+  merge with that of the rename. The rename stays, made after the quiet heartbeats.
+- A11: the critic's fix (F2), verbatim: "read `answersSuggested` into R12-S1". It is added to the
+  property list of its THEN, between `maxAttempts` and `position`, as in R16-S1. Both calls return
+  `ItemResponse`, which has it, and `ItemAttemptsTest` already asserts it since #1315, so no test and
+  no production code changes. The text on `main` was false; it is a line in the area of #1315
+  (Anton). Engineer must look.
 
 Research angles, checked at clarify on the delegation:
 
@@ -61,7 +68,8 @@ None.
 
 ### Modified Capabilities
 
-- `items`: MODIFIED R12 (a limit write sends `content-changed`).
+- `items`: MODIFIED R12 (a limit write sends `content-changed`; the property list of R12-S1 gains
+  the missing `answersSuggested`).
 - `live-lesson`: MODIFIED R19 (hide, show and attempt-limit changes are announced; new scenarios
   R19-S12 to S14).
 
@@ -76,4 +84,3 @@ No requirement is added.
 
 - Any frontend change; the page side is #1223.
 - `DELETE .../answers-suggested` and `items` R16.
-- The property list of R12-S1.

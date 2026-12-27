@@ -5,10 +5,10 @@ file changes.
 
 ## 1. Failing tests (pass 1)
 
-- [ ] 1.1 New tests for live-lesson/R19-S12, S13 and S14 in `live/api/LiveContentChangedApiTest`, or in a class of their own if that file gets too long. No stub is needed. Verify each fails at THEN.
+- [ ] 1.1 New tests for live-lesson/R19-S12, S13 and S14 in `live/api/LiveContentChangedApiTest`, or in a class of their own if that file gets too long. S13 reads the quiet heartbeats after the repeat before it renames the lesson. No stub is needed. Verify each fails at THEN.
 - [ ] 1.2 Change items/R12-S5 in `items/api/ItemAttemptsAnswersTest` (A9): read each `content-changed` of the English item before the next write, no other event besides `ping`, nothing for the Russian item. Verify it fails at THEN.
 - [ ] 1.3 Change live-lesson/R7-S18 in `live/api/HiddenPartLiveStateApiTest` (A7): after the show, `assertContentChangedOnly` on both streams. Verify it fails at THEN.
-- [ ] 1.4 Change the steps of live-lesson/R19-S6 in `live/api/LiveContentChangedApiTest` (A8); its THEN checks stay. It stays green in pass 1, as none of its writes publishes today. Verify it passes, and prove it can fail by two temporary breaks, each restored: `showAll` publishes without the `shown > 0` condition, and `setMaxAttempts` publishes on its no-write path.
+- [ ] 1.4 Change the steps of live-lesson/R19-S6 in `live/api/LiveContentChangedApiTest` (A8); its THEN checks stay. It stays green in pass 1, as none of its writes publishes today. Verify it passes, and prove it can fail by two temporary breaks, each restored: `showAll` publishes without the `shown > 0` condition, and `setMaxAttempts` publishes on its no-write path. The `shown > 0` break also proves R19-S13, but S13 is red until 3.2, so that proof is made in task 3.2.
 
 ## 2. Test review
 
@@ -17,7 +17,7 @@ file changes.
 ## 3. Backend: the three publishes
 
 - [ ] 3.1 `ItemService.setMaxAttempts` publishes `LessonContentChanged` after the write only (D1). Verify R19-S14, R12-S5 and R19-S6 pass.
-- [ ] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass.
+- [ ] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass, and that R19-S13 fails under a temporary break, then restored: `showAll` publishes without the `shown > 0` condition (1.4).
 - [ ] 3.3 `scripts/full-build` is green, scenario coverage included.
 
 ## Workflow follow-up

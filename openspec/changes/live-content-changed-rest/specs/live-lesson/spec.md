@@ -65,8 +65,8 @@ A committed lesson or part rename, part or item create, move or delete, part hid
 
 #### Scenario: live-lesson/R19-S13 Show-all announces once, and nothing when no part is hidden
 - **GIVEN** an active session of the teacher "Мария Петрова" on the lesson "Падежи и склонения" with the student "Анна Иванова", two hidden parts and the open streams of both
-- **WHEN** the teacher shows all parts, and, after the event was read, shows all parts again and then renames the lesson
-- **THEN** the first show-all gives each stream exactly one `content-changed`, and the student lesson read made after it has both parts; the repeat sends nothing, so each stream receives exactly one `content-changed` after it, that of the rename
+- **WHEN** the teacher shows all parts, after the event was read shows all parts again, and renames the lesson only after each stream was read for a few heartbeats following the repeat
+- **THEN** the first show-all gives each stream exactly one `content-changed`, and the student lesson read made after it has both parts; after the repeat each stream receives only keepalive comments for those heartbeats; then the rename gives each stream exactly one `content-changed`
 
 #### Scenario: live-lesson/R19-S14 A change of an attempt limit is announced
 - **GIVEN** an active session of teacher A with "Anna", the open streams of both, and a gap-fill item of the lesson
