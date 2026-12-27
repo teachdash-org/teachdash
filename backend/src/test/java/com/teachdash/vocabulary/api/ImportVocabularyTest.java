@@ -79,6 +79,7 @@ class ImportVocabularyTest extends VocabularyApiTest {
 		for (int i = 0; i < 2; i++) {
 			Map<String, Object> entry = first.jsonPath().getMap("added[" + i + "]");
 			assertEquals(ENTRY_PROPERTIES, entry.keySet());
+			assertEquals("WORD", entry.get("kind"));
 			assertEquals("en", entry.get("sourceLanguage"));
 			assertEquals("ru", entry.get("translationLanguage"));
 			assertEquals(Map.of("id", f.course().toString(), "title", "English B1"), entry.get("course"));
@@ -88,6 +89,7 @@ class ImportVocabularyTest extends VocabularyApiTest {
 			assertEquals("STUDENT", entry.get("addedBy"));
 			assertEquals(entry.get("createdAt"), entry.get("updatedAt"));
 		}
+		assertEquals(List.of("WORD"), second.jsonPath().getList("added.kind"));
 		// and each stored row has the student as owner, teacher A and no context, lesson or item
 		List<Map<String, Object>> rows = jdbc.sql("select student_id, teacher_id, context, lesson_id, item_id "
 				+ "from vocabulary_entries where student_id = :student")

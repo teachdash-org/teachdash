@@ -73,6 +73,10 @@ class AddVocabularyEntryTest extends VocabularyApiTest {
 		assertEquals("en", blank.jsonPath().getString("translationLanguage"));
 		assertNull(blank.jsonPath().get("context"));
 		assertCreated(none);
+		// and every one of them is a word
+		for (Response response : List.of(created, blank, none)) {
+			assertEquals("WORD", response.jsonPath().getString("kind"));
+		}
 		assertNull(none.jsonPath().get("context"));
 		assertEquals(2, countEntries(boris));
 	}

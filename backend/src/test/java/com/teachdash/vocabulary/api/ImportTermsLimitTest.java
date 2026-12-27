@@ -69,6 +69,13 @@ class ImportTermsLimitTest extends VocabularyApiTest {
 			calls.add(() -> Imports.post(parallel, course, "Ёж - зверь"));
 		}
 		HeldCalls.Held held = HeldCalls.behindStudent(dataSource, jdbc, second, calls);
+		long afterParallel = countEntries(second);
+		List<String> textsAfterParallel = storedTexts(second);
+		// and "Ёлка" with "Елка" in one paste with room for one, then "Еж" at the cap with "Ёж" stored
+		Response paste = Imports.post(other, course, "Ёлка - дерево\nЕлка - x");
+		long afterPaste = countEntries(second);
+		Response atCap = Imports.post(other, course, "Еж - y");
+		long afterAtCap = countEntries(second);
 
 		// then
 		assertAll(
@@ -105,8 +112,22 @@ class ImportTermsLimitTest extends VocabularyApiTest {
 						added.addAll(addedTexts(response));
 					}
 					assertEquals(List.of("Ёж"), added);
-					assertEquals(1, storedTexts(second).stream().filter("Ёж"::equals).count());
-					assertEquals(2, countEntries(second));
+					assertEquals(1, textsAfterParallel.stream().filter("Ёж"::equals).count());
+					assertEquals(2, afterParallel);
+				}),
+				labelled("Ёлка and Елка in one paste", () -> {
+					assertImported(paste);
+					assertEquals(List.of("Ёлка"), addedTexts(paste));
+					assertSkipped(paste, 2);
+					assertRejected(paste);
+					assertEquals(3, afterPaste);
+				}),
+				labelled("Еж at the cap", () -> {
+					assertImported(atCap);
+					assertEquals(List.of(), addedTexts(atCap));
+					assertSkipped(atCap, 1);
+					assertRejected(atCap);
+					assertEquals(3, afterAtCap);
 				}));
 	}
 }

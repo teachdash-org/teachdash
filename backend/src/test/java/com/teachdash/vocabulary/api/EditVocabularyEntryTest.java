@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.sql.Timestamp;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -541,7 +543,7 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 	@Test
 	@DisplayName("[vocabulary/R3-S10] An edit of a term follows the rules of terms")
 	void anEditOfATermFollowsTheRulesOfTerms() {
-		// given a student with the terms "P", "M", "ёж" and "n!" of one course with no target language, and "p" of another
+		// given a student with the terms "P", "M", "ёж" and "n!" of one course with no target language, "p" of another, and the word "apple"
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID physics = createCourse(teacher, "Physics", "en", null);
 		UUID chemistry = createCourse(teacher, "Химия", "ru", null);
@@ -552,6 +554,7 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 		UUID hedgehog = insertTerm(student, teacher, physics, "ёж", "зверь", "en");
 		UUID factorial = insertTerm(student, teacher, physics, "n!", "factorial", "en");
 		insertTerm(student, teacher, chemistry, "p", "pressure", "ru");
+		UUID apple = insertEntry(student, teacher, "apple", "яблоко", "en", "ru");
 		TestClient client = loggedInAs("anna@example.com");
 
 		// when the student patches "M" with text "P", then with a definition and a context with line breaks
@@ -560,6 +563,16 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 		Map<String, Object> massAfterDuplicate = storedRow(mass);
 		Response lineBreaks = edit(client, mass,
 				fields("translation", "масса\r\nтела\u2028в кг", "context", "a\nb"));
+		Map<String, Object> massAfterLineBreaks = storedRow(mass);
+		// and sends that definition again, the stored updatedAt first put a day back so that a write would show
+		Instant dayBefore = Instant.now(clock).minus(Duration.ofDays(1)).truncatedTo(ChronoUnit.SECONDS);
+		jdbc.sql("update vocabulary_entries set updated_at = :at where id = :id")
+				.param("at", Timestamp.from(dayBefore))
+				.param("id", mass)
+				.update();
+		Map<String, Object> massBeforeResend = storedRow(mass);
+		Response resent = edit(client, mass, fields("translation", "масса\r\nтела\u2028в кг"));
+		Map<String, Object> massAfterResend = storedRow(mass);
 		// and patches "P" with "p", "ёж" with "еж", "n!" with "ёж"
 		Response letterCase = edit(client, power, fields("text", "p"));
 		Response yo = edit(client, hedgehog, fields("text", "еж"));
@@ -572,6 +585,8 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 		Response tooLong = edit(client, factorial, fields("translation", "Ж".repeat(501)));
 		Map<String, Object> factorialAfterTooLong = storedRow(factorial);
 		Response kind = edit(client, factorial, fields("kind", "WORD"));
+		// and the word with a definition of two lines
+		Response word = edit(client, apple, fields("translation", "яблоко\nплод"));
 
 		assertAll(
 				// then "P" for "M" is 409 DUPLICATE_ENTRY with no errors and "M" is unchanged
@@ -581,8 +596,12 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 				() -> assertAll("line breaks", () -> assertTermEdited(lineBreaks),
 						() -> assertEquals("масса тела в кг", lineBreaks.jsonPath().getString("translation")),
 						() -> assertEquals("a\nb", lineBreaks.jsonPath().getString("context")),
-						() -> assertEquals("масса тела в кг", storedRow(mass).get("translation")),
-						() -> assertEquals("a\nb", storedRow(mass).get("context"))),
+						() -> assertEquals("масса тела в кг", massAfterLineBreaks.get("translation")),
+						() -> assertEquals("a\nb", massAfterLineBreaks.get("context"))),
+				// and the same definition again is 200 and leaves updatedAt as it was
+				() -> assertAll("same again", () -> assertTermEdited(resent),
+						() -> assertEquals(dayBefore, Instant.parse(resent.jsonPath().getString("updatedAt"))),
+						() -> assertEquals(massBeforeResend, massAfterResend)),
 				// and "P" to "p" is 200, "ёж" to "еж" is 200
 				() -> assertAll("P to p", () -> assertTermEdited(letterCase),
 						() -> assertEquals("p", storedRow(power).get("text"))),
@@ -598,6 +617,10 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 						() -> assertEquals(factorialRenamed, factorialAfterTooLong)),
 				// and the kind patch is 200 with kind "TERM" still
 				() -> assertAll("kind", () -> assertTermEdited(kind),
-						() -> assertEquals("term", storedRow(factorial).get("kind"))));
+						() -> assertEquals("term", storedRow(factorial).get("kind"))),
+				// and the word is 200 and keeps its two lines as sent
+				() -> assertAll("word", () -> edited(word),
+						() -> assertEquals("яблоко\nплод", word.jsonPath().getString("translation")),
+						() -> assertEquals("яблоко\nплод", storedRow(apple).get("translation"))));
 	}
 }

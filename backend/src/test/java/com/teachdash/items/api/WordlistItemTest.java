@@ -575,6 +575,37 @@ class WordlistItemTest extends ItemApiTest {
 		assertEquals(0, countItems(part));
 	}
 
+	@Test
+	@DisplayName("[item-wordlist/R1-S14] In a course with a target language an edit keeps the language and the limits")
+	void anEditInACourseWithATargetKeepsTheLanguageAndTheLimits() {
+		// given a logged-in teacher A with a stored item in a course with target language "en"
+		var setup = teacherWithPart();
+		var stored = payload("ru", row("cat", "кот"));
+		UUID item = createItem(setup.teacher(), setup.part(), "wordlist", json(stored), 1);
+		String path = item(setup.course(), setup.lesson(), setup.part(), item);
+
+		// when A edits it with no, a blank language and a definition of 201, and adds with two errors
+		Response missing = setup.client().patch(path, edit(1, words(row("cat", "кот"))));
+		Response blank = setup.client().patch(path, edit(1, payload("  ", row("cat", "кот"))));
+		Response tooLong = setup.client().patch(path, edit(1, payload("ru", row("cat", "Ж".repeat(201)))));
+		Response two = post(setup, words(row("a".repeat(101), "кот")));
+
+		// then the edits are 400 and change nothing, the add has both errors and adds nothing
+		var language = error("payload.translationLanguage", "REQUIRED");
+		assertAll(
+				labelled("edit with no language", () -> expectValidation(missing, language)),
+				labelled("edit with a blank language", () -> expectValidation(blank, language)),
+				labelled("edit with 201", () -> expectValidation(tooLong,
+						error("payload.words[0].translation", "TOO_LONG"))),
+				labelled("add with two errors", () -> expectValidation(two, language,
+						error("payload.words[0].word", "TOO_LONG"))),
+				labelled("nothing changed", () -> {
+					assertStoredPayload(item, json(stored));
+					assertEquals(1, readItem(item).version());
+					assertEquals(1, countItems(setup.part()));
+				}));
+	}
+
 	private static Response post(Setup setup, Map<String, Object> payload) {
 		return setup.client().post(setup.items(), wordlist(payload));
 	}

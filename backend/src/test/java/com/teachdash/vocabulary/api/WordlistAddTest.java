@@ -56,6 +56,7 @@ class WordlistAddTest extends WordlistAddApiTest {
 		for (int i = 0; i < 2; i++) {
 			Map<String, Object> entry = response.jsonPath().getMap("added[" + i + "]");
 			assertEquals(ENTRY_PROPERTIES, entry.keySet());
+			assertEquals("WORD", entry.get("kind"));
 			assertNull(entry.get("context"));
 			assertEquals("en", entry.get("sourceLanguage"));
 			assertEquals("de", entry.get("translationLanguage"));

@@ -192,6 +192,9 @@ class PracticeTermsTest extends PracticeApiTest {
 			term(student, teacher, biology, pair[0], pair[1], "ru", now.minusSeconds(second++));
 			biologyDefinitions.add(pair[1]);
 		}
+		// and a second student with a term of "Химия" with a fourth definition
+		UUID boris = assignedStudent(teacher, chemistry, "Борис", "boris@example.com", "ru");
+		term(boris, teacher, chemistry, "валентность", "способность образовывать связи", "ru", now);
 		TestClient client = loggedInAs("anna@example.com");
 		Response groups = termBatch(client, "TYPE");
 		String chemistryGroup = groupIdOf(groups, chemistry);
@@ -394,6 +397,10 @@ class PracticeTermsTest extends PracticeApiTest {
 		checks.add(labelled("assigned again", () -> {
 			assertEquals(groupIds.get(physics), groupIdOf(assigned, physics));
 			assertEquals(groupIds.get(physics), groupId(assigned));
+			assertEquals(List.of(Map.of("id", physics.toString(), "title", "Физика")), groups(assigned).stream()
+					.filter(group -> groupIds.get(physics).equals(group.get("groupId")))
+					.map(group -> group.get("course"))
+					.toList());
 		}));
 		checks.add(labelled("Сила again", () -> assertConflict(again, "DUPLICATE_ENTRY")));
 		assertAll(checks);
@@ -442,7 +449,7 @@ class PracticeTermsTest extends PracticeApiTest {
 	@Test
 	@DisplayName("[vocabulary/R13-S4] With no groupId the fullest group is served, and a named group is used")
 	void withNoGroupIdTheFullestGroupIsServed() {
-		// given three groups of one learned term with equal createdAt, an older fourth of two, and another's group
+		// given three groups of one learned term with equal createdAt, an older fourth of two, and another's term in one of the three
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID student = student(teacher, "Анна", "anna@example.com", "ru");
 		List<UUID> courses = coursesForTieOrder(student);
@@ -460,9 +467,10 @@ class PracticeTermsTest extends PracticeApiTest {
 			}
 		}
 		UUID other = student(teacher, "Ben", "ben@example.com", "en");
-		UUID otherCourse = createCourse(teacher, "Other", "en", null);
+		// the other student's course is one of the three equal ones
+		UUID otherCourse = courses.get(0);
 		assignCourse(otherCourse, other);
-		term(other, teacher, otherCourse, "set", "a collection", "en", now);
+		term(other, teacher, otherCourse, "набор", "собрание предметов", "ru", now);
 		TestClient client = loggedInAs("anna@example.com");
 		String otherGroup = groupIdOf(termBatch(loggedInAs("ben@example.com"), "TYPE"), otherCourse);
 
@@ -493,6 +501,7 @@ class PracticeTermsTest extends PracticeApiTest {
 			assertEquals(List.of(), tasks(response));
 		}
 		// and the named group is served, another's and an unknown one are echoed with no tasks
+		assertFalse(expected.contains(otherGroup), "the other student's groupId is one of the student's");
 		for (var sent : Map.of(named, own, otherGroup, foreign, unknown, missing).entrySet()) {
 			assertTermBatch(sent.getValue());
 			assertEquals(sent.getKey(), groupId(sent.getValue()));
@@ -650,7 +659,7 @@ class PracticeTermsTest extends PracticeApiTest {
 		for (String kind : List.of("ALL", "term", "секрет")) {
 			bad.add(batch(client, "mode", "TYPE", "kind", kind));
 		}
-		Response twice = batch(client, "kind", "ALL", "sourceLanguage", "eng");
+		Response twice = batch(client, "kind", "ALL", "sourceLanguage", "eng", "groupId", "abc");
 
 		// then "" and "WORD" give the words only, the others are 400 on kind
 		List<Executable> checks = new ArrayList<>();
