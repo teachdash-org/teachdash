@@ -100,7 +100,10 @@ changes (an `ended` already there at its mount is not replayed):
 - `sent`: the baseline becomes `ended.value`, unless the record holds a later save (O2) or
   `record.dropped` is greater than `ended.dropped`: a reset or a later save seen since the send
   started stays, also in a remounted frame (A26). `dropped` never grows for files the frame's own save
-  left out. A `submittedAt: null` still takes the value;
+  left out. A `submittedAt: null` still takes the value. The frame that sends makes the same write,
+  under the same two conditions, as soon as the `PUT` answers 200, before the own read, as today; so
+  does a remounted frame when `record.sent` appears. So a stored answer is not "Not saved" while its
+  own read runs;
 - announcement: if the record has `sent`, the "details could not be loaded" block speaks; else the
   result word of the held answer goes to the frame's live region, only when its `submittedAt` is the
   one the `PUT` returned (A18, O8). A later save of another device, a reset or a `submittedAt: null`
@@ -181,7 +184,7 @@ Frame rules on the record:
   passed too and its ids are subtracted. Without that a kept photo would leave the field and the next
   "Save" would delete it on the server.
 - The voice note (A27): `RemovedProps` gets `unstored?: boolean`. The frame sets it while the value
-  it mounted with from `sending.value` is not the record's stored answer (the A25 reset drops that
+  it mounted with from `sending.value` is not the record's stored answer (`sent.value` when the record has `sent`, else `answer.answer`) (the A25 reset drops that
   value), and the voice `View` then shows no "You already sent a recording". So the note is hidden
   during the pending send and after a failed one, and shown once the record holds the take; with an
   older stored recording it is hidden too. About 10 lines: `View.tsx` 5, `registry.ts` 1, the frame 4.
