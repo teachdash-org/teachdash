@@ -30,7 +30,7 @@ final class LlmCheckPictureRules {
 		Rectangle left = page.drawings().get(0);
 		Rectangle right = page.drawings().get(1);
 		boolean photos = first == 1
-				? found(blocks.get(0), left.union(right))
+				? found(blocks.get(0), left.union(right)) && holdsEach(blocks.get(0), List.of(left, right))
 				: found(blocks.get(0), left) && found(blocks.get(1), right)
 						|| found(blocks.get(0), right) && found(blocks.get(1), left);
 		return photos
@@ -104,17 +104,23 @@ final class LlmCheckPictureRules {
 				&& trueFalse(statements.get(0), LlmCheckImages.QUIZ_STATEMENTS);
 	}
 
-	/** Pictures alone, one of them over 90% of the page. A page with no block at all is judged before the rule. */
+	/**
+	 * Pictures alone, one of them over 90% of the page with each of the three drawings in it. A page with no block at all
+	 * is judged before the rule.
+	 */
 	static boolean oneLargeDrawing(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
 		return blocks.stream().allMatch(LlmCheckPictureRules::isPicture)
 				&& blocks.stream()
 						.anyMatch(block -> 10 * area(pixels(block)) > 9 * (long) LlmCheckImages.WIDTH
-								* LlmCheckImages.HEIGHT);
+								* LlmCheckImages.HEIGHT && holdsEach(block, page.drawings()));
 	}
 
+	/** The row as one picture with each of its drawings in it, then the gap exercise. */
 	static boolean rowOfDrawings(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
+		Rectangle row = page.drawings().stream().reduce(Rectangle::union).orElseThrow();
 		return blocks.size() == 2
-				&& found(blocks.get(0), page.drawings().get(0))
+				&& found(blocks.get(0), row)
+				&& holdsEach(blocks.get(0), page.drawings())
 				&& gapExercise(page, blocks.get(1), LlmCheckImages.ROW_SENTENCES);
 	}
 
@@ -154,6 +160,11 @@ final class LlmCheckPictureRules {
 	/** At least 90% of the box lies in the rectangle of the block. */
 	private static boolean holdsMost(PageAnalysis.Block block, Rectangle box) {
 		return LlmCheckOpenRules.liesIn(box, block.rect());
+	}
+
+	/** A box round a group may lose a whole drawing at its edge, so each drawing is judged by itself too. */
+	private static boolean holdsEach(PageAnalysis.Block block, List<Rectangle> drawings) {
+		return drawings.stream().allMatch(drawing -> holdsMost(block, drawing));
 	}
 
 	private static boolean lies(Rectangle line, PageAnalysis.Block block) {

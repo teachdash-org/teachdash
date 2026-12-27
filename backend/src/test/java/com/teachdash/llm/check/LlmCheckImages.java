@@ -653,6 +653,10 @@ final class LlmCheckImages {
 		page.scaled(220, -6, 1.6, () -> page.house(new Rectangle()));
 		page.scaled(220, 544, 1.6, () -> page.boat(new Rectangle()));
 		page.scaled(95, 1050, 1.5, () -> page.kite(new Rectangle()));
+		// one band for each drawing, inside the lines of the frame
+		page.drawings.addAll(List.of(page.ink(new Rectangle(40, 40, 1160, 490)),
+				page.ink(new Rectangle(40, 530, 1160, 570)),
+				page.ink(new Rectangle(40, 1100, 1160, 628))));
 		return page.drawn(file);
 	}
 
@@ -665,7 +669,10 @@ final class LlmCheckImages {
 		page.scaled(350, 270, 1.2, () -> page.dog(0, 0));
 		page.tree(680, 260);
 		page.smallKite(900, 260);
-		page.drawings.add(page.ink(new Rectangle(0, 220, WIDTH, 240)));
+		// one column for each drawing
+		for (int[] column : new int[][] { { 0, 320 }, { 320, 320 }, { 640, 220 }, { 860, WIDTH - 860 } }) {
+			page.drawings.add(page.ink(new Rectangle(column[0], 220, column[1], 240)));
+		}
 		page.numbered(LEFT, 540, 60, ROW_SENTENCES);
 		return page.drawn(file);
 	}

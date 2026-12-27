@@ -312,7 +312,7 @@ class LlmCheckTest {
 		return text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip().replaceAll("\\.$", "");
 	}
 
-	/** Every block with its rectangle, title and content: the pages are invented, so this is no book's content. */
+	/** Every block with its rectangle, title and whole payload: the pages are invented, so this is no book's content. */
 	private static String described(List<PageAnalysis.Block> blocks) {
 		return blocks.stream().map(block -> {
 			String line = kind(block)
@@ -320,7 +320,7 @@ class LlmCheckTest {
 					+ (block.continues() == null ? "" : " continued at " + rectangle(block.continues()))
 					+ ", answerSource " + block.answerSource()
 					+ ", title " + block.title();
-			return block.status() == PageAnalysis.Status.EXTRACTED ? line + "\n" + content(block) : line;
+			return block.status() == PageAnalysis.Status.EXTRACTED ? line + "\n" + block.payload() : line;
 		}).collect(Collectors.joining("\n"));
 	}
 
@@ -330,19 +330,6 @@ class LlmCheckTest {
 			case EXTRACTED -> block.type();
 			case PICTURE -> "picture";
 			default -> block.type() + " failed " + block.failureCode();
-		};
-	}
-
-	/** The texts of a theory block or an open task in full, of another exercise the start of its payload. */
-	private static String content(PageAnalysis.Block block) {
-		return switch (block.type()) {
-			case "theory" -> String.valueOf(block.payload().get("text"));
-			case "free-text", "voice-recording" -> "prompt:\n" + block.payload().get("prompt")
-					+ (block.payload().containsKey("text") ? "\ntext:\n" + block.payload().get("text") : "");
-			default -> {
-				String payload = String.valueOf(block.payload());
-				yield payload.length() > 300 ? payload.substring(0, 300) + "..." : payload;
-			}
 		};
 	}
 
