@@ -67,7 +67,7 @@ minimal because of #1349.
 - [x] 4.4 Reset the field after a failed send on a homework that no longer takes answers (A25), with
   its own prop from `StudentHomeworkDoPage.tsx`; add `[web-homework/R14-S16]` to
   `StudentHomeworkDoPage.test.tsx`; verify it, R13-S10, R13-S11 and R6-S6 unchanged
-- [ ] 4.5 Keep the earlier details block during a resend and run the unit-error fallback in a
+- [x] 4.5 Keep the earlier details block during a resend and run the unit-error fallback in a
   remounted frame with no focus move (A26); add one `ui/AnswerFrame.test.tsx` case for each and verify
   the file
 - [ ] 4.6 Pass `unstored` to the voice `View` (A27, `items/registry.ts`,

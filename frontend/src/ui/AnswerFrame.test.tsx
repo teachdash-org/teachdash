@@ -1150,3 +1150,82 @@ test('a failed send of a closed homework brings the stored photos back', async (
 
   expect(tiles()).toHaveLength(2)
 })
+
+test('a resend after a failed own read keeps the earlier block and "Try again", busy', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const reread = vi.fn<() => Promise<StoredAnswer[]>>(offline)
+  setup({ send, reread })
+  type('car')
+  await press('Check')
+  send.mockImplementation(() => new Promise<SentAnswer>(() => {}))
+  type('bus')
+  await press('Check')
+
+  const retry = screen.getByRole('button', { name: 'Try again' })
+  expect(retry.getAttribute('aria-disabled')).toBe('true')
+  expect(retry.closest('[aria-busy="true"]')).not.toBeNull()
+  await press('Try again')
+  expect(reread).toHaveBeenCalledTimes(1)
+})
+
+// A frame that takes the place of one whose send is pending; `end` answers that send.
+function mountedDuringSend() {
+  let at = 0
+  const frame = setup({
+    seed: (store) => {
+      at = store.startSend('i1', ['car'])!
+    },
+  })
+  const end = (cause: unknown) =>
+    act(async () =>
+      frame.store.endSend('i1', at, {
+        failure: { cause, at: frame.store.next() },
+      }),
+    )
+  return { frame, end }
+}
+
+const unitProblem = (index: number) =>
+  new ApiError({
+    message: 'invalid',
+    status: 400,
+    fieldErrors: [{ field: `answer[${index}]`, code: 'TOO_LONG' }],
+  })
+
+test('a frame that did not start the send says "could not be sent" for units it does not draw, and moves no focus', async () => {
+  const { end } = mountedDuringSend()
+
+  await end(unitProblem(4))
+
+  expect(screen.getByRole('alert').textContent).toContain('could not be sent')
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('a frame that did not start the send marks a drawn unit and moves no focus', async () => {
+  const { end } = mountedDuringSend()
+
+  await end(unitProblem(0))
+
+  expect(gap().getAttribute('aria-invalid')).toBe('true')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('a frame that did not start the send shows the lock of a 409 and leaves focus', async () => {
+  const { end } = mountedDuringSend()
+
+  await end(new ApiError({ message: 'locked', status: 409, code: 'LOCKED' }))
+
+  expect(gap().matches(':disabled')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('nothing says the details are missing while the own read of a 200 runs', async () => {
+  setup({ reread: () => new Promise<StoredAnswer[]>(() => {}) })
+  type('car')
+  await press('Check')
+
+  expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+})
