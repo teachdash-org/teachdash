@@ -79,7 +79,7 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 - **AND** no body contains a course id other than in `course`
 
 #### Scenario: vocabulary/R13-S2 Terms of two courses never mix in options or in the count of four
-- **GIVEN** a student with a course "Химия" holding three terms with different definitions, one of them "моль", and a course "Biology" holding six terms, among them "моль", with six other definitions, both with no target language
+- **GIVEN** a student with a course "Химия" holding three terms with different definitions, one of them "моль", and a course "Biology" holding six terms, among them "моль", with six other definitions, both with no target language, and a second student with a term of "Химия" with a fourth definition
 - **WHEN** the student gets `CHOOSE` batches for each group, answers "моль" of each in `CHOOSE` with its right definition, answers "моль" of "Химия" in `TYPE`, and gets 50 `CHOOSE` batches with `size` 1 for "Biology"
 - **THEN** the batch and the `CHOOSE` answer of "Химия" are 409 `NOT_ENOUGH_ENTRIES` and change nothing, the `TYPE` answer is 200 and right
 - **AND** the batch and the answer of "Biology" are 200, and no option of the 50 batches is a definition of "Химия"
@@ -94,10 +94,10 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 - **AND** after assigning again "Физика" has the same `groupId` and its `course`, and adding "Сила" to it again is 409 `DUPLICATE_ENTRY`
 
 #### Scenario: vocabulary/R13-S4 With no groupId the fullest group is served, and a named group is used
-- **GIVEN** a student with three groups of equal `total` with equal `createdAt`, a fourth with one term more than each of them, all learned, and another student's group
+- **GIVEN** a student with three groups of equal `total` with equal `createdAt`, a fourth with one term more than each of them, all learned, and another student with a term in one of the three equal courses
 - **WHEN** the student gets `TYPE` batches with `kind` "TERM" with no `groupId`, with `groupId` "", with one of the three, with the other student's `groupId`, with an unknown UUID, and with "abc" and "1-1-1-1-1"
 - **THEN** the first two serve the fourth group (learned terms count, `tasks` `[]`) and list it first, the three equal ones by `groupId` as text
-- **AND** the named group is served; the other student's and the unknown id are 200 with that `groupId`, the student's own `groups` and no tasks
+- **AND** the named group is served; the other student's and the unknown id are 200 with that `groupId`, the student's own `groups` and no tasks, and the other student's `groupId` is none of the student's
 - **AND** "abc" and "1-1-1-1-1" are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "groupId", code: "INVALID_FORMAT"}]`
 
 #### Scenario: vocabulary/R13-S5 The newest term breaks a tie, and words and terms do not mix
@@ -114,7 +114,7 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 
 #### Scenario: vocabulary/R13-S7 The kind parameter of practice
 - **GIVEN** a student with four words of one pair and four terms of one course
-- **WHEN** the student gets `TYPE` batches with `kind` "", "WORD", "ALL", "term" and "секрет", and with `kind` "ALL", `sourceLanguage` "eng" and no `mode`; and with `kind` "WORD" and `groupId` "abc"
+- **WHEN** the student gets `TYPE` batches with `kind` "", "WORD", "ALL", "term" and "секрет", and with `kind` "ALL", `sourceLanguage` "eng", `groupId` "abc" and no `mode`; and with `kind` "WORD" and `groupId` "abc"
 - **THEN** "" and "WORD" are 200 with exactly `mode`, `sourceLanguage`, `translationLanguage`, `pairs` and `tasks`, words only, and so is the one with `groupId` "abc"
 - **AND** the next three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "kind", code: "INVALID_FORMAT"}]`, the last has that and `mode` `REQUIRED`, and no body contains "секрет"
 
@@ -311,10 +311,11 @@ A student SHALL edit an entry with `PATCH /api/student/vocabulary/{id}` (create 
 - **THEN** after the item the entry has `itemId` null and its lesson, after the lesson `lesson` null and its course, and after the course `course` null; the entry stays listed with its text, translation, context, languages and `createdAt`, and the stored `course_id`, `lesson_id` and `item_id` are null
 
 #### Scenario: vocabulary/R3-S10 An edit of a term follows the rules of terms
-- **GIVEN** a student with the terms "P" / "power", "M" / "mass", "ёж" / "зверь" and "n!" / "factorial" of one course with no target language, and "p" / "pressure" of another
-- **WHEN** the student patches "M" with `text` "P", with `translation` "масса\r\nтела\u2028в кг" and `context` "a\nb", patches "P" with `text` "p", "ёж" with `text` "еж", "n!" with `text` "ёж" and with `text` "n", with `translation` of 501 "Ж" and with `kind` "WORD"
-- **THEN** `text` "P" for "M" is 409 `DUPLICATE_ENTRY` with no `errors` and "M" is unchanged; the second patch is 200 with `translation` "масса тела в кг" and `context` "a\nb" as sent
+- **GIVEN** a student with the terms "P" / "power", "M" / "mass", "ёж" / "зверь" and "n!" / "factorial" of one course with no target language, "p" / "pressure" of another, and the word "apple" / "яблоко"
+- **WHEN** the student patches "M" with `text` "P", with `translation` "масса\r\nтела\u2028в кг" and `context` "a\nb", sends that `translation` of "M" again, patches "P" with `text` "p", "ёж" with `text` "еж", "n!" with `text` "ёж" and with `text` "n", with `translation` of 501 "Ж" and with `kind` "WORD", and the word with `translation` "яблоко\nплод"
+- **THEN** `text` "P" for "M" is 409 `DUPLICATE_ENTRY` with no `errors` and "M" is unchanged; the second patch is 200 with `translation` "масса тела в кг" and `context` "a\nb" as sent, and the same `translation` sent again is 200 and leaves `updatedAt` as it was
 - **AND** "P" to "p" is 200 (no other "p" in its course), "ёж" to "еж" is 200, "n!" to "ёж" is 409 (ё=е), "n!" to "n" is 200, the 501 is 400 `TOO_LONG` on `translation`, and the `kind` patch is 200 with `kind` "TERM" still
+- **AND** the word is 200 and keeps "яблоко\nплод" as sent
 
 ### Requirement: R4 A teacher lists the entries of an own student
 A teacher SHALL list an own student's entries with `GET /api/teacher/students/{studentId}/vocabulary`: `{items, total}`, `page`, `size`, `q`, filters and order as in R2, `Cache-Control: no-store`. Another teacher's, unknown or malformed `studentId` is 404 `NOT_FOUND`, before any 400 on the parameters; a deactivated student stays theirs. Only entries with the teacher's `teacher_id` are visible, listed and counted. Admin and student get 403 `FORBIDDEN`, no session 401, before any 400 or 404.
@@ -681,9 +682,10 @@ A student SHALL import with `POST /api/student/vocabulary/import` `{courseId, te
 
 #### Scenario: vocabulary/R10-S14 The limits, the cap and parallel imports of terms
 - **GIVEN** `teachdash.vocabulary.max-per-student` set to 3, a student with one word and the term "Δ" / "delta" of a course with no target language, and a second student with such a course and no entries
-- **WHEN** the first imports "Δ - delta", "Σ - sum", "σ - deviation"; then "Δ - delta", "Σ - sum"; then "Δ - x", "Σ - y"; the second imports, with a term of 200 "a" and a definition of 500 "Ж", a term of 201, and a definition of 501; and then sends 4 parallel imports of "Ёж - зверь"
+- **WHEN** the first imports "Δ - delta", "Σ - sum", "σ - deviation"; then "Δ - delta", "Σ - sum"; then "Δ - x", "Σ - y"; the second imports, with a term of 200 "a" and a definition of 500 "Ж", a term of 201, and a definition of 501; then sends 4 parallel imports of "Ёж - зверь", then imports "Ёлка - дерево" and "Елка - x" together, and then "Еж - y"
 - **THEN** the first is 409 `VOCABULARY_LIMIT_REACHED` and adds nothing; the second is 200 with "Σ" added and line 1 skipped; the third, at the cap, is 200 with both lines skipped, not 409
 - **AND** the second student's import adds line 1 and rejects `text` `TOO_LONG` and `translation` `TOO_LONG`; the 4 parallel ones are all 200 and store "Ёж" once
+- **AND** "Ёлка" is added as the third entry with line 2 skipped, and "Еж", at the cap, is 200 with its line skipped (Ё=Е), neither 409
 
 ### Requirement: R11 A teacher imports entries for an own student
 A teacher SHALL import for an own student with `POST /api/teacher/students/{studentId}/vocabulary/import` `{courseId, text}`: lines, limits, cap and answer as in R10; scoping, course, kind and pair as in R5; entries have `addedBy` `TEACHER` and the teacher's `teacher_id`. Order: 401/403, student 404, body and field 400, course 404 (also a deactivated student), 409 pair, lines, 409 cap. Another teacher's, removed, unknown or malformed `studentId` is 404 `NOT_FOUND`. `Cache-Control: no-store`.

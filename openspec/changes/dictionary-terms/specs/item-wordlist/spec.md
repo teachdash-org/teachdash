@@ -98,6 +98,12 @@ The type `wordlist` SHALL have the content-only payload `{translationLanguage?, 
 - **WHEN** B adds a `wordlist` item with no `translationLanguage` to A's part, and to a part path with an unknown course id
 - **THEN** both are 400 with `errors` exactly `[{field: "payload.translationLanguage", code: "REQUIRED"}]`, and A's part has no item
 
+#### Scenario: item-wordlist/R1-S14 In a course with a target language an edit keeps the language and the limits
+- **GIVEN** a logged-in teacher A with a stored `wordlist` item with `translationLanguage` "ru" and the row ("cat", "кот") in a course with target language "en"
+- **WHEN** A edits it with no `translationLanguage`, with "  ", and with "ru" and a `translation` of 201 "Ж", and adds an item with no `translationLanguage` and a `word` of 101 "a"
+- **THEN** the edits are 400, with `payload.translationLanguage` `REQUIRED` for the first two and `payload.words[0].translation` `TOO_LONG` for the third, and the stored payload and version are unchanged
+- **AND** the add is 400 with both `payload.translationLanguage` `REQUIRED` and `payload.words[0].word` `TOO_LONG` in one answer, and adds nothing
+
 ### Requirement: R2 A student reads a wordlist item as stored, in order, with nothing hidden
 The student view of a `wordlist` item SHALL be the allowlist `{translationLanguage?, words: [{word, translation}]}` in stored order, nothing hidden or shuffled, delivered as `content` in the student lesson read (student-content R3, unchanged). With no stored `translationLanguage` the property is absent. Corrupt data, a blank `translationLanguage` included, throws `IllegalStateException`, no stored value in its message.
 

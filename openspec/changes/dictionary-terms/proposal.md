@@ -37,6 +37,7 @@ Unattended run. Every point below is decided by the main agent on the engineer's
 - **D31** (decided by the main agent on the engineer's delegation). `vocabulary` R13-S3 also proves the count of 4 on the answer path of a deleted course: after the batches and answers one term of the deleted "Maths" is deleted, and a `CHOOSE` answer there is 409 `NOT_ENOUGH_ENTRIES` with nothing counted, though the other deleted course has enough definitions.
 - **D32** (decided by the main agent on the engineer's delegation). `vocabulary` R13 says again that the `groupId` is stable.
 - **D33** (run decision on the engineer's delegation, tests phase). The migration is V60, not V59 (corrects D16): the open PR #1336 now adds a V59. Compare again right before the merge.
+- **D34** (run decision on the engineer's delegation, tests phase, after the test review). Scenarios get cases for what the requirements and design.md already say; no behaviour changes: `vocabulary` R3-S10 (a word's line breaks stay in an edit, the same definition again changes nothing), R10-S14 (Ё=Е at the cap and in one paste), R13-S2 and R13-S4 (another student with terms in the same course), R13-S7 (a bad `groupId` with an unknown `kind`), and the new `item-wordlist` R1-S14 (an edit in a course with a target language).
 
 ## Research
 
