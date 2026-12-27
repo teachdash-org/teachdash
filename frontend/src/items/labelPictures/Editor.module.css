@@ -1,7 +1,7 @@
 /* The mode group of the picture labels Editor, the content of a picture row and the extra
    labels; the rows group is `RowList`'s. */
 
-/* The radios, the hint of the checked mode and the line about the extra labels. */
+/* The radios, the hint of the checked mode and the lines about the texts a mode removes. */
 .modeGroup {
   display: flex;
   flex-direction: column;

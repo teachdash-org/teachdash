@@ -366,8 +366,13 @@ test.each(['en', 'ru'])(
       }) as HTMLTextAreaElement
       expect(caption.value).toBe('')
       expect(caption.lang).toBe('en')
-      const order = [up, down, remove, icon, labelInput(number), caption]
-      order.push(altInput(number), upload as HTMLInputElement)
+      const addAnswer = inRow(
+        number,
+        i18next.t('items.labelPictures.answers.addFor', { number }),
+      )
+      expect(addAnswer.textContent).toBe(copy().answers.add)
+      const order = [up, down, remove, icon, labelInput(number), addAnswer]
+      order.push(caption, altInput(number), upload as HTMLInputElement)
       order.slice(1).forEach((element, at) => {
         expect(follows(order[at], element)).toBe(true)
       })

@@ -15,7 +15,7 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 ## 3. Further answers in the editor
 
 - [x] 3.1 Extract the "Extra labels" list of `LP/Editor.tsx` into one component in `LP/` and use it for both; the existing extra-label tests (R2-S2 to R2-S5) stay green unchanged.
-- [ ] 3.2 The further answers per picture in `type` (add, remove, focus targets, limit 4, counter), the mode warning and note (chosen by the mode, design.md "Both kinds of kept text"), the client checks, the server paths and messages in `LP/messages.ts`, the remaining keys of design.md "Copy". Tests: R8-S1 (answers part), R8-S3, R8-S4, R8-S5, R8-S8, R8-S9, R8-S10, R8-S12, R8-S18, R9-S1, and the blank-answer case of R8-S11. In the R1-S2 test add the assertions for "Add accepted answer" and its place in the row.
+- [x] 3.2 The further answers per picture in `type` (add, remove, focus targets, limit 4, counter), the mode warning and note (chosen by the mode, design.md "Both kinds of kept text"), the client checks, the server paths and messages in `LP/messages.ts`, the remaining keys of design.md "Copy". Tests: R8-S1 (answers part), R8-S3, R8-S4, R8-S5, R8-S8, R8-S9, R8-S10, R8-S12, R8-S18, R9-S1, and the blank-answer case of R8-S11. In the R1-S2 test add the assertions for "Add accepted answer" and its place in the row.
 
 ## 4. The result list, Russian, phones and keyboard
 

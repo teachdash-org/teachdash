@@ -2027,6 +2027,16 @@
       "keep": "Keep the current picture",
       "uploaded": "Picture {{number}} uploaded.",
       "pictureLabel": "Label",
+      "answers": {
+        "item": "Other accepted answer {{number}}",
+        "add": "Add accepted answer",
+        "addFor": "Add accepted answer: picture {{number}}",
+        "counter": "Other accepted answers: {{count}} of {{max}}",
+        "remove": "Remove answer",
+        "removeContext": "{{answer}}, picture {{number}}",
+        "willRemove": "Other accepted answers exist only in typing mode: the other modes remove them.",
+        "cleared": "Other accepted answers were removed: only typing mode has them. Switch back to restore them."
+      },
       "caption": "Caption (optional)",
       "captionHint": "Students see it under the picture.",
       "alt": "Alt text (optional)",
@@ -2110,6 +2120,14 @@
         },
         "caption": {
           "TOO_LONG": "The caption is longer than {{max}} characters. Shorten it."
+        },
+        "answer": {
+          "REQUIRED": "Enter the answer or remove it.",
+          "TOO_LONG": "The answer is longer than {{max}} characters. Shorten it.",
+          "INVALID_FORMAT": "This answer repeats the label or an earlier answer."
+        },
+        "answers": {
+          "tooMany": "Use at most {{max}} other accepted answers."
         },
         "extra": {
           "REQUIRED": "Enter the label or remove it.",

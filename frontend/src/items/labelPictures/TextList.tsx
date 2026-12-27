@@ -9,9 +9,10 @@ import styles from './TextList.module.css'
 
 export type TextEntry = { id: number; text: string }
 
-// A list of texts the teacher adds to and removes from (the extra labels of the item): an input
-// with a remove button each, then "Add" with its counter and the list's messages. "Add" focuses
-// the new input; a removal the input that took its place, else the one before, else "Add".
+// A list of texts the teacher adds to and removes from (the extra labels of the item, the other
+// accepted answers of a picture): an input with a remove button each, then "Add" with its counter
+// and the list's messages. "Add" focuses the new input; a removal the input that took its place,
+// else the one before, else "Add".
 export function TextList({
   entries,
   max,
@@ -26,6 +27,7 @@ export function TextList({
   removeKey,
   removeContext,
   addText,
+  addLabel,
   counter,
   onChange,
 }: {
@@ -45,6 +47,8 @@ export function TextList({
   // what the remove button's name says after its label: the text, or the input's name
   removeContext: (subject: string) => string
   addText: string
+  // the accessible name of "Add", where the text alone does not tell the lists apart
+  addLabel?: string
   counter?: string
   onChange: (next: TextEntry[]) => void
 }) {
@@ -114,6 +118,7 @@ export function TextList({
           ref={register(addName)}
           disabled={entries.length >= max}
           onClick={add}
+          ariaLabel={addLabel}
         >
           {addText}
         </Button>

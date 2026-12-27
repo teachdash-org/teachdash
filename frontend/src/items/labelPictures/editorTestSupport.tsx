@@ -124,8 +124,9 @@ export const pane = () =>
   screen.getByRole('region', { name: /^(Item|Элемент)$/ })
 export const group = () =>
   within(pane()).getByRole('group', { name: copy().label })
+// The picture rows: the items of the first list, not of the lists inside a row.
 export const rows = () =>
-  Array.from(group().querySelectorAll('ol > li')) as HTMLElement[]
+  Array.from(group().querySelector('ol')!.children) as HTMLElement[]
 export const row = (number: number) => rows()[number - 1]
 export const inRow = (number: number, name: string) =>
   within(row(number)).getByRole('button', { name }) as HTMLButtonElement
@@ -133,6 +134,42 @@ export const labelInput = (number: number) =>
   within(row(number)).getByRole('textbox', {
     name: copy().pictureLabel,
   }) as HTMLInputElement
+// The other accepted answer inputs of a row, by their names.
+export const answerName = (number: number) =>
+  i18next.t('items.labelPictures.answers.item', { number })
+export const answerInput = (row_: number, number: number) =>
+  within(row(row_)).getByRole('textbox', {
+    name: answerName(number),
+  }) as HTMLInputElement
+export const answerValues = (number: number) =>
+  within(row(number))
+    .queryAllByRole('textbox', { name: /accepted answer|допустимый ответ/i })
+    .map((input) => (input as HTMLInputElement).value)
+export const addAnswer = (number: number) =>
+  inRow(
+    number,
+    i18next.t('items.labelPictures.answers.addFor', { number }),
+  ) as HTMLButtonElement
+export const modeGroup = () =>
+  within(pane()).getByRole('group', { name: copy().mode.legend })
+// The radios, the hint, the warning and the note about removed texts.
+export const modeArea = () => modeGroup().parentElement!
+export const statuses = () =>
+  screen
+    .getAllByRole('status')
+    .map((element) => element.textContent)
+    .filter(Boolean)
+export async function discard() {
+  await act(async () => {
+    fireEvent.click(paneButton(bundle().items.editor.discard))
+  })
+  const confirm = await screen.findByRole('button', {
+    name: bundle().items.discard.confirm,
+  })
+  await act(async () => {
+    fireEvent.click(confirm)
+  })
+}
 export const captionInput = (number: number) =>
   within(row(number)).getByRole('textbox', {
     name: copy().caption,
@@ -180,20 +217,24 @@ export const writes = () =>
 export const patchBody = () =>
   JSON.parse(String(writes().at(-1)![1]!.body)).payload
 
-// Opens the stored item on the lesson page. `errors` answers the Save with a 400.
+// Opens the stored item on the lesson page. `errors` answers the Save with a 400; `theirs`
+// answers it with a version conflict, after which the server holds that payload.
 export async function openStored(
   payload: Stored,
   {
     ui = 'en',
     course = 'en',
     errors,
+    theirs,
   }: {
     ui?: string
     course?: string
     errors?: { field: string; code: string }[]
+    theirs?: Stored
   } = {},
 ) {
   await i18next.changeLanguage(ui)
+  let reads = 0
   const routes: Record<string, (init?: RequestInit) => Response> = {
     'GET me': () =>
       json({
@@ -214,7 +255,12 @@ export async function openStored(
       json([{ id: 'l1', title: 'Greetings', position: 1 }]),
     'GET teacher/courses/c1/lessons/l1/parts': () =>
       json([{ id: 'p1', title: 'Vocabulary', position: 1 }]),
-    [`GET ${items}`]: () => json([itemOf(payload)]),
+    [`GET ${items}`]: () => {
+      reads += 1
+      return json([
+        theirs && reads > 1 ? itemOf(theirs, 4) : itemOf(payload, 1),
+      ])
+    },
     'GET teacher/media/limits': () =>
       json({
         image: { maxBytes: 10485760, types: ['image/png'] },
@@ -223,12 +269,14 @@ export async function openStored(
         quotaBytes: 1073741824,
       }),
     [`PATCH ${items}/l`]: (init) =>
-      errors
-        ? json({ status: 400, code: 'VALIDATION_FAILED', errors }, 400)
-        : json({
-            ...itemOf(JSON.parse(String(init?.body)).payload, 2),
-            title: JSON.parse(String(init?.body)).title ?? null,
-          }),
+      theirs
+        ? json({ status: 409, code: 'VERSION_CONFLICT' }, 409)
+        : errors
+          ? json({ status: 400, code: 'VALIDATION_FAILED', errors }, 400)
+          : json({
+              ...itemOf(JSON.parse(String(init?.body)).payload, 2),
+              title: JSON.parse(String(init?.body)).title ?? null,
+            }),
   }
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${String(url).replace('/api/', '')}`
