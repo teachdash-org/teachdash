@@ -12,9 +12,9 @@ Frontend only: no "Failing tests" section and no tests gate. Each slice writes i
 
 ## 2. The page follows the events (R18, R2)
 
-- [ ] 2.1 In `src/pages/LiveTeacherPage.tsx` handle `participant-removed`, `participant-added` with the presence read (one in flight plus one trailing, 10 s abort, repeats after 2, 5, 10, then 30 s), the `state` trigger, and the rules for older answers (design.md "The page follows the events"); verify R2-S18, R18-S1 to R18-S8 and R18-S12 to R18-S14 (the "Add students" assertion of R18-S6 is added in 3.3) in a new `src/pages/LiveTeacherParticipants.test.tsx`.
-- [ ] 2.2 Give the page the one function that applies an add's answer and the session read after `TOO_LONG` (the table of design.md "The page follows the events") and keep older session reads from taking those names away; it is proven by R17-S17 in 3.2 and R18-S9 to R18-S11 in 3.3, which need the dialog.
-- [ ] 2.3 Verify `LiveTeacherPage.test.tsx`, `LiveTeacherAnswers.test.tsx` and `LiveTeacherFollow.test.tsx` pass unchanged (`R7-S6`: design.md "Tests").
+- [x] 2.1 In `src/pages/LiveTeacherPage.tsx` handle `participant-removed`, `participant-added` with the presence read (one in flight plus one trailing, 10 s abort, repeats after 2, 5, 10, then 30 s), the `state` trigger, and the rules for older answers (design.md "The page follows the events"); verify R2-S18, R18-S1 to R18-S8 and R18-S12 to R18-S14 (the "Add students" assertion of R18-S6 is added in 3.3) in a new `src/pages/LiveTeacherParticipants.test.tsx`.
+- [x] 2.2 Give the page the one function that applies an add's answer and the session read after `TOO_LONG` (the table of design.md "The page follows the events") and keep older session reads from taking those names away; it is proven by R17-S17 in 3.2 and R18-S9 to R18-S11 in 3.3, which need the dialog.
+- [x] 2.3 Verify `LiveTeacherPage.test.tsx`, `LiveTeacherAnswers.test.tsx` and `LiveTeacherFollow.test.tsx` pass unchanged (`R7-S6`: design.md "Tests").
 
 ## 3. The button and the dialog (R17)
 
