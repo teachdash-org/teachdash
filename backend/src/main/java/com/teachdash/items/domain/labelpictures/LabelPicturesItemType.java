@@ -48,7 +48,7 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 		requireComplete(payload);
 		List<StudentPicture> pictures = new ArrayList<>();
 		for (LabelPicture picture : payload.pictures()) {
-			pictures.add(new StudentPicture("/api/media/" + parsedMediaId(picture), picture.alt()));
+			pictures.add(new StudentPicture("/api/media/" + parsedMediaId(picture), picture.alt(), picture.caption()));
 		}
 		List<String> labels = LabelPicturesPayload.MODE_TYPE.equals(payload.mode()) ? null : shuffledLabels(payload);
 		return new LabelPicturesStudentView(payload.mode(), pictures, labels);
@@ -111,24 +111,36 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 		}
 		List<AnswerResult> marks = new ArrayList<>();
 		for (int i = 0; i < payload.pictures().size(); i++) {
-			marks.add(mark(payload.pictures().get(i).label(), ChoiceAnswerBody.element(answer, i), normalisation));
+			List<String> accepted = accepted(payload, payload.pictures().get(i));
+			marks.add(mark(accepted, ChoiceAnswerBody.element(answer, i), normalisation));
 		}
 		return marks;
 	}
 
-	private static AnswerResult mark(String label, JsonNode given, CourseNormalisation normalisation) {
+	private static AnswerResult mark(List<String> accepted, JsonNode given, CourseNormalisation normalisation) {
 		if (given == null || !given.isString() || AnswerText.isBlank(given.asString())) {
 			return AnswerResult.WRONG;
 		}
-		boolean same = AnswerText.sameNormalised(normalisation, label, given.asString());
+		boolean same = accepted.stream()
+				.anyMatch(text -> AnswerText.sameNormalised(normalisation, text, given.asString()));
 		return same ? AnswerResult.CORRECT : AnswerResult.WRONG;
+	}
+
+	/** The label, then in the type mode the further answers in stored order. */
+	private static List<String> accepted(LabelPicturesPayload payload, LabelPicture picture) {
+		List<String> accepted = new ArrayList<>();
+		accepted.add(picture.label());
+		if (LabelPicturesPayload.MODE_TYPE.equals(payload.mode()) && picture.otherAnswers() != null) {
+			accepted.addAll(picture.otherAnswers());
+		}
+		return accepted;
 	}
 
 	@Override
 	public List<List<String>> acceptedAnswers(LabelPicturesPayload payload, JsonNode answer) {
 		requireStored(payload, answer);
 		return payload.pictures().stream()
-				.map(picture -> List.of(picture.label()))
+				.map(picture -> accepted(payload, picture))
 				.toList();
 	}
 
@@ -158,6 +170,10 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 			if (picture == null || picture.label() == null) {
 				throw new IllegalStateException(CORRUPT);
 			}
+			if (LabelPicturesPayload.MODE_TYPE.equals(payload.mode()) && picture.otherAnswers() != null
+					&& picture.otherAnswers().stream().anyMatch(Objects::isNull)) {
+				throw new IllegalStateException(CORRUPT);
+			}
 			parsedMediaId(picture);
 		}
 		if (payload.extraLabels() != null && payload.extraLabels().stream().anyMatch(Objects::isNull)) {
@@ -177,7 +193,8 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 	public List<FieldErrorDetail> extraChecks(LabelPicturesPayload payload) {
 		List<FieldErrorDetail> errors = new ArrayList<>();
 		boolean hasExtras = payload.extraLabels() != null;
-		if (hasExtras && !payload.extraLabels().isEmpty() && LabelPicturesPayload.MODE_TYPE.equals(payload.mode())) {
+		boolean typed = LabelPicturesPayload.MODE_TYPE.equals(payload.mode());
+		if (hasExtras && !payload.extraLabels().isEmpty() && typed) {
 			errors.add(new FieldErrorDetail("extraLabels", FieldErrorCodes.INVALID_FORMAT));
 		}
 		Set<String> seenLabels = new HashSet<>();
@@ -185,12 +202,13 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 		for (int i = 0; i < payload.pictures().size(); i++) {
 			LabelPicture picture = payload.pictures().get(i);
 			String path = "pictures[" + i + "]";
-			if (!seenLabels.add(picture.label())) {
+			if (!seenLabels.add(picture.label()) && !typed) {
 				errors.add(new FieldErrorDetail(path + ".label", FieldErrorCodes.INVALID_FORMAT));
 			}
 			if (!seenMediaIds.add(picture.mediaId())) {
 				errors.add(new FieldErrorDetail(path + ".mediaId", FieldErrorCodes.INVALID_FORMAT));
 			}
+			checkOtherAnswers(picture, path + ".otherAnswers", typed, errors);
 		}
 		if (hasExtras) {
 			Set<String> seenExtras = new HashSet<>();
@@ -202,6 +220,28 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 			}
 		}
 		return errors;
+	}
+
+	/**
+	 * Outside the type mode a non-empty list is refused; in it an entry must differ from the label and earlier entries.
+	 */
+	private static void checkOtherAnswers(LabelPicture picture, String path, boolean typed,
+			List<FieldErrorDetail> errors) {
+		List<String> others = picture.otherAnswers();
+		if (others == null || others.isEmpty()) {
+			return;
+		}
+		if (!typed) {
+			errors.add(new FieldErrorDetail(path, FieldErrorCodes.INVALID_FORMAT));
+			return;
+		}
+		Set<String> seen = new HashSet<>();
+		seen.add(picture.label());
+		for (int i = 0; i < others.size(); i++) {
+			if (!seen.add(others.get(i))) {
+				errors.add(new FieldErrorDetail(path + "[" + i + "]", FieldErrorCodes.INVALID_FORMAT));
+			}
+		}
 	}
 
 	@Override
