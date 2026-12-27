@@ -145,22 +145,22 @@ The type `test` SHALL be answerable, and auto-checked unless unchecked (R5), thr
 #### Scenario: item-test/R4-S1 A fully correct answer is correct in any index order, and the student reads its marks and accepted answers
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with a lesson open for her holding the test item "Quiz" with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread"), "Capital of France?" (no `multiple`; "Paris" correct, "Rome", "Oslo") and "What do you think?" (no correct option; "Yes", "No")
 - **WHEN** Anna submits `{"answer": [[1, 0], [0], []]}` and then reads the answers of the lesson
-- **THEN** the submit is 200 with exactly the properties `itemId`, `result` and `submittedAt` and the result "correct"; the read has one entry with exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers` and `marks`: the result `correct`, the answer [[1, 0], [0], []], `itemChanged` false, `marks` ["correct", "correct", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"], []]
+- **THEN** the submit is 200 with exactly the properties `itemId`, `result`, `submittedAt`, `complete` and `units` and the result "correct"; the read has one entry with exactly the properties of an entry of answers R8, among them `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers` and `marks`: the result `correct`, the answer [[1, 0], [0], []], `itemChanged` false, `marks` ["correct", "correct", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"], []]
 
 #### Scenario: item-test/R4-S2 A missing, an extra or a wrong option makes the question wrong, in Russian, and a resubmit is checked again
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding the test item "Лес" with the questions "Кто живёт в лесу?" (`multiple` true; "ёж" correct, "лиса" correct, "стол") and "Что растёт?" (no `multiple`; "дом", "ёлка" correct)
-- **WHEN** "Анна Иванова" submits `{"answer": [[0], [1]]}`, `{"answer": [[0, 1, 2], [1]]}` and `{"answer": [[0, 1], [0]]}` and reads the answers, then submits `{"answer": [[1, 0], [1]]}` and reads again
+- **WHEN** "Анна Иванова" submits `{"answer": [[0], [0]]}`, `{"answer": [[0, 1, 2], [0]]}` and `{"answer": [[0, 1], [0]]}` and reads the answers, then submits `{"answer": [[1, 0], [1]]}` and reads again
 - **THEN** the four submits are 200 with the results `wrong`, `wrong`, `wrong` and `correct`; the first read has one entry with the result `wrong`, the answer [[0, 1], [0]], `marks` ["correct", "wrong"] and `acceptedAnswers` [["ёж", "лиса"], ["ёлка"]]; the second read has the result `correct`, `marks` ["correct", "correct"] and a later `submittedAt`
 
 #### Scenario: item-test/R4-S3 An unanswered question is wrong, as a null element and as an empty list
 - **GIVEN** a logged-in student with an open lesson holding a test item with two questions, each with option 0 correct and option 1 wrong
 - **WHEN** the student submits `{"answer": [null, [0]]}` and reads the answers, then submits `{"answer": [[], [0]]}` and reads again, then submits `{"answer": [[0], [0]]}`
-- **THEN** all three responses are 200 with the results `wrong`, `wrong` and `correct`; the first read has the answer [null, [0]] and `marks` ["wrong", "correct"], the second the answer [[], [0]] and `marks` ["wrong", "correct"]
+- **THEN** all three responses are 200 with the results `wrong`, `wrong` and `correct`; the first read has the answer [null, [0]] and `marks` ["wrong", "correct"], the second the answer [null, [0]] still (`[]` is empty where a question has a right option) and `marks` ["wrong", "correct"]
 
 #### Scenario: item-test/R4-S4 A question with no correct option is correct exactly when nothing is selected
 - **GIVEN** a logged-in student with an open lesson holding a test item with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread") and "What do you think?" (no correct option; "Yes", "No")
-- **WHEN** the student submits `{"answer": [[0, 1], []]}`, `{"answer": [[0, 1], null]}` and `{"answer": [[0, 1], [1]]}`, reading the answers after each
-- **THEN** the responses are 200 with the results `correct`, `wrong` and `wrong`, and the three reads have `marks` ["correct", "correct"], ["correct", "wrong"] and ["correct", "wrong"] and `acceptedAnswers` [["apple", "pear"], []] each
+- **WHEN** the student submits `{"answer": [[0, 1], [1]]}`, `{"answer": [[0, 1], null]}` and `{"answer": [[0, 1], []]}`, reading the answers after each
+- **THEN** the responses are 200 with the results `wrong`, `wrong` and `correct`, and the three reads have `marks` ["correct", "wrong"], ["correct", "wrong"] and ["correct", "correct"] and `acceptedAnswers` [["apple", "pear"], []] each
 
 #### Scenario: item-test/R4-S5 An index out of range, a repeat and several indexes without `multiple` are refused at the question
 - **GIVEN** a logged-in student with an open lesson holding a test item with the questions "Q1" (`multiple` true, 3 options), "Q2" (no `multiple`, 3 options) and "Q3" (`multiple` false, 2 options)
@@ -170,12 +170,12 @@ The type `test` SHALL be answerable, and auto-checked unless unchecked (R5), thr
 #### Scenario: item-test/R4-S6 A wrong length, a non-list and an element of the wrong type are refused, and null elements are accepted
 - **GIVEN** a logged-in student with an open lesson holding a test item with two questions of two options each
 - **WHEN** the student submits `{"answer": [[0]]}`, `{"answer": [[0], [0], [0]]}`, `{"answer": []}`, `{"answer": "ab"}`, `{"answer": null}`, `{}`, an empty body and the JSON `null`, then `{"answer": [0, [0]]}`, `{"answer": ["a", [0]]}`, `{"answer": [[0], {}]}`, `{"answer": [["0"], [0]]}`, `{"answer": [[0], [null]]}`, `{"answer": [["a", 0], [0]]}`, `{"answer": [[1.0], [0]]}`, `{"answer": [[0], [1.5]]}`, `{"answer": [[2147483648], [0]]}` and `{"answer": [[0], "x", [0]]}`, and then `{"answer": [null, null]}`
-- **THEN** the first eight responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "TOO_LONG"}]`, `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "INVALID_TYPE"}]` and `[{field: "answer", code: "REQUIRED"}]` for the last four; the next ten are 400 with `[{field: "answer[0]", code: "INVALID_TYPE"}]` for the first, second, fourth, sixth, seventh and ninth and `[{field: "answer[1]", code: "INVALID_TYPE"}]` for the third, fifth and eighth (a non-integer number such as `1.0`, `1.5` or `2147483648`, and a type error with a repeat, are one `INVALID_TYPE` at the question), and `[{field: "answer", code: "TOO_LONG"}, {field: "answer[1]", code: "INVALID_TYPE"}]` for the tenth; the last is 200 with the result `wrong`
+- **THEN** the first eight responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "TOO_LONG"}]`, `[{field: "answer", code: "TOO_SHORT"}]`, `[{field: "answer", code: "INVALID_TYPE"}]` and `[{field: "answer", code: "REQUIRED"}]` for the last four; the next ten are 400 with `[{field: "answer[0]", code: "INVALID_TYPE"}]` for the first, second, fourth, sixth, seventh and ninth and `[{field: "answer[1]", code: "INVALID_TYPE"}]` for the third, fifth and eighth (a non-integer number such as `1.0`, `1.5` or `2147483648`, and a type error with a repeat, are one `INVALID_TYPE` at the question), and `[{field: "answer", code: "TOO_LONG"}, {field: "answer[1]", code: "INVALID_TYPE"}]` for the tenth; the last is 200 with `result` null and leaves no row (`answers` R32)
 
 #### Scenario: item-test/R4-S7 The teacher reads the marks and the accepted answers of the item as answered, after an edit
 - **GIVEN** teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, and a lesson open for her holding the test item "Quiz" with the questions "Pick the fruits." (`multiple` true; "apple" correct, "pear" correct, "bread") and "Capital of France?" ("Paris" correct, "Rome"), answered by Anna with `{"answer": [[0], [0]]}`; teacher A then edits the item to version 2 with the first question's "bread" correct and a third question
 - **WHEN** teacher A reads Anna's answers of the lesson and Anna reads her own
-- **THEN** both responses are 200 with one entry each; the teacher's entry has exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks` and `item`; in both the result is `wrong`, `itemChanged` true, `marks` ["wrong", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"]] (two questions, from the snapshot, not the edit); the teacher's `item` has the type "test" and the payload as answered
+- **THEN** both responses are 200 with one entry each; the teacher's entry has exactly the properties of an entry of answers R9, among them `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks` and `item`; in both the result is `wrong`, `itemChanged` true, `marks` ["wrong", "correct"] and `acceptedAnswers` [["apple", "pear"], ["Paris"]] (two questions, from the snapshot, not the edit); the teacher's `item` has the type "test" and the payload as answered
 
 #### Scenario: item-test/R4-S8 A student answers only a test item of a lesson open for them, and only their own teacher's
 - **GIVEN** teacher A with the student "Anna" assigned to the course "English B1" with the lesson "Greetings" open for her and the lesson "Food" closed for her, each with a test item, and teacher B with the student "Борис" assigned to the course "Грамматика" with a lesson open for him holding a test item
@@ -214,7 +214,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 #### Scenario: item-test/R5-S6 A submit is `unchecked` with no marks, and the hint works as before, in English and Russian
 - **GIVEN** a student assigned to an English and to a Russian course of teacher A, with a lesson open in each holding the unchecked free-day item of R5-S1, each with a hint
 - **WHEN** the student reads each lesson, submits `{"answer": [[0, 2, 4]]}` to each item and reads the answers, and teacher A reads the student's answers
-- **THEN** each lesson read shows the hint and a `content` with `"unchecked": true` and no `correct`; each submit is 200 with exactly `itemId`, `result` "unchecked" and `submittedAt`
+- **THEN** each lesson read shows the hint and a `content` with `"unchecked": true` and no `correct`; each submit is 200 with exactly `itemId`, `result` "unchecked", `submittedAt`, `complete` true and `units` null
 - **AND** both reads show `result` "unchecked", the sent indexes, `marks` and `acceptedAnswers` null and `itemChanged` false; the teacher's `item.payload` has `"unchecked": true`
 
 #### Scenario: item-test/R5-S7 The limits and the answer's shape rules are unchanged, and an empty selection is not wrong
@@ -241,7 +241,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **AND** the resubmit is 200 `correct` with `marks` ["correct"], and the new verdict is 409 `ANSWER_AUTO_CHECKED`
 
 #### Scenario: item-test/R5-S11 The save that switches the flag on clears the attempt limit for good
-- **GIVEN** a checked `test` item with `maxAttempts` 2 and `version` 1, a student "Anna" with one wrong answer (her `marks` and `acceptedAnswers` hidden) and a student "Борис" with a correct one
+- **GIVEN** a checked `test` item of one question with three options, with `maxAttempts` 2 and `version` 1, a student "Anna" with one wrong answer (her `marks` and `acceptedAnswers` hidden) and a student "Борис" with a correct one
 - **WHEN** teacher A sends the save with `"unchecked": true` but a marked option, then a valid such save with `version` 9, then with `version` 1
 - **THEN** they are 400, 409 `VERSION_CONFLICT` (the limit stays 2 after both) and 200 with `version` 2 and `maxAttempts` null
 - **AND** Anna's old entry now shows its `marks` and `acceptedAnswers`, and Борис submits again with 200 `unchecked`
@@ -249,7 +249,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **AND** after a save with `"unchecked": false` `maxAttempts` is still null, `PUT` 3 is 200, and a further save without `unchecked` keeps 3
 
 #### Scenario: item-test/R5-S12 A submit racing the save that switches the flag on follows the order
-- **GIVEN** two checked `test` items with `maxAttempts` 2, each with a student's one wrong answer
+- **GIVEN** two checked `test` items of one question with three options, with `maxAttempts` 2, each with a student's one wrong answer
 - **WHEN** for one item the save with `"unchecked": true` waits first and the submit after it, and for the other the submit waits first and the save after it, each run ordered by a row or table lock held by the test (no sleep)
 - **THEN** all four requests are 200 and both items end with `version` 2 and no limit
 - **AND** with the save first the stored answer is `unchecked`, of item version 2, its snapshot unchecked

@@ -1,7 +1,7 @@
 # items Specification
 
 ## Purpose
-A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course, and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates. An automatically checked item gets an attempt limit of 3 when it is created; the teacher changes or removes it, and also sets a hint and a teacher-only flag on an item. An item says whether the model proposed its answers, until the teacher confirms or edits them.
+A teacher adds items (lesson tasks and content) to a part of a lesson, lists them, edits an item's payload and optional title with an optimistic version, moves items to another position in the part or to another own part, in the same lesson, another lesson or another course, and deletes them. Each item has a registered type, such as `theory`, an optional title, and a JSON payload that the type validates. An automatically checked item gets an attempt limit of 3, which holds for each of its units, when it is created; the teacher changes or removes it, and also sets a hint and a teacher-only flag on an item. An item says whether the model proposed its answers, until the teacher confirms or edits them.
 
 ## Requirements
 
@@ -692,7 +692,7 @@ A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student
 - **THEN** the responses are 200, 200 and 400 `VALIDATION_FAILED` with `TOO_LONG`, the log has a line with the teacher id and the item id for the set and for the clear, and it holds no part of the hint texts
 
 ### Requirement: R12 A teacher sets and clears the attempt limit of an item
-`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10; on create as R14) of the caller's item, in any homework or answer state, and return 200 with the item as R1. An add ignores a sent `maxAttempts`; only the default of R14 applies. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
+`PUT {maxAttempts}` and `DELETE` on `.../items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10; on create R14; per unit, `answers` R31) of the caller's item in any homework or answer state: 200, the item as R1. An add ignores a sent value. `version` stays, `updatedAt` is now, no live event. Unless checked automatically (item-test R5), `PUT` is 400 `INVALID_FORMAT` at `maxAttempts`, `DELETE` changes nothing and an edit making an item unchecked clears it. Order: R12-S4.
 
 #### Scenario: items/R12-S1 Set, lower and clear the limit of an English and a Russian item
 - **GIVEN** teacher A with an English part holding the gap-fill items "Cats" and "Dogs" and a Russian part holding the true-false item "Верно или нет", all created at a time T with `version` 1 and no limit
@@ -835,7 +835,7 @@ A page draft (`content-import` R15) SHALL set an item's `answersSuggested` true 
 #### Scenario: items/R15-S13 The flag blocks nothing
 - **GIVEN** a student of teacher A, and a flagged gap fill with one gap accepting "bread" in a hidden part
 - **WHEN** teacher A shows the part, creates a homework with the item, starts a live session on the lesson and puts the focus on the item, and the student reads the lesson and submits `{"answer": ["bread"]}` to the item (`answers` R2)
-- **THEN** the calls succeed as for an item without the flag (200, 201, 201, 204, 200 and 200), the student reads the item, the submit returns exactly `itemId`, `result` "correct" and `submittedAt`, and the stored flag stays true
+- **THEN** the calls succeed as for an item without the flag (200, 201, 201, 204, 200 and 200), the student reads the item, the submit returns exactly `itemId`, `result` "correct", `submittedAt`, `complete` true and `units` (`answers` R32), and the stored flag stays true
 
 ### Requirement: R16 A teacher confirms proposed answers, and an edit clears the flag
 `DELETE .../parts/{partId}/items/{itemId}/answers-suggested` SHALL set `answersSuggested` false on the caller's item, in any homework or answer state, and return 200 with the item as R1, also on a repeat; body and query are ignored. `version` stays; `updatedAt` is now; no live event. A successful edit (R4) sets it false too, whatever it changes; a refused one keeps it. Checks: 403, 401, malformed id 404, unknown or mismatched id 404.
