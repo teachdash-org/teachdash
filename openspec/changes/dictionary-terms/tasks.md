@@ -4,7 +4,7 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 
 ## 1. Failing tests
 
-- [x] 1.1 Add `V60__vocabulary_terms.sql` (design.md "Migration"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: the existing vocabulary tests still pass with it.
+- [x] 1.1 Add `V59__vocabulary_terms.sql` (design.md "Migration"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: the existing vocabulary tests still pass with it.
 - [x] 1.2 Fixtures in `vocabulary/support/VocabularyApiTest`: an `insertTerm` helper (with `kind` and `term_course_id`); add `"kind"` to `ENTRY_PROPERTIES`. That set drives the exact-property checks of add, edit, import, word list add and the lists (`TeacherEditVocabularyEntryTest`, `EditVocabularyEntryTest`, `PracticeListStateTest`, `WordlistAddTest` and others). `PracticeBatchTest` (words) and `TeacherVocabularyCoursesTest` keep their key sets. The other direct inserts (`TeacherOnlyItemTest`, `HiddenPartShowTest`) omit `kind` and stay. Verify: those tests are red only for the missing `kind`.
 - [x] 1.3 Change the existing tests of D24 and D23: `vocabulary` R1-S6, R5-S4, R10-S8, R11-S3, `item-wordlist` R3-S5 (the no-target case leaves; `{}` goes to case (b)) and R2-S4 in `WordlistItemTypeTest` (blank language). The tests of `item-wordlist` R1-S7 and R1-S9 do not change: their course has a target language already. Verify: no other assertion changed.
 - [x] 1.4 Tests for `vocabulary` R2-S10 to S12, R3-S10, R5-S15, R9-S4, R10-S13, R10-S14, R11-S7, R12-S1 to S12, one each. Verify: they compile and each fails at its THEN step; one that already passes (access answers) is named in the report and proven by a break in 3.4.
