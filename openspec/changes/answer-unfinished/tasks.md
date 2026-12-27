@@ -37,7 +37,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 7. Proofs
 
-- [ ] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, the null `item_payload` of a row of other content on a writing submit only, a null payload never equal to a content (in the cut and the send), the test `[]` rule in the save, the cut and the send (a `[]` the core wrote leaves the row, another stays), the content condition of "equals the stored answer", `item_payload` in a student response, the catch of a non-database `RuntimeException`, the uncaught `DataAccessException`, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
+- [x] 7.1 Name a real break for every test that passed in pass 1 and for these branches: the content check of the send, the finished check before the core, the cut for a row of the wrong shape, the null `item_payload` of a row of other content on a writing submit only, a null payload never equal to a content (in the cut and the send), the test `[]` rule in the save, the cut and the send (a `[]` the core wrote leaves the row, another stays), the content condition of "equals the stored answer", `item_payload` in a student response, the catch of a non-database `RuntimeException`, the uncaught `DataAccessException`, the student lock of the submit, the delete of the unfinished row in each remover. Verify: the report lists each
 
 ## Workflow follow-up
 

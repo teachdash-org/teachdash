@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R25 A student stores and deletes an unfinished answer
-`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer of the item, or delete it: 204. Lookup as R2 (404 for a file-linking type too), then 413, 400, 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or nothing new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). Never an answer. A submit trims it; a writing one bars another payload's row from the send.
+`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer, or delete it: 204. Lookup as R2 (a file-linking type: 404), then 413, 400 (also if it cannot be stored or read back), 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). A submit trims it; a writing one bars another payload's row from the send.
 
 #### Scenario: answers/R25-S1 A save stores the value as sent and a second save replaces it
 - **GIVEN** a logged-in student "Анна Иванова" with an open Russian lesson holding a gap-fill item with two gaps and no answer, and the injected clock fixed
