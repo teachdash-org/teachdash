@@ -82,6 +82,10 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - **T2** (LOOK) Four more existing tests compare the exact keys of a homework item through the two shared key sets: `homework/R1-S5`, `R4-S7`, `R4-S8` and `R7-S10`. The sets gain `unfinished`; no assertion is removed or loosened. `homework` R1 needs no delta: R7 extends its list, as it already does for `answer`.
 - **T3** `answers/R26-S1`: the test sets the positions so that the lesson order always differs from the order by id.
 - **T4** `homework/R10-S12`: "keeps the row" at the lesson restart after the send means the answer that the send stored; the THEN now says so. The meaning is unchanged: the send has already used up the unfinished row.
+- **Tests review, F1** The tests of `homework/R10-S1` and `answers/R2-S19`, `S21`, `S27`, `R15-S15`, `S16` also hold another student's unfinished row on the same item, which stays unchanged.
+- **Tests review, F2** `answers/R15-S15` gains a limited item with a row and no stored answer: its restart deletes the row (D11).
+- **Tests review, F3** `live-lesson/R5-S12` gains the lesson restart and the lesson reset, which have their own delete (D13).
+- **Tests review, F4** The student lock of the send cannot be observed by a test; design "Locks" says so.
 
 ## Changed scenario THENs
 

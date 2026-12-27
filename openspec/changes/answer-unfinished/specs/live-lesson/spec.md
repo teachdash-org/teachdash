@@ -60,8 +60,8 @@ A submit SHALL after commit send `answer-saved` `{studentId, itemId}` to every s
 
 #### Scenario: live-lesson/R5-S12 A restart or reset that removes only an unfinished answer tells teacher and student
 - **GIVEN** a participant with an open teacher stream and student stream, items with a row and no answer, one of them teacher-only
-- **WHEN** the student restarts one item, teacher A resets another and the teacher-only one
-- **THEN** the teacher gets `unfinished-changed` for each and no `answer-saved`, the student gets `answer-updated` for the first two and nothing for the teacher-only one
+- **WHEN** the student restarts one item, teacher A resets another and the teacher-only one; then, with a row on each of the three again, the student restarts the lesson; then, with a row on each again, teacher A resets the lesson
+- **THEN** each time the teacher gets one `unfinished-changed` for each removed row and no `answer-saved`, and the student one `answer-updated` for each removed row but the teacher-only one's; the lesson restart keeps the teacher-only row and sends nothing for it
 
 #### Scenario: live-lesson/R5-S13 A restart or reset that removes an answer sends today's events only
 - **GIVEN** a participant with an item that has an answer and a row

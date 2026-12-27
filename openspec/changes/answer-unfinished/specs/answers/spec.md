@@ -410,9 +410,9 @@
 - **THEN** the `PUT` is 200, the item delete is 404 and the lesson delete 204, and the answer is still stored
 
 #### Scenario: answers/R15-S15 An item restart deletes the unfinished answer with or without an answer
-- **GIVEN** a student with two items with no attempt limit, one with an answer and an unfinished row and one with a row only
-- **WHEN** the student sends the item `DELETE` for both, and again
-- **THEN** all are 204 and neither item has an answer or a row
+- **GIVEN** a student with two items with no attempt limit, one with an answer and an unfinished row and one with a row only, and an item with `maxAttempts` 3 with a row only
+- **WHEN** the student sends the item `DELETE` for each, and again
+- **THEN** all are 204 and no item has an answer or a row
 
 #### Scenario: answers/R15-S16 A lesson restart removes the unfinished answers it may
 - **GIVEN** unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item and an item of a hidden part

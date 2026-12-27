@@ -140,6 +140,8 @@ U = `FOR UPDATE`, Sh = `FOR SHARE`, KS = `FOR KEY SHARE`.
 
 No deadlock: every path that locks the student row `FOR UPDATE` or any answer row holds the teacher row first, and then takes rows in the order above. Paths that lock the student row without the teacher row (profile, password, email, inserts that reference the student) were not seen to take one of these rows afterwards. No 500: the pairs meet at a lock before they read, and the one insert is an upsert.
 
+The student lock of the send is not observable, so no race test proves it: every path that takes an answer or unfinished row takes the teacher row first, which the send holds `FOR UPDATE`.
+
 Cost: submits of one student wait for each other, and a login or another insert that references that student may wait for the submit. Submits of different students do not newly block each other. `FOR NO KEY UPDATE` would spare the inserts; not used, as restart and the file types already take `FOR UPDATE`.
 
 ### Every reader and remover of answers
