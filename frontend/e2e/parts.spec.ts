@@ -395,17 +395,18 @@ test('[web-content-structure/R9-S14] The page fits a 360 px screen in both langu
         (await list
           .getByRole('button', { name: `${label}: ${title}` })
           .boundingBox())!
-      const [del, rename, up, down] = [
+      const [del, rename, up, down, hide] = [
         await word(copy.parts.delete.action),
         await word(copy.parts.rename.action),
         await word(copy.parts.move.up),
         await word(copy.parts.move.down),
+        await word(copy.parts.visibility.hide),
       ]
       expect(del.y).toBeLessThan(name.y + name.height)
       expect(del.x).toBeGreaterThan(name.x)
       expect(del.x + del.width).toBeLessThanOrEqual(360)
       expect(rename.y).toBeGreaterThanOrEqual(name.y + name.height - 1)
-      for (const box of [rename, up, down]) {
+      for (const box of [rename, up, down, hide]) {
         expect(box.x + box.width).toBeLessThanOrEqual(360)
         expect(box.y).toBeGreaterThan(del.y + del.height - 1)
       }
@@ -890,8 +891,9 @@ test("[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
   // "Down" last: it reorders the mocked list for good
   for (const word of ['Rename', 'Delete', 'Down']) {
     // given three parts with items at 1280 that fit the viewport, none selected
-    // (on the phone projects the outline head's three rows of actions need more than 1200)
-    await page.setViewportSize({ width: 1280, height: 1256 })
+    // (on the phone projects the outline head's three rows of actions, and part heads whose
+    // second line may wrap, need much more than 800)
+    await page.setViewportSize({ width: 1280, height: 1600 })
     await page.goto('/teacher/courses/c1/lessons/l1')
     await expect(firstRow('Dialogues')).toBeVisible()
     await expect(anyDelete).toHaveCount(0)
@@ -980,7 +982,8 @@ async function openFocusedHead(
   isMobile: boolean,
   part = 'Dialogues',
 ) {
-  await page.setViewportSize({ width: 1280, height: 1200 })
+  // the third part's controls are pressed by their place: all of them in view
+  await page.setViewportSize({ width: 1280, height: 1400 })
   await page.goto('/teacher/courses/c1/lessons/l1')
   await expect(rowIn(page, 'Quiz')).toBeVisible()
   await expect.poll(() => shownDeletes(page)).toEqual([])
@@ -1046,7 +1049,7 @@ test('[web-content-structure/R9-S47] A press the page ignores keeps the head of 
       writes.push(request.url())
     }
   })
-  await page.setViewportSize({ width: 1280, height: 1200 })
+  await page.setViewportSize({ width: 1280, height: 1400 })
   await page.goto('/teacher/courses/c1/lessons/l1')
   await expect(rowIn(page, 'Quiz')).toBeVisible()
   await focusByKeyboard(page, rowIn(page, 'Vocabulary'), browserName, isMobile)

@@ -48,12 +48,13 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 				body("[\"true\", \"false\", \"not-stated\"]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
 
-		// then the submit is 200 with exactly itemId, result and submittedAt and the result "correct"
-		assertSubmitted(submitted, open.item(), "correct");
+		// then the submit is 200 with exactly itemId, result, submittedAt, complete and units and the result "correct"
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(3));
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"true\", \"false\", \"not-stated\"]",
-				false, "[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				false, "[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(3));
 	}
 
 	@Test
@@ -68,9 +69,9 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 						statement("В тексте названа дата.", "not-stated")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits ["false", "false", "true"], then ["true", null, "not-stated"] and reads, then ["true", "false", "not-stated"] and reads again
+		// when she submits ["false", null, "true"], then ["true", null, "not-stated"] and reads, then ["true", "false", "not-stated"] and reads again
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[\"false\", \"false\", \"true\"]"));
+				body("[\"false\", null, \"true\"]"));
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body("[\"true\", null, \"not-stated\"]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
@@ -79,15 +80,18 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		assertResults(List.of(first, second, third), open.item(),
+				List.of(partialUnits(3), partialUnits(3), completeUnits(3)), "wrong", "wrong", "correct");
 		// and the first read has the result wrong, the answer, its marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[\"true\", null, \"not-stated\"]", false,
-				"[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"wrong\", \"correct\"]");
+				"[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"wrong\", \"correct\"]",
+				partialUnits(3));
 		// and the second read has the result correct and its marks
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[\"true\", \"false\", \"not-stated\"]",
-				false, "[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				false, "[[\"true\"], [\"false\"], [\"not-stated\"]]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(3));
 	}
 
 	@Test
@@ -123,7 +127,7 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer[0]", "INVALID_TYPE", "answer[1]", "INVALID_TYPE"),
 				errors("answer", "TOO_LONG", "answer[0]", "INVALID_FORMAT")), "secretanswer");
 		// and the last is 200
-		assertSubmitted(responses.get(6), a.item(), "wrong");
+		assertSubmitted(responses.get(6), a.item(), "wrong", completeUnits(2));
 		// and no body or captured log output contains "secretanswer"
 		for (Response response : responses) {
 			response.then().body(not(containsString("secretanswer")));
@@ -156,9 +160,9 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(8), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with the result null and answers has no row
+		assertNothingStored(responses.get(8));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test
@@ -184,11 +188,12 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 		// then the teacher's entry has the exact properties and the item as answered
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[\"true\", \"true\"]", true,
-				"[[\"true\"], [\"false\"]]", "[\"correct\", \"wrong\"]", "true-false", "Facts", json(answered));
+				"[[\"true\"], [\"false\"]]", "[\"correct\", \"wrong\"]", "true-false", "Facts", json(answered),
+				completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[\"true\", \"true\"]", true,
-				"[[\"true\"], [\"false\"]]", "[\"correct\", \"wrong\"]");
+				"[[\"true\"], [\"false\"]]", "[\"correct\", \"wrong\"]", completeUnits(2));
 	}
 
 	@Test

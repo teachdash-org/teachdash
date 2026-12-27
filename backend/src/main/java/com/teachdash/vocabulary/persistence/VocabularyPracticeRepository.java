@@ -29,6 +29,20 @@ public class VocabularyPracticeRepository {
 			boolean learned) {
 	}
 
+	/** What a counted answer with a request id leaves: its result and the hash of its mode and answer. */
+	public record KeptResult(
+			byte[] fingerprint,
+			boolean correct,
+			String expected,
+			int streak,
+			boolean learned) {
+
+		@Override
+		public String toString() {
+			return "KeptResult[]";
+		}
+	}
+
 	public record PracticeEntry(
 			UUID id,
 			String text,
@@ -114,6 +128,51 @@ public class VocabularyPracticeRepository {
 				.param("translationLanguage", translationLanguage)
 				.query(String.class)
 				.list();
+	}
+
+	public Optional<KeptResult> keptResult(UUID entryId, UUID requestId) {
+		return jdbc.sql("""
+				select fingerprint, correct, expected, streak, learned
+				from vocabulary_practice_results
+				where entry_id = :entryId and request_id = :requestId
+				""")
+				.param("entryId", entryId)
+				.param("requestId", requestId)
+				.query((rs, rowNum) -> new KeptResult(
+						rs.getBytes("fingerprint"),
+						rs.getBoolean("correct"),
+						rs.getString("expected"),
+						rs.getInt("streak"),
+						rs.getBoolean("learned")))
+				.optional();
+	}
+
+	/** Keeps the result and forgets all but the 10 newest of the entry. The caller holds the lock of the entry. */
+	public void keepResult(UUID entryId, UUID requestId, KeptResult result) {
+		jdbc.sql("""
+				insert into vocabulary_practice_results (entry_id, request_id, fingerprint, correct, expected,
+				    streak, learned)
+				values (:entryId, :requestId, :fingerprint, :correct, :expected, :streak, :learned)
+				""")
+				.param("entryId", entryId)
+				.param("requestId", requestId)
+				.param("fingerprint", result.fingerprint())
+				.param("correct", result.correct())
+				.param("expected", result.expected())
+				.param("streak", result.streak())
+				.param("learned", result.learned())
+				.update();
+		jdbc.sql("""
+				delete from vocabulary_practice_results
+				where entry_id = :entryId and seq not in (
+				    select seq
+				    from vocabulary_practice_results
+				    where entry_id = :entryId
+				    order by seq desc
+				    limit 10)
+				""")
+				.param("entryId", entryId)
+				.update();
 	}
 
 	/** Counts one answer; the new state is computed from the stored one in this statement. */

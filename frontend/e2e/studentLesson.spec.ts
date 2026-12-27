@@ -656,16 +656,30 @@ test('[web-student-content/R4-S4] Send sends the answer in gap order, blanks as 
   await openLesson(page, seed)
   const bodies = sentBodies(page)
 
-  // the button is enabled with three empty gaps, which are sent as empty strings
+  // the button is enabled with three empty gaps, which are sent as empty strings; nothing
+  // filled in is nothing to check, so there is no result
   await expect(sendButton(page)).toBeEnabled()
+  const reread = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/answers'),
+  )
   await send(page)
-  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  await reread
+  await expect(sendButton(page)).toBeEnabled()
+  for (const word of [
+    en.studentLesson.result.correct,
+    en.studentLesson.result.wrong,
+  ]) {
+    await expect(resultWord(page, word)).toHaveCount(0)
+  }
   expect(bodies).toEqual([{ answer: ['', '', ''] }])
 
   await fillGap(page, 1, 'kitty')
   await send(page)
   await expect.poll(() => bodies.length).toBe(2)
   expect(bodies[1]).toEqual({ answer: ['kitty', '', ''] })
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(sendButton(page)).toBeEnabled()
 })
 
@@ -930,8 +944,16 @@ test('[web-student-content/R5-S2] Each gap is marked in the text, with the right
   await expect(line).toHaveCount(0)
   await expect(live).toHaveText(announced ?? '')
 
-  // before a word it has one
+  // before a word it has one (a gap that was right keeps its answer, so the item starts again)
+  await activate(form(page).getByRole('button', { name: /^Answer again/ }))
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(gap(page, 1)).toHaveValue('')
   await fillGap(page, 1, 'dog')
+  await fillGap(page, 2, 'dogs')
   await send(page)
   await expect(form(page).getByText('Right answer: cat or kitty')).toHaveCSS(
     'margin-inline-end',

@@ -91,6 +91,9 @@ function Preview({
   const courseHref = `/teacher/courses/${encodeURIComponent(courseId)}`
   // The course language; with no course it is '' and the content has no `lang` of its own (D16).
   const lang = preview.contentLanguage ?? ''
+  // Filtered here only: the live page shares `useLessonPreview` and `LessonParts`, and keeps
+  // the hidden parts.
+  const shownParts = preview.parts.filter(({ part }) => !part.hidden)
   const translation = translationFor(
     preview.targetLanguage,
     auth.status === 'user' ? auth.user.nativeLanguage : undefined,
@@ -152,6 +155,10 @@ function Preview({
             <StatusMessage tone="neutral">
               {t('lessonPreview.notice')}
             </StatusMessage>
+            {preview.page === 'ready' &&
+            shownParts.length < preview.parts.length ? (
+              <Text>{t('lessonPreview.hiddenParts')}</Text>
+            ) : null}
             {preview.page === 'loading' ? (
               <Text>{t('ui.loading')}</Text>
             ) : preview.page === 'failed' ? (
@@ -161,7 +168,7 @@ function Preview({
                 busy={preview.retrying}
                 onRetry={() => void preview.retry()}
               />
-            ) : preview.parts.length === 0 ? (
+            ) : shownParts.length === 0 ? (
               <Text>{t('studentLesson.empty')}</Text>
             ) : null}
           </>
@@ -170,7 +177,7 @@ function Preview({
       <TranslateProvider translation={translation}>
         {preview.page === 'ready' ? (
           <LessonParts
-            parts={preview.parts}
+            parts={shownParts}
             lang={lang}
             headingRef={(partId, element) => {
               if (element) headings.current.set(partId, element)

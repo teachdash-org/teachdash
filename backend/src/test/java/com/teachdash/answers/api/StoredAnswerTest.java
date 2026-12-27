@@ -20,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 import com.teachdash.answers.support.AnswerReviewApiTest;
 import com.teachdash.media.support.AnswerFiles.Row;
 import com.teachdash.media.support.RecordingFixtures;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 /** answers R1: the stored answer. */
@@ -67,22 +68,26 @@ class StoredAnswerTest extends AnswerReviewApiTest {
 		createAnswer(open.student(), open.item(), "wrong", "[\"dog\"]");
 		TestClient student = loggedInAs("anna@example.com");
 
-		// when the student submits ["cat"], the clock is advanced by one minute, and the student submits ["bird"]
-		Response first = submit(student, open.course(), open.lesson(), open.item(), "cat");
+		// when the student submits ["cow"], the clock is advanced by one minute, and the student submits ["cat"]
+		Response first = submit(student, open.course(), open.lesson(), open.item(), "cow");
 		testClock().advance(Duration.ofMinutes(1));
-		Response second = submit(student, open.course(), open.lesson(), open.item(), "bird");
+		Response second = submit(student, open.course(), open.lesson(), open.item(), "cat");
 
-		// then both responses are 200 with the results correct and wrong
-		first.then().statusCode(200).body("result", equalTo("correct"));
-		second.then().statusCode(200).body("result", equalTo("wrong"));
-		// and answers still has exactly one row for the student and the item, holding the answer ["bird"], the result wrong
+		// then both responses are 200 with the results wrong and correct
+		first.then().statusCode(200).body("result", equalTo("wrong"));
+		second.then().statusCode(200).body("result", equalTo("correct"));
+		// and answers still has exactly one row for the student and the item, holding the answer ["cat"], the result correct
 		List<AnswerRow> rows = readAnswers();
 		assertEquals(1, rows.size());
-		assertEquals(json("[\"bird\"]"), answerOf(rows.get(0)));
-		assertEquals("wrong", rows.get(0).result());
+		assertEquals(json("[\"cat\"]"), answerOf(rows.get(0)));
+		assertEquals("correct", rows.get(0).result());
 		// and a submit time equal to the second submittedAt at millisecond precision, which is one minute later than the first
 		assertEquals(timeOf(second), rows.get(0).submittedAt());
 		assertEquals(timeOf(first).plus(Duration.ofMinutes(1)), timeOf(second));
+		// and no row keeps ["dog"] or ["cow"]
+		for (String row : wholeAnswerRows()) {
+			EchoCheck.assertAbsent(row, "dog", "cow");
+		}
 	}
 
 	@Test
@@ -147,9 +152,9 @@ class StoredAnswerTest extends AnswerReviewApiTest {
 	@Test
 	@DisplayName("[answers/R1-S8] Closing and reopening a lesson keeps the old answer and a resubmit works")
 	void closingAndReopeningALessonKeepsTheOldAnswerAndAResubmitWorks() {
-		// given a logged-in student with a lesson open for them holding a gap-fill item, with the stored answer ["cat"] and the result correct, and the teacher's lesson-access endpoints
+		// given a logged-in student with a lesson open for them holding a gap-fill item, with the stored answer ["cow"] and the result wrong, and the teacher's lesson-access endpoints
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
-		createAnswer(open.student(), open.item(), "correct", "[\"cat\"]");
+		createAnswer(open.student(), open.item(), "wrong", "[\"cow\"]");
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
 
@@ -161,10 +166,10 @@ class StoredAnswerTest extends AnswerReviewApiTest {
 		Response reopened = submit(student, open.course(), open.lesson(), open.item(), "dog");
 		AnswerRow afterReopened = readAnswer(open.student(), open.item());
 
-		// then the first submit is 404 NOT_FOUND and after it the row still has the answer ["cat"] and the result correct
+		// then the first submit is 404 NOT_FOUND and after it the row still has the answer ["cow"] and the result wrong
 		assertNotFoundResponse(closed);
-		assertEquals(json("[\"cat\"]"), answerOf(afterClosed));
-		assertEquals("correct", afterClosed.result());
+		assertEquals(json("[\"cow\"]"), answerOf(afterClosed));
+		assertEquals("wrong", afterClosed.result());
 		// and the second submit is 200 and the row has the answer ["dog"]
 		reopened.then().statusCode(200);
 		assertEquals(json("[\"dog\"]"), answerOf(afterReopened));

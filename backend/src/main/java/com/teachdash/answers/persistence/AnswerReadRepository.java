@@ -33,7 +33,9 @@ public class AnswerReadRepository {
 			Instant previousCommentedAt,
 			Instant previousSubmittedAt,
 			int attempts,
-			Integer maxAttempts) {
+			Integer maxAttempts,
+			String unitAttempts,
+			boolean complete) {
 	}
 
 	private static final String SELECT = """
@@ -44,7 +46,7 @@ public class AnswerReadRepository {
 			       an.comment_text, an.commented_at,
 			       an.previous_result, an.previous_checked_at, an.previous_comment,
 			       an.previous_commented_at, an.previous_submitted_at,
-			       an.attempts, i.max_attempts
+			       an.attempts, i.max_attempts, an.unit_attempts::text as unit_attempts, an.complete
 			""";
 
 	private static final String ANSWERS = """
@@ -179,6 +181,7 @@ public class AnswerReadRepository {
 				left join parts p on p.lesson_id = l.id and not p.hidden
 				left join items i on i.part_id = p.id and i.type in (:codes) and not i.teacher_only
 				left join answers an on an.item_id = i.id and an.student_id = :studentId and an.course_id = :courseId
+				       and an.complete
 				where l.course_id = :courseId
 				group by l.id, l.title, l.position, la.lesson_id
 				order by l.position
@@ -244,7 +247,9 @@ public class AnswerReadRepository {
 				instant(rs.getTimestamp("previous_commented_at")),
 				instant(rs.getTimestamp("previous_submitted_at")),
 				rs.getInt("attempts"),
-				rs.getObject("max_attempts", Integer.class));
+				rs.getObject("max_attempts", Integer.class),
+				rs.getString("unit_attempts"),
+				rs.getBoolean("complete"));
 	}
 
 	private static Instant instant(Timestamp timestamp) {

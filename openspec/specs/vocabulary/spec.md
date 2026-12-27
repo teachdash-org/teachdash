@@ -424,7 +424,7 @@ A teacher SHALL import for an own student with `POST /api/teacher/students/{stud
 - **AND** a further import after both calls finished is 404
 
 ### Requirement: R6 A student checks a trainer answer
-A student SHALL check `POST /api/student/vocabulary/{id}/practice` `{mode, answer}` (`CHOOSE` or `TYPE`; 1-500): `TYPE` against `text`, `CHOOSE` against `translation`, normalised as gap-fill for the entry's pair. 200 `{correct, expected, streak, learned}`, `Cache-Control: no-store`. Right adds 1 to the streak, up to 3 (learned). Wrong resets. Only this state is stored. Not an own entry: 404. `CHOOSE` with under 4 different translations in the pair: 409 `NOT_ENOUGH_ENTRIES`.
+A student SHALL check `POST /api/student/vocabulary/{id}/practice` `{mode, answer, requestId?}` (`CHOOSE` or `TYPE`; 1-500): `TYPE` against `text`, `CHOOSE` against `translation`, normalised as gap-fill for the entry's pair. 200 `{correct, expected, streak, learned}`, `no-store`. Right adds 1 to the streak, up to 3 (learned). Wrong resets. Only this state and what R14 keeps are stored. Not an own entry: 404. `CHOOSE` with under 4 different translations in the pair: 409 `NOT_ENOUGH_ENTRIES`.
 
 #### Scenario: vocabulary/R6-S1 A right and a wrong answer in both modes have the exact body
 - **GIVEN** a student with native language `ru` and the `en` to `ru` entries "apple" / "яблоко", "pear" / "груша", "plum" / "слива" and "fig" / "инжир", and a second student with native language `en` and the `ru` to `en` entries "Ёлка" / "fir tree", "Дом" / "house", "Кот" / "cat" and "Мёд" / "honey", none practised
@@ -586,3 +586,84 @@ Every item of the student's (R2) and the teacher's (R4) dictionary list SHALL ha
 - **WHEN** the student and A list with no parameters, with `q`, with `courseId` and with `lessonId`, the student then answers some entries right and others wrong, and the same lists are requested again
 - **THEN** each list after the answers has the same items in the same order with the same `total` as before, and every property but `practice` is unchanged, `updatedAt` included
 - **AND** `practice` is not null exactly for the answered entries
+
+### Requirement: R14 A repeated practice answer is counted once
+R6's `requestId` is optional or null: 8-4-4-4-12 hex digits. Another string: 400 `INVALID_FORMAT` on it; another JSON type: `INVALID_TYPE`. A counted answer with it SHALL keep, per entry and key (case ignored), only its result and a hash of `mode` and `answer`, not the answer; the newest 10. A repeat with the same `mode` and `answer` SHALL get that 200 result, `no-store`, changing nothing, even where `CHOOSE` would now be 409; with others: 409 `REQUEST_ID_REUSED`. A rejected call keeps nothing.
+
+#### Scenario: vocabulary/R14-S1 A repeat gets the first result and writes nothing
+- **GIVEN** a student with native language `ru` and the never practised `en` to `ru` entry "apple" / "яблоко", an `en` to `ru` entry "pear" / "груша" with `streak` 2, and a student with native language `en` and a never practised `ru` to `en` entry "Ёлка" / "fir tree"
+- **WHEN** a right `TYPE` answer to "apple", a right `TYPE` answer to "pear" and a wrong `TYPE` answer to "Ёлка" are each posted with a `requestId` of their own, the fixture then sets every `last_practised_at` to an older time, and each call is posted again, the one to "apple" with its `requestId` in upper case
+- **THEN** each repeat is 200 with `Cache-Control` containing `no-store` and the same body as its first call: (true, "apple", 1, false), (true, "pear", 3, true) and (false, "Ёлка", 0, false)
+- **AND** every stored state is unchanged, `last_practised_at` included
+
+#### Scenario: vocabulary/R14-S2 A repeat gets the first result after the state has moved on
+- **GIVEN** a student with a never practised entry
+- **WHEN** the student posts a right answer with `requestId` K1, a right answer with no `requestId`, a right answer with `requestId` K2, and then the first call again
+- **THEN** the last response is 200 with `streak` 1 and `learned` false, like the first
+- **AND** the stored state stays `streak` 3 and learned, with the `last_practised_at` of the third call
+
+#### Scenario: vocabulary/R14-S3 A key reused for another answer is refused
+- **GIVEN** a student with the `en` to `ru` entry "apple" / "яблоко" in a pair with only that translation, whose right `TYPE` answer "apple" was counted with `requestId` K
+- **WHEN** the student posts with K: `TYPE` "banana", `TYPE` "apple " (a space added), `TYPE` "Apple" and `CHOOSE` "apple", and then the first call again
+- **THEN** the first four are 409 with code `REQUEST_ID_REUSED` (also the `CHOOSE` one, not `NOT_ENOUGH_ENTRIES`), no `errors` and `Cache-Control` containing `no-store`
+- **AND** the last is 200 with the first result, and the stored state is still that of the first call
+
+#### Scenario: vocabulary/R14-S4 Another key, another entry and no key are new answers
+- **GIVEN** a student with the never practised entries A, B and C, each with another text
+- **WHEN** the student posts right answers: to A with `requestId` K1 and then with K2; to B with K1; to C twice with `requestId` null; and then the first call to A again
+- **THEN** the responses of A are `streak` 1 and 2, that of B is 200 with `streak` 1, and those of C are `streak` 1 and 2
+- **AND** the last response has `streak` 1 and A's stored `streak` stays 2; no result is kept for C
+
+#### Scenario: vocabulary/R14-S5 Only the hyphenated hex form is a key
+- **GIVEN** a student with a never practised entry, and an unknown entry id
+- **WHEN** the student posts an otherwise valid body to both ids with `requestId` "", "xyz-secret", "1-1-1-1-1", 32 hex digits without hyphens, a key in braces, a key with a trailing space and a key with the letter "g"; then with 5, `true`, `["x"]` and `{}`
+- **THEN** every response is 400 `VALIDATION_FAILED` with `Cache-Control` containing `no-store` and exactly one error on `requestId`: `INVALID_FORMAT` for the seven strings, `INVALID_TYPE` for the other four; no body contains "xyz-secret" or "1-1-1-1-1", and the entry has no state
+- **AND** a right answer with `requestId` "00000000-0000-0000-0000-000000000000", posted twice, is 200 with `streak` 1 both times
+
+#### Scenario: vocabulary/R14-S6 A rejected call leaves its key free
+- **GIVEN** a student with the never practised entry "apple" / "яблоко" in a pair with fewer than 4 different translations
+- **WHEN** the student posts with `requestId` K a blank `answer`, then `CHOOSE` "яблоко", and after the fixture adds translations up to 4, `CHOOSE` "яблоко" with K twice
+- **THEN** the responses are 400, 409 `NOT_ENOUGH_ENTRIES`, 200 with `streak` 1 and 200 with the same body
+- **AND** the stored `streak` is 1
+
+#### Scenario: vocabulary/R14-S7 A CHOOSE retry is answered when the check would now refuse
+- **GIVEN** a student with four `en` to `ru` entries with different translations, and a right `CHOOSE` answer to one of them counted with `requestId` K
+- **WHEN** the student deletes another of the four and posts the same call again, and then the same answer with no `requestId`
+- **THEN** the repeat is 200 with the first body
+- **AND** the call with no `requestId` is 409 `NOT_ENOUGH_ENTRIES`
+
+#### Scenario: vocabulary/R14-S8 A kept result survives an edit and goes with the entry
+- **GIVEN** a student whose right `TYPE` answer "apple" to the entry "apple" was counted with `requestId` K
+- **WHEN** the student changes the entry's `text` to "pear" and posts the same call again, then deletes the entry and posts it once more
+- **THEN** the first repeat is 200 with `correct` true, `expected` "apple" and `streak` 1, and the stored state is unchanged
+- **AND** the delete is 204, the second repeat is 404 `NOT_FOUND`, and no result of the entry is kept
+
+#### Scenario: vocabulary/R14-S9 A key gives nothing of another student's entry
+- **GIVEN** students X and Y of teacher A and student Z of teacher B, where Y's right `TYPE` answer was counted with `requestId` K
+- **WHEN** X and Z post to Y's entry id the same call with K, and one with K and another `answer`
+- **THEN** all four responses are 404 `NOT_FOUND` with no `errors`, and no body contains a text or a translation of Y
+- **AND** Y's own repeat is then 200 with the first body and Y's stored state is unchanged
+
+#### Scenario: vocabulary/R14-S10 The newest 10 keys of each entry are kept
+- **GIVEN** a student with the never practised entries A and B, and a right answer to B counted with `requestId` KB
+- **WHEN** the student posts to A right answers with `requestId` K1 to K10 and a wrong answer with K11, then repeats the call of K2, then that of K1, then the call to B
+- **THEN** the repeat of K2 is 200 with the first result of K2 (`streak` 2) and A's stored `streak` stays 0
+- **AND** the call of K1 is counted again (`streak` 1, stored), and the repeat on B is 200 with `streak` 1 and counts nothing
+
+#### Scenario: vocabulary/R14-S11 The same answer twice at the same moment counts once
+- **GIVEN** a never practised entry, and in a second run an entry with `streak` 1
+- **WHEN** in each run two identical right answers with one `requestId` are sent while the entry's row is held, and the row is released when both wait
+- **THEN** both are 200 with the same body, never 500: `streak` 1 in the first run, 2 in the second
+- **AND** the stored `streak` is that value
+
+#### Scenario: vocabulary/R14-S12 Two keys at the same moment both count
+- **GIVEN** a never practised entry
+- **WHEN** two identical right answers with different `requestId` values are sent while the entry's row is held, and the row is released when both wait
+- **THEN** both are 200, with the `streak` values 1 and 2, and the stored `streak` is 2
+- **AND** each call posted again gets its own first body, and the stored `streak` stays 2
+
+#### Scenario: vocabulary/R14-S13 No answer is stored, and a repeat logs no word
+- **GIVEN** a student with an entry with a distinctive text and translation, and the application's log output captured
+- **WHEN** the student posts a distinctive wrong answer with `requestId` K, the same call again, and then another distinctive answer with K
+- **THEN** one result is kept, and no column of it holds the first answer, as text or as the hex of its UTF-8 bytes
+- **AND** the log output contains no text, translation or answer, and the 409 body contains none of them

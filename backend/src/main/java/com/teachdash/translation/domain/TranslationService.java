@@ -30,6 +30,7 @@ import com.teachdash.studentcontent.domain.StudentLessonService.ReadableItem;
 import com.teachdash.translation.persistence.TranslationCacheRepository;
 import com.teachdash.translation.persistence.TranslationUsageRepository;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -207,15 +208,29 @@ public class TranslationService {
 		return duration.toSeconds() + (duration.getNano() > 0 ? 1 : 0);
 	}
 
+	/**
+	 * The context must stand in one string of the item, as stored or, for a field the page shows as Markdown, as
+	 * rendered. The rendered form is made only when no stored string matched, so that it can only accept more.
+	 */
 	private void requireInItem(ReadableItem readable, List<String> contextWords) {
-		List<String> strings = TranslatableStrings.of(
-				readable.item().title(), mapper.valueToTree(readable.item().content()));
-		boolean found = strings.stream()
-				.map(string -> TranslationWords.of(TranslationWords.clean(string)))
-				.anyMatch(words -> TranslationWords.containsInOrder(words, contextWords));
+		JsonNode studentView = mapper.valueToTree(readable.item().content());
+		boolean found = holdsAsStored(TranslatableStrings.of(readable.item().title(), studentView), contextWords)
+				|| holdsAsRendered(MarkdownFields.of(readable.item().type(), studentView), contextWords);
 		if (!found) {
 			throw ApiException.fields(List.of(new FieldErrorDetail("context", FieldErrorCodes.NOT_IN_ITEM)));
 		}
+	}
+
+	private static boolean holdsAsStored(List<String> strings, List<String> contextWords) {
+		return strings.stream().anyMatch(string -> holds(string, contextWords));
+	}
+
+	private static boolean holdsAsRendered(List<String> markdown, List<String> contextWords) {
+		return markdown.stream().anyMatch(string -> holds(RenderedText.of(string), contextWords));
+	}
+
+	private static boolean holds(String string, List<String> contextWords) {
+		return TranslationWords.containsInOrder(TranslationWords.of(TranslationWords.clean(string)), contextWords);
 	}
 
 	/** The request and the response carry the text and are never logged. */

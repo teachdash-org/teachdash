@@ -42,7 +42,9 @@ export function FrameBanner() {
 export const OWN_QUERY_CHANGE = { ownQueryChange: true } as const
 
 // After a view change the new page's h1 gets focus. Not on the first render, and not on
-// REPLACE: redirects, signing in and first loads are not a view change the person made.
+// REPLACE: redirects and first loads are not a view change the person made. A sign-in is one,
+// but it replaces the entry too, so this hook ignores it and the sign-in pages ask for the
+// focus themselves (`focusNextTitle`).
 // Not either when only the query string changed and that was a Back or Forward or the page's
 // own push; a link to the same path with another query is still a view change.
 // A change from one signed-in role to another (a 403 found it) is the exception to REPLACE:

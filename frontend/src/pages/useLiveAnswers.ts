@@ -4,7 +4,7 @@ import { listStudentResults, type StudentResult } from '../api/studentResults'
 import type { ReRead } from '../ui/useRowReview'
 
 const MAX_READS = 4
-// `apiRequest` never times out.
+// Shorter than the limit of `apiRequest`: these reads follow a lesson as it runs.
 const TIMEOUT_MS = 20_000
 
 // What the page shows of one participant's answers. No `answers` and not `failed`: the first
@@ -27,6 +27,9 @@ export type LiveAnswersOptions = {
   studentIds: readonly string[]
   // The lesson and every part's items have settled and there is something to answer.
   enabled: boolean
+  // Every part's items have settled and none of them is counted: `answer-saved` and a
+  // reconnect start no read. When that ends, every listed student is read once.
+  nothingCounted?: boolean
   // The session has ended.
   ended: boolean
   // Reads the session and applies it to the page; rejects when that read fails. The signal
@@ -77,6 +80,8 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
   let ended = false
   let disposed = false
   let restored = false
+  // Nothing was counted at the last `sync`: events were dropped since.
+  let blind = false
   let clock = 0
   let checking: Promise<SessionCheck> | null = null
   let abortCheck: () => void = () => undefined
@@ -301,10 +306,13 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
         dropped = true
       }
     }
-    if (restored) {
+    // What counts again is read once, as after a reconnect.
+    const countedAgain = blind && !current.nothingCounted
+    blind = current.nothingCounted === true
+    if (restored || countedAgain) {
       restored = false
       for (const [id, entry] of entries) {
-        if (!entry.listed || ended) continue
+        if (!entry.listed || ended || current.nothingCounted) continue
         entry.names.clear()
         request(id, entry)
       }
@@ -349,7 +357,7 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
     },
     saved(studentId: string, itemId: string) {
       const entry = entries.get(studentId)
-      if (!entry?.listed || ended) return
+      if (!entry?.listed || ended || options?.nothingCounted) return
       entry.names.set(itemId, {
         at: ++clock,
         first:

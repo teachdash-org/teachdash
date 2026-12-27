@@ -26,12 +26,12 @@ class GapFillLocaleConfigTest extends GapFillNormalisationApiTest {
 		Open enDe = anotherCourseItem(ruEn, "en", "de", gap("ısı"), gap("Ada"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits ["isi"] to each of the first two items, and ["isi", "ada"] and ["ısı", "ada"] to the third
+		// when the student submits ["isi"] to each of the first two items, and ["isi", "ada"] and ["ısı", "ada"] to the third, the second of the third as a first answer
 		List<Response> responses = List.of(
 				submit(student, ruEn.course(), ruEn.lesson(), ruEn.item(), "isi"),
 				submit(student, ruOnly.course(), ruOnly.lesson(), ruOnly.item(), "isi"),
 				submit(student, enDe.course(), enDe.lesson(), enDe.item(), "isi", "ada"),
-				submit(student, enDe.course(), enDe.lesson(), enDe.item(), "ısı", "ada"));
+				submitFirstAnswer(student, enDe, "ısı", "ada"));
 
 		// then the results are "wrong", "correct", "wrong" and "correct"
 		assertResults(responses, "wrong", "correct", "wrong", "correct");
@@ -45,11 +45,11 @@ class GapFillLocaleConfigTest extends GapFillNormalisationApiTest {
 		Open enFr = anotherCourseItem(deIt, "en", "fr", gap("елка"), gap("ısı"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits ["isi"] to the first item, and ["ёлка", "ısı"] and ["елка", "isi"] to the second
+		// when the student submits ["isi"] to the first item, and ["ёлка", "ısı"] and ["елка", "isi"] to the second, restarting the second item between its two submits
 		List<Response> responses = List.of(
 				submit(student, deIt.course(), deIt.lesson(), deIt.item(), "isi"),
 				submit(student, enFr.course(), enFr.lesson(), enFr.item(), "ёлка", "ısı"),
-				submit(student, enFr.course(), enFr.lesson(), enFr.item(), "елка", "isi"));
+				submitFirstAnswer(student, enFr, "елка", "isi"));
 
 		// then the results are "correct", "correct" and "wrong"
 		assertResults(responses, "correct", "correct", "wrong");

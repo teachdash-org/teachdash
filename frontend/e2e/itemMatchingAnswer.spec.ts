@@ -1255,14 +1255,27 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   // and the frame's live region reads the new result word after the re-read
   await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 
-  // and, the right answer having no button, a changed answer is sent and is wrong
+  // and, the right answer having no button, a changed answer is sent; the right pairs keep
+  // theirs on the server, so the result stays right and the changed items have no mark
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
   await left.getByRole('button', { name: /^apple/ }).click()
   await left.getByRole('button', { name: /^house/ }).click()
   await pair(page, 'apple', 'дом')
   await pair(page, 'house', 'яблоко')
+  const reread = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().endsWith('/answers'),
+  )
   await send(page)
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+  await reread
+  await expect(sendButton(page)).toBeEnabled()
+  expect(bodies.at(-1)).toEqual({ answer: ['дом', 'собака', 'яблоко'] })
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
+  await expect(page.getByText(en.studentLesson.previousResult)).toBeVisible()
+  await unmarked('apple')
+  await unmarked('house')
+  await described(correct, 'dog')
 
   // and a send with the same result clears the region and reads the word again
   const again = await hold(page, ANSWER_PUT, 'PUT')
@@ -1273,7 +1286,7 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   await expect(frameStatus(page)).toHaveText('')
   again.release()
   await again.stop()
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 })
 
 test('[web-item-matching/R6-S5] A reload shows the stored pairs with numbers in left order and the result', async ({

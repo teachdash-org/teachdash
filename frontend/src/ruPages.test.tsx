@@ -1093,6 +1093,7 @@ test('[web-content-structure/R9-S15] The lesson page reads in Russian', async ()
       ['Вверх', 'Диалоги', 'Вверх'],
       ['Вниз', 'Лексика', 'Вниз'],
       ['Удалить', 'Диалоги', 'Удалить'],
+      ['Скрыть от учеников', 'Лексика', 'Скрыть от учеников'],
     ]) {
       expect(
         within(outline).getByRole('button', { name: `${label}: ${name}` })

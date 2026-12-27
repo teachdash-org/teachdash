@@ -80,9 +80,14 @@ export type AuthContextValue = {
   ) => Promise<User>
   retry: () => void
   // The retry of the guards' startup error: the error stays while it runs, and after a
-  // success the page that opens takes focus on its h1 (`takeStartupFocus`).
+  // success the page that opens takes focus on its h1 (`takeStartupFocus`, which a sign-in
+  // uses too, through `focusNextTitle`).
   retryStartup: () => void
-  // True once after such a success; the gate that renders a page calls it.
+  // Asks the next page rendered with `withStartupFocus` to focus its h1: the sign-in pages
+  // call it right before they navigate.
+  focusNextTitle: () => void
+  // True once after a successful startup retry or `focusNextTitle`; `withStartupFocus`
+  // (guards.tsx) calls it after the page it renders.
   takeStartupFocus: () => boolean
 }
 
@@ -409,6 +414,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAttempt((current) => current + 1)
   }, [apply])
 
+  const focusNextTitle = useCallback(() => {
+    startupFocus.current = true
+  }, [])
+
   const takeStartupFocus = useCallback(() => {
     const take = startupFocus.current
     startupFocus.current = false
@@ -429,6 +438,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProfile,
       retry,
       retryStartup,
+      focusNextTitle,
       takeStartupFocus,
     }),
     [
@@ -444,6 +454,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateProfile,
       retry,
       retryStartup,
+      focusNextTitle,
       takeStartupFocus,
     ],
   )

@@ -62,10 +62,11 @@ class VoiceRecordingAnswerTest extends VoiceAnswersApiTest {
 		Response annaResponse = submitRaw(annaClient, anna.course(), anna.lesson(), annaItem, mediaBody(f1.id()));
 		Response borisResponse = submitRaw(borisClient, boris.course(), boris.lesson(), borisItem, mediaBody(f2.id()));
 
-		// then both responses are 200 with exactly the properties itemId, result and submittedAt, result "unchecked" and submittedAt equal to the fixed clock
+		// then both responses are 200 with exactly the properties itemId, result, submittedAt, complete and units, result "unchecked" and submittedAt equal to the fixed clock
 		for (Response response : List.of(annaResponse, borisResponse)) {
 			response.then().statusCode(200);
-			assertEquals(Set.of("itemId", "result", "submittedAt"), response.jsonPath().getMap("$").keySet());
+			assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet());
+			assertCompleteAndUnits(tree(response), NOT_CHECKED);
 			assertEquals("unchecked", response.jsonPath().getString("result"));
 			assertEquals(Instant.now(clock), timeOf(response));
 		}

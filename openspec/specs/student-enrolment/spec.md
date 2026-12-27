@@ -1139,7 +1139,7 @@ The bulk body SHALL be `{timeZone, nativeLanguage, students: [{name, email}]}`, 
 - **THEN** the lines fail with `EMAIL_TAKEN`, `EMAIL_TAKEN`, `STUDENT_EXISTS` and `ALREADY_ENROLLED`, the new line is `created`, the new student is in teacher A's list and not in teacher B's, and the student of teacher B is still in teacher B's list only
 
 ### Requirement: R19 Refused email lookups are limited per teacher
-A student add (R1, R17 line) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend a per-teacher budget slot (shared by both endpoints and mail modes, default 30/h). Once spent, any add (new email too) MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so) before email lookup, no change. Nothing else spends one; limited adds spend no mail slot (R16). To fit a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending.
+An add (R1, R17) or correction (accounts R23) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY_ENROLLED` SHALL spend a shared teacher budget slot (both mail modes, default 30/h). Once spent, both MUST get 429 `RATE_LIMITED`, `Retry-After` (bulk lines fail so), new email too, before lookup (R23: after 404, deactivated, locked), no change. Nothing else spends one; this 429 no mail slot (R16). For a new teacher a full store drops expired counts, else one live: under-limit if any, soonest-ending.
 
 #### Scenario: student-enrolment/R19-S1 Refusals below the limit keep their codes
 - **GIVEN** a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to teacher B and a student assigned to A
@@ -1200,3 +1200,33 @@ A student add (R1, R17 line) ending in `EMAIL_TAKEN`, `STUDENT_EXISTS`, `ALREADY
 - **GIVEN** a lookup budget of 2 per hour, a logged-in student and a teacher's email
 - **WHEN** the student registers the teacher's email three times with the single endpoint
 - **THEN** every response is 403, none is 429, and a teacher who then registers the same email twice gets 409 with code `EMAIL_TAKEN` both times
+
+#### Scenario: student-enrolment/R19-S13 A taken correction and a refused add share one counter
+- **GIVEN** a lookup budget of 2 per hour, in `response` mode and in `smtp` mode, a logged-in teacher with an assigned student with no password and an unused set-password link, and another account with its own address
+- **WHEN** the teacher registers a teacher's email, corrects the student's email to the other account's address, and then registers a new email
+- **THEN** in each mode the responses are 409 with code `EMAIL_TAKEN`, 409 with code `EMAIL_TAKEN` and 429 with code `RATE_LIMITED`, the student's email and link are unchanged, and no account is created
+
+#### Scenario: student-enrolment/R19-S14 A correction after the limit is 429 for a taken and for a new address
+- **GIVEN** a lookup budget of 2 per hour, in `response` mode and in `smtp` mode, a logged-in teacher who has used it with two refused adds, an assigned student with no password and an unused set-password link, and another account with its own address
+- **WHEN** the teacher corrects the student's email to the other account's address and then to a new address
+- **THEN** in each mode both responses are 429 with code `RATE_LIMITED` and a `Retry-After` between 1 and the window in seconds, they do not differ in code or shape, the email is unchanged, the older link still sets the password, no new link is stored, no mail is queued and the log output of the two calls has no email, link or student id
+
+#### Scenario: student-enrolment/R19-S15 A limited correction spends no mail slot
+- **GIVEN** `smtp` mode, a lookup budget of 2 per hour with a window shorter than the mail window, a mail budget of 2 per hour, a logged-in teacher who has used the lookup budget with two refused adds, and an assigned student with no password
+- **WHEN** the teacher corrects the student's email to a new address, then after the lookup window passes (the mail window has not) corrects it to two more new addresses, and then to one more
+- **THEN** the first response is 429 with code `RATE_LIMITED` and no mail is queued, the next two are 200 with `mailedTo`, and the last is 429 with code `RATE_LIMITED`, so the first call spent no mail slot
+
+#### Scenario: student-enrolment/R19-S16 The 404 and state checks come before the limit and count nothing
+- **GIVEN** a lookup budget of 2 per hour, in `response` mode and in `smtp` mode, a logged-in teacher A, a student assigned to teacher B, a deactivated student and a student with a password assigned to A, a student with no password assigned to A, and another account with its own address
+- **WHEN** teacher A corrects the email of B's student, of the deactivated student and of the student with a password, then corrects the email of the student with no password to the other account's address three times, and then repeats the first three calls
+- **THEN** in each mode the first three responses are 404 with code `NOT_FOUND`, 409 with code `TARGET_ACCOUNT_DEACTIVATED` and 409 with code `EMAIL_LOCKED`, the next two are 409 with code `EMAIL_TAKEN` and the third is 429 with code `RATE_LIMITED`, and the last three are the same as the first three, none 429
+
+#### Scenario: student-enrolment/R19-S17 A correction that is not refused for a taken address counts nothing
+- **GIVEN** `smtp` mode, a lookup budget of 2 per hour, a logged-in teacher, an assigned student with no password, and another account with its own address
+- **WHEN** the teacher corrects the student's email to a new address, to the same address in upper case and to `"c,d"@example.com`, and then to the other account's address three times
+- **THEN** the responses are 200, 200 and 422 with code `EMAIL_NOT_DELIVERABLE`, then 409 with code `EMAIL_TAKEN` twice, and the last is 429 with code `RATE_LIMITED`
+
+#### Scenario: student-enrolment/R19-S18 An address taken between the lookup and the store counts too
+- **GIVEN** a lookup budget of 2 per hour, in `response` mode and in `smtp` mode, a logged-in teacher, an assigned student with no password, and an address that another account takes after the lookup, so only the store finds it taken
+- **WHEN** the teacher corrects the student's email to that address three times
+- **THEN** in each mode the first two responses are 409 with code `EMAIL_TAKEN`, the third is 429 with code `RATE_LIMITED`, and the student's email is unchanged

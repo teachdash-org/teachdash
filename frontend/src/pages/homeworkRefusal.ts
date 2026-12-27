@@ -9,6 +9,7 @@ const REASONS: Record<string, string> = {
   HOMEWORK_LIMIT_REACHED: 'homeworkLimit',
   HOMEWORK_ITEM_LIMIT_REACHED: 'itemLimit',
   HOMEWORK_LOCKED: 'locked',
+  ITEM_TEACHER_ONLY: 'hidden',
 }
 
 // No status or a 5xx: whether the request was carried out is not known.

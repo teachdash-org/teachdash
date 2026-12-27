@@ -51,10 +51,13 @@ export function useRevealedParts({
   wide,
   selectedPartId,
   selectedItemId,
+  layoutState,
 }: {
   wide: boolean
   selectedPartId: string | undefined
   selectedItemId: string | undefined
+  // Changes with what else moves the heads (a show or hide of a part, R28-S11).
+  layoutState?: string
 }) {
   const [sources, setSources] = useState<Sources>({})
   // While the primary pointer button is down in the parts: the heads shown when it went down
@@ -66,7 +69,8 @@ export function useRevealedParts({
 
   // Scroll compensation: the chosen row stays when the untouched draft row of an earlier part
   // goes with the choice (R9-S49), and a pressed head button stays when the status banner
-  // above the list goes. The element's top is measured before the change; in a layout effect
+  // above the list goes, or when the parts' hidden state changes what is around it: the
+  // "Show all" row, the mark, the button's label (R28-S11). The element's top is measured before the change; in a layout effect
   // (after layout, before paint) the window scrolls by what it moved, as far as the document
   // allows.
   const anchor = useRef<{ element: Element; top: number; at: number }>(null)
@@ -89,7 +93,7 @@ export function useRevealedParts({
     if (performance.now() - at > 500 || !element.isConnected) return
     const shift = element.getBoundingClientRect().top - top
     if (shift !== 0) window.scrollBy({ top: shift, behavior: 'instant' })
-  }, [selectedItemId, sources.action])
+  }, [selectedItemId, sources.action, layoutState])
 
   const change = useCallback((patch: Sources) => {
     setSources((current) =>

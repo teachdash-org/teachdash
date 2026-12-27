@@ -1,5 +1,6 @@
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import {
+  browserImageEngine,
   prepareImageWith,
   sniffImageType,
   stripExif,
@@ -173,4 +174,136 @@ test('[web-media/R4-S1] the decoded bitmap is closed after a success, a null enc
     prepareImageWith(file(PNG, 'a.png'), broken.stub),
   ).rejects.toBeInstanceOf(UnsupportedImageError)
   expect(close).toHaveBeenCalledTimes(3)
+})
+
+const LIMIT = 10485760
+
+function blobOf(size: number, type: string) {
+  return new Blob([new Uint8Array(size)], { type })
+}
+
+// A browser that cannot encode WebP: the first encode gives a PNG of `size`
+// bytes, the second one `second`.
+function fallingBack(size: number, second: Blob | null) {
+  const close = vi.fn()
+  const stubbed = engine()
+  stubbed.decode.mockResolvedValue({ width: 3000, height: 1500, close })
+  stubbed.encode
+    .mockResolvedValueOnce(blobOf(size, 'image/png'))
+    .mockResolvedValueOnce(second)
+  return { ...stubbed, close }
+}
+
+test('[web-media/R4-S11] a WebP whose PNG is over the limit is encoded again as JPEG', async () => {
+  const jpeg = new Blob([new Uint8Array(JPEG)], { type: 'image/jpeg' })
+  const stubbed = fallingBack(LIMIT + 1, jpeg)
+  const webp = file(WEBP, 'a.webp')
+
+  const out = await prepareImageWith(webp, stubbed.stub)
+
+  expect(stubbed.encode).toHaveBeenCalledTimes(2)
+  expect(stubbed.encode.mock.calls[1]?.slice(1)).toEqual([
+    { width: 2048, height: 1024 },
+    'image/jpeg',
+    0.85,
+  ])
+  expect(out).toBe(jpeg)
+  expect(out).not.toBe(webp)
+  expect(stubbed.close).toHaveBeenCalledTimes(1)
+  expect(stubbed.close.mock.invocationCallOrder[0]).toBeGreaterThan(
+    stubbed.encode.mock.invocationCallOrder[1]!,
+  )
+})
+
+test('[web-media/R4-S11] a PNG of exactly the limit is kept', async () => {
+  const stubbed = fallingBack(LIMIT, blobOf(1, 'image/jpeg'))
+
+  const out = await prepareImageWith(file(WEBP, 'a.webp'), stubbed.stub)
+
+  expect(stubbed.encode).toHaveBeenCalledTimes(1)
+  expect([out.type, out.size]).toEqual(['image/png', LIMIT])
+})
+
+test('[web-media/R4-S11] a PNG input with a result over the limit stays PNG', async () => {
+  const stubbed = fallingBack(LIMIT + 1, blobOf(1, 'image/jpeg'))
+
+  const out = await prepareImageWith(file(PNG, 'a.png'), stubbed.stub)
+
+  expect(stubbed.encode).toHaveBeenCalledTimes(1)
+  expect([out.type, out.size]).toEqual(['image/png', LIMIT + 1])
+})
+
+test('[web-media/R4-S11] the Exif segment of the second JPEG is removed', async () => {
+  const exif = [0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0]
+  const tail = [0xff, 0xda, 0, 2, 0xff, 0xd9]
+  const stubbed = fallingBack(
+    LIMIT + 1,
+    new Blob([new Uint8Array([0xff, 0xd8, ...exif, ...tail])], {
+      type: 'image/jpeg',
+    }),
+  )
+
+  const out = await prepareImageWith(file(WEBP, 'a.webp'), stubbed.stub)
+
+  expect([...new Uint8Array(await out.arrayBuffer())]).toEqual([
+    0xff,
+    0xd8,
+    ...tail,
+  ])
+})
+
+test('[web-media/R4-S7] a null second encoding is refused and the bitmap closed once', async () => {
+  const stubbed = fallingBack(LIMIT + 1, null)
+
+  await expect(
+    prepareImageWith(file(WEBP, 'a.webp'), stubbed.stub),
+  ).rejects.toBeInstanceOf(UnsupportedImageError)
+  expect(stubbed.encode).toHaveBeenCalledTimes(2)
+  expect(stubbed.close).toHaveBeenCalledTimes(1)
+})
+
+test('[web-media/R4-S3] a WebP the browser encodes as WebP is kept, however large', async () => {
+  const stubbed = engine()
+  stubbed.encode.mockResolvedValue(blobOf(LIMIT + 1, 'image/webp'))
+
+  const out = await prepareImageWith(file(WEBP, 'a.webp'), stubbed.stub)
+
+  expect(stubbed.encode).toHaveBeenCalledTimes(1)
+  expect([out.type, out.size]).toEqual(['image/webp', LIMIT + 1])
+})
+
+afterEach(() => vi.restoreAllMocks())
+
+test('[web-media/R4-S11] the canvas paints white under the drawing for a JPEG only', async () => {
+  const steps: unknown[][] = []
+  const context = {
+    fillStyle: '',
+    fillRect(...args: number[]) {
+      steps.push(['fillRect', this.fillStyle, ...args])
+    },
+    drawImage: () => steps.push(['drawImage']),
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    context as unknown as CanvasRenderingContext2D,
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+    done(new Blob(['x'])),
+  )
+  const paint = async (type: string) => {
+    steps.length = 0
+    await browserImageEngine.encode(
+      { width: 40, height: 20 },
+      { width: 40, height: 20 },
+      type,
+      undefined,
+    )
+    return [...steps]
+  }
+
+  expect(await paint('image/jpeg')).toEqual([
+    ['fillRect', '#fff', 0, 0, 40, 20],
+    ['drawImage'],
+  ])
+  expect(await paint('image/png')).toEqual([['drawImage']])
+  expect(await paint('image/webp')).toEqual([['drawImage']])
 })

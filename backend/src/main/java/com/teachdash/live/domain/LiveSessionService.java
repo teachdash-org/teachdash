@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,10 +68,7 @@ public class LiveSessionService {
 		validate(request);
 		UUID courseId = parse(request.courseId());
 		UUID lessonId = parse(request.lessonId());
-		List<UUID> studentIds = new ArrayList<>();
-		for (String studentId : request.studentIds()) {
-			studentIds.add(parse(studentId));
-		}
+		List<UUID> studentIds = parseAll(request.studentIds());
 		if (!sessions.ownsCourseLessonAndStudents(teacherId, courseId, lessonId, studentIds)) {
 			throw ApiException.notFound();
 		}
@@ -94,6 +92,60 @@ public class LiveSessionService {
 		return sessions.findByIdAndTeacher(sessionId, teacherId)
 				.map(row -> toResponse(row, now))
 				.orElseThrow();
+	}
+
+	/**
+	 * Adds students to the running session; the checks run in the order of the spec. Lock order: the teacher row, then
+	 * the session row, then the access rows FOR SHARE. Every removal of a participant takes the teacher row first.
+	 * {@code convert} turns the body object into the request, at the point where the body is checked.
+	 */
+	@Transactional
+	public LiveSessionResponse addParticipants(
+			UUID teacherId,
+			String id,
+			JsonNode body,
+			Function<JsonNode, AddParticipantsRequest> convert) {
+		users.findActiveByIdForUpdate(teacherId)
+				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
+		UUID sessionId = parse(id);
+		SessionRow session = sessions.lockByIdAndTeacher(sessionId, teacherId).orElseThrow(ApiException::notFound);
+		Instant now = clock.instant();
+		requireRunning(session, now);
+		List<UUID> studentIds = parseAll(requestedIds(body, convert));
+		if (!sessions.ownsCourseLessonAndStudents(teacherId, session.courseId(), session.lessonId(), studentIds)) {
+			throw ApiException.notFound();
+		}
+		if (sessions.lockOpenAccess(session.courseId(), session.lessonId(), studentIds) != studentIds.size()) {
+			throw ApiException.conflict("LESSON_NOT_OPEN");
+		}
+		Set<UUID> current = sessions.findParticipantIds(sessionId);
+		List<UUID> added = studentIds.stream().filter(studentId -> !current.contains(studentId)).toList();
+		if (current.size() + added.size() > properties.maxParticipants()) {
+			throw ApiException.fields(List.of(new FieldErrorDetail("studentIds", FieldErrorCodes.TOO_LONG)));
+		}
+		sessions.insertParticipants(sessionId, session.courseId(), session.lessonId(), added);
+		if (!added.isEmpty()) {
+			log.info("Live session {} got {} more participants", sessionId, added.size());
+			events.publishEvent(new LiveParticipantsAdded(sessionId, added));
+		}
+		return toResponse(session, now);
+	}
+
+	/** The checked {@code studentIds} of the add body; a missing body or {@code null} lacks them. */
+	private List<String> requestedIds(JsonNode body, Function<JsonNode, AddParticipantsRequest> convert) {
+		if (body == null || body.isNull()) {
+			throw ApiException.required("studentIds");
+		}
+		if (!body.isObject()) {
+			throw ApiException.malformed();
+		}
+		AddParticipantsRequest request = convert.apply(body);
+		List<FieldErrorDetail> errors = new ArrayList<>();
+		checkStudentIds(request.studentIds(), errors);
+		if (!errors.isEmpty()) {
+			throw ApiException.fields(errors);
+		}
+		return request.studentIds();
 	}
 
 	public Optional<LiveSessionResponse> current(UUID teacherId) {
@@ -249,7 +301,13 @@ public class LiveSessionService {
 		if (request.lessonId() == null) {
 			errors.add(new FieldErrorDetail("lessonId", FieldErrorCodes.REQUIRED));
 		}
-		List<String> ids = request.studentIds();
+		checkStudentIds(request.studentIds(), errors);
+		if (!errors.isEmpty()) {
+			throw ApiException.fields(errors);
+		}
+	}
+
+	private void checkStudentIds(List<String> ids, List<FieldErrorDetail> errors) {
 		if (ids == null || ids.isEmpty()) {
 			errors.add(new FieldErrorDetail("studentIds", FieldErrorCodes.REQUIRED));
 		}
@@ -258,9 +316,6 @@ public class LiveSessionService {
 		}
 		else if (ids.size() > properties.maxParticipants()) {
 			errors.add(new FieldErrorDetail("studentIds", FieldErrorCodes.TOO_LONG));
-		}
-		if (!errors.isEmpty()) {
-			throw ApiException.fields(errors);
 		}
 	}
 
@@ -278,6 +333,10 @@ public class LiveSessionService {
 			}
 		}
 		return false;
+	}
+
+	private static List<UUID> parseAll(List<String> ids) {
+		return ids.stream().map(LiveSessionService::parse).toList();
 	}
 
 	/** A malformed id names nothing the caller owns, so it is a 404 like an unknown one. */

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -23,15 +24,29 @@ public class AnswerRepository {
 
 	private static final String OLD_ROW_HAS_REVIEW = "(answers.checked_at is not null or answers.comment_text is not null)";
 
-	/** A submit repeats the stored row; the arguments are the sent answer, item version and result. */
-	private static final String REPEATS_STORED_ROW = """
-			(cast(:autoChecked as boolean) and not cast(:redo as boolean)
-			 and answers.answer = %s
-			 and answers.item_version = %s
-			 and (answers.result = 'correct' or answers.result = %s))""";
+	/** Assignments of an overwrite: the review of the overwritten answer becomes the previous one. */
+	private static final String MOVE_REVIEW_TO_PREVIOUS = """
+			previous_result = case when %1$s then
+			    case when answers.checked_at is not null then answers.result end
+			    else answers.previous_result end,
+			previous_checked_at = case when %1$s then answers.checked_at else answers.previous_checked_at end,
+			previous_comment = case when %1$s then answers.comment_text else answers.previous_comment end,
+			previous_commented_at = case when %1$s then answers.commented_at else answers.previous_commented_at end,
+			previous_submitted_at = case when %1$s then answers.submitted_at else answers.previous_submitted_at end,
+			checked_at = null,
+			comment_text = null,
+			commented_at = null
+			""".formatted(OLD_ROW_HAS_REVIEW);
 
-	public record StoredResult(
+	/** What a submit reads and writes of an answer; the JSON columns are text. */
+	public record StoredRow(
 			String result,
+			String answer,
+			String snapshot,
+			// null on an item not checked automatically and on a row from before unit state
+			String unitAttempts,
+			boolean complete,
+			int attempts,
 			Instant submittedAt) {
 	}
 
@@ -157,23 +172,16 @@ public class AnswerRepository {
 				.optional();
 	}
 
-	/**
-	 * Stores the answer and counts the submit. A repeat of an automatically checked answer is not written. With a limit
-	 * the stored row is overwritten only while attempts are left and it is not correct. An item to redo is exempt from
-	 * both. The conditions are tested on the latest committed row. Returns 0 when nothing was written; a stored row is
-	 * then locked until the commit.
-	 */
-	public int upsert(
+	/** Stores the answer of an item not checked automatically; every stored submit is counted. */
+	public void upsert(
 			UUID studentId,
 			UUID courseId,
 			AnswerableItem item,
 			String result,
 			String answerJson,
 			String snapshotJson,
-			Instant submittedAt,
-			boolean autoChecked,
-			boolean redo) {
-		return jdbc.sql("""
+			Instant submittedAt) {
+		jdbc.sql("""
 				insert into answers (student_id, item_id, course_id, item_type, result, answer, item_version,
 				                     item_snapshot, submitted_at)
 				values (:studentId, :itemId, :courseId, :type, :result, cast(:answer as jsonb), :version,
@@ -185,27 +193,11 @@ public class AnswerRepository {
 				    answer = excluded.answer,
 				    item_version = excluded.item_version,
 				    item_snapshot = excluded.item_snapshot,
+				    unit_attempts = null,
+				    complete = true,
 				    submitted_at = excluded.submitted_at,
-				    previous_result = case when %1$s then
-				        case when answers.checked_at is not null then answers.result end
-				        else answers.previous_result end,
-				    previous_checked_at = case when %1$s then answers.checked_at
-				        else answers.previous_checked_at end,
-				    previous_comment = case when %1$s then answers.comment_text
-				        else answers.previous_comment end,
-				    previous_commented_at = case when %1$s then answers.commented_at
-				        else answers.previous_commented_at end,
-				    previous_submitted_at = case when %1$s then answers.submitted_at
-				        else answers.previous_submitted_at end,
-				    checked_at = null,
-				    comment_text = null,
-				    commented_at = null,
-				    attempts = least(answers.attempts, 2147483646) + 1
-				where not %2$s
-				  and (cast(:maxAttempts as integer) is null or :redo
-				       or (answers.attempts < :maxAttempts and answers.result <> 'correct'))
-				""".formatted(OLD_ROW_HAS_REVIEW,
-				REPEATS_STORED_ROW.formatted("excluded.answer", "excluded.item_version", "excluded.result")))
+				    attempts = least(answers.attempts, 2147483646) + 1,
+				    """ + MOVE_REVIEW_TO_PREVIOUS)
 				.param("studentId", studentId)
 				.param("itemId", item.id())
 				.param("courseId", courseId)
@@ -215,36 +207,95 @@ public class AnswerRepository {
 				.param("version", item.version())
 				.param("snapshot", snapshotJson)
 				.param("submittedAt", Timestamp.from(submittedAt))
-				.param("maxAttempts", item.maxAttempts())
-				.param("autoChecked", autoChecked)
-				.param("redo", redo)
 				.update();
 	}
 
-	/** The stored row when the submit repeats it, for a submit that {@link #upsert} did not write. */
-	public Optional<StoredResult> findRepeated(
-			UUID studentId,
-			AnswerableItem item,
-			String result,
-			String answerJson,
-			boolean autoChecked,
-			boolean redo) {
+	/**
+	 * Inserts the row unless the student already has one for the item. An existing row is not written but stays locked
+	 * until the commit, so {@link #lockRow} then reads its latest state. Returns whether the row was inserted.
+	 */
+	public boolean insertOrLock(UUID studentId, UUID courseId, AnswerableItem item, StoredRow row) {
+		return write(jdbc.sql("""
+				insert into answers (student_id, item_id, course_id, item_type, result, answer, item_version,
+				                     item_snapshot, unit_attempts, complete, attempts, submitted_at)
+				values (:studentId, :itemId, :courseId, :type, :result, cast(:answer as jsonb), :version,
+				        cast(:snapshot as jsonb), cast(:unitAttempts as jsonb), :complete, :attempts, :submittedAt)
+				on conflict (student_id, item_id) do update
+				set attempts = answers.attempts
+				where false
+				"""), studentId, courseId, item, row) == 1;
+	}
+
+	/** The row of the answer, locked until the commit. */
+	public Optional<StoredRow> lockRow(UUID studentId, UUID itemId) {
 		return jdbc.sql("""
-				select result, submitted_at
+				select result, answer::text as answer, item_snapshot::text as snapshot,
+				       unit_attempts::text as unit_attempts, complete, attempts, submitted_at
 				from answers
-				where student_id = :studentId and item_id = :itemId and %s
-				""".formatted(REPEATS_STORED_ROW.formatted("cast(:answer as jsonb)", ":version", ":result")))
+				where student_id = :studentId and item_id = :itemId
+				for update
+				""")
 				.param("studentId", studentId)
-				.param("itemId", item.id())
-				.param("result", result)
-				.param("answer", answerJson)
-				.param("version", item.version())
-				.param("autoChecked", autoChecked)
-				.param("redo", redo)
-				.query((rs, rowNum) -> new StoredResult(
+				.param("itemId", itemId)
+				.query((rs, rowNum) -> new StoredRow(
 						rs.getString("result"),
+						rs.getString("answer"),
+						rs.getString("snapshot"),
+						rs.getString("unit_attempts"),
+						rs.getBoolean("complete"),
+						rs.getInt("attempts"),
 						rs.getTimestamp("submitted_at").toInstant()))
 				.optional();
+	}
+
+	/** Overwrites a row locked by {@link #lockRow}. */
+	public void update(UUID studentId, UUID courseId, AnswerableItem item, StoredRow row) {
+		write(jdbc.sql("""
+				update answers
+				set course_id = :courseId,
+				    item_type = :type,
+				    result = :result,
+				    answer = cast(:answer as jsonb),
+				    item_version = :version,
+				    item_snapshot = cast(:snapshot as jsonb),
+				    unit_attempts = cast(:unitAttempts as jsonb),
+				    complete = :complete,
+				    attempts = :attempts,
+				    submitted_at = :submittedAt,
+				    """ + MOVE_REVIEW_TO_PREVIOUS + """
+				where student_id = :studentId and item_id = :itemId
+				"""), studentId, courseId, item, row);
+	}
+
+	/** A submit of an item to redo that changes no answer: a new submit time, and the review is kept as previous. */
+	public void markSubmitted(UUID studentId, UUID itemId, Instant submittedAt) {
+		jdbc.sql("""
+				update answers
+				set submitted_at = :submittedAt,
+				    """ + MOVE_REVIEW_TO_PREVIOUS + """
+				where student_id = :studentId and item_id = :itemId
+				""")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.param("submittedAt", Timestamp.from(submittedAt))
+				.update();
+	}
+
+	private int write(StatementSpec statement, UUID studentId, UUID courseId, AnswerableItem item, StoredRow row) {
+		return statement
+				.param("studentId", studentId)
+				.param("itemId", item.id())
+				.param("courseId", courseId)
+				.param("type", item.type())
+				.param("result", row.result())
+				.param("answer", row.answer())
+				.param("version", item.version())
+				.param("snapshot", row.snapshot())
+				.param("unitAttempts", row.unitAttempts())
+				.param("complete", row.complete())
+				.param("attempts", row.attempts())
+				.param("submittedAt", Timestamp.from(row.submittedAt()))
+				.update();
 	}
 
 	/** Teacher-only items included: the teacher's lesson reset deletes their answers too. */

@@ -97,6 +97,8 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 			assertEquals(rectText("0,0.5,1,0.25"), rectText(second.rect()));
 			assertEquals(Map.of("text", language.theory()), first.payload());
 			assertNull(first.answerSource());
+			assertNull(first.title());
+			assertNull(second.title());
 			assertEquals(Map.of("segments", List.of(
 					Map.of("type", "text", "text", language.before()),
 					Map.of("type", "gap", "answers", List.of(language.word())),
@@ -537,5 +539,52 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 		assertAll(outcomes.stream()
 				.map(outcome -> () -> assertNoBlocks(outcome.result(), null, "LAYOUT_INVALID", null)));
 		assertEquals(List.of(0, 0, 1), requests);
+	}
+
+	@Test
+	@DisplayName("[content-import/R11-S12] The layout prompt keeps the task line and gives a passage its own block")
+	void theLayoutPromptKeepsTheTaskLineAndGivesAPassageItsOwnBlock() {
+		// given teacher A with an en course and a ru course, a page and an empty layout answer
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		UUID english = createCourse(teacher, "English B1", "en", null);
+		UUID russian = createCourse(teacher, "Русский язык", "ru", null);
+		UUID page = pageOf(teacher, 400, 400);
+		List<String> phrases = List.of(
+				"reading passage, also a short one printed under the task line, that the statements or questions "
+						+ "are about is a block of type \"theory\" of its own",
+				"listed before the exercise wherever it is printed",
+				"rectangle of an exercise includes the task line printed above it and all of its questions or "
+						+ "statements",
+				"with \"continues\" where they go on in another column",
+				"but never any part of a reading passage",
+				"the rectangle of a passage never covers any part of an exercise",
+				"When the rectangle of the exercise cannot include the task line without covering the passage, "
+						+ "leave the task line out of it",
+				"put the task line into the block of the passage when that block then covers no part of the exercise",
+				"make it a block of type \"theory\" of its own otherwise",
+				"with the white space around it and a height of at least 0.03",
+				"The blocks do not overlap",
+				"A text with the blanks or choices of the exercise in it is the exercise, not a passage");
+
+		// when
+		List<Outcome> outcomes = new ArrayList<>();
+		List<List<LlmRequest>> requests = new ArrayList<>();
+		for (UUID course : List.of(english, russian)) {
+			llm.reset();
+			willAnswer("{\"blocks\": []}");
+			outcomes.add(analyse(teacher, page, course, new Calls()));
+			requests.add(llm.requests());
+		}
+
+		// then
+		Map<String, List<String>> missing = new LinkedHashMap<>();
+		for (int i = 0; i < requests.size(); i++) {
+			outcomes.get(i).result();
+			assertEquals(1, requests.get(i).size());
+			LlmRequest request = requests.get(i).get(0);
+			String texts = (request.systemText() + " " + request.userText()).replaceAll("\\s+", " ");
+			missing.put(i == 0 ? "en" : "ru", phrases.stream().filter(phrase -> !texts.contains(phrase)).toList());
+		}
+		assertEquals(Map.of("en", List.of(), "ru", List.of()), missing);
 	}
 }

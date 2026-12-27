@@ -37,7 +37,7 @@ export function LoginPage({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state, login, clearLoggedOut } = useAuth()
+  const { state, login, clearLoggedOut, focusNextTitle } = useAuth()
   const reachability = useReachability()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -102,6 +102,10 @@ export function LoginPage({
       const cabinet = cabinetPath[user.role]
       // The return to the join page wins over the page that sent a 401.
       const back = fromJoin ? takeReturnTo() : undefined
+      // The join page focuses its own title, and no gate there would take the request.
+      if (!back) {
+        focusNextTitle()
+      }
       void navigate(
         back ??
           (remembered && belongsTo(remembered, cabinet) ? remembered : cabinet),

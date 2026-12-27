@@ -37,9 +37,10 @@ export function useVocabularyList<Item extends { id: string }>(
   options?: {
     // The announcement of a response that is not a page of several; `q` is its search.
     found?: (total: number, q: string) => string
-    // Takes the focus where the search field did, and from a row that a read drops.
+    // Takes the focus where the search field did, so also from a row that a read drops.
     focusTarget?: () => HTMLElement | null
-    // Takes the focus after a successful "Try again", where that is not the field.
+    // Takes the focus after a successful "Try again", where that is not the field. A page that
+    // gives it has its own rules for focus that leaves with its rows: none is held for it.
     retryTarget?: () => HTMLElement | null
   },
 ) {
@@ -68,7 +69,8 @@ export function useVocabularyList<Item extends { id: string }>(
   const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
   const optionsRef = useRef(options)
-  // The element of a row that had focus when a read's answer replaced the rows.
+  // The element of the list area that had focus when a read answered or failed; if the rows or
+  // the load error then remove it, the search field (or `focusTarget`) takes the focus.
   const heldRow = useRef<Element | null>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
@@ -106,8 +108,10 @@ export function useVocabularyList<Item extends { id: string }>(
 
   const holdRowFocus = useCallback(() => {
     const active = document.activeElement
+    // Off for the Students page, the one with `retryTarget`: it moves focus itself
+    // (web-teacher-students R3-S14 and R3-S20), and a held row would fight that.
     heldRow.current =
-      optionsRef.current?.focusTarget && listArea.current?.contains(active)
+      !optionsRef.current?.retryTarget && listArea.current?.contains(active)
         ? active
         : null
   }, [])
@@ -240,7 +244,7 @@ export function useVocabularyList<Item extends { id: string }>(
     if (!held.isConnected) {
       focusHome()
     }
-  }, [loaded, focusHome])
+  }, [loaded, loadError, focusHome])
 
   useEffect(() => {
     mounted.current = true

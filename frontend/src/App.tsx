@@ -7,6 +7,7 @@ import {
   HomeRedirect,
   RequireRole,
   RequireUser,
+  withStartupFocus,
 } from './auth/guards'
 import { AppFrame } from './ui/AppFrame'
 import { PublicFrame } from './ui/PublicFrame'
@@ -286,7 +287,7 @@ export function App() {
               </RequireUser>
             }
           />
-          <Route path="*" element={<NotFoundPage />} />
+          <Route path="*" element={withStartupFocus(<NotFoundPage />)} />
         </Route>
       </Routes>
     </AuthProvider>

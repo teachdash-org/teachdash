@@ -25,8 +25,12 @@ public class HomeworkLockReader {
 		return !lockedItems(studentId, Set.of(itemId)).isEmpty();
 	}
 
-	/** True when the student has the item to redo in its current homework, which is returned. */
+	/** The items the student has to redo: in that state in their current homework, which is returned. */
+	public Set<UUID> redoItems(UUID studentId, Collection<UUID> itemIds) {
+		return homework.findRedoItems(studentId, itemIds);
+	}
+
 	public boolean isRedo(UUID studentId, UUID itemId) {
-		return homework.isRedoItem(studentId, itemId);
+		return !redoItems(studentId, Set.of(itemId)).isEmpty();
 	}
 }

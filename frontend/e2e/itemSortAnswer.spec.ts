@@ -449,7 +449,7 @@ test('[web-item-sort/R5-S3] Send sends one list of words per column in the order
   ])
   expect(calls).toEqual(['PUT answer', 'GET answers'])
 
-  const storedAnswer = async () => {
+  const storedAnswer = async (item = 0) => {
     const response = await page.request.get(
       `/api/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}/answers`,
       { headers: { Accept: ACCEPT } },
@@ -458,26 +458,27 @@ test('[web-item-sort/R5-S3] Send sends one list of words per column in the order
       itemId: string
       answer: unknown
     }[]
-    return entries.find((one) => one.itemId === seeded.lessons[0].itemIds[0])
+    return entries.find((one) => one.itemId === seeded.lessons[0].itemIds[item])
       ?.answer
   }
   // and the backend stored and returns the same arrays
   expect(await storedAnswer()).toEqual(first)
 
-  // and in a second run all four words stand in "Animals", the second list is []
-  await again(page).click()
+  // and in a second run, on the second item (a word once right keeps its column), all four
+  // words stand in "Animals", the second list is []
   for (const word of ['pear', 'apple', 'dog', 'cat']) {
-    await place(page, word, 'Animals')
+    await place(page, word, 'Animals', 'en', 1)
   }
-  await send(page)
-  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  await send(page, 'en', 'Enter', 1)
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
   await expect.poll(() => sent.length).toBe(2)
   const second = [['pear', 'apple', 'dog', 'cat'], []]
   expect(sent[1]).toEqual({
-    path: answerPath(seeded, 0),
+    path: answerPath(seeded, 1),
     body: { answer: second },
   })
-  expect(await storedAnswer()).toEqual(second)
+  expect(await storedAnswer(1)).toEqual(second)
+  expect(await storedAnswer()).toEqual(first)
 })
 
 test('[web-item-sort/R5-S3] Enter and Space on a word, "Put here" and "Start again" press it and never send, and Tab walks the View and then Send', async ({

@@ -188,6 +188,8 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(STUDENT_ENTRY, keysOf(items.get(0).get("answer")));
 		assertEquals(entryOf(fableAnswers, forest), items.get(0).get("answer"));
 		assertEquals(entryOf(taleAnswers, house), items.get(2).get("answer"));
+		assertCompleteAndUnits(items.get(0).get("answer"), completeUnits(2));
+		assertCompleteAndUnits(items.get(2).get("answer"), completeUnits(1));
 		assertTrue(items.get(0).get("answer").get("previous").isObject());
 		assertTrue(items.get(1).get("answer").isNull());
 	}

@@ -37,6 +37,7 @@ import {
 } from '../items/registry'
 import { theoryEntry } from '../items/theory/entry'
 import { waitForFocus } from '../test-focus'
+import { watchCallerRead } from '../test-caller-read'
 import { statusTexts } from '../test-status'
 
 // jsdom has no layout: the profile menu's placement would find its opener off screen and close
@@ -1872,7 +1873,7 @@ test('[web-content-structure/R9-S17] Heads with items that no source names show 
   // then no head has a button: not in the accessibility tree, not in the tab order
   expect(shownHeads()).toEqual([])
   const list = screen.getByRole('list', { name: en.parts.listLabel })
-  for (const word of ['Delete', 'Rename', 'Up', 'Down']) {
+  for (const word of ['Delete', 'Rename', 'Up', 'Down', 'Hide from students']) {
     expect(
       within(list).queryAllByRole('button', { name: new RegExp(`^${word}: `) }),
     ).toEqual([])
@@ -1880,7 +1881,7 @@ test('[web-content-structure/R9-S17] Heads with items that no source names show 
   // and each head still shows its name and its count
   expect(partItem('Dialogues').textContent).toContain('1\u00a0item')
   // the hidden buttons exist: they keep the lines' space
-  for (const word of ['Delete', 'Rename', 'Up', 'Down']) {
+  for (const word of ['Delete', 'Rename', 'Up', 'Down', 'Hide from students']) {
     expect(
       within(list).queryAllByRole('button', {
         name: new RegExp(`^${word}: `),
@@ -1949,7 +1950,7 @@ test('[web-content-structure/R9-S21] On phones every head shows its actions, in 
       expect(screen.queryByText(i18next.t('ui.loading'))).toBeNull(),
     )
 
-    // then every head has its four buttons
+    // then every head has its five buttons
     const list = screen.getByRole('list', {
       name: i18next.t('parts.listLabel'),
     })
@@ -1961,7 +1962,7 @@ test('[web-content-structure/R9-S21] On phones every head shows its actions, in 
             control.getAttribute('aria-label')?.includes(': '),
           ),
         language,
-      ).toHaveLength(4)
+      ).toHaveLength(5)
     }
     view.unmount()
   }
@@ -3431,7 +3432,7 @@ test("[web-content-items/R15-S6] An open draft keeps its part's head actions sho
 
   // then the head of the second part shows both lines and the other heads stay hidden
   expect(shownHeads()).toEqual(['Dialogues'])
-  for (const word of ['Delete', 'Rename', 'Up', 'Down']) {
+  for (const word of ['Delete', 'Rename', 'Up', 'Down', 'Hide from students']) {
     expect(headButton('Dialogues', word), word).not.toBeNull()
   }
   // and the draft's part is the part that holds the draft row
@@ -4318,13 +4319,14 @@ async function typeBeforeRender(
   answer: Response,
   type: () => void,
 ) {
-  const read = vi.spyOn(answer, 'json')
+  const read = watchCallerRead(answer)
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
   await act(async () => {
     void release()
     await tick()
-    expect(read, 'the answer was not read yet').toHaveBeenCalled()
-    await read.mock.results[0].value
+    const reading = read()
+    expect(reading, 'the answer was not read yet').toBeDefined()
+    await reading
     await tick()
     type()
   })

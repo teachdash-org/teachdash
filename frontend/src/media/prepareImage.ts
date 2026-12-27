@@ -1,5 +1,10 @@
 export const MAX_SIDE = 2048
 export const JPEG_QUALITY = 0.85
+// The server's image limit, `teachdash.media.image-max-bytes` and
+// `teachdash.media.answer-max-bytes` in
+// `backend/src/main/resources/application.properties`: a change of either has to
+// look at this constant.
+const MAX_IMAGE_BYTES = 10485760
 
 export type ImageType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'
 
@@ -133,6 +138,11 @@ export const browserImageEngine: ImageEngine = {
     canvas.height = height
     const context = canvas.getContext('2d')
     if (!context) return Promise.resolve(null)
+    // A JPEG has no transparency: without this, transparent pixels come out black.
+    if (type === 'image/jpeg') {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, width, height)
+    }
     context.drawImage(bitmap as ImageBitmap, 0, 0, width, height)
     return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
   },
@@ -162,12 +172,17 @@ export async function prepareImageWith(
   try {
     bitmap = await engine.decode(file)
     const wanted = encodingFor(type, quality)
-    const blob = await engine.encode(
-      bitmap,
-      targetSize(bitmap.width, bitmap.height, maxSide),
-      wanted.type,
-      wanted.quality,
-    )
+    const size = targetSize(bitmap.width, bitmap.height, maxSide)
+    let blob = await engine.encode(bitmap, size, wanted.type, wanted.quality)
+    // A browser that cannot encode WebP gives a PNG, which may be over the limit.
+    if (
+      type === 'image/webp' &&
+      blob?.type === 'image/png' &&
+      blob.size > MAX_IMAGE_BYTES
+    ) {
+      const jpeg = encodingFor('image/jpeg', quality)
+      blob = await engine.encode(bitmap, size, jpeg.type, jpeg.quality)
+    }
     if (!blob || !ENCODED_TYPES.includes(blob.type)) {
       throw new UnsupportedImageError()
     }
@@ -183,6 +198,8 @@ export async function prepareImageWith(
 
 // A JPEG, PNG or WebP of at most 2048 px on its longest side, re-encoded with no
 // Exif segment (the browser's own one is removed too), or a GIF unchanged; anything else rejects with `UnsupportedImageError`.
+// Where the browser cannot encode WebP, a WebP comes out as PNG, or as JPEG when
+// that PNG is over the image limit.
 // No `blob:` URL and no `<img>` are used, so the page's CSP is not touched.
 export function prepareImage(file: Blob): Promise<Blob> {
   return prepareImageWith(file, browserImageEngine)

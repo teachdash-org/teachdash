@@ -31,11 +31,11 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 
 	protected static final Set<String> STUDENT_ENTRY = Set.of("itemId", "result", "answer", "submittedAt",
 			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "locked",
-			"attempts", "maxAttempts");
+			"attempts", "maxAttempts", "complete", "units");
 
 	protected static final Set<String> TEACHER_ENTRY = Set.of("itemId", "result", "answer", "submittedAt",
 			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "item",
-			"teacherOnly", "attempts", "maxAttempts");
+			"teacherOnly", "attempts", "maxAttempts", "complete", "units");
 
 	protected static String studentAnswersPath(Object courseId, Object lessonId) {
 		return "/api/student/courses/" + courseId + "/lessons/" + lessonId + "/answers";
@@ -92,7 +92,8 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			JsonNode answer,
 			boolean itemChanged,
 			JsonNode acceptedAnswers,
-			JsonNode marks) {
+			JsonNode marks,
+			Completion expected) {
 		assertEquals(STUDENT_ENTRY, names(entry));
 		assertEquals(item.toString(), entry.get("itemId").asString());
 		assertEquals(result, entry.get("result").asString());
@@ -105,6 +106,7 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			assertEquals(acceptedAnswers, entry.get("acceptedAnswers"));
 		}
 		assertMarks(entry, marks);
+		assertCompleteAndUnits(entry, expected);
 	}
 
 	/** No entry has a verdict time: checkedAt is present and null in each. */
@@ -152,7 +154,8 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			JsonNode marks,
 			String type,
 			String title,
-			JsonNode payload) {
+			JsonNode payload,
+			Completion expected) {
 		assertEquals(TEACHER_ENTRY, names(entry));
 		assertEquals(item.toString(), entry.get("itemId").asString());
 		assertEquals(result, entry.get("result").asString());
@@ -165,6 +168,7 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			assertEquals(acceptedAnswers, entry.get("acceptedAnswers"));
 		}
 		assertMarks(entry, marks);
+		assertCompleteAndUnits(entry, expected);
 		JsonNode stored = entry.get("item");
 		assertEquals(Set.of("type", "title", "payload"), names(stored));
 		assertEquals(type, stored.get("type").asString());

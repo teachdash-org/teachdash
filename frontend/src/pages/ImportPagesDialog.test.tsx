@@ -265,6 +265,11 @@ async function start(...ticked: number[]) {
   await settle()
 }
 
+const addedHidden = {
+  en: 'Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers.',
+  ru: 'Добавленные страницы скрыты от учеников. Проверьте их и откройте на странице урока. Упражнения, которые не удалось распознать, добавляются картинками, на них могут быть напечатаны ответы.',
+}
+
 const room2 = {
   en: 'This lesson has room for 2 more parts. Later pages will not be added.',
   ru: ru.imports.pages.room_few.replace('{{count, number}}', '2'),
@@ -279,7 +284,8 @@ test.each([
     await i18next.changeLanguage(language)
     backend({
       courses: () => courseList(english, russian),
-      lessons: () => json([full, almostFull]),
+      // "Empty" has no part.
+      lessons: () => json([full, almostFull, lesson('l0', 'Empty')]),
     })
     window.history.pushState(
       {},
@@ -292,7 +298,10 @@ test.each([
       </BrowserRouter>,
     )
     await screen.findByRole('img')
-    await settle()
+    // The drafts of the import are read: only then does the button start the select mode.
+    await waitFor(() =>
+      expect(button(texts.imports.pages.start).disabled).toBe(false),
+    )
     const tick = (n: number) =>
       fireEvent.click(
         screen.getByRole('checkbox', {
@@ -302,9 +311,14 @@ test.each([
     const courseBox = () => combo(texts.imports.region.course)
     const lessonBox = () => combo(texts.items.moveTo.lesson)
     press(button(texts.imports.pages.start))
+    await screen.findByRole('checkbox', {
+      name: texts.imports.pages.check.replace('{{n}}', '1'),
+    })
     for (const n of [1, 2, 3]) tick(n)
 
     press(button(texts.imports.pages.choose))
+    // The lists are read: the address's lesson is chosen.
+    await waitFor(() => expect(lessonBox().value).toBe('l18'))
     await settle()
 
     expect(dialog().textContent).toContain(texts.imports.pages.dialogTitle)
@@ -314,16 +328,19 @@ test.each([
     expect(lessonBox().selectedOptions[0].lang).toBe('ru')
     expect(document.activeElement).toBe(courseBox())
     expect(description(lessonBox())).toBe(room2[language])
-    expect(statusTexts(within(dialog()))).toContain(texts.imports.pages.notice)
+    // the notice, for a lesson with parts and for one with none
+    expect(statusTexts(within(dialog()))).toContain(addedHidden[language])
+    choose(lessonBox(), 'l0')
+    expect(statusTexts(within(dialog()))).toContain(addedHidden[language])
+    choose(lessonBox(), 'l18')
 
     press(dialogCancel(texts.imports.pages.cancel))
     expect(queryDialog()).toBeNull()
     expect(document.activeElement).toBe(button(texts.imports.pages.choose))
     tick(3)
     press(button(texts.imports.pages.choose))
-    await settle()
+    await waitFor(() => expect(lessonBox().value).toBe('l18'))
 
-    expect(lessonBox().value).toBe('l18')
     expect(description(lessonBox())).toBe('')
   },
 )
