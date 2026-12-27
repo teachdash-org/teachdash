@@ -178,7 +178,7 @@ export function createAnswerStore(
     // A 204 whose frame is gone: the frame that took its place is told nothing (web-student-
     // content R8-S1), and the read that lacks the answer is not the teacher's reset.
     removedUnseen(itemId: string) {
-      change(itemId, { removing: false, told: undefined })
+      change(itemId, { at: order.next(), removing: false, told: undefined })
     },
   }
 }

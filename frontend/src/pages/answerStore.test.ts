@@ -275,5 +275,7 @@ test('a removal whose frame is gone leaves the record but tells the page nothing
 
   expect(store.get('i1')).toMatchObject({ removing: false })
   expect(store.get('i1')?.told).toBeUndefined()
-  expect(store.applyOwn('i1', entry('cat'), read)).toBe(true)
+  expect(store.applyOwn('i1', entry('cat'), read)).toBe(false)
+  expect(store.applyOwn('i1', undefined, store.next())).toBe(true)
+  expect(store.answers().has('i1')).toBe(false)
 })

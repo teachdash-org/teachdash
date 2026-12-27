@@ -24,7 +24,7 @@ import {
 } from '../items/registry'
 import { theoryEntry } from '../items/theory/entry'
 import { longDate } from '../test-dates'
-import { attachPhoto, attachRecording, fakeMedia } from '../test-media'
+import { attachPhoto, attachRecording, fakeMedia, MEDIA } from '../test-media'
 import frameStyles from '../ui/AnswerFrame.module.css'
 import { setWide } from '../test-viewport'
 import { waitForFocus } from '../test-focus'
@@ -5328,4 +5328,112 @@ test('[web-student-content/R4-S14] fields held after a "Reload" show nothing of 
   expect(box().disabled).toBe(true)
   expect(box().value).toBe('')
   expect(resultIn(formOf(0))).toBeUndefined()
+})
+
+// "Reload" remounts the frames while the restart of item `a` is pending: the answers read of
+// that load still has the entry, and the 204 comes after it.
+async function removedAfterReload({
+  item = { type: 'gap-fill', content: gapContent(1) },
+  entry = entryOf('a', { answer: ['go'] }),
+  afterDelete = () => Response.json([]),
+  meanwhile = async () => {},
+}: {
+  item?: Record<string, unknown>
+  entry?: ReturnType<typeof entryOf>
+  afterDelete?: Handler
+  // Runs on the new frames before the 204.
+  meanwhile?: () => Promise<void>
+} = {}) {
+  const held = pending()
+  const slow = pending()
+  let loads = 0
+  let reads = 0
+  backend(
+    () => {
+      loads += 1
+      return loads === 1
+        ? twoItems(item)()
+        : (slow.promise as unknown as Response)
+    },
+    {
+      [ANSWERS]: () => {
+        reads += 1
+        return reads < 3 ? Response.json([entry]) : afterDelete()
+      },
+      [`${LESSON}/items/b/answer`]: () =>
+        withErrors(400, 'VALIDATION_FAILED', [
+          { field: 'answer', code: 'TOO_SHORT' },
+        ]),
+    },
+  )
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+  await banner(en.studentLesson.answerInvalid)
+  deleting(() => held.promise as never)
+  fireEvent.click(startAgain(formOf(0), 'Answer again: Item a'))
+  const before = formOf(0)
+  fireEvent.click(
+    within(formOf(1)).getByRole('button', { name: en.studentLesson.reload }),
+  )
+  await waitFor(() => expect(loads).toBe(2))
+  fireEvent.click(
+    within(itemDialog()).getByRole('button', { name: 'Answer again' }),
+  )
+  slow.finish(twoItems(item)())
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  expect([loads, reads]).toEqual([2, 2])
+  await meanwhile()
+
+  await act(async () => held.finish(noContent()))
+  await waitFor(() => expect(reads).toBe(3))
+  await act(async () => {})
+}
+
+test('[web-student-content/R8-S1] A 204 after a Reload remounted the item: the answers read again decide what it shows', async () => {
+  await removedAfterReload()
+
+  await waitFor(() => expectUnanswered(formOf(0)))
+  expect(
+    (within(formOf(0)).getByRole('textbox') as HTMLInputElement).value,
+  ).toBe('go')
+  expect(within(formOf(0)).getByRole('button', { name: 'Check' })).toBeTruthy()
+  expect(lessonButton()).toBeNull()
+  expect(deletes()).toHaveLength(1)
+})
+
+test('[web-student-content/R8-S1] A failed read after such a 204 leaves the page as it was', async () => {
+  await removedAfterReload({ afterDelete: failing })
+
+  expect(resultIn(formOf(0))).toBe(en.studentLesson.result.wrong)
+  expect(startAgain(formOf(0), 'Answer again: Item a')).toBeTruthy()
+  expect(
+    (within(formOf(0)).getByRole('textbox') as HTMLInputElement).value,
+  ).toBe('go')
+  expect(lessonButton()).toBeTruthy()
+})
+
+test('[web-student-content/R8-S1] After such a 204 the removed photo leaves the field and a newer unsent one stays', async () => {
+  const removed = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+  fakeMedia()
+
+  await removedAfterReload({
+    item: photoContent,
+    entry: entryOf('a', {
+      answer: { mediaIds: [removed] },
+      result: 'unchecked',
+    }),
+    meanwhile: async () => {
+      await attachPhoto(formOf(0))
+      expect(removePhotos(formOf(0))).toHaveLength(2)
+    },
+  })
+
+  await waitFor(() => expect(removePhotos(formOf(0))).toHaveLength(1))
+  await send(formOf(0))
+  const sent = fetchMock.mock.calls
+    .filter((call) => String(call[0]) === `/api/${PUT_A}`)
+    .at(-1)![1] as RequestInit
+  expect(sent.body).toBe(JSON.stringify({ mediaIds: [MEDIA] }))
 })

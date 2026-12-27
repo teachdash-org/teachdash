@@ -2979,3 +2979,49 @@ test('an item first answered on another device shows its answer after a read', a
   await waitFor(() => expect(panelStates()[1]).toBe('Answered'))
   expect(question(2).getAllByText('Correct').length).toBeGreaterThan(0)
 })
+
+test('[web-homework/R13-S31] A restart answered after "Reload" remounted the item: the homework is read again', async () => {
+  const data = server({
+    items: [
+      item({ id: 'a', answer: answer('a', { result: 'wrong' }) }),
+      item({ id: 'b' }),
+    ],
+  })
+  const removal = pending()
+  const reloaded = pending()
+  let hold = false
+  backend(() => (hold ? reloaded.promise : data.read()), {
+    [answerPath('11', 'a')]: () =>
+      calls('DELETE').length > 0 ? removal.promise : invalidAnswer(),
+  })
+  open()
+  await h1('Week 1')
+  await act(async () => press(saveButton(1)))
+  press(
+    question(1).getByRole('button', {
+      name: en.studentLesson.restart.item.action,
+    }),
+  )
+  const before = box(1)
+  hold = true
+  press(question(1).getByRole('button', { name: en.studentLesson.reload }))
+  press(
+    restartDialog().getByRole('button', {
+      name: en.studentLesson.restart.item.action,
+    }),
+  )
+  hold = false
+  reloaded.finish(data.read())
+  await waitFor(() => expect(box(1)).not.toBe(before))
+  expect(panelStates()[0]).toBe('Answered')
+  const focused = document.activeElement
+
+  data.setItem('a', { answer: null })
+  await act(async () => removal.finish(noContent()))
+
+  await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
+  expectNoAnswer()
+  expect(box(1).value).toBe('cat')
+  expect(counts()).toEqual(['Answered: 0 of 2', 'Not saved: 1'])
+  expect(document.activeElement).toBe(focused)
+})

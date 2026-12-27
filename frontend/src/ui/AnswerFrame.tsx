@@ -584,8 +584,14 @@ export function AnswerFrame({
       store.removeFailed(itemId)
       throw failure
     }
-    if (mounted.current) store.removed(itemId)
-    else store.removedUnseen(itemId)
+    if (mounted.current) {
+      store.removed(itemId)
+    } else {
+      store.removedUnseen(itemId)
+      // The frame that took this one's place shows the old answer: a read decides what stays.
+      // A failed one leaves the page as it is.
+      void reread().catch(() => {})
+    }
   }
 
   // A 404: the lesson is read again; a lesson that is there is read again as "Reload" does.
