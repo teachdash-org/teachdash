@@ -22,7 +22,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 ## 4. Backend: submit and locks
 
 - [ ] 4.1 Split `AnswerService.submit` into the boundary and the unannotated core, move the response into a supplier that only `submit` calls, lock the student for every type (design.md "Submit, and its split"). Verify: the existing classes of `answers/api` whose names hold `Race`, `Parallel` or `Lock`, and `StudentHomeworkSendRaceApiTest`, pass; answers/R23-S7 passes
-- [ ] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit, the null `item_payload` of a row of other content included. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
+- [x] 4.2 `ItemType` emptying (default, gap-fill, sort) and the cut after a submit, the null `item_payload` of a row of other content included. Verify: answers/R2-S19 to S31, R26-S6 and R25-S24 pass
 
 ## 5. Backend: removers and events
 
