@@ -135,13 +135,14 @@
   }
 }
 
-/* The face's padding and border. */
+/* The face's padding and border. A border, not more padding: at a fractional device scale
+   only a border is rounded to whole device pixels. */
 .ghost {
   display: grid;
   align-items: center;
   justify-items: start;
-  padding-block: var(--border-width);
-  padding-inline: calc(var(--space-group) + var(--border-width));
+  padding-inline: var(--space-group);
+  border: var(--border-width) solid transparent;
   visibility: hidden;
 }
 
@@ -153,8 +154,8 @@
 
 .withIcon .ghost {
   padding-inline-start: calc(
-    var(--space-group) - var(--button-icon-inset) + var(--border-width) +
-      var(--icon-size) + var(--space-inline)
+    var(--space-group) - var(--button-icon-inset) + var(--icon-size) +
+      var(--space-inline)
   );
 }
 

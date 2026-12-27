@@ -476,7 +476,7 @@ test('[web-client/R29-S10] the hover and pressed fills are on the face, and the 
     expect(ruleIndex(reset)).toBeGreaterThan(ruleIndex(selector, media))
   }
 
-  // no rule fills a face or a faced button that is disabled
+  // no rule fills the face of a disabled button
   for (const rule of buttonRules()) {
     if (!/background: var/.test(rule.body)) continue
     for (const selector of rule.selectors.filter((s) => /\.face/.test(s))) {
@@ -496,9 +496,10 @@ test('[web-client/R29-S10] the face has the icon-led inset, the gap and the tran
   expect(face).toContain('padding-inline: var(--space-group);')
   expect(face).not.toMatch(/gap:|--button-icon-inset|--icon-size/)
   const ghost = body('.ghost')
-  expect(ghost).toContain(
-    'padding-inline: calc(var(--space-group) + var(--border-width));',
-  )
+  // the face's own border, not padding: only a border is rounded to device pixels
+  expect(ghost).toContain('border: var(--border-width) solid transparent;')
+  expect(ghost).toContain('padding-inline: var(--space-group);')
+  expect(ghost).not.toContain('padding-block')
   expect(ghost).not.toMatch(/--button-icon-inset|--icon-size|--space-inline/)
   expect(body('.withIcon .ghost')).toContain(
     'var(--icon-size) + var(--space-inline)',
