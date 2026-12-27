@@ -829,3 +829,143 @@ test('[web-live-lesson/R6-S14] a read sent before a refused send that lacks the 
 
   expect(gap().disabled).toBe(false)
 })
+
+// The send button by its type: its name changes while it is busy.
+const checkButton = () =>
+  document.querySelector<HTMLButtonElement>('button[type="submit"]')!
+// A focus target inside the form that stays enabled during a send.
+const resultWrapper = () =>
+  document.querySelector<HTMLElement>('form [tabindex="-1"]')!
+
+function outsideButton() {
+  const button = document.body.appendChild(document.createElement('button'))
+  onTestFinished(() => button.remove())
+  return button
+}
+
+// Each send waits until the test ends it.
+function heldSends() {
+  const requests: ReturnType<typeof deferred<SentAnswer>>[] = []
+  return {
+    send: () => {
+      requests.push(deferred<SentAnswer>())
+      return requests.at(-1)!.promise
+    },
+    end: () => act(async () => requests.at(-1)!.resolve(sent)),
+  }
+}
+
+test('[web-student-content/R4-S7] Focus is restored by a send after one the student left', async () => {
+  const requests = heldSends()
+  setup({ send: requests.send })
+  const elsewhere = outsideButton()
+  checkButton().focus()
+  await press('Check')
+  elsewhere.focus()
+  await requests.end()
+  expect(document.activeElement).toBe(elsewhere)
+
+  type('bus')
+  resultWrapper().focus()
+  await press('Check')
+  // As a browser does with the focus of a control that turns disabled: no `focusin`.
+  resultWrapper().blur()
+  expect(document.activeElement).toBe(document.body)
+  await requests.end()
+
+  expect(document.activeElement).toBe(resultWrapper())
+})
+
+test('[web-student-content/R4-S7] Focus is restored when the student left the form and came back', async () => {
+  const requests = heldSends()
+  setup({ send: requests.send, stored: storedAnswer(['car']) })
+  const elsewhere = outsideButton()
+  gap().focus()
+  await press('Check')
+  elsewhere.focus()
+  resultWrapper().focus()
+  expect(document.activeElement).toBe(resultWrapper())
+
+  await requests.end()
+
+  expect(document.activeElement).toBe(gap())
+})
+
+test('[web-student-content/R4-S7] An ancestor of the form focused during the send does not count as leaving', async () => {
+  const requests = heldSends()
+  setup({ send: requests.send })
+  const ancestor = gap().closest('form')!.parentElement!
+  ancestor.setAttribute('tabindex', '-1')
+  checkButton().focus()
+  await press('Check')
+  ancestor.focus()
+  expect(document.activeElement).toBe(ancestor)
+
+  await requests.end()
+
+  expect(document.activeElement).toBe(checkButton())
+})
+
+const spoken = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join('')
+
+test('a failed read after a send says nothing when another read brought a later save', async () => {
+  const read = deferred<StoredAnswer[]>()
+  const frame = setup({
+    reread: () => read.promise.then(() => Promise.reject(new Error('offline'))),
+  })
+  type('car')
+  await press('Check')
+  frame.update({
+    stored: {
+      ...storedAnswer(['bus']),
+      result: 'correct',
+      submittedAt: '2026-03-03T10:00:00Z',
+    },
+    read: 2,
+  })
+
+  await act(async () => read.resolve([]))
+
+  expect(spoken()).toBe('')
+})
+
+test('a failed read after an unchanged resend leaves the result to the block of the send', async () => {
+  setup({
+    stored: {
+      ...storedAnswer(['car']),
+      result: 'wrong',
+      submittedAt: sent.submittedAt,
+    },
+    reread: () => Promise.reject(new Error('offline')),
+  })
+
+  await press('Check')
+
+  expect(notLoaded()).not.toBeNull()
+  expect(spoken()).toBe('')
+})
+
+test('a read during a resend ends the busy block of the earlier send', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    send,
+    reread: () => Promise.reject(new Error('offline')),
+  })
+  type('car')
+  await press('Check')
+  send.mockImplementation(() => new Promise<SentAnswer>(() => {}))
+  type('bus')
+  await press('Check')
+  expect(notLoaded()).not.toBeNull()
+
+  frame.update({
+    stored: { ...storedAnswer(['car']), submittedAt: sent.submittedAt },
+    read: 2,
+  })
+
+  expect(notLoaded()).toBeNull()
+})

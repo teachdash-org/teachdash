@@ -2980,7 +2980,9 @@ test('an item first answered on another device shows its answer after a read', a
   expect(question(2).getAllByText('Correct').length).toBeGreaterThan(0)
 })
 
-test('[web-homework/R13-S31] A restart answered after "Reload" remounted the item: the homework is read again', async () => {
+// "Reload" remounts item 1 while its restart is pending; the read of the reload still has the
+// answer. The test ends the restart.
+async function restartPendingOverReload() {
   const data = server({
     items: [
       item({ id: 'a', answer: answer('a', { result: 'wrong' }) }),
@@ -3014,6 +3016,11 @@ test('[web-homework/R13-S31] A restart answered after "Reload" remounted the ite
   reloaded.finish(data.read())
   await waitFor(() => expect(box(1)).not.toBe(before))
   expect(panelStates()[0]).toBe('Answered')
+  return { data, removal }
+}
+
+test('[web-homework/R13-S31] A restart answered after "Reload" remounted the item: the homework is read again', async () => {
+  const { data, removal } = await restartPendingOverReload()
   const focused = document.activeElement
 
   data.setItem('a', { answer: null })
@@ -3024,4 +3031,32 @@ test('[web-homework/R13-S31] A restart answered after "Reload" remounted the ite
   expect(box(1).value).toBe('cat')
   expect(counts()).toEqual(['Answered: 0 of 2', 'Not saved: 1'])
   expect(document.activeElement).toBe(focused)
+})
+
+test('a 200 with a failed read counts the item as answered', async () => {
+  const data = queuedReads({ items: [item()] })
+  data.queue.push(failing)
+  backend(data.read, { [answerPath('11', 'i1')]: saved('i1') })
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+
+  await question(1).findByText(en.homeworkPage.resultLoadFailed)
+  expect(panelStates()).toEqual(['Answered'])
+  expect(counts()).toEqual(['Answered: 1 of 1'])
+})
+
+test('the read after such a restart takes the focused "Answer again" without moving focus to the heading', async () => {
+  const { data, removal } = await restartPendingOverReload()
+  question(1)
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .focus()
+
+  data.setItem('a', { answer: null })
+  await act(async () => removal.finish(noContent()))
+
+  await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
+  expect(restartButtons()).toHaveLength(0)
+  expect(document.activeElement).toBe(document.body)
 })
