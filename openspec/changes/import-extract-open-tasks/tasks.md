@@ -4,9 +4,9 @@
 
 Backend scenarios only, one test per scenario, the scenario ID in the title. Constitution §2 "Red (pass 1)": no stub and no migration is needed (design.md "Tests"). Invented pages and texts only.
 
-- [ ] 1.1 Tests of content-import/R26-S1 to S4 (listing, drafts, wrong shapes and bounds). Verify: each fails at its THEN step
-- [ ] 1.2 Tests of content-import/R26-S5 to S7 (the three prompts, the sentences of design.md "The exact texts"). Verify: each fails at its THEN step
-- [ ] 1.3 Test of content-import/R26-S8 (a drafted two-page import). Verify: it fails at its THEN step; `cd backend && ./gradlew spotlessCheck` passes
+- [x] 1.1 Tests of content-import/R26-S1 to S4 (listing, drafts, wrong shapes and bounds). Verify: each fails at its THEN step
+- [x] 1.2 Tests of content-import/R26-S5 to S7 (the three prompts, the sentences of design.md "The exact texts"). Verify: each fails at its THEN step
+- [x] 1.3 Test of content-import/R26-S8 (a drafted two-page import). Verify: it fails at its THEN step; `cd backend && ./gradlew spotlessCheck` passes
 
 ## 2. Test review
 
