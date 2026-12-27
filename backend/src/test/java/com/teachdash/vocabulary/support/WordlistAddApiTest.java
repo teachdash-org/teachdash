@@ -46,7 +46,10 @@ public abstract class WordlistAddApiTest extends VocabularyApiTest {
 		return rows;
 	}
 
-	/** Creates a lesson with a theory item and a wordlist item; opens it for the student unless the student is null. */
+	/**
+	 * Creates a lesson with a theory item and a wordlist item; opens it for the student unless the student is null. A
+	 * null translation language leaves the property out of the payload.
+	 */
 	protected WordlistLesson wordlistLesson(
 			UUID teacherId,
 			UUID courseId,
@@ -58,8 +61,11 @@ public abstract class WordlistAddApiTest extends VocabularyApiTest {
 		UUID lesson = createLesson(teacherId, courseId, lessonTitle, position);
 		UUID part = createPart(teacherId, lesson, "Part", 1);
 		createItem(teacherId, part, "theory", "{\"text\":\"Rule text\"}", 1, "Rule");
-		UUID item = createItem(teacherId, part, "wordlist", json(payload(translationLanguage, new ArrayList<>(rows))),
-				2, "Fruit words");
+		Map<String, Object> stored = payload(translationLanguage, new ArrayList<>(rows));
+		if (translationLanguage == null) {
+			stored.remove("translationLanguage");
+		}
+		UUID item = createItem(teacherId, part, "wordlist", json(stored), 2, "Fruit words");
 		if (studentId != null) {
 			createAccess(courseId, studentId, lesson);
 		}

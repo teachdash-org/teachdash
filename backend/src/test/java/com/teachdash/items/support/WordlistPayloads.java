@@ -43,6 +43,14 @@ public final class WordlistPayloads {
 		return payload;
 	}
 
+	/** A payload with the rows only, without the property {@code translationLanguage}. */
+	@SafeVarargs
+	public static Map<String, Object> words(Map<String, Object>... rows) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("words", new ArrayList<>(Arrays.asList(rows)));
+		return payload;
+	}
+
 	/** A list that may hold null elements. */
 	public static List<Object> list(Object... elements) {
 		return new ArrayList<>(Arrays.asList(elements));
