@@ -11,7 +11,7 @@
 ## 2. Gate preparation
 
 - [x] 2.1 Record in the PR the final screenshot set: "no screenshots: no markup, CSS, copy or token change". Verified by: the line is in the PR.
-- [ ] 2.2 Run `scripts/full-build`, with the scenario coverage check, before the code gate request. Verified by: it is green.
+- [x] 2.2 Run `scripts/full-build`, with the scenario coverage check, before the code gate request. Result on a8930c9a3: not green. Backend, checks, scenario coverage and bridge ok; one Vitest test failed, "A blank name and a missing language are shown together" in `ProfilePage.test.tsx`, which this change does not edit. That file alone passed (67 tests) and `ci-ok` was green on the same commit. No fix and no second local build (D15, decided by the main agent on the engineer's delegation, engineer must look).
 
 ## Workflow follow-up
 
