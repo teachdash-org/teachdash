@@ -61,6 +61,8 @@ New Vitest tests go to new files, not into `LP/Editor.test.tsx`.
 
 Modified scenarios: R1-S2 is proven by the existing test in `LP/Editor.test.tsx`, whose hint assertion changes (D18) and which gains assertions for "Add accepted answer" and "Caption (optional)": their place in the row and the content `lang` of the caption (D25; never fewer assertions); R3-S1 by the existing `LP/project.test.ts` test together with R8-S15; the bodies of R2 and R7 by R8-S5 to R8-S7 and R8-S16.
 
+R8-S7: the stored item of the test also holds `extraLabels: []`. Without it the payload back in "type" equals the stored one, the footer reads "Saved" and "Save" is disabled, so the third press could not send. The empty list is not sent again (as in D15), so the item stays unsaved; every step and THEN is as written.
+
 ## Risks / Trade-offs
 
 - [A new field added to `emit` but not to `fieldsFrom`] the resync sees a difference on every render and loops or resets rows -> both read and write the same fields, and `fieldsFrom` drops the answers outside `type`, as it does the extra labels; R8-S2 and R8-S9 prove it.
