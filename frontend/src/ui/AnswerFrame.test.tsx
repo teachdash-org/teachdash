@@ -106,7 +106,7 @@ function setup(overrides: Partial<Props> = {}) {
     saved = [
       { ...storedAnswer(value), submittedAt: answer.submittedAt },
     ] as StoredAnswer[]
-    props.onSaved(itemId, answer)
+    props.onSaved(itemId, { itemId, ...answer })
     real(itemId, answer, value, start)
   }
   const read = (stored: StoredAnswer | undefined, at = store.next()) =>
