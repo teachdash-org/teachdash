@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
+  addLiveParticipants,
   endLiveSession,
   getCurrentLiveSession,
+  getLivePresence,
   getLiveSession,
   getLiveState,
   getStudentLiveSession,
@@ -284,4 +286,72 @@ test.each<[string, unknown]>([
   answer(body)
 
   await expect(getLiveState('s1')).rejects.toThrow()
+})
+
+test('addLiveParticipants posts the students and gives the session with everybody', async () => {
+  answer(SESSION)
+
+  expect(await addLiveParticipants('s 1', ['u1', 'u2'])).toEqual(SESSION)
+
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions/s%201/participants')
+  expect(init.method).toBe('POST')
+  expect(JSON.parse(init.body as string)).toEqual({
+    studentIds: ['u1', 'u2'],
+  })
+})
+
+test('addLiveParticipants rejects a body of another shape', async () => {
+  answer({ ...SESSION, participants: undefined })
+
+  await expect(addLiveParticipants('s1', ['u1'])).rejects.toThrow(
+    new Error('Response is not a live session'),
+  )
+})
+
+const PRESENT = { ...PARTICIPANT, connected: true }
+const PRESENCE = { participants: [PRESENT], teacherConnected: false }
+
+test('getLivePresence reads names and marks and passes the signal', async () => {
+  const caller = cancelInFlight(Response.json(PRESENCE))
+  const { signal } = caller
+
+  expect(await getLivePresence('s 1', signal)).toEqual(PRESENCE)
+
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/api/teacher/live-sessions/s%201/presence')
+  expect(init.method).toBe('GET')
+  caller.expectForwarded()
+})
+
+test.each<[string, unknown, string]>([
+  ['a body that is null', null, 'a live presence'],
+  [
+    'no participants',
+    { ...PRESENCE, participants: undefined },
+    'a live presence',
+  ],
+  [
+    'no teacher mark',
+    { ...PRESENCE, teacherConnected: undefined },
+    'a live presence',
+  ],
+  [
+    'a participant with no mark',
+    { ...PRESENCE, participants: [PARTICIPANT] },
+    'a participant',
+  ],
+  [
+    'a participant with no name',
+    { ...PRESENCE, participants: [{ studentId: 'u1', connected: true }] },
+    'a participant',
+  ],
+])('getLivePresence rejects %s', async (_name, body, what) => {
+  answer(body)
+
+  await expect(getLivePresence('s1')).rejects.toThrow(
+    new Error(`Response is not ${what}`),
+  )
 })

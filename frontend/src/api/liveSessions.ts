@@ -15,6 +15,12 @@ export type LiveSession = {
   participants: LiveParticipant[]
 }
 
+// Who is in the running session and connected, with names (web-live-lesson R18).
+export type LivePresence = {
+  participants: { studentId: string; name: string; connected: boolean }[]
+  teacherConnected: boolean
+}
+
 // The running live session as its student reads it (web-live-lesson R5): nothing about
 // other participants.
 export type StudentLiveSession = {
@@ -97,6 +103,45 @@ export async function startLiveSession(
       body: { courseId, lessonId, studentIds },
     }),
   )
+}
+
+// Adds students to the running session and gives it with all participants (web-live-lesson
+// R17).
+export async function addLiveParticipants(
+  sessionId: string,
+  studentIds: string[],
+): Promise<LiveSession> {
+  return readSession(
+    await apiRequest(`${session(sessionId)}/participants`, {
+      method: 'POST',
+      body: { studentIds },
+    }),
+  )
+}
+
+export async function getLivePresence(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<LivePresence> {
+  const response = await apiRequest(`${session(sessionId)}/presence`, {
+    signal,
+  })
+  const body = (await response.json()) as unknown
+  const raw = isRecord(body) ? body : {}
+  const { participants, teacherConnected } = raw
+  if (!Array.isArray(participants) || typeof teacherConnected !== 'boolean') {
+    throw new Error('Response is not a live presence')
+  }
+  return {
+    participants: participants.map((entry: unknown) => {
+      const connected = isRecord(entry) ? entry.connected : undefined
+      if (typeof connected !== 'boolean') {
+        throw new Error('Response is not a participant')
+      }
+      return { ...readParticipant(entry), connected }
+    }),
+    teacherConnected,
+  }
 }
 
 // The teacher's running session; 204 with no body when there is none.
