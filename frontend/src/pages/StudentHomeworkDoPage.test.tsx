@@ -17,6 +17,7 @@ import { statusTexts } from '../test-status'
 import { setWide } from '../test-viewport'
 import { FakeXhr } from '../items/photo-answer/testKit'
 import { icons, type IconName } from '../ui/icons'
+import frameStyles from '../ui/AnswerFrame.module.css'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
@@ -3059,6 +3060,32 @@ test('the read after such a restart takes the focused "Answer again" and focus g
   await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
   expect(restartButtons()).toHaveLength(0)
   expect(document.activeElement).toBe(heading(1))
+})
+
+test('a reset that the own read of a save brings, with focus on the old result line, leaves focus on "Save"', async () => {
+  const data = server({ items: [item({ answer: answer('i1') })] })
+  const put = pending()
+  const own = pending()
+  let reads = 0
+  backend(() => (++reads === 1 ? data.read() : own.promise), {
+    [answerPath('11', 'i1')]: () => put.promise,
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'dog')
+  press(saveButton(1))
+  const line = main().querySelector<HTMLElement>(`.${frameStyles.resultLine}`)!
+  act(() => line.focus())
+  expect(document.activeElement).toBe(line)
+  await act(async () => put.finish(saved('i1')()))
+  await waitFor(() => expect(reads).toBe(2))
+
+  data.setItem('i1', { answer: null })
+  await act(async () => own.finish(data.read()))
+  await act(async () => {})
+
+  expect(line.isConnected).toBe(false)
+  expect(document.activeElement).toBe(saveButton(1))
 })
 
 test.each([

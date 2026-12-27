@@ -204,10 +204,12 @@ const answerAgain = async () => {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => {
+  let reject!: (cause: unknown) => void
+  const promise = new Promise<T>((done, fail) => {
     resolve = done
+    reject = fail
   })
-  return { promise, resolve }
+  return { promise, resolve, reject }
 }
 
 test('the value reported while mounting is the saved one', () => {
@@ -894,6 +896,22 @@ test('[web-student-content/R4-S7] Focus is restored when the student left the fo
   expect(document.activeElement).toBe(gap())
 })
 
+test('a focus move after a send has ended does not count against the next send', async () => {
+  const requests = heldSends()
+  setup({ send: requests.send })
+  const elsewhere = outsideButton()
+  await press('Check')
+  await requests.end()
+
+  elsewhere.focus()
+  resultWrapper().focus()
+  await press('Check')
+  resultWrapper().blur()
+  await requests.end()
+
+  expect(document.activeElement).toBe(resultWrapper())
+})
+
 test('[web-student-content/R4-S7] An ancestor of the form focused during the send does not count as leaving', async () => {
   const requests = heldSends()
   setup({ send: requests.send })
@@ -984,6 +1002,59 @@ test("a reset under focus is not the frame's own removal: it places no focus", (
 
   expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
   expect(focusAfterUnseenRemoval).not.toHaveBeenCalled()
+})
+
+test('a resend of the stored value that fails says so', async () => {
+  setup({
+    stored: storedAnswer(['car']),
+    send: () => Promise.reject(new Error('offline')),
+  })
+
+  await press('Check')
+
+  expect(screen.getByRole('alert').textContent).toContain('could not be sent')
+})
+
+test('a read sent before a refused send was answered does not lift its lock', async () => {
+  const request = deferred<SentAnswer>()
+  const frame = setup({
+    stored: storedAnswer(['car']),
+    send: () => request.promise,
+  })
+  await press('Check')
+  const start = frame.store.next()
+  await act(async () =>
+    request.reject(
+      new ApiError({
+        message: 'locked',
+        status: 409,
+        code: 'HOMEWORK_LOCKED',
+      }),
+    ),
+  )
+
+  frame.update({ stored: storedAnswer(['car']), at: start })
+
+  expect(gap().matches(':disabled')).toBe(true)
+})
+
+test('a 200 after a reset seen during the send does not make the sent value the saved one', async () => {
+  const request = deferred<SentAnswer>()
+  const frame = setup({
+    stored: storedAnswer(['bus']),
+    send: () => request.promise,
+    reread: offline,
+  })
+  type('car')
+  await press('Check')
+  frame.update({ stored: undefined })
+  await act(async () => request.resolve(sent))
+
+  // A changed item shows no result, so only the baseline says what is saved.
+  frame.update({ stored: { ...storedAnswer(['car']), itemChanged: true } })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
 })
 
 test('a 200 counts as saved while the own read runs', async () => {
@@ -1187,6 +1258,27 @@ test('a frame mounted during a send drops the reset photo and keeps the new one 
   await act(async () => {})
 
   expect(screen.queryAllByRole('listitem')).toHaveLength(1)
+})
+
+test('a mount after a reset keeps the photos that are stored since', async () => {
+  const [old, later] = [
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71',
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72',
+  ]
+  setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    seed: (store) => {
+      store.applyRead([storedAnswer({ mediaIds: [old] })], store.next())
+      store.applyRead([], store.next())
+      store.applyRead([storedAnswer({ mediaIds: [later] })], store.next())
+    },
+  })
+  await act(async () => {})
+
+  expect(screen.getAllByRole('button', { name: /^Remove photo/ })).toHaveLength(
+    1,
+  )
 })
 
 test.each([
