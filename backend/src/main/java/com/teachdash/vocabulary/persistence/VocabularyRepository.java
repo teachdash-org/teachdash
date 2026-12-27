@@ -231,7 +231,7 @@ public class VocabularyRepository {
 
 	/**
 	 * The course decides the kind; a term has no translation language and a word has one. A write that disagrees stops
-	 * here, with no value in the message: the database would log the failing row.
+	 * here, before the database, with no value in the message.
 	 */
 	public static void requireKind(boolean term, String translationLanguage) {
 		if (term != (translationLanguage == null)) {
