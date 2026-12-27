@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import type { SentAnswer } from '../../api/studentLessons'
 import { setUiLanguage } from '../../i18n'
@@ -123,8 +123,8 @@ const prepared = async (index: number) => {
   await settle()
 }
 const xhr = (index: number) => FakeXhr.instances[index]
-// Outside `act`, which holds the renders until it ends: the clear and the next text of the
-// live region would then come in one render, and the region would never be seen empty.
+// Outside `act`, which holds the renders until it ends: each step of the live region starts
+// only after the one before it is rendered, so inside one `act` the region would not move on.
 const flush = async () => {
   const end = Date.now() + 100
   await waitFor(() => expect(Date.now()).toBeGreaterThanOrEqual(end))
@@ -462,6 +462,33 @@ test('[web-item-photo-answer/R3-S10] Polite announcements go through one live re
     ).toBeNull()
   }
   expect(written.join(' ')).not.toMatch(/%/)
+})
+
+test('[web-item-photo-answer/R3-S10] A slow render loses no step of the announcements', async () => {
+  renderView(2)
+  const region = live()
+  const log: string[] = []
+  new MutationObserver(() => log.push(region.textContent ?? '')).observe(
+    region,
+    { childList: true, characterData: true, subtree: true },
+  )
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  // one `act` around the pick and the timers holds the renders until all timers due have run
+  await act(async () => {
+    fireEvent.change(choose(), {
+      target: { files: [file('a.jpg'), file('b.jpg')] },
+    })
+    vi.advanceTimersByTime(100)
+  })
+  for (let step = 0; step < 5; step++) {
+    await act(async () => {
+      vi.advanceTimersByTime(10)
+    })
+  }
+  expect(log).toEqual(['2 photos added.', '', 'Photo limit reached.'])
 })
 
 // The answer frame around the View, with a stubbed `send`.

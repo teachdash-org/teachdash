@@ -189,7 +189,11 @@ export function usePhotoList({
     tiles: storedTiles(answer, max !== undefined),
     rev: 0,
   }))
-  const [announcement, setAnnouncement] = useState('')
+  // The text of the hidden region, and the texts still to be written after it.
+  const [region, setRegion] = useState<{ text: string; queue: string[] }>({
+    text: '',
+    queue: [],
+  })
   // The `errors` object the list last looked at, and whether its mark still stands. An object
   // that arrives is read in the render that receives it (the frame's focus effect of the same
   // commit looks for `aria-invalid`), turns the photos it names into `rejected` tiles bound to
@@ -233,9 +237,6 @@ export function usePhotoList({
   // Tiles removed or cancelled: a late settlement of theirs is ignored.
   const gone = useRef(new Set<number>())
   const preparing = useRef<number | null>(null)
-  const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const queue = useRef<string[]>([])
-  const speaking = useRef(false)
   // Set when an upload ends well: "All photos are uploaded." follows if nothing else is busy.
   const finished = useRef(false)
   const shown = useRef<readonly Tile[]>(state.tiles)
@@ -254,8 +255,6 @@ export function usePhotoList({
     const made = urls.current
     return () => {
       alive.current = false
-      clearTimeout(sayTimer.current)
-      queue.current = []
       for (const controller of running.values()) controller.abort()
       running.clear()
       for (const url of made.values()) URL.revokeObjectURL(url)
@@ -343,25 +342,23 @@ export function usePhotoList({
   })
 
   // The announcements, one after the other: the region is emptied and each text is written in a
-  // task of its own, so a text that repeats is announced again and none is lost.
+  // task of its own, scheduled once the step before it is rendered, so a text that repeats is
+  // announced again and none is lost.
   function say(...texts: string[]) {
-    queue.current.push(...texts)
-    if (!speaking.current) next()
+    setRegion((one) => ({ ...one, queue: [...one.queue, ...texts] }))
   }
 
-  function next() {
-    const text = queue.current.shift()
-    if (text === undefined) {
-      speaking.current = false
-      return
-    }
-    speaking.current = true
-    setAnnouncement('')
-    sayTimer.current = setTimeout(() => {
-      setAnnouncement(text)
-      sayTimer.current = setTimeout(next, 0)
+  useEffect(() => {
+    if (region.queue.length === 0) return
+    const timer = setTimeout(() => {
+      setRegion((one) =>
+        one.text !== ''
+          ? { ...one, text: '' }
+          : { text: one.queue[0], queue: one.queue.slice(1) },
+      )
     }, 0)
-  }
+    return () => clearTimeout(timer)
+  }, [region])
 
   // The student's next action on the list ends the mark of a failed check.
   function acted() {
@@ -542,7 +539,7 @@ export function usePhotoList({
 
   return {
     tiles: state.tiles,
-    announcement,
+    announcement: region.text,
     extra,
     marked: reading,
     pick,
