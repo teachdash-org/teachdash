@@ -30,23 +30,36 @@ final class UnfinishedValue {
 	// Postgres writes a number out in full, and a much longer one than this is not read back.
 	private static final int MAX_NUMBER_DIGITS = 990;
 
+	// A valid answer has 2 levels; the writer of a response has a limit of its own, and a read adds to the depth.
+	private static final int MAX_LEVELS = 32;
+
 	private UnfinishedValue() {
 	}
 
-	/** Whether the database can store the value: no NUL, no lone surrogate, no number out of range. */
+	/**
+	 * Whether the value can be stored and read back: no NUL, no lone surrogate, no number out of range, not nested too
+	 * deep.
+	 */
 	static boolean storable(JsonNode value) {
+		return storable(value, 1);
+	}
+
+	private static boolean storable(JsonNode value, int level) {
 		if (value.isString()) {
 			return !AnswerText.hasForbiddenCharacter(value.asString());
 		}
 		if (value.isFloatingPointNumber()) {
 			return Double.isFinite(value.asDouble(Double.NaN)) && digits(value.decimalValue()) <= MAX_NUMBER_DIGITS;
 		}
+		if (value.isContainer() && level > MAX_LEVELS) {
+			return false;
+		}
 		if (value.isObject()) {
 			return value.properties().stream()
 					.allMatch(member -> !AnswerText.hasForbiddenCharacter(member.getKey())
-							&& storable(member.getValue()));
+							&& storable(member.getValue(), level + 1));
 		}
-		return value.valueStream().allMatch(UnfinishedValue::storable);
+		return value.valueStream().allMatch(element -> storable(element, level + 1));
 	}
 
 	/** The digits of the number written without an exponent. */

@@ -85,16 +85,17 @@ public class UnfinishedSend {
 			return;
 		}
 		answers.findVisibleItemInLesson(target.lessonId(), target.itemId())
-				.ifPresent(item -> submit(studentId, courseId, target.lessonId(), item,
-						registry.find(item.type()).orElseThrow()));
+				.ifPresent(item -> submit(studentId, courseId, target.lessonId(), item));
 	}
 
-	private <P> void submit(UUID studentId, UUID courseId, UUID lessonId, AnswerableItem item, ItemType<P> type) {
+	private void submit(UUID studentId, UUID courseId, UUID lessonId, AnswerableItem item) {
 		StoredRow answer = answers.lockRow(studentId, item.id()).orElse(null);
 		Saved saved = unfinished.lock(studentId, item.id()).orElseThrow();
+		ItemType<?> type;
 		JsonNode value;
 		AnswerService.Outcome outcome;
 		try {
+			type = registry.find(item.type()).orElseThrow();
 			value = toSubmit(studentId, courseId, item, type, saved, answer);
 			if (value == null) {
 				return;

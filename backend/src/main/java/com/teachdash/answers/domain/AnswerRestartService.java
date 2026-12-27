@@ -61,7 +61,7 @@ public class AnswerRestartService {
 		else if (answers.hasAnswer(studentId, itemId)) {
 			throw ApiException.conflict("RESTART_NOT_ALLOWED");
 		}
-		if (unfinished.delete(studentId, itemId) && !answerDeleted) {
+		if (answers.deleteUnfinishedByStudentAndItem(studentId, itemId) && !answerDeleted) {
 			events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true));
 		}
 	}
@@ -80,7 +80,8 @@ public class AnswerRestartService {
 		Set<UUID> lockedUnfinished = locks.lockedItems(studentId, restartable);
 		restartable.stream()
 				.filter(itemId -> !lockedUnfinished.contains(itemId))
-				.filter(itemId -> unfinished.delete(studentId, itemId) && !deleted.contains(itemId))
+				.filter(itemId -> answers.deleteUnfinishedByStudentAndItem(studentId, itemId)
+						&& !deleted.contains(itemId))
 				.forEach(itemId -> events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true)));
 	}
 

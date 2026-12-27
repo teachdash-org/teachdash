@@ -172,14 +172,6 @@ public class UnfinishedAnswerRepository {
 				.update();
 	}
 
-	/** True when there was a row. */
-	public boolean delete(UUID studentId, UUID itemId) {
-		return jdbc.sql("delete from unfinished_answers where student_id = :studentId and item_id = :itemId")
-				.param("studentId", studentId)
-				.param("itemId", itemId)
-				.update() == 1;
-	}
-
 	/**
 	 * The items of the lesson whose row a lesson restart may delete: visible ones, but for a limited item with a stored
 	 * answer. Homework locks are for the caller.

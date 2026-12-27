@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.answers.persistence.AnswerRepository.AnswerableItem;
 import com.teachdash.answers.persistence.AnswerRepository.StoredRow;
 import com.teachdash.answers.persistence.UnfinishedAnswerRepository;
@@ -22,12 +23,16 @@ class UnfinishedCut {
 
 	private final UnfinishedAnswerRepository unfinished;
 
+	private final AnswerRepository answers;
+
 	private final ObjectMapper mapper;
 
 	private final HomeworkLockReader locks;
 
-	UnfinishedCut(UnfinishedAnswerRepository unfinished, ObjectMapper mapper, HomeworkLockReader locks) {
+	UnfinishedCut(UnfinishedAnswerRepository unfinished, AnswerRepository answers, ObjectMapper mapper,
+			HomeworkLockReader locks) {
 		this.unfinished = unfinished;
+		this.answers = answers;
 		this.mapper = mapper;
 		this.locks = locks;
 	}
@@ -42,7 +47,7 @@ class UnfinishedCut {
 		P payload = mapper.convertValue(storedPayload, type.payloadClass());
 		// The value of an item that is not checked automatically is submitted whole.
 		if (!type.autoChecked(payload)) {
-			return unfinished.delete(studentId, item.id());
+			return answers.deleteUnfinishedByStudentAndItem(studentId, item.id());
 		}
 		Saved saved = unfinished.lock(studentId, item.id()).orElse(null);
 		if (saved == null) {
@@ -54,7 +59,7 @@ class UnfinishedCut {
 		// A submitted value of an automatically checked item has one element per element of a valid answer.
 		if (!sameContent || !UnfinishedValue.hasShape(type.code(), value, sent.size())) {
 			if (value.equals(sent)) {
-				return unfinished.delete(studentId, item.id());
+				return answers.deleteUnfinishedByStudentAndItem(studentId, item.id());
 			}
 			// The newer answer must never be replaced by this value, also not after the edit is taken back.
 			if (!sameContent && outcome.wrote()) {
@@ -84,7 +89,7 @@ class UnfinishedCut {
 		}
 		JsonNode rest = type.emptied(value, done);
 		if (UnfinishedValue.parts(type.code(), rest, null).stream().allMatch(UnfinishedValue.Part::empty)) {
-			return unfinished.delete(studentId, item.id());
+			return answers.deleteUnfinishedByStudentAndItem(studentId, item.id());
 		}
 		if (rest.equals(value)) {
 			return false;

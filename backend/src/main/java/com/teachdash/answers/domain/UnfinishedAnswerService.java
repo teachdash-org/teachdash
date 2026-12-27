@@ -113,7 +113,7 @@ public class UnfinishedAnswerService {
 	public void delete(UUID studentId, UUID courseId, UUID lessonId, UUID itemId) {
 		lookUp(studentId, courseId, lessonId, itemId);
 		requireUnlocked(studentId, itemId);
-		if (unfinished.delete(studentId, itemId)) {
+		if (answers.deleteUnfinishedByStudentAndItem(studentId, itemId)) {
 			announce(studentId, lessonId, itemId);
 		}
 	}
@@ -217,7 +217,7 @@ public class UnfinishedAnswerService {
 		boolean sameContent = answer != null
 				&& AnswerContent.same(storedPayload, mapper.readTree(answer.snapshot()).path("payload"));
 		if (nothingToKeep(item.type(), value, autoChecked, answer, sameContent)) {
-			return unfinished.delete(studentId, item.id());
+			return answers.deleteUnfinishedByStudentAndItem(studentId, item.id());
 		}
 		if (autoChecked && sameContent) {
 			if (answerService.finished(studentId, courseId, item, type, payload, answer)) {
