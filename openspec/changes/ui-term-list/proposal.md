@@ -25,6 +25,10 @@ No question was asked in this unattended run. The decisions, as given:
 - **D18** (decided by the main agent on the engineer's delegation). The line breaks (`white-space: pre-line`) apply only to a definition of a term list; a translation of a word list keeps today's look.
 - **D19** (decided by the main agent on the engineer's delegation). The limit 500 and the counter from 400 apply only in a course known to have no target language. An unknown course keeps the word list's 200 and 160 in hint, counter and messages.
 - **D20** (decided by the main agent on the engineer's delegation). Two sources of the "term course" fact are not allowed: one provider (or helper) gives the item types and the flag for `LessonPage`, `StudentLessonPage`, `StudentLivePage`, `LessonPreviewPage` and `LiveTeacherPage`. Homework excludes material items, so its pages need nothing. The import page offers no word list.
+- **D10b** (decided by the main agent). `web-content-items` R12 is MODIFIED too: the names of the term entry are an exception to "a type's registry entry takes them from the catalogue". Engineer must look, with D10.
+- **D21** (decided by the main agent). A Then that jsdom cannot see is no proof. "Nothing of a definition is cut" and "the line breaks show" each get something that can turn red: a marker (class or attribute) in Vitest, and the visual claim in the browser test plus a shot or a live-check item.
+- **D22** (decided by the main agent). On the lesson page the content language is kept together with the known "no target language". The sentence "a known answer holds" is limited to the lesson page; the preview and live pages are not reworked: after a failed re-read they show the list as in an unknown course, read-only.
+- **D23** (decided by the change-orchestrator on the engineer's delegation). The word list editor, used while the course is unknown, today turns a stored list without a language into one with `translationLanguage: ''` at the first row edit. After a late answer "no target language" a Save with no further edit would send `''` and get 400 at a field that is not there. So the Editor in every case leaves the key out while the payload it was given has none and no language was chosen; a payload that has the key (the draft of a word list has `''`) is emitted as today. A language the teacher chose in the select while the course was unknown is in the draft, is sent and kept (D8). D17 reads "the payload the Editor was given (the draft)" in place of "the stored payload". A course with a target language stores no list without a language, so nothing changes there.
 
 ## Research angles
 
@@ -40,7 +44,8 @@ In a course without a target language the word list is hidden from the item pick
 - The editor has the columns "Term" and "Definition" and no language select. The definition grows with its text and takes 500 characters, counted from 400.
 - The student sees terms with definitions, line breaks kept, and adds one or all to the dictionary as in a word list. The live page and both previews show the same without add actions.
 - A stored list with a translation language keeps it, unseen and unchanged; a list without one stays without one.
-- A course whose request failed or has not answered is never treated as one without a language; a known answer is not undone by a later failure.
+- A course whose request failed or has not answered is never treated as one without a language; on the lesson page a known answer and the content language are not undone by a later failure.
+- The word list editor adds no empty `translationLanguage` to a payload that has none while no language is chosen.
 - A word list of a course with a target language does not change.
 
 ## Capabilities
@@ -52,7 +57,7 @@ None.
 ### Modified Capabilities
 
 - `web-item-wordlist`: ADDED R4 (the only new requirement); MODIFIED R1, R2, R3. Its Purpose grows at the archive.
-- `web-content-items`: MODIFIED R2 (R2-S2, R2-S19, R2-S20: the picker of a course with no target language holds "Term list") and R7 (R7-S1; the text is shortened below 500 characters, its last sentence being held by R7-S1).
+- `web-content-items`: MODIFIED R2 (R2-S2, R2-S19, R2-S20: the picker of a course with no target language holds "Term list") and R7 (R7-S1; the text is shortened below 500 characters, its last sentence being held by R7-S1) and R12 (the term entry's names are not the catalogue's).
 
 ## Out of scope
 

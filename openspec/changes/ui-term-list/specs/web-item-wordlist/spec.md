@@ -2,7 +2,7 @@
 
 ### Requirement: R4 A course without a target language has a list of terms
 
-In a course known to have no target language the client SHALL show `wordlist` as "Term list": terms with definitions. Its Editor SHALL have no language select and a growing definition field of up to 500 characters, send a stored `translationLanguage` back unchanged and add none. Views SHALL keep a definition whole, with its line breaks and no translation line; adding is as in R3. A known answer holds; with none the word list stays.
+In a course known to have no target language the client SHALL show `wordlist` as "Term list": terms with definitions. Its Editor SHALL have no language select and a growing definition field of up to 500 characters, keep the `translationLanguage` its payload has and add none. Views SHALL keep a definition whole, with its line breaks and no translation line; adding is as in R3. On the lesson page a known answer holds; with none the word list stays.
 
 #### Scenario: web-item-wordlist/R4-S1 The picker offers "Term list", and the first Save sends no language
 - **GIVEN** the lesson page of a course with no target language (instruction language `en`), in the UI language `en` and in a second run `ru` (a component test)
@@ -10,7 +10,7 @@ In a course known to have no target language the client SHALL show `wordlist` as
 - **THEN** the entry reads "Term list" with "Terms with definitions the student can add to the dictionary." («Список терминов», «Термины с определениями, которые ученик может добавить в словарь.»), last in the group "Material" with the `book` icon, and there is no "Word list"
 - **AND** the pick sends no request and the editor, headed "Term list", shows no "Translation language" select and one row with "Term" and "Definition" («Термин», «Определение») empty
 - **AND** "Save" sends exactly one `POST` with the type `wordlist` and the payload `{"words": [{"word": "Force", "translation": "A push or a pull "}]}`, with no `translationLanguage` key, nothing trimmed
-- **AND** after the 201 the outline row reads "Terms, Force - A push or a pull " («Термины»), and the editor heading and the delete and move dialogs name the type as a term list, never "Word list" or "Vocab"
+- **AND** after the 201 the outline row reads "Terms, Force - A push or a pull" («Термины»), and the editor heading and the delete and move dialogs name the type as a term list, never "Word list" or "Vocab"
 
 #### Scenario: web-item-wordlist/R4-S2 The rows of terms, their focus and their payload
 - **GIVEN** the term list Editor with the rows "Force", "Mass" and "Time" and no stored language (a component test), in a second run with one row and in a third with 50 rows, in `en` and `ru`
@@ -40,14 +40,15 @@ In a course known to have no target language the client SHALL show `wordlist` as
 - **AND** each definition field's `lang` is `en` in the first run, the stored language, and the course's content language in the second
 
 #### Scenario: web-item-wordlist/R4-S6 A definition of 500 characters is whole in every view
-- **GIVEN** in a course with no target language a list with a definition of 500 characters with spaces and one of 500 without a space (component tests)
-- **WHEN** it is shown in the Editor, in "How students see it", on the preview page and on the student's lesson page
-- **THEN** each shows all 500 characters of both, none cut, shortened or replaced by an ellipsis
+- **GIVEN** in a course with no target language a list whose first row is "Force" with the definition `**bold** <b>x</b> $x^2$ [link](https://example.com)`, a line break and "Unit: newton.", followed by rows with a definition of 500 characters with spaces and one of 500 without a space (component tests)
+- **WHEN** it is shown in the Editor, in "How students see it", on the preview page, on the student's lesson page and in the outline row
+- **THEN** the text of each definition in each view is the stored string exactly, with nothing left out and no ellipsis added, the Editor's definition fields have no `maxlength`, and in the three read views each definition carries the line break mark `data-lines` (what only a browser sees, that nothing is cut on screen, is R4-S14)
+- **AND** the markup is shown character for character, with no bold text, no `b` element, no formula and no link, and the outline row reads "Terms, Force - **bold** <b>x</b> $x^2$ [link](https://example.com)", the first line alone
 
 #### Scenario: web-item-wordlist/R4-S7 The student reads terms with their definitions
 - **GIVEN** a student's lesson of a course with no target language (instruction `ru`) with a list holding "Сила" / "Мера взаимодействия тел.\nЕдиница: ньютон." and "g" / a definition of 500 characters, with no language, and in a second run a list with `translationLanguage` `en`, in the UI language `en` and `ru` (component tests)
 - **WHEN** the lesson page is shown
-- **THEN** each term is followed by its definition in stored order, the line break shown as a line break, the short term beside the long definition whole, and no "Translation:" line stands
+- **THEN** each term is followed by its definition in stored order, each definition's text is the stored string, its line break included, each definition and no term carries the line break mark `data-lines`, and no "Translation:" line stands
 - **AND** each definition has `lang` `ru`, the course's content language, in the first run and `en`, the stored language, in the second
 - **AND** each row has "Add" and the list "Add all", and no request is sent until one is pressed
 
@@ -61,25 +62,28 @@ In a course known to have no target language the client SHALL show `wordlist` as
 #### Scenario: web-item-wordlist/R4-S9 The teacher's views of a term list have no add action
 - **GIVEN** a saved term list in a course with no target language (component tests)
 - **WHEN** the teacher sees it on the live lesson page, on the lesson preview page and in "How students see it"
-- **THEN** each shows the terms and definitions with line breaks and no translation line, even for a stored language
+- **THEN** each shows the terms and definitions, each definition's text as stored with its line breaks and with the mark `data-lines`, and no translation line, even for a stored language
 - **AND** none has "Add", "Add all" or another button of the item, and no add request is sent
 
 #### Scenario: web-item-wordlist/R4-S10 A course that is not known is never treated as one without a language
 - **GIVEN** a course with no target language with a stored list with no language and a definition of 250 characters with a line break; the teacher's course request fails (lesson page, preview page, live page), and the student's course list is held, in a second run fails, and in a third does not hold the course (lesson page, live page) (component tests)
 - **WHEN** each page shows the list, and the teacher opens the picker and the item
 - **THEN** the picker offers neither "Word list" nor "Term list", the row reads "Vocab", and the Editor is the word list's: the select with no language, the hint and counter with 200 ("Characters: 250 of 200")
-- **AND** the views look as a word list: the line break as a space, and on the student's page "Add" and "Add all" with the word list's messages
+- **AND** the views look as a word list: the definition has no mark `data-lines`, so its line break shows as a space, and the student's page has "Add" and "Add all" with the word list's messages
 
 #### Scenario: web-item-wordlist/R4-S11 A later failed course request keeps the known answer
-- **GIVEN** the lesson page at 80rem and wider of a course with no target language whose lessons request failed, the course and parts answered and a term list open; the course request of "Try again" is held (a component test)
+- **GIVEN** the lesson page at 80rem and wider, in the UI language `en`, of a course with no target language (instruction language `ru`) whose lessons request failed, the course and parts answered and a term list open; the course request of "Try again" is held (a component test)
 - **WHEN** the teacher presses "Try again", types in "Term 1" while it runs, and the course request then fails while the lessons answer
 - **THEN** the same term list Editor stays with its typed text and focus, the rows read "Terms", and the picker still offers "Term list" and no "Word list"
+- **AND** each term and definition field keeps `lang` `ru`, the course's content language, not the UI language
 
 #### Scenario: web-item-wordlist/R4-S12 A course answer that arrives late changes the look and keeps the state
-- **GIVEN** a student's lesson page with a term list whose course list request is held, so the list looks as a word list; "Add" of one row answered, "Add" of another held, and focus on a third row's "Add" button (a component test), and in a second run the same on the student's live page
+- **GIVEN** a student's lesson page with a term list whose course list request is held, so the list looks as a word list; "Add" of one row answered, "Add" of another held, and focus on the badge of the answered row (a component test), and in a second run the same on the student's live page
 - **WHEN** the course list answers with no target language, and then the held add answers
 - **THEN** the list takes the look of a term list, the same element as before: the first mark, the result line, the busy button and the focus stay
 - **AND** the held answer then marks its row and reports its counts
+- **AND** in two further runs, on the lesson page at 80rem and wider whose course and lessons requests failed, with the parts answered and a stored list with no language open at its address: the teacher changes a definition of the word list Editor, in the second of them also chooses "Russian" in "Translation language", presses "Try again" with the course request held and keeps typing in a definition; after the course answers with no target language and the lessons answer, the Editor is the term list's with the typed text and the focus stays in that field
+- **AND** "Save", pressed then with no further edit, sends in the first of these runs exactly `{"version": 1, "title": "<the item's title>", "payload": {"words": [<every row as typed>]}}`, with no `translationLanguage` key, and in the second the same with `"translationLanguage": "ru"` in the payload, which no select or text shows
 
 #### Scenario: web-item-wordlist/R4-S13 The keyboard works without the language select
 - **GIVEN** the term list Editor with two rows (a component test)
@@ -88,16 +92,17 @@ In a course known to have no target language the client SHALL show `wordlist` as
 - **AND** the term is a native single-line input of the form, so Enter saves and adds no row, the definition is a native multi-line field with no key handler, so Enter makes a line and Tab leaves it, and focus moves as R4-S2 says
 
 #### Scenario: web-item-wordlist/R4-S14 Terms in Russian and English on a 360 px screen, against the real backend
-- **GIVEN** the real backend, a teacher and a student of a course with no target language, on `desktop-chromium`, `phone-chrome` and `phone-safari`, in the UI language `en` and `ru`, at 360 CSS px (a Playwright test)
+- **GIVEN** the real backend, a teacher and a student of a course with no target language, on `desktop-chromium`, `phone-chrome` and `phone-safari`, in the UI language `en` and `ru`, at 360 CSS px, and a course with the target language `en` holding a word list whose translation has a line break (a Playwright test)
 - **WHEN** the teacher adds a term list by keyboard with a term of 100 characters without a space and a definition of 500 characters with a line break, saves and reloads, and the student adds one term with Enter and then "Add all" with Space
-- **THEN** Tab and Enter act as R4-S13 says, the saved rows are there after the reload, and the student's page shows both terms and definitions whole, with the line break, and marks every row
+- **THEN** Tab and Enter act as R4-S13 says, the saved rows are there after the reload, and the student's page shows both terms and definitions and marks every row
+- **AND** on the student's page the rendered text of the definition holds its line break, and neither a definition nor its row has content beyond its box in either direction or ends in an ellipsis, while the word list's translation renders its line break as a space
 - **AND** where the browser supports `field-sizing` the definition field has no inner scroll, and no page has a horizontal scroll or a covered button
 
 ## MODIFIED Requirements
 
 ### Requirement: R1 The teacher adds a word list and edits its words and translation language
 
-The client SHALL register the type `wordlist` (last entry; group "Material"), offered as a word list only for a course with a target language (without one, R4 applies). A new item opens as a draft. Its Editor SHALL hold a "Translation language" select of every language code, 1 to 50 rows of a word and a translation with add and remove and character counters, emit `{translationLanguage, words}` as typed, and show a 400 at the fields of its paths.
+The client SHALL register the type `wordlist` (last entry; group "Material"), offered as a word list only for a course with a target language (else R4 applies). A new item opens as a draft. Its Editor SHALL hold a "Translation language" select of every language code, 1 to 50 rows of a word and a translation with add, remove and character counters, emit `{translationLanguage, words}` as typed (no key if its payload has none and none is chosen), and show a 400 at the fields of its paths.
 
 #### Scenario: web-item-wordlist/R1-S1 The registry entry and the catalogue row of the type
 - **GIVEN** the application's registry (a unit test), the UI language `en` and in a second run `ru`
@@ -202,11 +207,11 @@ The client SHALL show a `wordlist` item as a list of its words in stored order, 
 #### Scenario: web-item-wordlist/R2-S6 A translation of a word list keeps its look
 - **GIVEN** a student's lesson and the preview page of a course with the target language `en`, holding a list in `ru` whose translation of "apple" is "яблоко\nплод" (component tests)
 - **WHEN** the list is shown
-- **THEN** the translation is shown as before, its line break as a space, not as a definition of a term list is (R4-S7), under the "Translation: Russian" line
+- **THEN** the translation's text is the stored string and it has no mark `data-lines`, unlike a definition of a term list (R4-S7), so it is shown as before, its line break as a space (on screen: R4-S14), under the "Translation: Russian" line
 
 ### Requirement: R3 A student adds one word or all words to the dictionary
 
-On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "Add all" `{all: true}`, one request per item at a time, in a word list and a term list (R4) alike. Its start SHALL clear the item's result line and alerts. A 200 SHALL mark "In your dictionary" exactly the rows whose word is in `added[].text` or `skipped[].word`, and report both counts. A refusal or failure SHALL show its own message and mark nothing. Marks and messages last while the lesson stays loaded.
+On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "Add all" `{all: true}`, one request per item at a time, also in a term list (R4). Its start SHALL clear the item's result line and, except for "Try again", its alerts. A 200 SHALL mark "In your dictionary" exactly the rows whose word is in `added[].text` or `skipped[].word`, and report both counts. A refusal or failure SHALL show its message and mark nothing. Marks and messages last while the lesson stays loaded.
 
 #### Scenario: web-item-wordlist/R3-S1 "Add" sends the word and the row reads "In your dictionary"
 - **GIVEN** a student's lesson with a list holding "apple" and "dog", and the add answering 200 with one added entry, in `en` and `ru`

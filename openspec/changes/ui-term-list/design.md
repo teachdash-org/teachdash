@@ -2,7 +2,7 @@
 
 ## Context
 
-The backend (#1290, on main) stores a `wordlist` item of a course without a target language with no `translationLanguage` and definitions up to 500, and saves its rows as terms (`item-wordlist` R1, R4; `vocabulary` R12). The web hides the type there (`needsTargetLanguage`), the Editor and the View do not know the course, and no auto-growing textarea exists. See proposal.md for the decisions (D1-D20).
+The backend (#1290, on main) stores a `wordlist` item of a course without a target language with no `translationLanguage` and definitions up to 500, and saves its rows as terms (`item-wordlist` R1, R4; `vocabulary` R12). The web hides the type there (`needsTargetLanguage`), the Editor and the View do not know the course, and no auto-growing textarea exists. See proposal.md for the decisions (D1-D23).
 
 ## Goals / Non-Goals
 
@@ -12,14 +12,14 @@ The backend (#1290, on main) stores a `wordlist` item of a course without a targ
 
 ## Decisions
 
-1. **One provider for the fact and the types (D1, D20).** A helper in `items/wordlist/` gives both: the item types with the `wordlist` entry mapped to a term entry (`{...wordlistEntry, names, needsTargetLanguage: false, draftPayload}`), and a context flag the Editor and the View read. `LessonPage` (which also reads the types itself), `StudentLessonPage`, `StudentLivePage`, `LessonPreviewPage` and `LiveTeacherPage` use it. Homework excludes material items and the import page offers no word list: nothing there. Rejected: a new context read by picker, rows, headings and dialogs (more places to forget); deriving the case from the payload (a new draft and a stored list with a language look alike).
+1. **One provider for the fact and the types (D1, D20).** A helper in `items/wordlist/` gives both: the item types with the `wordlist` entry mapped to a term entry (`{...wordlistEntry, names, needsTargetLanguage: false, draftPayload}`; its names are not the catalogue's, the exception `web-content-items` R12 names, D10b), and a context flag the Editor and the View read. `LessonPage` (which also reads the types itself), `StudentLessonPage`, `StudentLivePage`, `LessonPreviewPage` and `LiveTeacherPage` use it. Homework excludes material items and the import page offers no word list: nothing there. Rejected: a new context read by picker, rows, headings and dialogs (more places to forget); deriving the case from the payload (a new draft and a stored list with a language look alike).
 2. **Same component identity (D15).** `Editor` and `View` of the term entry are the very same components. The provider is always rendered at the same place and changes only its values. The mapped list and entry are stable (module constant or memo), else every render remounts the Editor.
-3. **When the course counts as one without a language.** Only an answer that holds the course and has no target language. Not: loading, a failed request, a course list without the course. On the student's pages the answer must be of the current `courseId` (`useStudentLesson` keeps the previous course until the new one answers).
-4. **A known answer holds (D14).** `LessonPage` keeps the fact from a fulfilled course answer and does not reset it on a failed re-read. Reachable with an open editor at 80rem and wider when only the lessons request had failed: the editor pane stands beside "Try again" (R4-S11). The preview hook reads the course once per load, so it needs nothing.
-5. **Payload (D8, D17).** The term editor emits `{words}`, or `{translationLanguage, words}` when the stored payload has a non-empty string there; never `''` or `null`. Nothing is emitted on mount, as today. A 400 at `payload.translationLanguage` marks no control, so the footer banner of `web-content-items` R7-S13 shows.
+3. **When the course counts as one without a language.** Only an answer that holds the course and has no target language. Not: loading, a failed request, a course list without the course. On the student's pages the answer must be of the current `courseId` (`useStudentLesson` keeps the previous course until the new one answers). On the lesson page a failed re-read after such an answer keeps it (decision 4).
+4. **A known answer holds on the lesson page (D14, D22).** `LessonPage` keeps the fact and the content language together from a fulfilled answer of the current course and resets neither on a failed re-read, so `lang` of the rows, fields and views does not fall back to the UI language. Reachable with an open editor at 80rem and wider when only the lessons request had failed: the editor pane stands beside "Try again" (R4-S11). The preview and live pages are not reworked: after a failed re-read they show the list as in an unknown course, read-only.
+5. **Payload (D8, D17, D23).** One rule, on the payload the Editor was given (the draft): while it has no `translationLanguage` key and no language was chosen, the Editor emits `{words}`, in the word list case too; a payload that has the key is emitted as today by the word list Editor (a new word draft has `''`). The term Editor emits the key only when that payload has a non-empty string there, unchanged, and never `''` or `null`; a language chosen while the course was unknown is such a string (R4-S12). Nothing is emitted on mount, as today. In a course with a target language every payload has the key, so its "Choose the translation language." (the backend's 400 at Save) is as before; the backend answers a missing and a blank language alike (`REQUIRED`). A 400 at `payload.translationLanguage` marks no control in the term Editor, so the footer banner of `web-content-items` R7-S13 shows.
 6. **Limits and messages (D6, D19).** Definition 500, counter from 400; term as a word (100, from 80). `wordlistMessages` takes the case and picks the keys and the limit. A course not known to have no target language keeps 200 and 160.
 7. **Growing field (D4).** `ui/TextArea` gets `autoGrow`: `field-sizing: content` under `@supports`, `rows={3}` with the vertical resize where the browser does not know it, no maximum height, no JavaScript.
-8. **Language and line breaks (D16, D18).** A definition, in the field and in the view, has `lang` of the stored language when the list has one, else the course's content language. The stored language is never shown as text. `white-space: pre-line` applies only to a definition of a term list.
+8. **Language and line breaks (D16, D18, D21).** A definition, in the field and in the view, has `lang` of the language in the payload or content when there is one, else the course's content language. The stored language is never shown as text. The View of a term list puts the attribute `data-lines` on the definition's element, and `white-space: pre-line` is set by a selector on that attribute only, never on the class a translation shares. Vitest sees the attribute (present on a term list, absent on a word list and in an unknown course) and the full text; the CSS itself and any clipping (ellipsis, clamp, fixed height with hidden overflow) only a browser sees: R4-S14, the shot `student-filled` and the live-check items.
 9. **Keys.** New names under `items.types.termList`, never inside `items.types.wordlist` (R1-S1 holds its three values); texts under `items.wordlist.terms`, each block added next to its section, nothing reordered.
 
 ## Flyway migrations
@@ -31,6 +31,7 @@ None.
 - A student adds terms and finds nothing in the dictionary until #1292 (D11); at the cap "Delete words you no longer need" cannot free terms there. Accepted: #1292 is the next issue of this lane.
 - #1280 merged later could prefill a language in a new term list: it would be stored and nobody would see it. The PR block names the rule (D12).
 - A textarea turns a stored `\r\n` into `\n` in the field the teacher edits; an untouched row is sent as stored.
+- The e2e specs are written but not run in this change, so before the merge only the shots and the live check prove that line breaks show and nothing of a definition is cut (D21).
 - A browser without `field-sizing` shows three rows with a scroll for a long definition; nothing is cut.
 
 ## UI design
@@ -123,12 +124,17 @@ States: adding (busy "Adding…"), "In your dictionary" badge, result line, fail
 
 ### Live-check items
 
+"Whole" below: every definition reads to its last words, with no ellipsis and no clipped line, and its line breaks show.
+
 - `/teacher/courses/:c/lessons/:l`, teacher, ru, 360: picker entry «Список терминов» and the term editor with a 500-character definition and an unbroken 100-character term (phone width is not shot).
-- Same, teacher, en, about 80rem (narrow editor column beside the preview): rows stack or align without overflow (other width).
-- Student lesson page, ru, 360 and 320: long definition next to a short term, all button states (phone, locale).
-- `/teacher/courses/:c/lessons/:l/preview`, ru, 360: two columns stack (phone).
-- A browser without `field-sizing`, if one is at hand: three-row field that can be resized (not reachable by zshots on Chromium).
-- A term course on the student's live page: same list and actions (same component, not shot).
+- Same route, teacher, en, 1280: "How students see it", scrolled to below the editor: whole.
+- Same route, teacher, en, about 96rem (1536 CSS px; editor and preview side by side, each column about 24rem): the term rows and the preview stack without overflow (other width).
+- `/student/courses/:c/lessons/:l`, student, ru, 360 and 320: long definition next to a short term, whole; all button states (phone, locale).
+- `/teacher/courses/:c/lessons/:l/preview`, teacher, ru, 360: the two columns stack, whole (phone).
+- `/teacher/live/:sessionId`, teacher, en, 1280 and 360: terms and definitions whole, no add action (a touched screen, not shot).
+- `/student/live`, student, en, 360: a term list with the same look and actions, whole (same component, not shot).
+- A word list of a course with the target language `en`, `/student/courses/:c/lessons/:l`, student, en, 1280: its columns stay 1:1 and a translation with a line break reads with a space (shared CSS, R2-S6).
+- `/teacher/courses/:c/lessons/:l`, teacher, en, in a browser without `field-sizing`, if one is at hand: three-row field that can be resized (not reachable by zshots on Chromium).
 
 ### Design rules in play
 
@@ -159,20 +165,21 @@ Desktop 1280x800, by `.agents/zshots.md`; `before/` is taken before the first pr
 
 1. Picker, term course: `picker-term-list`, crop of the "Material" group; `picker-before`, the same crop in `before/`.
 2. Outline row and editor head: no shot: in the full shot `editor-filled`.
-3. Editor, filled: `editor-filled`, full, teacher, en: three terms, one long multi-line definition.
+3. Editor, filled: `editor-filled`, full, teacher, en: three terms, one definition of 500 characters with a line break.
 4. Editor, draft: no shot: component test (R4-S1).
 5. Editor, 50 rows: no shot: component test (R4-S2).
 6. Editor, field errors and over limit: `editor-errors`, crop: term required, definition over 500 with counter.
-7. Student view, filled: `student-filled`, full, student, en: the same list with "Add all".
+7. Student view, filled: `student-filled`, full, student, en: the same list with "Add all"; the long definition whole with its line break, one other definition holding `**b**` markup.
 8. Student view, adding: no shot: busy button unchanged (R3-S3).
 9. Student view, added badge and result line: `student-added`, crop after "Add all" with one skipped.
 10. Student view, failed alert: no shot: unchanged component, text in a component test (R4-S8).
 11. Student view, full banner: no shot: unchanged (`Add.test.tsx`).
 12. Student view, changed with "Reload": no shot: unchanged (`Add.test.tsx`).
 13. Preview page, filled: `preview-page`, full, teacher, en: no actions.
-14. "How students see it", filled: no shot: in the full shot `editor-filled` where it stands beside the editor, else same component as `preview-page`.
+14. "How students see it", filled: no shot: same component as `preview-page` (at 1280 the editor pane is 37rem, so it stands below the editor in the scrolling pane).
 15. Preview, empty: no shot: unchanged line (R2-S3).
 16. Preview, draft: no shot: unchanged line (`web-content-items` R15-S2).
+17. Teacher live page, filled: no shot: same View as `preview-page` (R4-S9, live check).
 
 No shot of 360 px and ru (live check, e2e) or of hover and focus (shared components unchanged).
 
@@ -185,7 +192,7 @@ No shot of 360 px and ru (live check, e2e) or of hover and focus (shared compone
 
 Engineer must look:
 
-- D10 and D10a: scope beyond the issue. `web-content-items` R2 (R2-S2, R2-S19, R2-S20) and R7 (R7-S1) change, since they list the picker of a course with no target language; R7's text is shortened.
+- D10, D10a and D10b: scope beyond the issue. `web-content-items` R12 gets an exception: the term entry's names are not the catalogue's. `web-content-items` R2 (R2-S2, R2-S19, R2-S20) and R7 (R7-S1) change, since they list the picker of a course with no target language; R7's text is shortened.
 - D11: terms a student adds are not visible in the dictionary until #1292.
 
 Routine (decided on the engineer's delegation):
@@ -195,9 +202,10 @@ Routine (decided on the engineer's delegation):
 - D4 the definition grows with its text; D5 Enter is allowed there and the student sees the line breaks.
 - D6 counter from 400 of 500.
 - D7 "Add" and "Add all" unchanged, a "failed" text for terms, the shared "dictionary is full" text.
+- D23 the word list editor adds no empty language to a payload that has none; D22 the content language is kept with the known answer, on the lesson page only; D21 `data-lines` marks a term definition.
 - D8 and D17 a stored language is kept, unseen; its 400 shows as the footer banner.
 - D9 a term saved before is known only after "Add".
-- D14, D15, D19 a course not known stays a word list; a known answer holds; a late answer changes the look without a remount.
+- D14, D15, D19 a course not known stays a word list; a known answer holds on the lesson page; a late answer changes the look without a remount.
 - D16 `lang` of a definition; D18 line breaks only in a term list; D20 one provider.
 - D12, for #1280: its rule "start with the instruction language" must leave out courses without a target language; #1280 is not touched.
 - The two texts for `design-code.md` above.
