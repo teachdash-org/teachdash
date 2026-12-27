@@ -273,7 +273,10 @@ export function useRecorder({
       focusSeq: 0,
     }),
   )
-  const [announcement, setAnnouncement] = useState('')
+  // The text of the hidden region, and the one still to be written after it is emptied.
+  const [region, setRegion] = useState<{ text: string; next?: string }>({
+    text: '',
+  })
   const live = useRef({
     format,
     limit,
@@ -286,7 +289,6 @@ export function useRecorder({
   const runRef = useRef<Run | null>(null)
   const takeRef = useRef<Take | null>(null)
   const uploadRef = useRef<AbortController | null>(null)
-  const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     live.current = {
@@ -300,13 +302,15 @@ export function useRecorder({
     }
   })
 
-  // One announcement: the region is emptied and written in a later task, never in one batch,
-  // so a text that repeats is announced again.
-  const say = useCallback((text: string) => {
-    clearTimeout(sayTimer.current)
-    setAnnouncement('')
-    sayTimer.current = setTimeout(() => setAnnouncement(text), 0)
-  }, [])
+  // One announcement: the region is emptied and, once that is rendered, written in a later
+  // task, so a text that repeats is announced again. The last text wins.
+  const say = useCallback((next: string) => setRegion({ text: '', next }), [])
+  useEffect(() => {
+    const { next } = region
+    if (next === undefined) return
+    const timer = setTimeout(() => setRegion({ text: next }), 0)
+    return () => clearTimeout(timer)
+  }, [region])
 
   // A stop that ends the run: tracks, timers and the recorder.
   const release = useCallback((run: Run) => {
@@ -330,7 +334,6 @@ export function useRecorder({
       // A running upload is aborted; its late end calls nothing.
       uploadRef.current?.abort()
       uploadRef.current = null
-      clearTimeout(sayTimer.current)
       if (takeRef.current) URL.revokeObjectURL(takeRef.current.url)
       takeRef.current = null
     }
@@ -604,7 +607,7 @@ export function useRecorder({
 
   return {
     state,
-    announcement,
+    announcement: region.text,
     record,
     cancel,
     stop,
