@@ -16,7 +16,7 @@ See proposal.md "Why". All code is in `backend/src/main/java/com/teachdash/live/
 
 **Present behaviour.** `submit` in the hub, when a stream already has `MAX_QUEUED_PER_STREAM` (64) tasks queued, logs a warning with the session id, clears the queue (the triggering task is not queued), releases the stream with `QUEUE_OVERFLOW` and calls `close` on a new virtual thread. `release` runs once (compare-and-set): the user's presence goes to the grace period with no event, the slot is freed at once and the stream leaves `streams`. A reconnect inside the grace period is silent to others.
 
-**No production change.** The publisher never blocks: `submit` takes only short locks, and the stream's write lock is taken only by the stream's own tasks and the close thread. The client's `EventSource` reconnects by itself, gets a fresh `state` and re-reads. A production change is made only if the deterministic test shows one is needed.
+**No production change.** The publisher never blocks (R20-S3 proves it): `submit` takes only short locks, and the stream's write lock is taken only by the stream's own tasks and the close thread. The client's `EventSource` reconnects by itself, gets a fresh `state` and re-reads. A production change is made only if the deterministic test shows one is needed.
 
 **What R20 does not promise.**
 - When the client sees the end. A write that is blocked holds the emitter's write lock, so `complete()` waits for it: the slot and the stream list are freed at once, the end of the response comes when that write ends or fails.
@@ -28,7 +28,7 @@ See proposal.md "Why". All code is in `backend/src/main/java/com/teachdash/live/
 - A larger limit: it only moves the threshold, and a stalled client holds more.
 - A `released` check in `submit` (2-4 lines): needed only to promise "nothing after the gap".
 
-**What the client loses and recovers.**
+**What the client loses and recovers.** For the closed stream, R20 takes precedence over every promise of `live-lesson` that an event is sent to or received by a stream; the requirements it names are examples, not the full set (D13). What those events carried comes back in the fresh `state` or by the page's re-read, with these exceptions: a student's announcement (D7, as D14 corrects it) and `draft-changed`, `unfinished-changed` and `content-changed`.
 
 | Event | Page today | After the reconnect |
 |---|---|---|
@@ -43,7 +43,7 @@ See proposal.md "Why". All code is in `backend/src/main/java/com/teachdash/live/
 
 A failed re-read of the student page is silent until the next event or focus (`web-live-lesson` R6-S10), with or without an overflow.
 
-**D7 (Engineer must look).** After such a reconnect a student may see a reviewed or removed answer update without its announcement. Accepted: `web-live-lesson` R6-S13 already allows it.
+**D7, as D14 corrects it (Engineer must look).** After such a reconnect a student may see a reviewed or removed answer update without its announcement. `web-live-lesson` R6-S13 allows the silent update for a review only. The lost "answer removed" announcement is not covered by a web scenario; it is accepted for this change: the gap exists on main today, the data on the page is right after the re-read, only the announcement is lost, and it needs both an overflow and a reset in the gap. The engineer may want an issue for it; none is filed.
 
 **Observation, no change and no issue filed.** `state` does not carry `draft-changed`, `unfinished-changed` or `content-changed`, so the pages that will use them (issues #590, #1223 and the like) must re-read when the stream is restored.
 
@@ -92,11 +92,14 @@ Registration is then either before the flag is set, and the loop of `stop()` see
   - Publish numbered events one at a time and await each on the receiving stream, so that stream can never overflow itself.
   - The hook's wait is bounded and longer than the whole publishing loop. THEN is checked while the hook is still held: assert that the held read has not returned.
   - S2 releases the hook, sets the stored state the new stream must carry, then opens the new stream. `hubWithStateRead` returns a fixed empty state today, so it is changed to return the test's `stored` value, which is empty by default.
+  - S3 holds a write, because a held read takes no write lock of the emitter. It uses `hubWithStateRead` with a hook that does nothing and the existing filter `holdingContentWrite`, as the R19-S10 test does. Open one stream, call `contentChanged` and await the "writing" latch before counting 64: the first state is then written and nothing waits. Publish 64 events; the stream is still open.
+  - S3 publishes the 65th event on another thread and awaits it with a bound shorter than the filter's hold (`BOUND`, after which the write goes on by itself). THEN, with the write still held: the publish has returned and the count of open streams is 0. Then release the write and await the end of the response. With the break "close on the publisher thread" the publish waits for the held write, so the test fails at its THEN and does not hang. No seam in production code.
 - **Race (2), red.** `afterPresenceCounted` resets itself and runs `stop()` then `start()`. `afterRegistration` publishes an event and awaits the participants latch of `hubWithParticipantLatch` with a short bound, with no assertion inside the hook. THEN: the latch was never counted and the stream got neither `state` nor the event. Today it fails there. The hook may run on the registered path only or on both; either passes.
 - **Race (1).** In `LiveDraftServiceRaceTest`, the `LiveSessionRepository` mock is kept in a field. A removal with a running session row announces the drop once (red today). An ended row and an expired row announce nothing (green today, each with a named break). The existing silent tests pass unchanged, because the mock's empty answer means a deleted session.
 
 ## Risks / Trade-offs
 
+- [The held-write case of R20-S3 cannot be built with the existing hooks and would need a new test seam in production code] → the implementer reports it and invents none (D15).
 - [A client that is slow on every burst reconnects each time, and only the warning log shows it] → accepted; one burst does not loop, because events published before the new registration are not queued.
 - [A fix of race (1) with `isParticipant` passes the simple test] → decision 3 forbids it.
 - [A fix of race (2) inside the `compute` lambda passes the hook test and stays racy] → decision 2 requires the lock; no test can tell the two apart, so the reviews check it.
