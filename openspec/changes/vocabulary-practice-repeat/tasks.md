@@ -4,7 +4,7 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
 
 ## 1. Failing tests
 
-- [x] 1.1 Add `V58__vocabulary_practice_results.sql` (design.md "Migrations"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: `PracticeRepeatTest` starts with the migration applied (the existing practice tests run in 3.1).
+- [x] 1.1 Add `V57__vocabulary_practice_results.sql` (design.md "Migrations"; check the number against `origin/main` and the open PRs). No stub is needed. Verify: `PracticeRepeatTest` starts with the migration applied (the existing practice tests run in 3.1).
 - [x] 1.2 Write one test each for vocabulary/R14-S1 to S13. S11 and S12 hold the entry row with `answers/support/HeldRace.behind` (`select id from vocabulary_entries where id = ? for update`) and assert that both requests were queued. S10 and S13 read the kept results directly. The keys of S10 are fixed, and neither their order nor its reverse is the order in which they are sent. Verify: all 13 compile and each fails at its THEN step.
 
 ## 2. Test review

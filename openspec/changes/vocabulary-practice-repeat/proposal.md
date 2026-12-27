@@ -23,7 +23,7 @@ Unattended run. "Issue" marks what #1085 asks; "main agent" marks a point decide
 - **D17** (main agent). The migration takes the next free number: `origin/main` is at V56 (the number is in D20). Compared again right before the merge. It is one `create table`, with no backfill; no test that only proves that it ran.
 - **D18** (main agent). The follow-up of D8 is named below and filed later in this change, not at the spec stage.
 - **D19** (main agent). A small change: no new class layer, no general idempotency mechanism, no header, no config property for the 10.
-- **D20** (main agent, tests phase). The migration is V58: the open PR #1305 now holds V57. Compared again right before the merge.
+- **D20** (main agent, tests and code phase). The migration was V58 in the tests phase, because the open PR #1305 held V57. It is V57 since before the code gate: `origin/main` is at V56, #1305 is a draft without its code gate, and Flyway refuses a lower number that arrives after a higher one. Compared again right before the merge.
 - **D21** (main agent, tests phase). Each condition of the design has a case that turns red without it; the breaks that tasks.md did not name yet are added to 3.2. The existing `@Transactional` has no case of its own; the code review reads it.
 - **D28** (main agent, code phase). Conditions the finished code showed no test holds get more cases under the same THENs, with no change of the spec: the pruning counts per entry (S10), the group lengths, hex digits and hyphens of the key (S5), the redacted `toString` of the kept result (S13), the UTF-8 bytes in the hash, so that two Cyrillic answers of one length differ (S3). Two have no case, because no response can show them: `requestId != null` before the lookup (it saves a query) and the newline in the hash.
 
@@ -40,7 +40,7 @@ One angle, run with no engineer to agree it (unattended run). `researcher-1`, ho
 - The practice answer takes an optional `requestId`. A repeat with the same key, mode and answer returns the first result and writes nothing.
 - The same key with another mode or answer is 409 `REQUEST_ID_REUSED`.
 - A call without `requestId` works as today.
-- The newest 10 results per entry are kept in a new table (migration V58).
+- The newest 10 results per entry are kept in a new table (migration V57).
 
 ## Out of Scope
 
