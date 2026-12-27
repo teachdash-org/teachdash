@@ -47,7 +47,7 @@ Inferred, not confirmed: Enter in an open native list is handled by the list, no
 
 ### Tests (D12)
 
-jsdom submits nothing from a key, clicks no button from Enter and opens no native list, so the component tests prove that the `keypress` of Enter is prevented (with `charCode: 13`, else React's handler is never reached), that `keydown` is not, that the Enter `keypress` of "Check" is not prevented and that a click sends. No e2e is added: Chromium on Linux never submits from a select, so an e2e could not fail without the fix.
+jsdom submits nothing from a key, clicks no button from Enter and opens no native list, so the component tests prove that the `keypress` of Enter is prevented (with `charCode: 13`, else React's handler is never reached), also on a select with no form around it (D8), that `keydown` is not, that the Enter `keypress` of "Check" is not prevented and that a click sends. No e2e is added: Chromium on Linux never submits from a select, so an e2e could not fail without the fix.
 
 ## Risks / Trade-offs
 

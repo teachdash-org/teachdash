@@ -20,6 +20,7 @@ Decisions of the run:
 - D11 (decided by the main agent on the engineer's delegation): the handler and comment in `ItemSettingsForm.tsx` are removed as redundant; the existing test of `web-content-items/R29-S3` stays unchanged and proves the settings select through `ui/Select`.
 - D12 (decided by the main agent on the engineer's delegation): the stale e2e comments (`itemAttempts.spec.ts` line 1064, `itemDropdown.spec.ts` lines 1092-1093) are left unless the implementer touches those lines anyway. No e2e is added: Chromium on Linux never submits from a select, so an e2e could not fail without the fix.
 - D13 (decided by the main agent on the engineer's delegation): final screenshot set: "no screenshots: no markup, CSS, copy or token change". The visual-reviewer is skipped.
+- D14 (decided by the main agent on the engineer's delegation): spec-critic round 1: F1 (low) is fixed, the test of `ui/Select` also covers a select with no form. F2 (low, already on `main`: `web-item-dropdown` R3 says "no key handler of the page" while `ui/InlineSelect.tsx` has one) is outside the change and not filed.
 
 Research (one angle, `frontend-researcher-1`: the form around the answer, the users of `ui/Select`, the specs and the browsers): the form is still in `ui/AnswerFrame.tsx`, so D5 does not apply; Enter on the pick select activates "Check" (on the homework page "Save") on macOS while that button is shown; no code or test relies on the default; no spec text conflicts, so only the scenario is added.
 
