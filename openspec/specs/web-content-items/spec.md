@@ -5,7 +5,8 @@
 Teacher-written content items in the web client: the shared content renderer that turns a
 teacher's Markdown text with `$...$` formulas into safe HTML, and the reading layout of that
 content, in English and Russian, on desktop and phones. It also covers hiding a saved item from
-students in the lesson editor, and showing the teacher which items are hidden, and the
+students in the lesson editor, showing the teacher which items are hidden, the lesson preview
+as students see the lesson, without its hidden parts and items, and the
 teacher's fields for the number of attempts and the hint of a saved item, with their preview.
 
 ## Requirements
@@ -2351,7 +2352,7 @@ The outline head of the lesson page SHALL show a link "Preview" (Russian «По�
 
 ### Requirement: R22 The preview page shows the lesson through the registry views with local state only
 
-The preview page SHALL show the lesson as the student page does (web-student-content R3): the `h1` is the lesson title, parts as `h2` sections, items not hidden from students with title and registry `View` over the saved item's `project(payload)`, in the course language, without `onAnswer`: local state only, no Send, result or answer request. A notice under the `h1` SHALL say nothing is saved or sent. The page SHALL show loading, error, not-found, empty and unsupported states, and fit a phone.
+The preview page SHALL show the lesson as students see it (web-student-content R3): parts not hidden are `h2` sections, their items not hidden from students have title and registry `View` over the saved `project(payload)`, in the course language, without `onAnswer`: local state only, no Send, result or answer request. A notice SHALL say nothing is saved or sent, and a line that hidden parts are left out. It SHALL show loading, error, not-found, empty and unsupported states, and fit a phone.
 
 #### Scenario: web-content-items/R22-S1 The saved lesson is shown in order through the registry views
 - **GIVEN** the lesson "Present Simple" of the course "English B1" with the part "Warm-up" holding a theory item titled "Hello" (text "Say **hello**.") and the part "Practice" holding an untitled gap-fill item (text "I have a ", gap with the accepted answer "cat", text "."), the editor of the lesson page open on the theory item with an unsaved change, and in a second run the UI language `ru` with the Cyrillic lesson "Простое настоящее" and a gap-fill item whose accepted answer is «кот»
@@ -2447,6 +2448,24 @@ The preview page SHALL show the lesson as the student page does (web-student-con
 - **THEN** neither the hidden titles nor their texts are anywhere in the page's DOM, in text or in an attribute, and in the second run the retried part shows only the item that is not hidden
 - **AND** the part "Notes" keeps its `h2` and shows "Nothing in this part yet.", the other parts and items keep their order, and the requests are those of R22-S1
 - **AND** the lesson page of the same lesson still lists the hidden items, with their badge (R23)
+
+#### Scenario: web-content-items/R22-S15 Hidden parts are left out with one line
+- **GIVEN** a lesson with a visible part "Warm-up", a hidden part "Page 1" with items (one request of its items failing in a second run) and a visible empty part "Notes", in `en` and in `ru`
+- **WHEN** the preview page is shown
+- **THEN** one muted line "Hidden parts are not shown here." («Скрытые части здесь не показаны.») stands under the notice, with no live region role
+- **AND** neither the title, the items nor an alert of "Page 1" is in the page's DOM, "Warm-up" and "Notes" keep their order, "Notes" shows "Nothing in this part yet.", and the requests are those of R22-S1
+
+#### Scenario: web-content-items/R22-S16 All parts hidden, and none
+- **GIVEN** a lesson whose parts are all hidden, and in a second run a lesson with no hidden part
+- **WHEN** the preview page is shown
+- **THEN** the first shows the line "Hidden parts are not shown here." and then "This lesson has no content yet."
+- **AND** the second has no such line, also while loading and with the load error
+
+#### Scenario: web-content-items/R22-S17 A part shown elsewhere appears after a reload
+- **GIVEN** the preview page loaded with a hidden part, which another tab then shows
+- **WHEN** the page stays open, and is then reloaded
+- **THEN** before the reload the part is still left out
+- **AND** after it the part and its items are shown and the line is gone
 
 ### Requirement: R23 A teacher hides an item from students and sees which items are hidden
 The head of a saved item SHALL end with the checkbox "Hidden from students", ticked for a hidden item. A change SHALL send at once `PUT` or `DELETE` `.../items/{itemId}/teacher-only` under the page's one item guard, and the page SHALL show what the server confirmed. A hidden item SHALL carry a badge with text in its row and head, and SHALL NOT be tickable in select mode.

@@ -16,6 +16,7 @@ export function Button({
   icon,
   rowAction,
   fullWidth,
+  compact,
   ariaLabel,
   ariaPressed,
   ariaExpanded,
@@ -42,6 +43,8 @@ export function Button({
   icon?: IconName
   rowAction?: boolean
   fullWidth?: boolean
+  // Less side padding from 64rem, for a row that has to fit a narrow pane.
+  compact?: boolean
   ariaLabel?: string
   ariaPressed?: boolean
   ariaExpanded?: boolean
@@ -68,6 +71,7 @@ export function Button({
   if (Icon) classes.push(styles.withIcon)
   if (rowAction) classes.push(styles.rowAction)
   if (fullWidth) classes.push(styles.fullWidth)
+  if (compact) classes.push(styles.compact)
   // The shown label of the grid branches dims with the aria-disabled button, as the plain one.
   const dimmedLabel = ariaDisabled
     ? `${styles.label} ${styles.dimmed}`

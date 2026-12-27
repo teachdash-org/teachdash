@@ -57,6 +57,23 @@
   }
 }
 
+/* A row of compact buttons in the outline: the same start, and from 64rem the row also ends
+   further out by as much, so that its labels get the whole column. */
+.startEdgeCompact {
+  margin-inline-start: calc(-1 * var(--space-inline));
+}
+
+@media (min-width: 64rem) {
+  .startEdgeCompact {
+    margin-inline: calc(-1 * (var(--space-inline) + var(--border-width)));
+  }
+
+  /* Below 64rem the padding stays, and with it the size of the tap target. */
+  .compact {
+    padding-inline: var(--space-inline);
+  }
+}
+
 /* The same for the lesson tree: the icon is centred under the lesson chevrons. */
 .startEdgeTree {
   margin-inline-start: calc(

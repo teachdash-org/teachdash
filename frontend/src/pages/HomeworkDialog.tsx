@@ -77,6 +77,7 @@ export function HomeworkDialog({
   onCancel,
   onAdded,
   onGone,
+  onRefusedHidden,
 }: {
   courseId: string
   // The ticked items as the lesson lists them now, in outline order.
@@ -90,6 +91,8 @@ export function HomeworkDialog({
   onAdded: (name: string, count: number) => void
   // A request answered 404: the page reads the lesson's items again.
   onGone: () => void
+  // An item was refused as hidden: the page reads which parts are hidden now.
+  onRefusedHidden: () => void
 }) {
   const { t, i18n } = useTranslation()
   const [studentsRead, setStudentsRead] = useState<ReadState>('loading')
@@ -311,6 +314,13 @@ export function HomeworkDialog({
     onGone()
   }
 
+  // After a refusal: what it says is gone or hidden is read again.
+  function readAfter(failure: unknown) {
+    if (!(failure instanceof ApiError)) return
+    if (failure.status === 404) readAgain()
+    else if (failure.code === 'ITEM_TEACHER_ONLY') onRefusedHidden()
+  }
+
   function refused(failure: unknown, studentId: string, name: string) {
     const closed =
       failure instanceof ApiError && failure.code === 'LESSON_NOT_OPEN'
@@ -348,7 +358,7 @@ export function HomeworkDialog({
           : undefined,
         ...refused(failure, target.id, target.name),
       })
-      if (failure instanceof ApiError && failure.status === 404) readAgain()
+      readAfter(failure)
     }
     refocus.current = true
   }
@@ -375,7 +385,7 @@ export function HomeworkDialog({
         : t('homeworkDialog.partial', values),
       added: sent.slice(0, index).map((item) => item.name),
     })
-    if (failure instanceof ApiError && failure.status === 404) readAgain()
+    readAfter(failure)
     refocus.current = true
   }
 

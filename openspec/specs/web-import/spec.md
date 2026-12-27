@@ -558,7 +558,7 @@ A failed draft request SHALL show a translated text of its own for its cause, in
 
 ### Requirement: R8 The teacher chooses pages and starts drafting them into a lesson
 
-The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pages that are not yet drafted, a course and a lesson, and start one page draft. A drafted page SHALL be marked and not selectable. A lesson with no free part SHALL send nothing. The dialog SHALL say that students with the lesson open see each page as it is added. A refused or unanswered start SHALL be said, and no second draft made of the same press.
+The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pages that are not yet drafted, a course and a lesson, and start one page draft. A drafted page SHALL be marked and not selectable. A lesson with no free part SHALL send nothing. The dialog SHALL say that added pages are hidden from students until the teacher shows them. A refused or unanswered start SHALL be said, and no second draft made of the same press.
 
 #### Scenario: web-import/R8-S1 The select mode marks the pages
 - **GIVEN** a ready import of 4 pages whose drafts list is empty with `draftedPages` [2]
@@ -588,7 +588,7 @@ The viewer of a ready import SHALL offer "Add pages to a lesson": choose 1-40 pa
 #### Scenario: web-import/R8-S4 The dialog offers a course and a lesson
 - **GIVEN** courses "English B1" (`c1`, target `en`) and "Russian A2" (`c2`, target `ru`), a lesson of `c2` with 20 parts and one with 18, the address naming `c2` and the second, and in further runs 2 pages ticked, one course with one lesson, no course, a course with no lesson, and a failing course read
 - **WHEN** the dialog is opened with 3 pages ticked, "Add pages" pressed with nothing chosen and with the full lesson chosen, and "Check again" or "Try again" pressed where offered, the read then answering
-- **THEN** the address's course and lesson are chosen, an only course and lesson too, titles carry the course's `lang`, and the notice "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers." is shown
+- **THEN** the address's course and lesson are chosen, an only course and lesson too, titles carry the course's `lang`, and the notice "Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers." is shown (Russian «Добавленные страницы скрыты от учеников. Проверьте их и откройте на странице урока. Упражнения, которые не удалось распознать, добавляются картинками, на них могут быть напечатаны ответы.»), for a lesson with parts and for one with none
 - **AND** the lesson with 18 parts shows "This lesson has room for 2 more parts. Later pages will not be added.", and with 2 pages ticked no such line
 - **AND** "Choose a course." or "Choose a lesson." stands at a missing select, the full lesson shows "This lesson already has 20 parts. Choose another lesson.", no POST is sent, and focus is on the first such select, which the message describes
 - **AND** no course, no lesson (with its link and "Check again") and the failed read ("Try again") each say so
@@ -664,7 +664,7 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 - **THEN** one DELETE is sent, the draft is read at once after the 204, the held answer changes nothing, and the button reads "Stopping…" until a read succeeds
 - **AND** then focus is on the panel heading and the banner reads "Stopped. Added pages stay in the lesson. Page 2 is still being read and may still be added."
 - **AND** page 3 reads "Not added" and its thumbnail has no mark, there is no "Open the lesson", "Convert by region" or "Close", and "Add pages to a lesson" is disabled and described by "Page 2 is still being read."
-- **AND** when page 2 has ended the banner loses that sentence; "Open the lesson", "Check the new items and their answers before students use them.", "Convert by region" for page 1 and "Close" appear, and the button is enabled and, pressed, gives page 3 a checkbox
+- **AND** when page 2 has ended the banner loses that sentence; "Open the lesson", "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.", "Convert by region" for page 1 and "Close" appear, and the button is enabled and, pressed, gives page 3 a checkbox
 - **AND** the second run shows "Pages added:" with its counts, not "Stopped", with focus on the panel heading
 
 #### Scenario: web-import/R9-S5 A stop that fails
@@ -684,7 +684,7 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 - **WHEN** the end is read
 - **THEN** one alert reads "You have used today's recognition limit. Try again tomorrow.", pages 3 and 4 read "Not added" with no text of their own, and page 2 keeps its text
 - **AND** the alert is the only announcement of the end, and focus does not move unless it was on "Stop adding pages", which hands it to the heading
-- **AND** the panel has "Open the lesson", "Check the new items and their answers before students use them." and "Convert by region" for page 1, and only page 1's thumbnail keeps a mark, "Added"
+- **AND** the panel has "Open the lesson", "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them." and "Convert by region" for page 1, and only page 1's thumbnail keeps a mark, "Added"
 
 #### Scenario: web-import/R9-S8 The lesson of the draft is gone
 - **GIVEN** a shown draft whose lesson or course is no longer listed or whose page failed `LESSON_DELETED`, in a second run a failing lesson read, and in a third a draft that ends `failed` with `LESSON_DELETED`
@@ -708,12 +708,12 @@ The viewer SHALL show one page draft of the import in a panel: the newest queued
 
 ### Requirement: R10 A page draft's result leads to the lesson and to "Convert by region"
 
-An ended page draft SHALL stay until "Close", a new start, or a running draft found by a 409 replaces it, with a link to its lesson and, for each page with image items, "Convert by region". That link, `select=1`, SHALL start the region mode on the page with that course, lesson and part, the parameter removed; a link without `select=1` SHALL NOT start it, as before. The image items SHALL be kept.
+An ended page draft SHALL stay until "Close", a new start, or a running draft found by a 409 replaces it, with a link to its lesson and, for each page with image items, "Convert by region". It SHALL say to check the items and answers, then show the pages. That link, `select=1`, SHALL start the region mode on the page with that course, lesson and part, the parameter removed; a link without `select=1` SHALL NOT start it, as before. The image items SHALL be kept.
 
 #### Scenario: web-import/R10-S1 The summary of a finished draft
 - **GIVEN** a draft of 3 pages that ends `done`: page 1 `done` `{saved: 3, asImage: 1, failed: 0}`, page 2 `failed` `LIBRARY_FULL` with a `partId` and `{saved: 2, asImage: 0, failed: 1}`, page 3 `failed` with nothing saved; and in a second run all failed with nothing saved
 - **WHEN** the end is read
-- **THEN** the heading is "Pages for “Unit 1”" and a banner reads "Pages added: 2 of 3." and "Items: 5, as images: 1, not saved: 1", "Open the lesson" leads to the lesson, and "Check the new items and their answers before students use them." is shown
+- **THEN** the heading is "Pages for “Unit 1”" and a banner reads "Pages added: 2 of 3." and "Items: 5, as images: 1, not saved: 1", "Open the lesson" leads to the lesson, and "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them." (Russian «Проверьте новые элементы и ответы, затем откройте страницы ученикам. До этого страницы можно переименовать.») is shown
 - **AND** only the banner announces the end, focus does not move, and page 3 has no thumbnail mark and can be ticked again
 - **AND** with all failed the banner is neutral and there is no "Open the lesson"
 

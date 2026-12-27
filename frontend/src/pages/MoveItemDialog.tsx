@@ -64,6 +64,7 @@ export function MoveItemDialog({
   onItemGone,
   readImpact,
   onMove,
+  onInHomework,
 }: {
   // The part that holds the item.
   source: PartPlace
@@ -81,6 +82,8 @@ export function MoveItemDialog({
   readImpact: DeleteImpactRead
   // Sends the move; a failure throws and keeps the dialog open.
   onMove: (target: ChosenPlace) => Promise<void>
+  // The move was refused because of a homework: the page reads which parts are hidden now.
+  onInHomework: () => void
 }) {
   const { t } = useTranslation()
   const [step, setStep] = useState<Step>({ kind: 'choose' })
@@ -181,8 +184,8 @@ export function MoveItemDialog({
     element?.focus()
   })
 
-  // Sends the move. A 404 is told apart while the dialog stays busy, and a full part or
-  // other languages go back to the first step; other failures stay on their step.
+  // Sends the move. A 404 is told apart while the dialog stays busy, and a full part, an
+  // item held by a homework or other languages go back to the first step; other failures stay on their step.
   function send(place: ChosenPlace, onEnd?: () => void) {
     if (inFlight.current) return
     setNotice(undefined)
@@ -196,6 +199,9 @@ export function MoveItemDialog({
           if (failure.status === 404) return target.classify(place)
           if (failure.code === 'ITEM_LIMIT_REACHED') {
             setNotice(t('items.moveTo.limit', { part: place.partTitle }))
+          } else if (failure.code === 'ITEM_IN_HOMEWORK') {
+            setNotice(t('items.moveTo.inHomework'))
+            onInHomework()
           } else if (failure.code === 'LANGUAGE_PAIR_MISMATCH') {
             setNotice(errorMessage(failure, t))
           } else {
@@ -274,6 +280,9 @@ export function MoveItemDialog({
   const partReady = !partsBlocked && parts.status === 'ready'
   // The label of the primary: a move to another lesson goes on to the confirm step.
   const sendsAtOnce = choice.lessonId === source.lessonId
+  // A native option cannot hold a badge: the mark of a chosen hidden part is the hint.
+  const hiddenTarget =
+    parts.items.find((entry) => entry.id === partValue)?.hidden === true
 
   const title = t('items.moveTo.title', { title: heading })
   const cancel = () => {
@@ -400,8 +409,12 @@ export function MoveItemDialog({
           hint={
             partReady && parts.items.length === 0
               ? t('items.moveTo.noParts')
-              : undefined
+              : hiddenTarget
+                ? t('parts.hidden.mark')
+                : undefined
           }
+          // The line is kept where a choice can bring the mark, so the buttons do not move.
+          reserveHint={parts.items.some((entry) => entry.hidden === true)}
           error={fieldErrors.errors.part}
           inputRef={partRef}
           disabled={submitting || !partReady}

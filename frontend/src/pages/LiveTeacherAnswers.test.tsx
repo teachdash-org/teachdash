@@ -1947,3 +1947,136 @@ test('[web-live-lesson/R3-S17] The end closes a panel with nothing to lose', asy
     FakeEventSource.instances = []
   }
 })
+
+// Answers of the items of a hidden part (web-content-structure R31).
+
+const secretGap = gapFill('i5', 'Тайные пропуски')
+const secret = (minute: number) =>
+  answer('i5', 'correct', {
+    ...at(minute),
+    item: {
+      type: secretGap.type,
+      title: secretGap.title,
+      payload: secretGap.payload,
+    },
+  })
+const hiddenSecond = [
+  part('p1', 'Разминка', 1),
+  { ...part('p2', 'Практика', 2), hidden: true },
+]
+
+test('[web-content-structure/R31-S5] Answers of hidden items are not counted but stay in the panel', async () => {
+  backend({
+    [P]: json(hiddenSecond),
+    [items('p2')]: json([secretGap]),
+    [answersOf('a')]: inTurn(
+      json([...FULL, secret(10)]),
+      // The next read also turns a visible result, to show when it has been applied.
+      json([full('i2', 'wrong'), FULL[1], secret(20)]),
+    ),
+  })
+  const view = await running()
+  const announced = writes()
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2']),
+  )
+  expect(counter('Мой день')).toEqual(['Item 3', 'Answered: 1 of 2'])
+  expect(screen.getAllByText(/^Item \d/)).toHaveLength(3)
+  const counts = ['Correct 1', 'Not correct 0', 'To check 1']
+  expectAnswered('Анна Петрова', 'Answered: 2 of 3')
+  expect(countsOf('Анна Петрова')).toEqual(counts)
+
+  await openAnswers('Анна Петрова')
+  const shown = () => detail('Анна Петрова')
+  expect(within(shown()).getByText('Answered: 2 of 3')).toBeTruthy()
+  const listed = within(shown())
+    .getAllByRole('listitem')
+    .map((each) => each.textContent)
+  for (const count of counts) expect(listed).toContain(count)
+  expect(headings('Анна Петрова')).toEqual([
+    'H2 Анна Петрова',
+    'H3 Разминка',
+    'H4 2. Пропуски',
+    'H4 3. Мой день',
+    'H3 Практика',
+    'H4 Тайные пропуски',
+  ])
+
+  await saved('a', 'i5')
+  await waitFor(() =>
+    expect(
+      within(shown())
+        .getAllByRole('listitem')
+        .map((each) => each.textContent),
+    ).toContain('Not correct 1'),
+  )
+  expect(calls(answersOf('a'))).toHaveLength(2)
+  expect(announced).toEqual([])
+  view.unmount()
+  fetchMock.mockReset()
+  FakeEventSource.instances = []
+
+  // The only answerable item is in the hidden part.
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  backend({
+    [P]: json(hiddenSecond),
+    [items('p1')]: json([theory]),
+    [items('p2')]: json([secretGap]),
+  })
+  await running()
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+  expect(answerCalls()).toEqual([])
+  expect(anyNumber()).toBeNull()
+  expect(screen.queryByText(/^Answered: /)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Answers/ })).toBeNull()
+  expect(within(panel()).queryByText('Loading…')).toBeNull()
+})
+
+test('[web-content-structure/R31-S6] The last counted part becomes hidden while a panel is open', async () => {
+  const two = [part('p1', 'Разминка', 1), part('p2', 'Практика', 2)]
+  backend({
+    [P]: inTurn(json(two), json([two[0], { ...two[1], hidden: true }])),
+    [items('p1')]: json([theory]),
+    [items('p2')]: json([secretGap]),
+    [`${SESSION}/state`]: () =>
+      new Response(JSON.stringify({ status: 409, code: 'PART_HIDDEN' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    [answersOf('a')]: json([secret(10)]),
+  })
+  await running()
+  await openAnswers('Анна Петрова')
+  await waitFor(() =>
+    expect(
+      within(detail('Анна Петрова')).getByText(/^Answered: /),
+    ).toBeTruthy(),
+  )
+
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Bring students here: Практика' }),
+    ),
+  )
+  await screen.findByText(en.live.follow.partHidden)
+
+  const shown = detail('Анна Петрова')
+  expect(
+    within(shown).getByRole('heading', { level: 4, name: /Тайные пропуски/ }),
+  ).toBeTruthy()
+  expect(within(shown).queryByText(/^Answered: /)).toBeNull()
+  expect(
+    within(shown).queryByText(/^(Correct|Not correct|To check) /),
+  ).toBeNull()
+
+  const before = answerCalls()
+  await saved('a', 'i5')
+  await saved('b', 'i5')
+  expect(answerCalls()).toEqual(before)
+
+  await act(async () => fireEvent.click(backButton()))
+  expect(screen.queryByRole('button', { name: /^Answers/ })).toBeNull()
+  expect(document.activeElement).toBe(studentsHeading())
+})

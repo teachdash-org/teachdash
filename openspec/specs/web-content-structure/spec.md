@@ -1,7 +1,7 @@
 # web-content-structure Specification
 
 ## Purpose
-The teacher's content structure screens in the web client: the Courses page, the course page with its lessons, and the lesson page with its parts and lesson tree. Creating, renaming and deleting courses; creating, renaming, moving and deleting lessons and parts; copying lessons; moving items to another part, lesson or course; the affected-student count in delete dialogs; in English and Russian, on desktop and phones, and by keyboard.
+The teacher's content structure screens in the web client: the Courses page, the course page with its lessons, and the lesson page with its parts and lesson tree. Creating, renaming and deleting courses; creating, renaming, moving and deleting lessons and parts; copying lessons; showing and hiding parts, with a mark on each part that is hidden from students, and how the items of a hidden part are treated where the teacher picks items or brings students to them; moving items to another part, lesson or course; the affected-student count in delete dialogs; in English and Russian, on desktop and phones, and by keyboard.
 
 ## Requirements
 
@@ -485,7 +485,7 @@ With the UI language `ru` the course page, its dialogs and its messages SHALL sh
 
 ### Requirement: R9 The lesson page and the lesson tree
 
-The lesson page SHALL list parts by position under the `h1`. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty and load-failed states, and "Add part" once loaded. The tree SHALL be in place from 80rem, a drawer from 64rem, absent below (back button). Part heads SHALL show counts, and actions by the reveal rule, hidden ones keeping their space. Link state titles and parts SHALL count only for their writer. Select mode (web-homework R1) hides "Add part" and part actions.
+The page SHALL list parts by position under the `h1`. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty and load-failed states, and "Add part" once loaded. The tree SHALL be in place from 80rem, a drawer from 64rem, else absent. Heads SHALL show counts, actions by the reveal rule, unshown ones keeping space; a hidden part's always shows them. Link state titles and parts SHALL count only for their writer. Select mode (web-homework R1) hides "Add part" and part actions.
 
 #### Scenario: web-content-structure/R9-S1 A lesson title opens the lesson page
 - **GIVEN** a logged-in teacher on `/teacher/courses/c1` with the lesson "Greetings" (id `l1`), at 64rem and wider
@@ -496,8 +496,8 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S2 Each part is shown in order with its actions
 - **GIVEN** the backend returns, by position, the parts "Vocabulary" (1), "Dialogues" (2) and "Quiz" (3) for the lesson "Greetings", and the items request of each part answers an empty list
 - **WHEN** the teacher opens the lesson page at 80rem and wider
-- **THEN** a list named "Parts" shows the parts in the order returned, each as a heading of level 2 with the part title and the word button "Delete" at the right on the first line, and the word buttons "Rename", "Up" and "Down" on a second line
-- **AND** the accessible names of the buttons are "Rename: ", "Up: ", "Down: " and "Delete: " followed by the part title, and every part shows all four buttons at once because every part is empty (R9-S18)
+- **THEN** a list named "Parts" shows the parts in the order returned, each as a heading of level 2 with the part title and the word button "Delete" at the right on the first line, and the word buttons "Rename", "Up", "Down" and "Hide from students" on a second line, wrapping to a next line when they do not fit
+- **AND** the accessible names of the buttons are "Rename: ", "Up: ", "Down: ", "Hide from students: " and "Delete: " followed by the part title, and every part shows all five buttons at once because every part is empty (R9-S18)
 - **AND** each head shows the count "0 items" beside the title and no badge, each part shows the text "No items yet. Use the button below to add the first one." and then its "Add item" button, and "Add part" is the last element after the last part
 
 #### Scenario: web-content-structure/R9-S3 The title is shown at once and on a deep link
@@ -580,28 +580,28 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S14 The page fits a 360 px screen in both languages
 - **GIVEN** a part with a 200-letter Cyrillic title without spaces and a part with a short title, and the UI language is `en` in one run and `ru` in another
 - **WHEN** the teacher opens the lesson page at 360 CSS px
-- **THEN** the page has no horizontal scroll, the long title wraps and is never truncated, "Delete" stays at the right of the first line, and "Rename", "Up" and "Down" are on the next line, wrapping to a second line when they do not fit
+- **THEN** the page has no horizontal scroll, the long title wraps and is never truncated, "Delete" stays at the right of the first line, and "Rename", "Up", "Down" and "Hide from students" are on the next line, wrapping to a second line when they do not fit
 - **AND** "Add part" fills the row height under the last part and the last element is not hidden by the fixed tab bar
 
 #### Scenario: web-content-structure/R9-S15 The page reads in Russian and works by keyboard
 - **GIVEN** the UI language is `ru`, the course "Английский B1" with the lessons "Приветствия" and "На рынке" and the parts "Лексика" and "Диалоги"
 - **WHEN** the teacher opens the lesson page at 80rem and wider, and tabs from the top of the page
-- **THEN** the list is named «Части», the buttons read «Добавить часть», «Переименовать», «Вверх», «Вниз» and «Удалить» with the accessible names «Переименовать: », «Вверх: », «Вниз: » and «Удалить: » and the part title, the empty text reads «Частей пока нет. Добавьте первую часть кнопкой ниже.», each part reads «0 элементов», «Элементов пока нет. Добавьте первый элемент кнопкой ниже.» and «Добавить элемент», the load error reads «Не удалось загрузить части.» and the not-found text reads «Урок не найден. Вернитесь к курсу и выберите другой урок.» with the link «К курсу»
+- **THEN** the list is named «Части», the buttons read «Добавить часть», «Переименовать», «Вверх», «Вниз», «Скрыть от учеников» and «Удалить» with the accessible names «Переименовать: », «Вверх: », «Вниз: », «Скрыть от учеников: » and «Удалить: » and the part title, the empty text reads «Частей пока нет. Добавьте первую часть кнопкой ниже.», each part reads «0 элементов», «Элементов пока нет. Добавьте первый элемент кнопкой ниже.» and «Добавить элемент», the load error reads «Не удалось загрузить части.» and the not-found text reads «Урок не найден. Вернитесь к курсу и выберите другой урок.» with the link «К курсу»
 - **AND** the tree reads «Курс», «Скрыть», «Показать уроки», «Закрыть список уроков», «Загрузка…» and «Частей пока нет.», each chevron is named «Показать части: » and the lesson title, the drawer is named «Уроки», and no text is English
-- **AND** the tab order is the skip link, the rail item, the tree (its "Hide" button, then each lesson's chevron and link and the part links of an expanded lesson, then "Add lesson" (R20)), then the outline head's "Rename" (R20), then its "Preview" (web-content-items/R21), then its "Select" (web-homework R1), then its "Import from a file" (web-import R1), then its "Start live lesson" (web-live-lesson R1), then the outline, where each part's buttons come in the visual order "Delete", "Rename", "Up", "Down" (the name heading is not a tab stop), then that part's "Add item" and then the next part, and after the last part "Add part", with a disabled button skipped
+- **AND** the tab order is the skip link, the rail item, the tree (its "Hide" button, then each lesson's chevron and link and the part links of an expanded lesson, then "Add lesson" (R20)), then the outline head's "Rename" (R20), then its "Preview" (web-content-items/R21), then its "Select" (web-homework R1), then its "Import from a file" (web-import R1), then its "Start live lesson" (web-live-lesson R1), then the outline, where each part's buttons come in the visual order "Delete", "Rename", "Up", "Down", «Скрыть от учеников» (the name heading is not a tab stop), then that part's "Add item" and then the next part, and after the last part "Add part", with a disabled button skipped
 - **AND** at 200% browser zoom the page has no horizontal scroll and no control or text is clipped
 
 #### Scenario: web-content-structure/R9-S16 A revealed part head shows both action lines
 - **GIVEN** the lesson "Greetings" with the parts "Vocabulary" (three items, the second selected) and "Dialogues" (two items, none selected), at 80rem and wider
 - **WHEN** the lesson page is shown
-- **THEN** the head of "Vocabulary" has a name line with the `h2` "Vocabulary", the muted count "3 items" beside it and the word button "Delete" at the right on that line's baseline, `--space-inline` apart, and a second line with "Rename", "Up" and "Down", `--space-adjacent` apart and `--space-adjacent` below the name line
-- **AND** the tab order inside the head is "Delete", "Rename", "Up", "Down" and their names are "Delete: ", "Rename: ", "Up: " and "Down: " followed by the part title
+- **THEN** the head of "Vocabulary" has a name line with the `h2` "Vocabulary", the muted count "3 items" beside it and the word button "Delete" at the right on that line's baseline, `--space-inline` apart, and a second line with "Rename", "Up", "Down" and "Hide from students", wrapping to a next line when they do not fit, `--space-adjacent` apart and `--space-adjacent` below the name line
+- **AND** the tab order inside the head is "Delete", "Rename", "Up", "Down", "Hide from students" and their names are "Delete: ", "Rename: ", "Up: ", "Down: " and "Hide from students: " followed by the part title
 
 #### Scenario: web-content-structure/R9-S17 A part head that is not revealed shows only its name and count
 - **GIVEN** the same lesson, and the head of "Dialogues" with items, no selected item in it, no keyboard focus in it and not the part of the last action
 - **WHEN** the lesson page is shown at 80rem and wider
 - **THEN** the head of "Dialogues" shows the name line with the `h2` and the count "2 items"; "Delete" and the second line are not visible, and each keeps its space
-- **AND** the four buttons are not visible, not in the accessibility tree, not in the tab order and cannot be pressed: a press where one of them would be opens nothing and sends no request
+- **AND** the five buttons are not visible, not in the accessibility tree, not in the tab order and cannot be pressed: a press where one of them would be opens nothing and sends no request
 - **AND** the head is as tall, and its rows are at the same place, as when it shows its actions
 
 #### Scenario: web-content-structure/R9-S18 An empty part always shows its actions
@@ -625,7 +625,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S21 On phones every part head shows its actions
 - **GIVEN** three parts with items, none selected, at 360 CSS px, and in a second run the UI language `ru` with a 200-letter Cyrillic part title
 - **WHEN** the outline is shown
-- **THEN** every head shows the name line with "Delete" at the right of the first line and the second line with "Rename", "Up" and "Down", wrapping to a second line when they do not fit, and the count beside the name
+- **THEN** every head shows the name line with "Delete" at the right of the first line and the second line with "Rename", "Up", "Down" and "Hide from students", wrapping to a second line when they do not fit, and the count beside the name
 - **AND** the heads never change with selection, focus or action (the editor is another view), and the page has no horizontal scroll
 - **AND** every head keeps its height and place, and each enabled button of every head is reached by Tab and activates on a tap
 
@@ -639,7 +639,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S23 The part holding keyboard focus shows its actions
 - **GIVEN** three parts with items, the heads hidden, no item selected, at 80rem and wider, and focus on the "Add item" of the first part
 - **WHEN** the teacher presses Tab, so that focus enters the first row of the second part, and then presses Shift+Tab
-- **THEN** when focus enters the row by keyboard the head of the second part shows both lines, and Shift+Tab reaches its "Down", then "Up", "Rename" and "Delete" in turn; the heading is not a tab stop
+- **THEN** when focus enters the row by keyboard the head of the second part shows both lines, and Shift+Tab reaches its "Hide from students", then "Down", "Up", "Rename" and "Delete" in turn; the heading is not a tab stop
 - **AND** when focus leaves the second part its head is hidden again, unless another source holds it
 
 #### Scenario: web-content-structure/R9-S24 The part of an added item shows its actions
@@ -699,7 +699,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S33 Tab order across parts skips hidden actions
 - **GIVEN** three parts with items, the second selected, the others hidden, and the first part's last row focused
 - **WHEN** the teacher presses Tab repeatedly
-- **THEN** focus goes from the first part's "Add item" to the second part's "Delete", "Rename", "Up", "Down", its rows (the second skip link "Go to the item editor" right after the selected row of the second part, web-content-items/R14), its "Add item", then the third part's first row (its head is hidden until focus enters it, R9-S23), its remaining rows, its "Add item", "Add part" and then the editor pane's controls
+- **THEN** focus goes from the first part's "Add item" to the second part's "Delete", "Rename", "Up", "Down", "Hide from students", its rows (the second skip link "Go to the item editor" right after the selected row of the second part, web-content-items/R14), its "Add item", then the third part's first row (its head is hidden until focus enters it, R9-S23), its remaining rows, its "Add item", "Add part" and then the editor pane's controls
 
 #### Scenario: web-content-structure/R9-S34 A rename dialog opened from a head revealed only by keyboard focus keeps the head
 - **GIVEN** three parts with items, the heads hidden, no item selected, at 80rem and wider, and a part's head revealed only by keyboard focus (Tab into its first row, then Shift+Tab to "Rename")
@@ -812,7 +812,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 - **GIVEN** three parts with items, the heads hidden, no item selected, on a touch screen at 80rem and wider and in a second run at 64rem (1024 CSS px), and in a third run with a keyboard only
 - **WHEN** on touch the teacher taps a row of the second part and then that head's "Rename", closes the dialog and taps "Delete"; by keyboard Tabs into the first row of the third part, presses Shift+Tab up to "Rename" and presses Enter
 - **THEN** on touch the tap on the row shows that head's actions, and each tap on an action opens that part's dialog
-- **AND** by keyboard Shift+Tab reaches "Down" unless disabled, "Up" and "Rename" in turn, Enter opens the rename dialog, and focus returns to "Rename" when it closes
+- **AND** by keyboard Shift+Tab reaches "Hide from students", "Down" unless disabled, "Up" and "Rename" in turn, Enter opens the rename dialog, and focus returns to "Rename" when it closes
 
 ### Requirement: R10 Create a part
 
@@ -826,7 +826,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R10-S2 A part is created and appears last
 - **GIVEN** the create dialog is open and the backend answers the create request with 201 and the part at position 4
 - **WHEN** the teacher types "Homework" and presses "Create part"
-- **THEN** the request body is `{"title": "Homework"}`, the dialog closes, the part "Homework" is last with the actions "Rename", "Up", "Down" and "Delete", and the status "Part “Homework” added." is shown above the list with `role="status"`
+- **THEN** the request body is `{"title": "Homework"}`, the dialog closes, the part "Homework" is last with the actions "Rename", "Up", "Down", "Delete" and "Hide from students", and the status "Part “Homework” added." is shown above the list with `role="status"`
 - **AND** focus is on "Add part"
 
 #### Scenario: web-content-structure/R10-S3 The first part replaces the empty state
@@ -1482,7 +1482,7 @@ The tree SHALL show a quiet "Add lesson" below loaded lessons, opening the R6 cr
 #### Scenario: web-content-structure/R20-S24 Keyboard order with the new buttons
 - **GIVEN** the lessons "Greetings" (current, expanded) and "At the market", the parts "Vocabulary" and "Dialogues" of "Greetings", both empty, and no item selected
 - **WHEN** the teacher tabs from the top of the page at 80rem and wider, in a second run at 1024 CSS px with the drawer open and in a third run at 360 CSS px
-- **THEN** at 80rem and wider the order is the skip link, the rail item, the tree's "Hide", the chevron and the link of "Greetings", the part links "Vocabulary" and "Dialogues", the chevron and the link of "At the market", "Add lesson", then "Rename: Greetings", then "Preview: Greetings", then "Select", then "Import from a file", then "Start live lesson", then "Delete: Vocabulary", "Rename: Vocabulary", "Down: Vocabulary", "Add item", "Delete: Dialogues", "Rename: Dialogues", "Up: Dialogues", "Add item" and "Add part" (a disabled button skipped), as R9-S15 says
+- **THEN** at 80rem and wider the order is the skip link, the rail item, the tree's "Hide", the chevron and the link of "Greetings", the part links "Vocabulary" and "Dialogues", the chevron and the link of "At the market", "Add lesson", then "Rename: Greetings", then "Preview: Greetings", then "Select", then "Import from a file", then "Start live lesson", then "Delete: Vocabulary", "Rename: Vocabulary", "Down: Vocabulary", "Hide from students: Vocabulary", "Add item", "Delete: Dialogues", "Rename: Dialogues", "Up: Dialogues", "Hide from students: Dialogues", "Add item" and "Add part" (a disabled button skipped), as R9-S15 says
 - **AND** at 1024 CSS px with the drawer closed the order is the skip link, the rail item, "Show lessons", "Rename: Greetings", "Preview: Greetings", "Select", "Import from a file", "Start live lesson" and then the outline; inside the open drawer it is "Close the lessons", the lessons' chevrons and links and the part links of the expanded lesson, and "Add lesson" as the last stop
 - **AND** at 360 CSS px the order is the title bar's back button, "Rename: Greetings", "Preview: Greetings", "Select", "Import from a file", "Start live lesson", the outline's controls and then the tab bar's items, with no "Add lesson"
 
@@ -2232,3 +2232,207 @@ In the lesson tree, in place and in the drawer, lesson rows SHALL be evenly spac
 - **WHEN** the tree is shown and the teacher taps the count line of another lesson
 - **THEN** the name-to-count distance is equal for both rows, the chevron is centred on the first line and a wrapped name has space above and below
 - **AND** the tap opens that lesson
+
+### Requirement: R28 A teacher sees which parts are hidden and shows or hides one
+
+The lesson page SHALL mark a part with `hidden` true as "Hidden from students" on its head and in the tree and drawer. Each part head SHALL offer "Show to students" or "Hide from students", with no confirmation. A success SHALL be announced; a failure SHALL keep the state and say so. The answer SHALL change only the part's `hidden` and `updatedAt`. No show or hide, nor the 404 of a deleted part, SHALL drop typed text, an open draft or an unsaved title.
+
+#### Scenario: web-content-structure/R28-S1 A hidden part is marked and shows its actions
+- **GIVEN** the lesson page at 80rem and wider, UI language `en`, with the parts "Vocabulary" (`hidden` false), "Page 1" (`hidden` true, two items) and "Dialogues" (no `hidden` property), each with items, nothing selected or focused
+- **WHEN** the page is shown
+- **THEN** the head of "Page 1" has a neutral badge with the text "Hidden from students" after its count, the `h2` keeps the name "Page 1" and is described by the mark, and the head shows all its actions, the last being "Show to students" named "Show to students: Page 1"
+- **AND** in the tree the link of "Page 1" has a muted line "Hidden from students" under the name, the mark being part of the link's name
+- **AND** the item rows of "Page 1" have no badge, "Vocabulary" and "Dialogues" have no mark, and their actions follow the reveal rule, "Page 1" not counting to the three of R9-S29
+- **AND** in select mode the badge stays and no part has actions
+
+#### Scenario: web-content-structure/R28-S2 Hiding a visible part
+- **GIVEN** the part "Vocabulary" that is not hidden, its head revealed
+- **WHEN** the teacher presses "Hide from students: Vocabulary" and the `PUT` `.../parts/{partId}/hidden` answers 200 with `hidden` true
+- **THEN** exactly one `PUT` with no body was sent and no dialog opened
+- **AND** the head and the tree show the mark, the button reads "Show to students" and keeps focus, and the head stays shown when focus leaves it, as that of a hidden part
+- **AND** the page's hidden status says "Part “Vocabulary” is hidden from students." and no visible success banner appears
+
+#### Scenario: web-content-structure/R28-S3 Showing a hidden part
+- **GIVEN** the hidden part "Page 1" with items, no item selected, at 80rem and wider
+- **WHEN** the teacher presses "Show to students: Page 1" and the `DELETE` `.../parts/{partId}/hidden` answers 200 with `hidden` false
+- **THEN** exactly one `DELETE` was sent, the mark leaves the head and the tree, and the hidden status says "Part “Page 1” is shown to students."
+- **AND** the button reads "Hide from students", keeps focus, and the head stays shown as the part of the last action (R9-S25)
+
+#### Scenario: web-content-structure/R28-S4 While the call runs a second press and other actions are ignored
+- **GIVEN** a hidden part whose `DELETE` is held, a part item selected with a typed change, and in a further run a visible part and its held `PUT`
+- **WHEN** the teacher presses the pressed button twice more, then "Rename", "Up" and "Delete" of a part, "Add part" and the item's "Save"
+- **THEN** one visibility request was sent and nothing else, and no dialog opens
+- **AND** the pressed button has `aria-disabled="true"`, keeps its label, its width and focus, and the mark still shows the state before the press
+- **AND** in a further run, while another item request is held, a press on "Hide from students" sends nothing
+
+#### Scenario: web-content-structure/R28-S5 A part with an item of an unfinished homework is not hidden
+- **GIVEN** the part "Vocabulary" that is not hidden, in `en` and in a second run `ru`
+- **WHEN** the teacher presses "Hide from students" and the `PUT` answers 409 `ITEM_IN_HOMEWORK`
+- **THEN** an alert in that part, under its action line, reads "An item of this part is in a homework that is not finished." («Задание из этой части есть в незавершённой домашней работе.») and describes the button
+- **AND** the part is not marked, focus stays on the button, and the alert goes at the next press of a part action
+- **AND** the parts list is read again
+
+#### Scenario: web-content-structure/R28-S6 Any other failure keeps the state and says so
+- **GIVEN** a visible part, and in turn its `PUT` answering 500, answering 403 `CSRF_INVALID`, failing on the network, running into the time out, and answering 401
+- **WHEN** the teacher presses "Hide from students"
+- **THEN** in the first four runs the generic error alert stands in that part, focus stays on the button, the part is not marked and a new press sends again
+- **AND** in the first four runs the parts list is read again: when it answers the part with `hidden` true the mark and "Show to students" are shown, the alert staying
+- **AND** the 401 runs the session-ended flow of web-auth R6, as for every part action
+
+#### Scenario: web-content-structure/R28-S7 A part or lesson deleted meanwhile
+- **GIVEN** the hidden part "Page 1" between two parts, and in turn: the part deleted in another tab; the lesson deleted; a 404 while the list read again still holds the part; a 404 while that read fails
+- **WHEN** the teacher presses "Show to students: Page 1" and the `DELETE` answers 404 `NOT_FOUND`
+- **THEN** the parts list is read again, the part leaves, "This part no longer exists. The list has been updated." is shown and focus goes to the next part's heading, unless the teacher moved it meanwhile
+- **AND** with the lesson gone the page shows the not-found state of R9-S6 with focus on its `h1`
+- **AND** with the part still listed it stays, with the generic error alert
+- **AND** with the read failed the part stays with the generic error alert, the list's load-failed alert with "Try again" is shown, and a new press of the button sends again
+
+#### Scenario: web-content-structure/R28-S8 The part was already hidden or shown elsewhere
+- **GIVEN** a part shown as visible that another tab has hidden, and in a second run a part shown as hidden that another tab has shown
+- **WHEN** the teacher presses its button and the call answers 200
+- **THEN** the mark and the button show the answered state, the success is announced as after a change, and no error is shown
+
+#### Scenario: web-content-structure/R28-S9 A late answer undoes no newer change of the list
+- **GIVEN** the parts "A", "B" and "C", the items request of "C" held and the `PUT` for "A" held
+- **WHEN** the items request of "C" answers 404 and the parts read answers "A" renamed to "A2", no "C", a new part "D" and "B" moved first, and the `PUT` then answers 200 with the part under its old title and position, the parts read after it held
+- **THEN** the list holds "B", "A2", "D" in the newer order, without "C", and only "A2" is marked as hidden
+- **AND** in a second run a parts read that started before the `PUT` answered and answers after it, with "A" not hidden, does not remove the mark
+
+#### Scenario: web-content-structure/R28-S10 Typed text survives a show, a hide and a 404
+- **GIVEN,** one per run, an open saved item with a typed, unsaved change of text and title, and an open new draft with typed text and title, in the part "Vocabulary"
+- **WHEN** the teacher hides "Vocabulary", shows it again, and in further runs presses the button of another part that another tab has deleted
+- **THEN** the typed text and title and the draft stay as typed, the item stays open with "Unsaved changes", and no items request of "Vocabulary" is sent
+- **AND** when the pressed part that answers 404 is the one that holds the open changed item, the editor shows the gone state with the typed text kept (web-content-items R1-S39)
+
+#### Scenario: web-content-structure/R28-S11 The pressed button keeps its place
+- **GIVEN** a scrolled lesson page and, one per run: no hidden part, so "Show all hidden parts" appears with the answer; one hidden part, so it leaves; a button label that wraps the action line in another way
+- **WHEN** the teacher presses a part's show or hide button and the call answers 200 after more than 500 ms
+- **THEN** the pressed button keeps its distance to the top of the window, as far as the document allows
+
+### Requirement: R29 A teacher shows all hidden parts of a lesson
+
+While a part is hidden and select mode is off, the lesson page SHALL offer "Show all hidden parts" above the list. A press SHALL send one show-all, busy until answered. A success SHALL remove every mark, say so and focus the `h1`; a failure SHALL keep the marks and say so. The answer SHALL change only `hidden` and `updatedAt` of listed parts, and, unless the lesson is gone, no typed text, draft or unsaved title SHALL be dropped.
+
+#### Scenario: web-content-structure/R29-S1 The button stands only while a part is hidden
+- **GIVEN** lessons with one hidden part, with all parts hidden, with none hidden and with no part, and the first also in select mode
+- **WHEN** each page is shown
+- **THEN** the first two show one secondary button "Show all hidden parts" in its own row above the list, and the others show none
+
+#### Scenario: web-content-structure/R29-S2 Every part is shown and focus goes to the lesson title
+- **GIVEN** two hidden and one visible part, and one of the hidden ones already shown in another tab
+- **WHEN** the teacher presses "Show all hidden parts" and the `POST` `.../parts/show-all` answers 200 with all parts visible
+- **THEN** exactly one `POST` with no body was sent, no dialog opened, no head or tree link has the mark and every button reads "Hide from students"
+- **AND** the button is gone, a success banner reads "All parts are shown to students." and focus is on the lesson's `h1`, unless the teacher moved it meanwhile; no button's place is held
+
+#### Scenario: web-content-structure/R29-S3 While the call runs
+- **GIVEN** the `POST` held
+- **WHEN** the teacher presses the button twice and then "Rename" of a part and "Show to students" of another
+- **THEN** one `POST` was sent and nothing else
+- **AND** the button reads "Showing…", has `aria-disabled="true"`, keeps its width and focus, and the marks stay
+
+#### Scenario: web-content-structure/R29-S4 Show all that fails
+- **GIVEN** two hidden parts and, in turn, the `POST` answering 500, answering 403, failing on the network, running into the time out, answering 404 and answering 401
+- **WHEN** the teacher presses the button
+- **THEN** after 500, 403, the network failure and the time out the page's danger banner shows the generic error, the marks stay, the button stays with focus, and a new press sends again
+- **AND** after each of those four the parts are read again: when all answer as visible, the marks and the button go and focus is on the `h1`, unless the teacher moved it meanwhile
+- **AND** the 404 shows the not-found state of R9-S6 with focus on its `h1`, and the 401 runs the session-ended flow of web-auth R6
+
+#### Scenario: web-content-structure/R29-S5 The button goes with the last hidden part
+- **GIVEN** two hidden parts
+- **WHEN** the teacher shows the first with its own "Show to students", and then the second
+- **THEN** after the first the "Show all hidden parts" button is still there
+- **AND** after the second it is gone, and focus stays on the pressed part button, which keeps its place (R28-S11)
+
+#### Scenario: web-content-structure/R29-S6 A late show-all answer keeps newer changes and typed text
+- **GIVEN** hidden parts "A", "B" and "C", an open item of "A" with typed, unsaved text and title, the items request of "C" held, and the `POST` held
+- **WHEN** the items request of "C" answers 404 and the parts read answers "A" renamed, no "C" and a new part "D", and the `POST` then answers the three old parts, the parts read after it held
+- **THEN** the list holds "A" under its new title, "B" and "D", without "C", with "A" and "B" not marked
+- **AND** the typed text and title of the open item are unchanged
+
+### Requirement: R30 Hidden parts in Russian, on phones and by keyboard
+
+Every string of R28 and R29 SHALL be shown in the UI language, English or Russian. At 360 CSS px the page SHALL have no horizontal scroll, and the marks SHALL wrap and not be cut. Every control SHALL work by keyboard and keep focus after its own press, except "Show all hidden parts", which leaves the page.
+
+#### Scenario: web-content-structure/R30-S1 The Russian texts
+- **GIVEN** the UI language `ru`, a hidden part «Страница 1» and a visible part «Разминка» of a lesson with Cyrillic titles
+- **WHEN** the teacher shows and hides each, presses the show-all button while it is held, and lets it succeed
+- **THEN** the page reads «Скрыто от учеников», «Открыть ученикам», «Скрыть от учеников» (named with «: » and the part title), «Открыть все скрытые части» and «Открытие…»
+- **AND** the announcements and banner read «Часть «Страница 1» открыта ученикам.», «Часть «Разминка» скрыта от учеников.» and «Все части открыты ученикам.», with no English text
+
+#### Scenario: web-content-structure/R30-S2 A hidden part with a long title wraps on a phone screen
+- **GIVEN** a hidden part with a 200-letter Cyrillic title without spaces and a visible part, at 360 CSS px, in `ru` and in `en`
+- **WHEN** the lesson page is shown
+- **THEN** the title, the mark and the actions wrap, nothing is cut, the page has no horizontal scroll, and "Show all hidden parts" is shown in full
+
+#### Scenario: web-content-structure/R30-S3 By keyboard
+- **GIVEN** a hidden part "Page 1" and a visible part "Vocabulary" at 80rem and wider
+- **WHEN** the teacher tabs into the outline and activates "Show to students" with Enter and "Hide from students" with Space
+- **THEN** the order is "Show all hidden parts", then each part's "Delete", "Rename", "Up", "Down" and its show or hide button, disabled ones skipped
+- **AND** focus stays on the pressed button after each answer
+
+#### Scenario: web-content-structure/R30-S4 At 1024 a hidden part shows its actions without a selection and the drawer marks it
+- **GIVEN** a hidden part with items, none selected, at 1024 CSS px on a touch screen, in `ru`
+- **WHEN** the page is shown and the drawer is opened
+- **THEN** the hidden part's head shows its actions without a selection, "Rename" included
+- **AND** the drawer's link of that part has the line «Скрыто от учеников»
+
+### Requirement: R31 Items of a hidden part are treated as teacher-only items
+
+Where the teacher picks items or follows, an item of a hidden part SHALL be treated as teacher-only: not tickable for homework, and on the live page not shown, numbered, counted or followable, the part keeping its heading and mark. The move dialog SHALL say that a chosen part is hidden. A refusal that a hidden part causes SHALL be said, and the page SHALL then show the parts' current `hidden`, keeping what was typed.
+
+#### Scenario: web-content-structure/R31-S1 Select mode cannot tick items of a hidden part
+- **GIVEN** a visible part with one item and a hidden part with two items that are not teacher-only
+- **WHEN** the teacher enters select mode, and in a second run when every part is hidden
+- **THEN** the hidden part's checkboxes are disabled with the reason of a hidden item, "hidden from students", and are not counted in "Selected"
+- **AND** in the second run the bar says that nothing can be selected, as for a lesson of hidden items
+
+#### Scenario: web-content-structure/R31-S2 A homework refused for a part hidden meanwhile
+- **GIVEN** the homework dialog with a title and a due date typed and items of two parts ticked, one part hidden in another tab
+- **WHEN** the create answers 409 `ITEM_TEACHER_ONLY`, in a second run adding to an existing homework does, and in a third the answer is 404
+- **THEN** in the first two runs the alert of web-homework R3 gives the reason "The item is hidden from students. Show it, or the part it is in, to students first.", and in the third it reads "The student, the homework or an item is no longer available. Check your choice."
+- **AND** in every run the dialog stays open with what was typed, and the parts are read again
+- **AND** the part is marked and its items no longer count as ticked, so a further send holds none of them
+
+#### Scenario: web-content-structure/R31-S3 A move into a hidden part with an item of an unfinished homework
+- **GIVEN** the move dialog with a chosen part that another tab has hidden since the lesson page read its parts, in `en` and in a second run `ru`
+- **WHEN** the move answers 409 `ITEM_IN_HOMEWORK`
+- **THEN** the dialog stays with its choice and reads "An item in a homework that is not finished cannot be moved into a hidden part." («Элемент из незавершённого домашнего задания нельзя переместить в скрытую часть.»)
+- **AND** the item stays in its part
+- **AND** the parts are read again: the answered `hidden` marks that part on the page, and a title that the read answers differently is not taken over
+
+#### Scenario: web-content-structure/R31-S4 The live page keeps the heading of a hidden part only
+- **GIVEN** a running live page of a lesson with a visible part, a hidden part with items and a visible empty part
+- **WHEN** the page is shown, and in a second run every part is hidden
+- **THEN** the hidden part has its heading with the mark "Hidden from students" and no item, no "Bring students here", no "Focus" and no "Nothing in this part yet."
+- **AND** the visible parts are as before, the empty one with "Nothing in this part yet." and "Bring students here"
+- **AND** in the second run every part is such a heading with its mark
+
+#### Scenario: web-content-structure/R31-S5 Answers of hidden items are not counted but stay in the panel
+- **GIVEN** a running live page with a participant who answered an item of a visible part and an item of a hidden part, and in a second run a lesson whose only answerable items are in the hidden part
+- **WHEN** in the first run the page is shown, the participant's panel is opened and `answer-saved` names the hidden item, and in the second the page is shown, `state` arrives and 30 s pass
+- **THEN** in the first run the counters, the participant's row and the panel's summary count only the items of visible parts, the summary reading the same as the row, and nothing is announced for the hidden item
+- **AND** the panel lists the answer of the hidden item under its part's heading, with no number
+- **AND** in the second run no read of answers is sent, and there is no item counter, row reading or "Answers" button, as in web-live-lesson/R7-S6
+
+#### Scenario: web-content-structure/R31-S6 Following a part that was hidden meanwhile
+- **GIVEN** a running live page whose part «Практика» was hidden in another tab after the load, focus on its "Bring students here"
+- **WHEN** the write answers 409 `PART_HIDDEN` and the parts read answers it with `hidden` true and another title
+- **THEN** «Практика» keeps its title; the other parts keep their items; «Практика» loses its items and follow buttons, gets the mark and has the alert "This part is hidden from students."
+- **AND** focus is on the part's heading, or stays where the teacher moved it meanwhile
+- **AND** the next press of a follow button removes the alert as the write is sent
+- **AND** in a second run the parts read fails: the page stays as it is and "The change could not be sent. Try again." stands under the button
+- **AND** in a third run «Практика» holds the only answerable items and a participant's panel is open: the panel stays with its answers and shows no summary, and `answer-saved` sends no read of answers
+- **AND** "Back to students" then puts focus on the "Students" heading, the row having no "Answers" button
+
+#### Scenario: web-content-structure/R31-S7 Focusing an item of a part that was hidden, or an item hidden alone
+- **GIVEN** a running live page and "Focus" pressed on an item
+- **WHEN** the write answers 409 `ITEM_TEACHER_ONLY` and the parts read answers its part hidden, in a second run not hidden, and in a third fails
+- **THEN** the first run shows the state of R31-S6
+- **AND** the second shows "That part or item has changed. Reload the page." under the button, as web-live-lesson R10-S8
+- **AND** the third keeps the page as it is and shows "The change could not be sent. Try again." under the button
+
+#### Scenario: web-content-structure/R31-S8 The move dialog says that the chosen part is hidden
+- **GIVEN** the move dialog with a lesson that has a hidden and a visible part, and in a second run a lesson whose only part is hidden and so chosen by itself, in `en` and in a further run `ru`
+- **WHEN** the hidden part is chosen
+- **THEN** the "Part" select has the hint "Hidden from students" («Скрыто от учеников»), which describes it
+- **AND** with the visible part chosen there is no such hint
