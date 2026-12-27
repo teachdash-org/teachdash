@@ -437,6 +437,7 @@ class InProcessLiveEventHubStateTest {
 		CountDownLatch participantsRead = new CountDownLatch(2);
 		InProcessLiveEventHub own = hubWithParticipantLatch(participantsRead);
 		try {
+			assertTrue(await(() -> own.presenceChecksCompleted() >= 1), "the tick at start did not run");
 			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own)).build();
 			AtomicLong unreadAfterTheOtherStream = new AtomicLong(-1);
 			// and, after a stop and a start right after the registration of the stream, another teacher's stream that is
