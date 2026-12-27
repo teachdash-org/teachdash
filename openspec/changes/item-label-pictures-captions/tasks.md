@@ -9,7 +9,7 @@
 - [ ] 1.5 `answers/api/LabelPicturesOtherAnswersTest` (new): R4-S9 to R4-S12 and R6-S6. Verified by: all fail at THEN. Items with the new properties are created directly in the database where the scenario does not test adding them.
 - [ ] 1.6 Run the new classes and record the red run; no existing test class is edited.
 
-Parts already true on `main` sit inside scenarios that are red for another reason: the JSON type and NUL refusals (R5-S1, R6-S2), the repeated label in `pick` and the repeated file (R6-S3, R6-S5), and the 404s for another teacher and their student (R6-S6).
+Parts already true on `main` sit inside scenarios that are red for another reason: the JSON type and NUL refusals (R5-S1, R6-S2), the repeated label in `pick` and the repeated file (R6-S3, R6-S5), and the 404s for another teacher and their student, the list of A's part and the read of A's lesson included (R6-S6).
 
 ## 2. Test review
 
@@ -21,7 +21,7 @@ Parts already true on `main` sit inside scenarios that are red for another reaso
 - [ ] 3.2 `extraChecks` and `requireComplete` as design.md. Verified by: R2-S9, R6-S1, R6-S3 to R6-S5 and R6-S7 pass.
 - [ ] 3.3 `mark` and `acceptedAnswers` with the further answers. Verified by: R4-S9 to R4-S12 and R6-S6 pass.
 - [ ] 3.4 `studentView` passes the caption. Verified by: R5-S2 and R5-S3 pass.
-- [ ] 3.5 Prove that the parts green in pass 1 can fail (the list in section 1): break the production code they cover with a single file edit, see the failure, restore. Verified by: the break and the failure are in the report.
+- [ ] 3.5 Prove that the parts green in pass 1 can fail (the list in section 1, the hidden reads of R6-S6 too): break the production code each covers with a single file edit, see the failure, restore. Verified by: the break and the failure are in the report.
 - [ ] 3.6 Remove the `STUB` comments and run `scripts/full-build`. Verified by: green, including the scenario coverage check.
 
 ## Workflow follow-up

@@ -26,6 +26,7 @@ Open questions, answered from the research:
 - D11 (decided by the main agent on the engineer's delegation), **ENGINEER MUST LOOK, a deviation from the issue**: R1 is MODIFIED too, only its description (the payload shape and the student view shape), because it would be untrue otherwise; its scenarios stay word for word. The issue names only R2 and R4. No new requirement number is used.
 - D12 (decided by the main agent on the engineer's delegation): a `null` entry in a stored `otherAnswers` of a `type` item throws `IllegalStateException` with the fixed message, without echoing values. Count, blanks and lengths are not guarded, as for `extraLabels`.
 - D13 (decided by the main agent on the engineer's delegation): no migration, no dependency, no new endpoint. The records keep their present constructors beside the new ones, so no existing test is edited.
+- D14 (decided by the main agent on the engineer's delegation, spec critique round 1): the findings F1-F5 are accepted as written. R1 says what the view leaves out (label and further answers; a caption is the teacher's own text), the lost words of R2 are restored, and R6-S1, R6-S6 and R6-S7 get the missing cases.
 
 Research (one angle, `researcher-1`: the code and specs of label-pictures on `main` and the open questions above): the change is inside the label-pictures item type; no migration is needed; other consumers of the payload (copy, share preview, live lesson, homework, student lesson, answer snapshot) need nothing.
 

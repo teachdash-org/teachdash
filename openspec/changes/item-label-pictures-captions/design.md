@@ -2,7 +2,7 @@
 
 ## Context
 
-The type lives in `items/domain/labelpictures`: the records `LabelPicture` and `StudentPicture`, and `LabelPicturesItemType` (`studentView`, `extraChecks`, `mark`, `acceptedAnswers`, `requireComplete`). No other code reads a label or assumes one answer or unique labels. See proposal.md for the decisions D1-D13.
+The type lives in `items/domain/labelpictures`: the records `LabelPicture` and `StudentPicture`, and `LabelPicturesItemType` (`studentView`, `extraChecks`, `mark`, `acceptedAnswers`, `requireComplete`). No other code reads a label or assumes one answer or unique labels. See proposal.md for the decisions D1-D14.
 
 ## Goals / Non-Goals
 
