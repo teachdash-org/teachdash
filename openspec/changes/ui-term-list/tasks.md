@@ -25,8 +25,8 @@ Frontend only: no "Failing tests" section and no test review stop. Each group la
 
 - [x] 4.1 Search `frontend/e2e` and `frontend/src` for older tests and texts of the picker of a course with no target language and update them: `e2e/items.spec.ts` (web-content-items R2-S2: twenty entries, viewport raised from 1860 by about 70; R2-S19, R2-S20 and every other picker there of a null-target course), `itemSort`, `itemReorder`, `itemWordBox` and `russianFit` specs where they count entries or set a picker height; verify by reading each: it waits for the state it reads, needs no macOS fonts or focus, works on all 3 projects
 - [x] 4.2 Write R4-S14 in `e2e/itemWordlist.spec.ts`; verify by reading, not running
-- [ ] 4.3 Final shots of the design.md shot list by `.agents/zshots.md`; verify the files match the list
-- [ ] 4.4 Live check of the design.md items; record what was checked and what was not
+- [x] 4.3 Final shots of the design.md shot list by `.agents/zshots.md`; verify the files match the list
+- [x] 4.4 Live check of the design.md items; record what was checked and what was not
 
 ## Workflow follow-up
 
