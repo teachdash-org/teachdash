@@ -1,7 +1,7 @@
 # answers Specification
 
 ## Purpose
-Stores a student's answer to an item of an open lesson, once per student and item, with the result and a snapshot of the item, and checks each unit of an automatically checked item (a gap, question, statement, word, sentence or picture) alone. Answers are deleted by the existing cascades: with the item, part, lesson or course, on unassign, on student removal and on teacher deactivation (see student-enrolment R4 and R7, lesson-access and course-assignment), and when their item moves to another lesson (items R11). A student can also restart an item or a lesson, which keeps the answers of items with an attempt limit and of locked homework, and the teacher can reset any answer of an own student. Attempts are counted per unit: a right or used-up unit keeps its value, an empty value or one equal to the stored one is not counted, and in a limited item the accepted answers of a unit stay hidden from the student until it is right or used up. An answer is complete when every unit has a value; one that is not complete counts as unanswered in progress, group results and homework counts. A student reads their own results of an open lesson, with the accepted answers of what they answered; the teacher reads one own student's results of a lesson, open or closed, with the item as answered. The teacher reads one own assigned student's progress of a course, and the student reads their own, as counts of results per lesson and in total.
+Stores a student's answer to an item of an open lesson, once per student and item, with the result and a snapshot of the item, and checks each unit of an automatically checked item (a gap, question, statement, word, sentence or picture) alone. Answers are deleted by the existing cascades: with the item, part, lesson or course, on unassign, on student removal and on teacher deactivation (see student-enrolment R4 and R7, lesson-access and course-assignment), and when their item moves to another lesson (items R11). A student can also restart an item or a lesson, which keeps the answers of items with an attempt limit and of locked homework, and the teacher can reset any answer of an own student. Attempts are counted per unit: a right or used-up unit keeps its value, an empty value or one equal to the stored one is not counted, and in a limited item the accepted answers of a unit stay hidden from the student until it is right or used up. An answer is complete when every unit has a value; one that is not complete counts as unanswered in progress, group results and homework counts. A student reads their own results of an open lesson, with the accepted answers of what they answered; the teacher reads one own student's results of a lesson, open or closed, with the item as answered. The teacher reads one own assigned student's progress of a course, and the student reads their own, as counts of results per lesson and in total. A student also stores and deletes one unfinished answer per item: a value not submitted yet, which has no result, uses no attempt and counts nowhere. The student and the teacher read the unfinished answers of a lesson; a submit takes out of it what it checked, and a restart, a reset and a move of the item to another lesson delete it.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ At most one answer per student and item SHALL be kept: course, item type, result
 - **THEN** `answers` still has exactly one row for the student and the item, with the new file, the result `unchecked`, `submitted_at` one minute after T1 and no verdict, and `previous_result` `correct` with `previous_submitted_at` equal to T1 (answers R21 sets the rest)
 
 ### Requirement: R2 A student submits an answer to an answerable item of an open lesson
-`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL look the item up in an open lesson (one identical 404 `NOT_FOUND` for any miss), refuse a body over 64 KiB (413), validate it (400), refuse an item locked by `homework` R6 (409 `HOMEWORK_LOCKED`), then store it (R31) and answer 200 `{itemId, result, submittedAt, complete, units}` only. A refusal changes nothing. Teacher or admin: 403. The lookup locks the access row `FOR SHARE`.
+`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL look the item up in an open lesson (one identical 404 `NOT_FOUND` for any miss), refuse a body over 64 KiB (413), validate it (400), refuse an item locked by `homework` R6 (409 `HOMEWORK_LOCKED`), then store it (R31), trim the unfinished answer (R25) and answer 200 `{itemId, result, submittedAt, complete, units}` only. A refusal changes nothing. Teacher or admin: 403. The lookup locks the access row `FOR SHARE`.
 
 #### Scenario: answers/R2-S1 A correct submit returns only the item, the result and the time
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding a gap-fill item with the gaps ("кот") and ("сидит", "лежит"), and the injected clock fixed
@@ -155,6 +155,81 @@ At most one answer per student and item SHALL be kept: course, item type, result
 - **GIVEN** an answerable gap-fill item of an open lesson, focused in an active session of teacher A; in one run the test holds that `live_sessions` row `FOR UPDATE`, in the other the item row `FOR UPDATE`
 - **WHEN** in the first run the flag `PUT` is sent and waits at the session row, having changed the item, and then the submit is sent; in the second the submit waits at the item row and then the `PUT`; and the row is released
 - **THEN** in the first run the submit does not answer while the `PUT` is pending, the `PUT` is 200, the submit 404 and no answer is stored; in the second the submit is 200, the `PUT` is 200 and the stored answer stays
+
+#### Scenario: answers/R2-S19 A submit takes the checked and the empty units out and keeps the rest
+- **GIVEN** a three-gap gap-fill item with no answer and an unfinished row ["кот", "до", " "]
+- **WHEN** the student submits ["кот", "", ""]
+- **THEN** it is 200, the unfinished row holds ["", "до", ""], and the stored answer counts gap one only
+
+#### Scenario: answers/R2-S20 A unit that is finished or equals the stored one leaves the row
+- **GIVEN** a three-gap item with `maxAttempts` 3 whose gap one is used up wrongly, gap two stored "дым" with one attempt, and an unfinished row ["x", "дым", "но"]
+- **WHEN** the student submits ["", "", ""]
+- **THEN** it is 200 and writes nothing, and the row holds ["", "", "но"]
+
+#### Scenario: answers/R2-S21 When nothing is left the row goes, also on a submit that writes nothing
+- **GIVEN** a gap-fill item with a stored answer ["cat"] and an unfinished row ["cat"] created directly
+- **WHEN** the student submits ["cat"]
+- **THEN** it is 200, nothing is counted and no unfinished row remains
+
+#### Scenario: answers/R2-S22 A value the type could not read in another unit stays
+- **GIVEN** a numeric item with two questions and an unfinished row ["5", "-"]
+- **WHEN** the student submits ["5", null]
+- **THEN** it is 200, gap one is checked, and the row holds [null, "-"]
+
+#### Scenario: answers/R2-S23 Each type compares its units on the raw value and empties them in its own form
+- **GIVEN** items of the types dropdown, true-false, matching, gap-fill-word-box, reorder, label-pictures, test and sort, each with no answer and an unfinished row filling two units (for sort two words)
+- **WHEN** the student submits one of the two to each
+- **THEN** each row holds only the other unit: the submitted one is `null` in the first seven (the sentence too), and for sort the word is out of its column while the columns stay
+
+#### Scenario: answers/R2-S24 A test selection in another order differs and an empty selection is a value
+- **GIVEN** a test item with two questions, the first `multiple` with one right option and the second with none, a stored wrong answer [[0, 1], null] and an unfinished row [[1, 0], []]
+- **WHEN** the student submits [[0, 1], null], and then [[0, 1], []]
+- **THEN** the first submit writes nothing and the row is unchanged; the second checks question two and the row holds [[1, 0], null]
+
+#### Scenario: answers/R2-S25 A value of the wrong shape is kept whole
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a"]
+- **WHEN** the student submits ["x", ""]
+- **THEN** it is 200 and the unfinished row is unchanged
+
+#### Scenario: answers/R2-S26 A row for other content that equals the sent value goes
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
+- **WHEN** the student submits ["a", "b"]
+- **THEN** it is 200 and no unfinished row remains
+
+#### Scenario: answers/R2-S27 A submit of an item not checked automatically deletes the row
+- **GIVEN** unfinished rows of a free-text item ("old") and an unchecked test
+- **WHEN** the student submits "new text" and a selection
+- **THEN** both are 200 and no unfinished row remains
+
+#### Scenario: answers/R2-S28 A refused submit keeps the row
+- **GIVEN** a gap-fill item with an unfinished row, one locked by homework with a row and one of a closed lesson with a row
+- **WHEN** the student submits a body over 64 KiB, an invalid value and a valid value to the first, the second and the third
+- **THEN** the responses are 413, 400, 409 and 404 and every row is unchanged
+
+#### Scenario: answers/R2-S29 A title-only edit does not count as other content
+- **GIVEN** a two-gap item with an unfinished row ["a", "b"] saved before its title was edited
+- **WHEN** the student submits ["a", ""]
+- **THEN** the row holds ["", "b"]
+
+#### Scenario: answers/R2-S30 A submit that writes the answer keeps a row saved for other content, of unknown content
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row ["a", "b"], not equal to it, saved before that payload; and another student's row for the first item, saved before the edit too
+- **WHEN** the student submits ["x", ""] to the first and the stored value again to the second, then ["y", ""] to the first, reads the unfinished answers, and saves ["", "c"] to the first
+- **THEN** every submit is 200 and writes the answer; before the save both rows hold their values with no item payload and the read returns them with `itemChanged` true; after the save the first row holds ["", "c"] with the present payload; the other student's row is unchanged, with the payload it was saved for
+
+#### Scenario: answers/R2-S31 A submit that writes nothing keeps a row saved for other content
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
+- **WHEN** the student submits ["", ""]
+- **THEN** it is 200, no answer is stored and the unfinished row is unchanged, with the payload it was saved for
+
+#### Scenario: answers/R2-S32 An answer to other content takes no unit out of the row
+- **GIVEN** a two-gap item with `maxAttempts` 1 and a wrong answer ["a", "x"] with both attempts used, its gaps then edited, and an unfinished row ["a", "b"] saved for the present payload
+- **WHEN** the student submits ["", ""]
+- **THEN** it is 200, and the stored answer and the unfinished row are unchanged
+
+#### Scenario: answers/R2-S33 A used-up unit of a redo item is not finished and stays in the row
+- **GIVEN** a two-gap item with `maxAttempts` 1 and the state `redo` in a `returned` homework, a wrong answer ["x", "y"] with both attempts used, and an unfinished row ["a", "b"] of the same content
+- **WHEN** the student submits ["x", "y"] again
+- **THEN** it is 200, no attempt is counted and the unfinished row still holds ["a", "b"]
 
 ### Requirement: R4 A gap-fill answer is correct only if every gap matches after normalisation
 A gap-fill answer SHALL have one string per gap. A gap is right iff it equals one of its accepted answers after the same normalisation, in order: NFC; Unicode spaces and invisible characters (S5, S6); NFC; quotes and dashes (S7); full case folding by the R5 locale, ß = ss (S18); the R5 rules; NFC; trailing `.!?…` removed (S8); signed decimal comma equals dot unless a thousands comma (S10-13). No step empties a string (S9). A right gap stays right (R31). Answer and payload stay raw.
@@ -708,7 +783,7 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** it holds both entries with the same properties as before
 
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
-`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer to one answerable item, or all of one open lesson, with 204, also if none is stored, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps its answer and a teacher-only item's. A miss is the 404 of R2, teacher or admin 403, a race never a 500.
+`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer and unfinished answer (R25) of one answerable item, or of one open lesson, with 204, also if none, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps it and teacher-only items. Misses are R2's 404, teacher or admin 403, a race never a 500.
 
 #### Scenario: answers/R15-S1 Deleting one item removes its row with the result, verdict, comment and file links, and nothing else
 - **GIVEN** a logged-in student "Anna Smith" and a student "Boris Black" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for both, holding the voice-recording item "Say hello" and the gap-fill item "Cats", Anna's answer to "Say hello" with a recorded file, the verdict `correct` and the comment "Good", Anna's answer to "Cats", and Boris's answer to "Say hello" with a file
@@ -780,8 +855,23 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **WHEN** the flag `PUT` waits at the row, then the student's delete waits, and the row is released
 - **THEN** the `PUT` is 200, the item delete is 404 and the lesson delete 204, and the answer is still stored
 
+#### Scenario: answers/R15-S15 An item restart deletes the unfinished answer with or without an answer
+- **GIVEN** a student with two items with no attempt limit, one with an answer and an unfinished row and one with a row only, and an item with `maxAttempts` 3 with a row only
+- **WHEN** the student sends the item `DELETE` for each, and again
+- **THEN** all are 204 and no item has an answer or a row
+
+#### Scenario: answers/R15-S16 A lesson restart removes the unfinished answers it may
+- **GIVEN** unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item, an item of a hidden part, and a plain item of another open lesson
+- **WHEN** the student sends the lesson `DELETE` of the lesson that holds the first six
+- **THEN** it is 204, the first two rows are gone and the other five stay
+
+#### Scenario: answers/R15-S17 A refused restart keeps the unfinished answer
+- **GIVEN** a locked item and a limited item with a stored answer, each with an unfinished row
+- **WHEN** the student sends the item `DELETE` for each
+- **THEN** the responses are 409 `HOMEWORK_LOCKED` and 409 `RESTART_NOT_ALLOWED` and both rows stay
+
 ### Requirement: R16 A teacher resets one own student's answers of an item or a lesson
-`DELETE /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../lessons/{lessonId}/answers` SHALL delete one answer or all answers of one lesson of an assigned student of the caller's course, in an open, a closed or a never opened lesson, with 204, also when nothing is stored, as R15. Every miss is the 404 of R9-S6, a student or admin gets 403, a visitor or deactivated teacher 401.
+`DELETE /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../lessons/{lessonId}/answers` SHALL delete the answer and unfinished answer (R25) of one item, or all of one lesson, of an assigned student of the caller's course, in an open, a closed or a never opened lesson, with 204, also when nothing is stored, as R15. Every miss is the 404 of R9-S6, a student or admin gets 403, a visitor or deactivated teacher 401.
 
 #### Scenario: answers/R16-S1 The teacher resets one item in an open and in a closed lesson
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, the lesson "Greetings" open for her and the lesson "Food" closed for her, each holding a voice-recording item answered with a file, a verdict `correct` and a comment on it
@@ -832,6 +922,16 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **GIVEN** a logged-in teacher A with a student assigned to a course, a lesson open for them holding a gap-fill item with the title "секретныйключ" answered with ["секретныйответ"] and a voice-recording item answered with a file, a comment "секретныйкомментарий" on it, and the log output being captured
 - **WHEN** teacher A resets the voice item, resets the lesson, and resets an unknown item id
 - **THEN** the responses are 204, 204 and 404, and the captured log output contains none of "секретныйключ", "секретныйответ" and "секретныйкомментарий", and no file content, and may contain the ids
+
+#### Scenario: answers/R16-S11 A reset removes an unfinished answer that has no answer, locked and teacher-only included
+- **GIVEN** a student with unfinished rows and no answers for a plain item, a locked item and a teacher-only item of one lesson and for an item of another lesson, and a row of another student
+- **WHEN** teacher A resets the plain item twice and then the lesson
+- **THEN** all are 204, the three rows of the first lesson are gone and the other two stay
+
+#### Scenario: answers/R16-S12 A reset racing a save ends in one order
+- **GIVEN** a student's item with an unfinished row, the test holding the teacher row
+- **WHEN** the item reset and a save are sent in each order and released
+- **THEN** both are 204, with the reset last no row remains and with the save last the row holds the saved value
 
 ### Requirement: R17 A teacher reads one own assigned student's progress of a course
 `GET /api/teacher/courses/{courseId}/students/{studentId}/progress` SHALL return 200 `{lessons, total}` for an own course and assigned student: all lessons in position order with `lessonId`, `title`, `position`, `open`, the counts `answerable`, `correct`, `wrong`, `unchecked` (results of complete answers, R32), `unanswered` over items not teacher-only; `total` sums. `no-store`. Any other course or student: one identical 404; student or admin 403; no session or deactivated 401; role first.
@@ -1117,7 +1217,7 @@ With `maxAttempts`, student entries (R8, `homework` R4) and submits SHALL give a
 - **THEN** the limited item's entry has `acceptedAnswers` and `marks` given, `attempts` 1 and `maxAttempts` 3; the voice entry has `attempts` 1 and `maxAttempts` null; both reads give the same entries
 
 ### Requirement: R23 A student cannot restart a limited stored answer
-The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer of the caller SHALL be 409 `RESTART_NOT_ALLOWED` and change nothing, also with attempts left and for a `redo` item, checked after `HOMEWORK_LOCKED`; with no stored answer it is 204. The lesson `DELETE` SHALL give 204 and keep such answers. The current limit decides. The teacher reset (R16) removes them as before.
+The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer of the caller SHALL be 409 `RESTART_NOT_ALLOWED` and change nothing, unfinished answer included, also with attempts left and for a `redo` item, checked after `HOMEWORK_LOCKED`; with no stored answer it is 204. The lesson `DELETE` SHALL give 204 and keep such answers and their unfinished answers. The current limit decides. The teacher reset (R16) removes them as before.
 
 #### Scenario: answers/R23-S1 A restart is refused with attempts left, with the last one used and after a correct answer
 - **GIVEN** a student with English and Russian gap-fill items with `maxAttempts` 3: one answered wrong once with a teacher's comment and `previous`, one answered wrong three times, one answered correctly, and the student's and the teacher's streams open on an active session
@@ -1151,8 +1251,8 @@ The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer 
 
 #### Scenario: answers/R23-S7 A submit and a student restart of a limited item never lose the answer
 - **GIVEN** gap-fill items with `maxAttempts` 3, two with a wrong answer with `attempts` 1 and two with no answer, the test holding each stored answer row `FOR UPDATE`, or for the items with no answer the `answers` table in `SHARE ROW EXCLUSIVE` mode
-- **WHEN** for each item the student submits, the test sees the submit waiting, the student sends the item `DELETE` for one item of each pair and the lesson `DELETE` for the other, and after that response the test releases the lock
-- **THEN** each restart answers while its submit waits: 409 `RESTART_NOT_ALLOWED` for the item `DELETE` of a stored answer, else 204; each submit is 200; afterwards every item has one row with the submitted answer, with `attempts` 2 where one was stored and 1 elsewhere
+- **WHEN** for each item the student submits, the test sees the submit waiting, the student sends the item `DELETE` for one item of each pair and the lesson `DELETE` for the other, the test sees the restart waiting too, and releases the lock
+- **THEN** each restart waits behind its submit; each submit is 200; then each item `DELETE` is 409 `RESTART_NOT_ALLOWED` and each lesson `DELETE` 204; afterwards every item has one row with the submitted answer, with `attempts` 2 where one was stored and 1 elsewhere
 
 #### Scenario: answers/R23-S8 Two restarts at once keep a limited answer
 - **GIVEN** a stored answer of a student to a gap-fill item with `maxAttempts` 3
@@ -1478,3 +1578,194 @@ An answer SHALL be `complete` when every unit has a value or it is not checked a
 - **GIVEN** a two-gap gap-fill item with no answer, and a session with both streams open
 - **WHEN** a student submits ["", "  "]
 - **THEN** the response is 200 with `result`, `submittedAt` and `units` null and `complete` false; no row is written and no event sent
+
+### Requirement: R25 A student stores and deletes an unfinished answer
+`PUT` and `DELETE .../items/{itemId}/answer/unfinished` SHALL store `{"answer": <JSON>}`, not checked against the type, as the student's unfinished answer, or delete it: 204. Lookup as R2 (a file-linking type: 404), then 413, 400 (also if unstorable or too big to read back), 409 `HOMEWORK_LOCKED`; a `PUT` with nothing filled or new against the stored answer deletes; 409 `NO_ATTEMPTS_LEFT` if every unit is finished (R31). A submit trims it; a writing one bars another payload's row from the send.
+
+#### Scenario: answers/R25-S1 A save stores the value as sent and a second save replaces it
+- **GIVEN** a logged-in student "Анна Иванова" with an open Russian lesson holding a gap-fill item with two gaps and no answer, and the injected clock fixed
+- **WHEN** she sends `PUT` of `{"answer": ["ко", ""]}`, and after the clock is moved on `{"answer": ["кот 🙂", "до"]}`
+- **THEN** both responses are 204 with no body, one unfinished row holds ["кот 🙂", "до"] with the item's version, the item's payload of that moment and the time of the second save, `answers` has no row, and the item's attempts are not counted
+
+#### Scenario: answers/R25-S2 A value of any shape is stored without a check
+- **GIVEN** a student with an open English lesson holding a gap-fill item with two gaps, a numeric item with two questions, a dropdown item and a free-text item with `minLength` 20
+- **WHEN** the student saves `{"answer": ["a"]}` to the gap-fill item, `{"answer": ["5", "-"]}` to the numeric item, `{"answer": {"x": 5}}` to the dropdown item and `{"answer": "Hi"}` to the free-text item
+- **THEN** all are 204 and each row holds exactly the sent value
+
+#### Scenario: answers/R25-S3 A missing or null answer is a validation error and a broken body is malformed
+- **GIVEN** a student with an open lesson holding a gap-fill item with a stored unfinished answer
+- **WHEN** the student sends `PUT` with `{}`, `{"answer": null}`, an empty body, the JSON `null`, `[]`, `{"answer":` and `{"answer": ["a"]} xyz`
+- **THEN** the first five are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "REQUIRED"}]`, the last two are 400 `MALFORMED_REQUEST` with no `errors` property (as R2), and the unfinished row is unchanged
+
+#### Scenario: answers/R25-S4 What cannot be stored is refused and never echoed
+- **GIVEN** a student with an open lesson holding a gap-fill item, and the log output being captured
+- **WHEN** the student sends `PUT` with a string holding U+0000, a string holding a lone surrogate, a property name holding U+0000 deep in an object, a property name holding a lone surrogate, the number `1e400`, the number `1e1000000` inside a list, each in `answer`
+- **THEN** every response is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "INVALID_FORMAT"}]`, no body holds a sent character or number, no unfinished row exists, and the log holds none of the sent text and no database error
+
+#### Scenario: answers/R25-S5 The lookup comes first and a miss is one 404
+- **GIVEN** a student "Anna" with a lesson "Open" holding a gap-fill item and a theory item and a closed lesson "Shut" holding a gap-fill item, a teacher-only item and an item of a hidden part in "Open", a student "Вера" assigned to no course, teacher B's student "Борис" with an item, and a student removed by their teacher
+- **WHEN** Anna sends `PUT` and `DELETE`, the `PUT` once with a valid body and once with 65537 bytes, to the item of "Shut", the theory item, the teacher-only item, the hidden item, an item of another lesson through "Open", B's item, unknown and malformed ids; "Вера" and the removed student send them for "Open"; and "Борис" sends them with A's ids
+- **THEN** every response is 404 `NOT_FOUND` with no `errors` property and equal bodies, and no unfinished row exists or has changed
+
+#### Scenario: answers/R25-S6 A teacher, an admin and a visitor are refused
+- **GIVEN** teacher A, an admin, a client with no session and a student's item with a stored unfinished answer
+- **WHEN** each sends `PUT` and `DELETE` for the item and for an unknown item id
+- **THEN** teacher A and the admin get 403 `FORBIDDEN`, the client 401 `UNAUTHENTICATED`, and the row is unchanged
+
+#### Scenario: answers/R25-S7 A voice or photo item has no unfinished answer
+- **GIVEN** a student with an open lesson holding a voice-recording item and a photo-answer item
+- **WHEN** the student sends `PUT` of `{"answer": ["x"]}` and `DELETE` to each
+- **THEN** all four are 404 `NOT_FOUND` with no `errors` property and no unfinished row exists
+
+#### Scenario: answers/R25-S8 The refusals come in the order of 413, 400 and the homework lock
+- **GIVEN** a gap-fill item in an `on review` homework of a student with a stored answer ["cat"] and an unfinished row ["do"] created directly
+- **WHEN** the student sends a body of 65537 bytes of broken JSON, `{"answer": ["a\u0000"]}`, `{"answer": ["cat"]}` (equal to the stored answer) and `DELETE`
+- **THEN** the responses are 413 `FILE_TOO_LARGE` with `limitBytes` 65536, 400 `VALIDATION_FAILED` `INVALID_FORMAT`, 409 `HOMEWORK_LOCKED` and 409 `HOMEWORK_LOCKED`, and the unfinished row and the answer are unchanged
+
+#### Scenario: answers/R25-S9 A value equal to the stored answer deletes the row
+- **GIVEN** a gap-fill item and a free-text item with a stored answer and an unfinished row each, the gap-fill item then edited in its title only and the free-text item in its payload
+- **WHEN** the student saves to each a value equal to its stored answer, and repeats it
+- **THEN** all are 204, no unfinished row remains and both answers are unchanged
+
+#### Scenario: answers/R25-S10 A value with nothing filled deletes the row
+- **GIVEN** stored unfinished rows of a student for a gap-fill, a dropdown, a reorder, a sort, a test and a free-text item, with no stored answer
+- **WHEN** the student saves `["", "  "]`, `[null]`, `[[], ["", ""]]`, `[[], []]`, `[null]` and `""` in that order, and one more `""` to an item with no row
+- **THEN** all are 204 and no unfinished row remains
+
+#### Scenario: answers/R25-S11 A value whose filled units all equal the stored ones deletes the row
+- **GIVEN** a three-gap gap-fill item with a stored answer ["кот", "дым", ""] and a sort item with a stored answer that holds two of its three words, each with an unfinished row
+- **WHEN** the student saves ["кот", "", ""] to the gap-fill item and to the sort item one of the placed words in its stored column with the others left out
+- **THEN** both are 204, both rows are gone and the answers and their attempts are unchanged
+
+#### Scenario: answers/R25-S12 One filled unit that differs keeps the whole value
+- **GIVEN** two two-gap items with stored answers, one with ["кот", "дым"] then edited in its payload and one with ["кот", ""] then edited in its title only, and a free-text item with a stored answer "A house"
+- **WHEN** the student saves ["кот", "дом"] to the title-edited item, ["кот", ""] to the payload-edited item and "A house." to the free-text item
+- **THEN** all are 204 and each unfinished row holds the sent value
+
+#### Scenario: answers/R25-S13 A save when every unit is finished is refused
+- **GIVEN** one-gap and two-gap gap-fill items: one with `maxAttempts` 1 and a wrong answer of 1 attempt, one with no limit and both gaps right, one with `maxAttempts` 1 whose correct answer was stored before unit counts existed with `attempts` 1
+- **WHEN** the student saves a different value to each
+- **THEN** each response is 409 `NO_ATTEMPTS_LEFT` with no `errors` property and no unfinished row exists
+
+#### Scenario: answers/R25-S14 An open unit, a redo item, an edited item and no stored answer allow a save
+- **GIVEN** a two-gap item with `maxAttempts` 1 with one gap used up and one not sent, a used-up item with the state `redo` in a `returned` homework, a used-up item then edited in its payload, a limited item with no stored answer, and an answered free-text item and unchecked test
+- **WHEN** the student saves a different value to each
+- **THEN** all are 204 and each has an unfinished row
+
+#### Scenario: answers/R25-S15 A save of the stored value after the last attempt is not an error
+- **GIVEN** a one-gap item with `maxAttempts` 1 with a wrong answer ["кит"] and its attempt used, and an unfinished row ["ки"] created directly
+- **WHEN** the student saves ["кит"]
+- **THEN** the response is 204 and the unfinished row is gone
+
+#### Scenario: answers/R25-S16 A delete removes the row and a repeat is 204
+- **GIVEN** a student with an unfinished row and a stored answer for an item, and another student with a row for the same item
+- **WHEN** the first student sends `DELETE` twice
+- **THEN** both are 204 with no body, the first row is gone, the stored answer and the other student's row are unchanged
+
+#### Scenario: answers/R25-S17 A save that arrives after a newer submit is kept
+- **GIVEN** a free-text item to which the student has submitted "new text"
+- **WHEN** a save of "old text" then arrives
+- **THEN** it is 204, the unfinished row holds "old text" and the stored answer stays "new text" (the server does not order them)
+
+#### Scenario: answers/R25-S18 No answer text reaches the log
+- **GIVEN** a student with a gap-fill item, and the log output being captured
+- **WHEN** the student saves ["секретныйчерновик"], saves a value too long for 65536 bytes holding "badsecret", saves `{"answer": ["brokensecret"`, reads the unfinished answers and deletes it, and teacher A reads them
+- **THEN** the captured log holds none of those strings and no item payload text, and it may hold ids and sizes
+
+#### Scenario: answers/R25-S19 Unfinished answers go with their data
+- **GIVEN** unfinished rows of students for items that are then removed by an item delete, a part delete, a lesson delete, a course delete, an unassign, a student removal and a teacher deactivation
+- **WHEN** each removal is done
+- **THEN** every row of the removed item or assignment is gone, rows of other items and students stay, and no removal is a 500
+
+#### Scenario: answers/R25-S20 A closed lesson, a hidden item and a move inside the lesson keep the row
+- **GIVEN** an unfinished row of a student for each of three items of a lesson
+- **WHEN** teacher A closes the lesson, marks one item teacher-only, hides the part of another and moves the third to another part of the same lesson
+- **THEN** all three rows stay, and after the lesson is opened and the items are shown again the student reads them
+
+#### Scenario: answers/R25-S21 An unfinished answer is in no answer read, list or count
+- **GIVEN** a student with unfinished rows and no answers for a gap-fill item, a free-text item and a test item of an open lesson, the gap-fill one in a homework
+- **WHEN** the student reads the lesson results, progress and homework list, and teacher A reads the student's results, unchecked list, progress and homework, the group's lesson results and members
+- **THEN** no read shows an answer entry for those items, the unchecked list is empty, and every count of answered, correct, wrong and unchecked items is as with no row
+
+#### Scenario: answers/R25-S22 A verdict and a comment do not reach an unfinished answer
+- **GIVEN** an unfinished row and no answer for a free-text item
+- **WHEN** teacher A sends `PUT` and `DELETE` of the verdict and of the comment for it
+- **THEN** each is 404 `NOT_FOUND` as with no answer and the row is unchanged
+
+#### Scenario: answers/R25-S23 Two saves at once leave one row
+- **GIVEN** an item with no unfinished row and one with a row, the test holding the student's row
+- **WHEN** two saves of different values to the item wait and are released
+- **THEN** both are 204, one row holds one of the two values, and no response is a 500
+
+#### Scenario: answers/R25-S24 A save racing a submit of the same value ends with no row
+- **GIVEN** a gap-fill item with no limit, the test holding the student's row
+- **WHEN** a submit of ["кот"] and a save of ["кот"] are sent in each order and released
+- **THEN** both succeed in both orders, the answer is stored and counted once, no unfinished row remains, and no response is a 500
+
+#### Scenario: answers/R25-S25 A save racing an item edit, delete or move ends in one order
+- **GIVEN** items of an open lesson and the test holding the teacher row
+- **WHEN** a save and the teacher's payload edit, item delete or move to another lesson are sent in each order and released
+- **THEN** with the save first it is 204 and the teacher's request succeeds, the row staying after the edit and gone after the delete and the move; with the teacher first the save is 204 after the edit, holding the new payload, and 404 after the delete and the move; no response is a 500
+
+#### Scenario: answers/R25-S26 A save racing an unassign never gives a 500
+- **GIVEN** a student assigned to a course with an open lesson, the test holding the teacher row
+- **WHEN** a save and the unassign are sent in each order and released
+- **THEN** the unassign is 204, the save is 204 or the uniform 404, and no unfinished row of the student remains
+
+#### Scenario: answers/R25-S27 An empty test selection is a value to a save
+- **GIVEN** a test item with two questions, the first with one right option and the second with none, and no answer, and another such item with a stored answer [[1], [0]]
+- **WHEN** the student saves [[], null] to the first and [[1], []] to the second, and [null, []] to the first
+- **THEN** all are 204 and each row holds the sent value after each save, for a question with and without a right option alike
+
+#### Scenario: answers/R25-S28 A value retyped after the answer key was corrected is kept
+- **GIVEN** a one-gap item with no limit and a stored wrong answer ["A"], then corrected by the teacher so that "A" is accepted
+- **WHEN** the student saves ["A"]
+- **THEN** it is 204, the unfinished row holds ["A"] with the corrected payload, and the stored answer is unchanged
+
+#### Scenario: answers/R25-S29 A number or a depth that could not be read back is refused, a long fraction is kept
+- **GIVEN** a student with an open lesson holding a gap-fill item, and the log output being captured
+- **WHEN** the student saves `[1e-1000000]`, `[1e-99999999999]` and a text nested in 33 lists, then a text nested in 32 lists, and then `[0.<500 digits>]`, the unfinished answers being read by the student and by teacher A after each of the last two
+- **THEN** the first three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "INVALID_FORMAT"}]` and leave no row, the last two are 204 and both reads are 200 with the equal value, and the log holds none of the numbers and no database error
+
+#### Scenario: answers/R25-S30 A value that only in part equals the stored answer is kept
+- **GIVEN** an unchecked test with a stored answer [[0], [1]], a two-gap gap-fill item with a stored answer ["кот", ""] and a sort item with a stored answer that has "a" in its first column, each with an unfinished row
+- **WHEN** the student saves [[0], null] to the test, ["кот"] to the gap-fill item and [["a"], "b"] to the sort item
+- **THEN** all are 204, each row holds the sent value and the stored answers are unchanged
+
+#### Scenario: answers/R25-S31 Many small numbers that are long when written out are refused together
+- **GIVEN** a student with an open lesson holding a gap-fill item
+- **WHEN** the student saves a list of 67 times `1e-980`, and then a list of 66 times `1e-980`
+- **THEN** the first is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "INVALID_FORMAT"}]` and leaves no row, the second is 204 and the student and teacher A read the equal value
+
+### Requirement: R26 The student and the teacher read the unfinished answers of a lesson
+`GET .../lessons/{lessonId}/answers/unfinished` SHALL give the student `[{itemId, answer, savedAt, itemChanged}]` for the visible items of an open lesson, and the teacher, under `/api/teacher/courses/{courseId}/students/{studentId}/`, the same plus the current `item` `{type, title, payload}` for all items of an open or closed lesson. Lesson order, `no-store`, no marks or projection; `itemChanged` means another item version. Misses and roles as R8 and R9.
+
+#### Scenario: answers/R26-S1 The student reads own unfinished answers in lesson order
+- **GIVEN** a student "Анна Иванова" with an open Russian lesson of two parts and unfinished rows for three items, one of the first part and two of the second, one item then edited in its title, another student's row for the same item, and an item with no row
+- **WHEN** she reads the unfinished answers of the lesson
+- **THEN** it is 200 with `no-store` and three entries in part and item order, each exactly `{itemId, answer, savedAt, itemChanged}` with the stored value and time, `itemChanged` true for the edited item only, and no property holds an accepted answer
+
+#### Scenario: answers/R26-S2 Teacher-only and hidden items are not in the student read
+- **GIVEN** unfinished rows for a visible item, a teacher-only item and an item of a hidden part
+- **WHEN** the student reads, and teacher A reads them
+- **THEN** the student gets the visible one only and the teacher all three
+
+#### Scenario: answers/R26-S3 The teacher reads with the current item in an open and a closed lesson
+- **GIVEN** teacher A with a student "Anna" and unfinished rows in an open lesson and in a lesson closed after the save, one item then edited in its payload and title, and another student's row for each of these items
+- **WHEN** teacher A reads both lessons
+- **THEN** there is one entry per item, holding Anna's value only, each exactly `{itemId, answer, savedAt, itemChanged, item}` with `item` `{type, title, payload}` as the item is now, `itemChanged` true for the edited one, and no marks or accepted answers beside the payload
+
+#### Scenario: answers/R26-S4 Nothing to show is an empty list
+- **GIVEN** a student with three open lessons and no unfinished row: one with a visible item, one with no part, and one with only a teacher-only item and an item of a hidden part
+- **WHEN** the student and teacher A read each lesson
+- **THEN** all six are 200 `[]`
+
+#### Scenario: answers/R26-S5 Misses and roles of the reads
+- **GIVEN** teacher A and teacher B with a course, lesson, student and unfinished row each, a closed lesson of A's student, a removed student, an admin and a client with no session
+- **WHEN** the student reads the closed lesson, an unknown lesson and B's ids; teacher A reads B's course, lesson and student, an unassigned student and malformed ids; the admin and each wrong role send both reads; and the client sends both
+- **THEN** every miss is the identical 404 `NOT_FOUND` of R8 and R9 with no value in it, the wrong role is 403 `FORBIDDEN` and the client 401 `UNAUTHENTICATED`
+
+#### Scenario: answers/R26-S6 After a submit an empty unit of the unfinished value stands for the stored one
+- **GIVEN** a two-gap item with an unfinished row ["кот", "до"] and no answer
+- **WHEN** the student submits ["кот", ""] and reads the unfinished answers
+- **THEN** the entry's `answer` is ["", "до"] and the stored answer holds "кот"

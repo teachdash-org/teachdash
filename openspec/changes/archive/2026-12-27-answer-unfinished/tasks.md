@@ -13,7 +13,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 ## 2. Test review
 
 - [x] 2.1 Engineer approves tests in the PR, the changed R23-S7 included. HARD STOP
-- [ ] 2.2 Engineer approves the spec and test changes of 6.2 and 6.3 (both gates requested again)
+- [x] 2.2 Engineer approves the spec and test changes of 6.2 and 6.3 (both gates requested again)
 
 ## 3. Backend: store, delete and read
 
