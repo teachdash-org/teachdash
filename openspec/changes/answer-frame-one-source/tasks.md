@@ -84,9 +84,10 @@ minimal because of #1349.
   `RemovedProps`, `items/photo-answer/usePhotoList.ts`, `items/voice-recording/View.tsx`); add
   `[web-live-lesson/R6-S32]`, with a test that a kept photo stays; verify it and
   `items/voice-recording/Review.test.tsx`
-- [ ] 5.3 Treat a `PUT` with `submittedAt: null` as nothing stored; add `[web-live-lesson/R6-S33]`;
-  give the page mocks of a stored `PUT` 200 the `submittedAt` of the listed entry (the R4-S9 runs
-  among them) with every assertion unchanged; verify the four page and frame test files
+- [x] 5.3 A `PUT` with `submittedAt: null` as nothing stored: no production change needed, the
+  store of 2.1 returns early (no `sent`, no `told`), the end takes the value and announces nothing;
+  add `[web-live-lesson/R6-S33]`. The page mocks of a stored `PUT` 200: not needed, those with a
+  listed entry already carry its `submittedAt` (groups 3 and 4, C27)
 - [ ] 5.4 Skip the blank send of A19 in `ui/AnswerFrame.tsx`; add `[web-homework/R13-S39]` to
   `StudentHomeworkDoPage.test.tsx` and an `AnswerFrame.test.tsx` case that an emptied answer is sent;
   verify both files and R4-S4 unchanged

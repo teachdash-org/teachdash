@@ -3329,6 +3329,41 @@ test('a photo that the replaced answer still holds is what the next "Send" store
   })
 })
 
+const gapLesson = mediaLesson('gap-fill', {
+  segments: [{ type: 'text', text: 'I have a ' }, { type: 'gap' }],
+})
+
+test.each(['fails', 'answers with no entry'])(
+  '[web-live-lesson/R6-S33] An all-blank send stores nothing, when the own read %s',
+  async (outcome) => {
+    const server = answersServer()
+    const nothing = () =>
+      Response.json({
+        result: null,
+        units: [],
+        submittedAt: null,
+        locked: false,
+      })
+    await settled({
+      [LESSON]: gapLesson,
+      [ANSWERS]: server.route,
+      [PUT]: nothing,
+    })
+    if (outcome === 'fails') server.failure = failing
+    press('Мой день', en.studentLesson.check)
+    await tick()
+    expect(calls(PUT)).toHaveLength(1)
+    server.failure = undefined
+
+    await updated()
+    await reread()
+
+    expect(resultText('Мой день')).toBeUndefined()
+    expect(notLoaded()).toBeNull()
+    expect(times(restartDone)).toBe(0)
+  },
+)
+
 test('[web-live-lesson/R6-S35] a review is announced after a re-read that was refused', async () => {
   const put = gate(accepted)
   const held = slowRead([reviewed()])
