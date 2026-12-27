@@ -5,14 +5,23 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.teachdash.common.OptionalTitle;
+
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads the model's answer {@code {status, answerSource, item}}. The answer is untrusted text: a rejected one gives an
- * empty result, never an exception, and nothing of it is logged.
+ * Reads the model's answer {@code {status, answerSource, instruction, item}}. The answer is untrusted text: a rejected
+ * one gives an empty result, never an exception, and nothing of it is logged. {@code instruction} is read only of a type
+ * that asks for it and never rejects an answer.
  */
 @Component
 public class ExtractionAnswerParser {
+
+	private final OptionalTitle titles;
+
+	ExtractionAnswerParser(OptionalTitle titles) {
+		this.titles = titles;
+	}
 
 	/** The accepted answer, or empty when it is rejected. */
 	public Optional<ExtractionAnswer> parse(String answer, ItemExtractor extractor) {
@@ -25,7 +34,7 @@ public class ExtractionAnswerParser {
 		}
 	}
 
-	private static Optional<ExtractionAnswer> read(JsonNode root, ItemExtractor extractor) {
+	private Optional<ExtractionAnswer> read(JsonNode root, ItemExtractor extractor) {
 		if (!root.isObject()) {
 			return Optional.empty();
 		}
@@ -37,7 +46,7 @@ public class ExtractionAnswerParser {
 		};
 	}
 
-	private static Optional<ExtractionAnswer> ok(JsonNode root, ItemExtractor extractor) {
+	private Optional<ExtractionAnswer> ok(JsonNode root, ItemExtractor extractor) {
 		JsonNode item = root.path("item");
 		if (!item.isObject() || !clean(item)) {
 			return Optional.empty();
@@ -52,11 +61,12 @@ public class ExtractionAnswerParser {
 		String answerSource = source;
 		return extractor.payload(item)
 				.map(payload -> new ExtractionAnswer(ExtractionAnswer.Status.OK, answerSource, payload,
-						extractor.valuesCut(item)));
+						extractor.valuesCut(item),
+						extractor.asksInstruction() ? DraftTitle.of(root.path("instruction"), titles) : null));
 	}
 
 	/** Whether every string and key of the tree is free of control characters and unpaired surrogates. */
-	private static boolean clean(JsonNode node) {
+	static boolean clean(JsonNode node) {
 		if (node.isString()) {
 			return clean(node.asString());
 		}

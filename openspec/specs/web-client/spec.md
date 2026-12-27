@@ -1338,11 +1338,11 @@ A shared menu SHALL have a native opener and be named by its noninteractive head
 ### Requirement: R36 Desktop rail and Profile menu
 
 A signed-in page SHALL show a sticky rail at 64rem and wider, else a fixed bottom tab
-bar and an in-flow title bar, both with the role's links (R47) and one Profile menu, around a
-`main` size container. A view change the user makes SHALL focus the destination h1. Log
-out SHALL focus the Profile button while pending, then the login h1 once the session
-ends; while pending it SHALL NOT be sent again. A failure SHALL show an alert under the
-h1 of the open signed-in page, except as web-auth R6 says.
+bar and an in-flow title bar, both with the role's links (R47) and one Profile menu. A view
+change the user makes, a sign-in by login or set-password included, SHALL focus the
+destination h1. Log out SHALL focus the Profile button while pending, then the login h1 once
+the session ends. A failure SHALL show an alert under the h1 of the open signed-in page,
+except as web-auth R6 says.
 
 #### Scenario: web-client/R36-S1 The rail shows the wordmark, the role's item and the Profile button
 - **GIVEN** a logged-in admin, teacher and student, one at a time, at 64rem and wider
@@ -1470,10 +1470,12 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **THEN** the page is shown and focus is not moved by the app
 - **AND** the page is mounted once and sends each of its requests once, even though signed-in navigation appears after the startup check
 
-#### Scenario: web-client/R36-S20 Signing in does not move focus
-- **GIVEN** an anonymous person on the login page, at 64rem and wider and in a separate run below 64rem
-- **WHEN** the person signs in and the cabinet is shown
-- **THEN** focus is not moved to the cabinet's h1 by the app
+#### Scenario: web-client/R36-S20 Signing in moves focus to the new page's h1
+- **GIVEN** a person, anonymous unless a run says otherwise, at 64rem and wider and in separate runs below 64rem; each of these starts in its own run: on the login page opened by its URL; on the login page after a session end on a page of the role's cabinet (web-auth R6); on the login page after a student's session ended on a signed-in not-found page under `/student/`; on `/set-password` with a valid link; on `/set-password` with a valid link while signed in (web-auth R5); on the login page after a session end on `/profile` (web-auth R6); on the login page reached from a student's "Sign in" link of `/join` (web-auth R15)
+- **WHEN** the person logs in, or submits the new password, and the next page opens
+- **THEN** in every run but the `/join` one, focus is on the h1 of the page that opened (the cabinet, the page that sent the 401, or the link account's cabinet), also while its data loads, after it has loaded and after it has failed to load
+- **AND** a later reload of that page moves no focus
+- **AND** in the `/join` run, when the student, back on `/join`, then opens `/admin` and is redirected to `/student`, focus is not on its h1
 
 #### Scenario: web-client/R36-S21 The header's readings are checked below 64rem
 - **GIVEN** the UI language is `ru` and a logged-in teacher named "Анна"

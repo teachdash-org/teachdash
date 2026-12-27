@@ -24,7 +24,9 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class MatchingItemType implements ItemType<MatchingPayload> {
 
-	private static final int MAX_VALUE_LENGTH = 100;
+	private static final int MAX_LEFT_LENGTH = 100;
+
+	private static final int MAX_RIGHT_LENGTH = 500;
 
 	@Override
 	public String code() {
@@ -51,6 +53,12 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 			lefts.add(pair.left());
 			rights.add(pair.right());
 		}
+		for (String extra : extraRights(payload)) {
+			if (extra == null) {
+				throw new IllegalStateException("Cannot build a student view for a null extra right");
+			}
+			rights.add(extra);
+		}
 		return new StudentView(lefts, shuffledRights(lefts, rights));
 	}
 
@@ -60,9 +68,13 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 		}
 	}
 
+	private List<String> extraRights(MatchingPayload payload) {
+		return payload.extraRights() == null ? List.of() : payload.extraRights();
+	}
+
 	/**
-	 * The seed depends only on the sorted values, not on which right belongs to which left, so every pairing of the
-	 * same values gives the same view.
+	 * {@code rights} holds the rights of the pairs and the extra rights together. The seed depends only on the sorted
+	 * values, not on which right belongs to which left or which is extra, so the view cannot tell them apart.
 	 */
 	private List<String> shuffledRights(List<String> lefts, List<String> rights) {
 		List<String> shuffled = sorted(rights);
@@ -94,18 +106,24 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 				errors.add(new FieldErrorDetail(path, FieldErrorCodes.REQUIRED));
 				continue;
 			}
-			checkValue(pair.left(), path + ".left", seenLefts, errors);
-			checkValue(pair.right(), path + ".right", seenRights, errors);
+			checkValue(pair.left(), path + ".left", MAX_LEFT_LENGTH, seenLefts, errors);
+			checkValue(pair.right(), path + ".right", MAX_RIGHT_LENGTH, seenRights, errors);
+		}
+		// After the pairs, so that an extra repeating a right is the one reported.
+		List<String> extras = extraRights(payload);
+		for (int i = 0; i < extras.size(); i++) {
+			checkValue(extras.get(i), "extraRights[" + i + "]", MAX_RIGHT_LENGTH, seenRights, errors);
 		}
 		return errors;
 	}
 
 	/** A value with its own error is not added to the seen set, so it is not compared. */
-	private void checkValue(String value, String path, Set<String> seen, List<FieldErrorDetail> errors) {
+	private void checkValue(String value, String path, int maxLength, Set<String> seen,
+			List<FieldErrorDetail> errors) {
 		if (value == null || value.isBlank()) {
 			errors.add(new FieldErrorDetail(path, FieldErrorCodes.REQUIRED));
 		}
-		else if (value.length() > MAX_VALUE_LENGTH) {
+		else if (value.length() > maxLength) {
 			errors.add(new FieldErrorDetail(path, FieldErrorCodes.TOO_LONG));
 		}
 		else if (!seen.add(value)) {
@@ -128,6 +146,7 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 		List<MatchingPair> pairs = storedPairs(payload);
 		Set<String> rights = new HashSet<>();
 		pairs.forEach(pair -> rights.add(pair.right()));
+		rights.addAll(extraRights(payload));
 		return ChoiceAnswerBody.validate(body, pairs.size(), (unit, element) -> {
 			if (!element.isString()) {
 				return FieldErrorCodes.INVALID_TYPE;

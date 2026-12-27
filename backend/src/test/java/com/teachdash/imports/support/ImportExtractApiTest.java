@@ -110,6 +110,18 @@ public abstract class ImportExtractApiTest extends ImportCropApiTest {
 		return json(envelope);
 	}
 
+	/** An answer of status ok with this {@code instruction}; a null one is written as JSON null. */
+	protected static String instructed(Map<String, ?> item, String answerSource, Object instruction) {
+		Map<String, Object> envelope = new LinkedHashMap<>();
+		envelope.put("status", "ok");
+		if (answerSource != null) {
+			envelope.put("answerSource", answerSource);
+		}
+		envelope.put("instruction", instruction);
+		envelope.put("item", item);
+		return json(envelope);
+	}
+
 	protected static String theory(String text) {
 		return answer(Map.of("text", text), null);
 	}

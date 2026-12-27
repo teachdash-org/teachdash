@@ -203,7 +203,7 @@ public class PageAnalyser {
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
 			return new PageAnalysis.Block(index, found.rect(), found.continues(), found.type(),
-					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null);
+					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null, draft.title());
 		}
 		catch (ApiException e) {
 			if (STOP_CODES.contains(e.code()) || PROVIDER_FAILURES.contains(e.code())
@@ -280,6 +280,16 @@ public class PageAnalyser {
 				"continues" is optional and says where a block goes on: use it only for one exercise or text that goes on \
 				in another column of the same page, and never list the continuation as a block of its own.
 				"x", "y", "width" and "height" are fractions from 0 to 1 of the page, not pixels.
+				A reading passage, also a short one printed under the task line, that the statements or questions are \
+				about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The \
+				rectangle of an exercise includes the task line printed above it and all of its questions or statements, \
+				with "continues" where they go on in another column, but never any part of a reading passage; the \
+				rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot \
+				include the task line without covering the passage, leave the task line out of it: put the task line \
+				into the block of the passage when that block then covers no part of the exercise, and make it a block \
+				of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. \
+				The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not \
+				a passage.
 				""".formatted(types);
 	}
 }
