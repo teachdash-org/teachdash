@@ -1,7 +1,7 @@
 # web-import Specification
 
 ## Purpose
-Lets a teacher bring a photo or PDF of a textbook page into the web client: upload it, see and delete the imported files, view their pages as stored pixels, draw a region around one exercise, get a draft item of it from the recognition service, check, edit and save that draft as an item of a lesson, and save the region itself as an image item, alone or together with its exercise; or draft whole chosen pages into a lesson, added page by page as parts and items, with progress, a stop and a way to convert what was kept as an image by region.
+Lets a teacher bring a photo or PDF of a textbook page into the web client: upload it, see and delete the imported files, view their pages as stored pixels, draw a region around one exercise, get a draft item of it from the recognition service, titled with the task line read from the page, check, edit and save that draft as an item of a lesson, and save the region itself as an image item, alone or together with its exercise; or draft whole chosen pages into a lesson, added page by page as parts and items, with progress, a stop and a way to convert what was kept as an image by region.
 
 ## Requirements
 
@@ -422,7 +422,7 @@ An answer SHALL open as an unsaved draft in the type's item editor, beside the p
 
 #### Scenario: web-import/R6-S1 The draft opens in the editor
 - **GIVEN** a course with target language `ru`, type `theory` and a held request, in `en` and in a second run in `ru`
-- **WHEN** the answer arrives with the payload text «Мой дом стоит у реки.» and `answerSource` null
+- **WHEN** the answer arrives with the payload text «Мой дом стоит у реки.», `answerSource` null and `title` null
 - **THEN** the editor of "Theory" shows that text with `lang="ru"`, an empty Title field, "Save", "Discard" and "Not saved yet" («Ещё не сохранено»), no position line, no suggestion banner, and "The draft is ready." is announced
 - **AND** focus is on the editor's heading, and the page image stays with the region drawn and no handles
 - **AND** the lesson and part selects stand in the editor, under its head
@@ -1075,3 +1075,31 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 - **THEN** the alert or note of R13-S11 and R13-S12 stays at the top of the page, although the viewer no longer has a page 2
 - **AND** "Item saved." of a draft, shown before the import is read as 404, stays too
 - **AND** "Image saved." with "Open the item" stays too
+
+### Requirement: R14 The draft opens with the title of the answer
+
+The draft of an answer SHALL open with that answer's `title` in the Title field, as it is, for the teacher to edit or clear. A `title` that is null, missing or not a string SHALL leave the field empty, and the draft SHALL still open. "Save" SHALL send what the field holds, and no `title` when the field is empty.
+
+#### Scenario: web-import/R14-S1 The returned title is in the field and is saved
+- **GIVEN** a course with target language `ru` and an answer whose `title` is a Russian line with Markdown marks and whose `answerSource` is `suggested`, and in a second run a course in `en` with no target language, an English title and `answerSource` null
+- **WHEN** the draft is shown and "Save" is pressed, in one run unedited and in another after the title is edited
+- **THEN** the Title field holds the returned string exactly, with the course's content language as `lang`, and the create request's `title` is what the field holds
+- **AND** focus, the announcement and the banner are as in R6-S1 and R6-S2, with no mark on the title
+- **AND** "Discard" on the untouched draft asks "Discard changes?" as on any draft
+- **AND** with "Also save the region as an image" checked, the image's create request has no `title`
+- **AND** a returned title of 201 UTF-16 units is shown whole and sent as it is
+
+#### Scenario: web-import/R14-S2 No usable title opens an empty field
+- **GIVEN** answers whose `title` is, in separate runs, null, missing, a number, an object, an array and a boolean
+- **WHEN** each arrives
+- **THEN** the draft opens with its payload and an empty Title field
+
+#### Scenario: web-import/R14-S3 A cleared title stays cleared
+- **GIVEN** a draft opened with a returned title, whose first create request fails
+- **WHEN** the teacher clears the field, presses "Save", and after the failure presses it again
+- **THEN** the field stays empty, and neither create request has a `title`
+
+#### Scenario: web-import/R14-S4 The next draft has its own title
+- **GIVEN** a draft whose returned title was edited
+- **WHEN** it ends, in separate runs, by "Discard changes" and by a successful save, and the next answer has another title, and in further runs `title` null
+- **THEN** the new draft's field holds the new answer's title, or is empty, and nothing of the earlier title
