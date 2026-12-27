@@ -9,6 +9,7 @@ import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.font.TextLayout;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -35,6 +36,8 @@ final class LlmCheckImages {
 	static final List<String> WRITING_QUESTIONS = List.of(
 			"Where did you go?", "Who went with you?", "What did you like best?");
 	static final List<String> WRITING_PHRASES = List.of("at the weekend", "we decided to", "the best part was");
+	static final String WRITING_BOX = "Useful phrases";
+	static final String WRITING_EXAMPLE_LABEL = "Example";
 	static final String WRITING_EXAMPLE = "Last Saturday we took the early boat to the island.";
 
 	static final String DISCUSS_TASK = "Discuss these questions with your partner.";
@@ -43,6 +46,9 @@ final class LlmCheckImages {
 	static final String ALOUD_TASK = "Read the text aloud.";
 	static final String ALOUD_START = "The baker gets up before the birds";
 	static final String ALOUD_END = "while the first loaves rise";
+	private static final String ALOUD_SECOND = "He lights the oven, weighs the flour";
+	private static final String ALOUD_SECOND_END = "and hums an old song " + ALOUD_END;
+	static final List<String> ALOUD_SENTENCES = List.of(ALOUD_START, ALOUD_SECOND + " " + ALOUD_SECOND_END);
 
 	static final String LETTER_TASK = "Напишите письмо другу о вашем городе.";
 	static final List<String> LETTER_QUESTIONS = List.of("Что в нём красивого?", "Куда вы советуете сходить?");
@@ -53,11 +59,19 @@ final class LlmCheckImages {
 	static final List<String> TABLE_HEADINGS = List.of("Where it lives", "What it eats", "Why you like it");
 	static final List<String> TABLE_ANIMALS = List.of("Hedgehog", "Heron");
 
+	static final String GARDEN_TASK = "Answer the questions in full sentences.";
 	static final List<String> GARDEN_QUESTIONS = List.of(
 			"What grows in your garden?", "Who looks after it?", "What would you plant next?");
 
 	static final String LIGHTHOUSE_START = "The lighthouse on Gull Rock has no keeper now";
 	static final String LIGHTHOUSE_END = "wait for her on the steps";
+	private static final String LIGHTHOUSE_FRIDAY = "Every Friday a woman";
+	private static final String LIGHTHOUSE_GLASS = "called Ines rows out to clean the glass";
+	private static final String LIGHTHOUSE_GULLS = "She says the gulls know her";
+	private static final String LIGHTHOUSE_BOAT = "boat and " + LIGHTHOUSE_END;
+	static final List<String> LIGHTHOUSE_SENTENCES = List.of(LIGHTHOUSE_START,
+			LIGHTHOUSE_FRIDAY + " " + LIGHTHOUSE_GLASS, LIGHTHOUSE_GULLS + " " + LIGHTHOUSE_BOAT);
+	static final String LIGHTHOUSE_TASK = "Answer the questions about the text.";
 	static final List<String> LIGHTHOUSE_QUESTIONS = List.of(
 			"Why does Ines row to the rock?", "How do the gulls greet her?", "Would you like her job? Why?");
 
@@ -383,9 +397,9 @@ final class LlmCheckImages {
 			page.line(LEFT, 225 + i * 50, (i + 1) + ". " + WRITING_QUESTIONS.get(i));
 		}
 		page.graphics.drawRect(LEFT, 400, 800, 150);
-		page.line(LEFT + 30, 450, "Useful phrases");
+		page.line(LEFT + 30, 450, WRITING_BOX);
 		page.line(LEFT + 30, 515, String.join("      ", WRITING_PHRASES));
-		page.line(LEFT, 630, "Example: " + WRITING_EXAMPLE);
+		page.line(LEFT, 630, WRITING_EXAMPLE_LABEL + ": " + WRITING_EXAMPLE);
 		page.ruled(LEFT, 720, 1000, 5);
 		page.smallBoat(880, 215);
 		return page.drawn(file);
@@ -398,8 +412,8 @@ final class LlmCheckImages {
 		page.line(LEFT, 225, DISCUSS_QUESTIONS.get(0));
 		page.line(LEFT, 275, DISCUSS_QUESTIONS.get(1));
 		page.task(LEFT, 500, "2", ALOUD_TASK);
-		page.line(LEFT, 575, ALOUD_START + ". He lights the oven, weighs the flour");
-		page.line(LEFT, 620, "and hums an old song " + ALOUD_END + ".");
+		page.line(LEFT, 575, ALOUD_START + ". " + ALOUD_SECOND);
+		page.line(LEFT, 620, ALOUD_SECOND_END + ".");
 		return page.drawn(file);
 	}
 
@@ -456,7 +470,7 @@ final class LlmCheckImages {
 		page.line(LEFT, 345, "3. The goat ______ (eat) the paper.");
 		page.line(LEFT, 405, "4. I ______ (carry) the basket.");
 		int right = 630;
-		page.task(right, 150, "2", "Answer the questions in full sentences.", 26);
+		page.task(right, 150, "2", GARDEN_TASK, 26);
 		for (int i = 0; i < GARDEN_QUESTIONS.size(); i++) {
 			page.line(right, 225 + i * 180, GARDEN_QUESTIONS.get(i));
 			page.ruled(right, 280 + i * 180, 540, 2);
@@ -467,10 +481,10 @@ final class LlmCheckImages {
 	/** A passage and, under it, open questions about it. */
 	static Drawn passageWithQuestions(Path file) {
 		LlmCheckImages page = new LlmCheckImages();
-		page.line(LEFT, 150, LIGHTHOUSE_START + ". Every Friday a woman");
-		page.line(LEFT, 195, "called Ines rows out to clean the glass. She says the gulls know her");
-		page.line(LEFT, 240, "boat and " + LIGHTHOUSE_END + ".");
-		page.task(LEFT, 420, "7", "Answer the questions about the text.");
+		page.line(LEFT, 150, LIGHTHOUSE_START + ". " + LIGHTHOUSE_FRIDAY);
+		page.line(LEFT, 195, LIGHTHOUSE_GLASS + ". " + LIGHTHOUSE_GULLS);
+		page.line(LEFT, 240, LIGHTHOUSE_BOAT + ".");
+		page.task(LEFT, 420, "7", LIGHTHOUSE_TASK);
 		for (int i = 0; i < LIGHTHOUSE_QUESTIONS.size(); i++) {
 			page.line(LEFT, 495 + i * 50, LIGHTHOUSE_QUESTIONS.get(i));
 		}
@@ -555,15 +569,17 @@ final class LlmCheckImages {
 	private Rectangle underlined(int x, int y, String before, String marked, String after) {
 		Rectangle box = line(x, y, before + marked + after);
 		FontMetrics metrics = graphics.getFontMetrics();
-		graphics.fillRect(x + metrics.stringWidth(before), y + 4, metrics.stringWidth(marked), 2);
-		return box;
+		Rectangle underline = new Rectangle(
+				x + metrics.stringWidth(before), y + 4, metrics.stringWidth(marked), 2);
+		graphics.fill(underline);
+		return box.union(underline);
 	}
 
+	/** The line is drawn and the box around its ink returned: a rectangle tight round what is seen holds it. */
 	private Rectangle written(int x, int y, String text) {
 		graphics.drawString(text, x, y);
-		FontMetrics metrics = graphics.getFontMetrics();
-		Rectangle box = new Rectangle(
-				x, y - metrics.getAscent(), metrics.stringWidth(text), metrics.getAscent() + metrics.getDescent());
+		Rectangle box = new TextLayout(text, graphics.getFont(), graphics.getFontRenderContext())
+				.getPixelBounds(null, x, y);
 		if (box.x + box.width > WIDTH) {
 			throw new IllegalStateException("wider than the page: " + text);
 		}

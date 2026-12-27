@@ -301,7 +301,7 @@ class LlmCheckTest {
 	}
 
 	/** Whether the block is a theory block whose text holds the printed words. */
-	static boolean holds(PageAnalysis.Block block, String printed) {
+	private static boolean holds(PageAnalysis.Block block, String printed) {
 		return extracted(block, "theory") && plain((String) block.payload().get("text")).contains(plain(printed));
 	}
 

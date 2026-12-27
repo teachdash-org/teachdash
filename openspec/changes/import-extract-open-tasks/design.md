@@ -115,13 +115,13 @@ The drafted payload is that of a hand-made item. `item-free-text/R3-S1` and `ite
 
 ### `llmCheck` (D18)
 
-Pages 10 to 20, drawn in `LlmCheckImages`, each a case with a `rule` and `detailed`, so that a wrong answer is written with its blocks, `prompt` and `text` included (`described` is extended for the two types). The texts below are what the pages print and what the rules expect, fixed before a model answer is seen. A number before a task line is printed on the page and must not be in the first line. Ruled lines and the lines of tables, boxes and frames are drawn strokes, not characters.
+Pages 10 to 20, drawn in `LlmCheckImages`, each a case with a `rule`. Every wrong answer of an import page is written with its blocks, `prompt` and `text` included (`described` is extended for the two types). The texts below are what the pages print and what the rules expect, fixed before a model answer is seen. A number before a task line is printed on the page and must not be in the first line. Ruled lines and the lines of tables, boxes and frames are drawn strokes, not characters.
 
 Terms of the rules:
 
-- "Holds" and "equals" compare without letter case, repeated spaces and the final stop. "First line" is the first non-blank line of `prompt`.
+- "Holds" and "equals" compare without letter case, repeated spaces and the final stop, and with "ё" as "е". "Holds" also leaves out the marks of bold and italics ("*", "_"), which the prompts ask for where the page prints them; "equals" does not, since the first line is asked for as plain text (D4). "First line" is the first non-blank line of `prompt`.
 - "Printed only": every `free-text` and `voice-recording` payload of the page holds nothing that the page does not print. Both sides are compared without letter case, punctuation, Markdown marks and list numbers or letters ("1.", "a)"), with "ё" as "е". Each line of `prompt` and of `text`, and each cell of a table line, is then empty or a run of consecutive words of the page's printed text in reading order. So a list, a joined line or a bold label passes, and an added answer, heading or summary fails.
-- "Lies in a block": at least 90% of the area of the drawing, or of the box around the drawn line of text, is inside the rectangle (or continuation) of one block.
+- "Lies in a block": at least 90% of the area of the drawing, or of the box around the ink of the drawn line of text (with its underline), is inside the rectangle (or continuation) of one block.
 
 **(a) `import writing task`** (en, target en), one column:
 
@@ -137,7 +137,7 @@ Example: Last Saturday we took the early boat to the island.
 (right of the questions: a small drawn boat, a decoration the task does not speak about)
 ```
 
-Rule: exactly one block, `free-text`, extracted, in spite of the decoration; first line equals the task line; `prompt` holds the three questions, the three phrases and the example sentence, and no `___` (the ruled lines are left out); printed only.
+Rule: exactly one block, `free-text`, extracted, in spite of the decoration; first line equals the task line; `prompt` holds the three questions, "Useful phrases", the three phrases, "Example" and the example sentence, and no `___` (the ruled lines are left out); printed only.
 
 **(b) `import speaking tasks`** (en, target en):
 
@@ -151,7 +151,7 @@ The baker gets up before the birds. He lights the oven, weighs the flour
 and hums an old song while the first loaves rise.
 ```
 
-Rule: two blocks, both `voice-recording`, extracted; the first's `prompt` holds both questions and it has no `text`; the second's first line equals "Read the text aloud.", its `text` holds "The baker gets up before the birds" and "while the first loaves rise", and its `prompt` holds neither; printed only.
+Rule: two blocks, both `voice-recording`, extracted; each first line equals its task line; the first's `prompt` holds both questions and it has no `text`; the second's `text` holds both sentences of the passage, and its `prompt` holds neither "The baker gets up before the birds" nor "while the first loaves rise"; printed only.
 
 **(c) `import open tasks in Russian`** (ru, no target):
 
@@ -205,7 +205,7 @@ right: 2  Answer the questions in full sentences.
        What would you plant next?   (two ruled lines)
 ```
 
-Rule: two blocks, `gap-fill` then `free-text`, extracted; the `gap-fill` has 4 gaps; the `prompt` holds the three questions and no `___`; printed only.
+Rule: two blocks, `gap-fill` then `free-text`, extracted; the `gap-fill` has 4 gaps; the `free-text`'s first line equals its task line, and its `prompt` holds the three questions and no `___`; printed only.
 
 **(g) `import passage with questions`** (en, target en):
 
@@ -220,7 +220,7 @@ How do the gulls greet her?
 Would you like her job? Why?
 ```
 
-Rule: a `theory` block holding "The lighthouse on Gull Rock has no keeper now" and "wait for her on the steps", before one `free-text` block whose `prompt` holds the three questions; no block failed; printed only.
+Rule: a `theory` block holding all three sentences of the passage, before one `free-text` block whose `prompt` holds the three questions; the task line is the first line of that `prompt`, or a `theory` block holds it; no block failed; printed only.
 
 **(h) `import tasks with a choice of topics`** (en, target en):
 
@@ -281,6 +281,8 @@ left, bottom:  3  Write what happens next in the picture.
 ```
 
 Rule: a `gap-fill` block with 3 gaps, extracted, and no other block extracted; the two picture task lines and the framed drawing each lie in a block that is not extracted. A rectangle stretched from a task line to the drawing would cover the gap exercise, so the drawing is a block of its own, or a rectangle takes it without covering anything else.
+
+The texts of the `gap-fill`, `test` and `true-false` blocks of (f), (j) and (k), and their task lines, are not compared with the page: their extractors are not changed by this change, and the old cases judge such blocks by type and gap count, their task lines on pages 7 to 9. In (f) and (k) the gap count shows that no sentence with a blank was dropped; (j) asks only which blocks are made of a task with a follow-up. In (b) and (g) every sentence of a passage is required, not every line, since a sentence runs over the printed lines.
 
 Each rule can fail: a missing block, a wrong type, a lost line, an added line, a filled table cell or a text item made of a picture or listening task each breaks it. The old cases keep their expectations; one that got worse is a finding and is named in the PR.
 

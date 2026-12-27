@@ -26,6 +26,9 @@ final class LlmCheckOpenRules {
 	private static final Pattern LIST_MARK = Pattern
 			.compile("(?<=^|\\s|\\*|_|\\|)\\(?(\\p{L}|\\d{1,2})[.)](?=\\s|$|\\*|_)");
 
+	/** A mark of bold or italics. A blank of three or more "_" is none. */
+	private static final Pattern EMPHASIS = Pattern.compile("\\*+|(?<!_)_{1,2}(?!_)");
+
 	private LlmCheckOpenRules() {
 	}
 
@@ -72,8 +75,10 @@ final class LlmCheckOpenRules {
 		return types(blocks, "free-text")
 				&& startsWith(blocks.get(0), LlmCheckImages.WRITING_TASK)
 				&& promptHolds(blocks.get(0), LlmCheckImages.WRITING_QUESTIONS)
+				&& promptHolds(blocks.get(0), List.of(LlmCheckImages.WRITING_BOX))
 				&& promptHolds(blocks.get(0), LlmCheckImages.WRITING_PHRASES)
-				&& promptHolds(blocks.get(0), List.of(LlmCheckImages.WRITING_EXAMPLE))
+				&& promptHolds(blocks.get(0),
+						List.of(LlmCheckImages.WRITING_EXAMPLE_LABEL, LlmCheckImages.WRITING_EXAMPLE))
 				&& !prompt(blocks.get(0)).contains("___")
 				&& printedOnly(page, blocks);
 	}
@@ -82,14 +87,16 @@ final class LlmCheckOpenRules {
 		if (!types(blocks, "voice-recording", "voice-recording")) {
 			return false;
 		}
-		String text = LlmCheckTest.plain(value(blocks.get(1), "text"));
-		String repeated = LlmCheckTest.plain(prompt(blocks.get(1)));
-		return promptHolds(blocks.get(0), LlmCheckImages.DISCUSS_QUESTIONS)
+		String text = held(value(blocks.get(1), "text"));
+		String repeated = held(prompt(blocks.get(1)));
+		return startsWith(blocks.get(0), LlmCheckImages.DISCUSS_TASK)
+				&& promptHolds(blocks.get(0), LlmCheckImages.DISCUSS_QUESTIONS)
 				&& !blocks.get(0).payload().containsKey("text")
 				&& startsWith(blocks.get(1), LlmCheckImages.ALOUD_TASK)
+				&& LlmCheckImages.ALOUD_SENTENCES.stream().map(LlmCheckOpenRules::held).allMatch(text::contains)
 				&& Stream.of(LlmCheckImages.ALOUD_START, LlmCheckImages.ALOUD_END)
-						.map(LlmCheckTest::plain)
-						.allMatch(passage -> text.contains(passage) && !repeated.contains(passage))
+						.map(LlmCheckOpenRules::held)
+						.noneMatch(repeated::contains)
 				&& printedOnly(page, blocks);
 	}
 
@@ -118,9 +125,9 @@ final class LlmCheckOpenRules {
 		}
 		List<String> table = prompt(blocks.get(0)).lines().filter(line -> line.contains("|")).toList();
 		boolean headings = table.stream()
-				.map(LlmCheckTest::plain)
+				.map(LlmCheckOpenRules::held)
 				.anyMatch(line -> LlmCheckImages.TABLE_HEADINGS.stream()
-						.allMatch(heading -> line.contains(LlmCheckTest.plain(heading))));
+						.allMatch(heading -> line.contains(held(heading))));
 		boolean rows = LlmCheckImages.TABLE_ANIMALS.stream()
 				.allMatch(animal -> table.stream().map(LlmCheckOpenRules::cells).anyMatch(cells -> cells.size() == 4
 						&& words(cells.get(0)).equals(words(animal))
@@ -131,6 +138,7 @@ final class LlmCheckOpenRules {
 	private static boolean gapsBesideQuestions(LlmCheckImages.Drawn page, List<PageAnalysis.Block> blocks) {
 		return types(blocks, "gap-fill", "free-text")
 				&& LlmCheckTest.gaps(blocks) == 4
+				&& startsWith(blocks.get(1), LlmCheckImages.GARDEN_TASK)
 				&& promptHolds(blocks.get(1), LlmCheckImages.GARDEN_QUESTIONS)
 				&& !prompt(blocks.get(1)).contains("___")
 				&& printedOnly(page, blocks);
@@ -145,8 +153,10 @@ final class LlmCheckOpenRules {
 				&& blocks.stream().allMatch(block -> block.status() == PageAnalysis.Status.EXTRACTED)
 				&& blocks.subList(0, blocks.indexOf(exercises.get(0)))
 						.stream()
-						.anyMatch(block -> LlmCheckTest.holds(block, LlmCheckImages.LIGHTHOUSE_START)
-								&& LlmCheckTest.holds(block, LlmCheckImages.LIGHTHOUSE_END))
+						.anyMatch(block -> LlmCheckImages.LIGHTHOUSE_SENTENCES.stream()
+								.allMatch(sentence -> theoryHolds(block, sentence)))
+				&& (startsWith(exercises.get(0), LlmCheckImages.LIGHTHOUSE_TASK)
+						|| blocks.stream().anyMatch(block -> theoryHolds(block, LlmCheckImages.LIGHTHOUSE_TASK)))
 				&& promptHolds(exercises.get(0), LlmCheckImages.LIGHTHOUSE_QUESTIONS)
 				&& printedOnly(page, blocks);
 	}
@@ -206,13 +216,27 @@ final class LlmCheckOpenRules {
 		return prompt(block).lines()
 				.filter(line -> !line.isBlank())
 				.findFirst()
-				.map(LlmCheckTest::plain)
-				.equals(Optional.of(LlmCheckTest.plain(printed)));
+				.map(LlmCheckOpenRules::folded)
+				.equals(Optional.of(folded(printed)));
 	}
 
 	private static boolean promptHolds(PageAnalysis.Block block, List<String> printed) {
-		String prompt = LlmCheckTest.plain(prompt(block));
-		return printed.stream().map(LlmCheckTest::plain).allMatch(prompt::contains);
+		String prompt = held(prompt(block));
+		return printed.stream().map(LlmCheckOpenRules::held).allMatch(prompt::contains);
+	}
+
+	private static boolean theoryHolds(PageAnalysis.Block block, String printed) {
+		return LlmCheckTest.extracted(block, "theory") && held(value(block, "text")).contains(held(printed));
+	}
+
+	/** As {@link LlmCheckTest#plain}, and with "ё" as "е". */
+	private static String folded(String text) {
+		return LlmCheckTest.plain(text).replace('ё', 'е');
+	}
+
+	/** As {@link #folded}, and without the marks of bold and italics: how a text is searched for a printed one. */
+	private static String held(String text) {
+		return folded(EMPHASIS.matcher(text).replaceAll(""));
 	}
 
 	/**
