@@ -33,7 +33,7 @@ and updated, never run.
 
 - [x] 4.1 Read every tab-order and button list in `frontend/e2e/parts.spec.ts`, `partsPhone.spec.ts`, `items.spec.ts` and `lessonMarks.spec.ts` (R9-S14, S15, S16, S17, S21, S23, S33, S50, R20-S24) and add the new button where it stands now; search `frontend/e2e` for other lists and texts of these screens; verify by reading each once more: it waits for the state it reads, no macOS fonts or focus, all 3 projects
 - [x] 4.2 Write e2e checks for R30-S2 (360 px), R30-S4 (1024 px touch drawer) in the parts specs, and update `importDraft.spec.ts` where the import texts are read (`lessonPreview.spec.ts` not needed: it reads no text that changed and seeds no hidden part, so the new preview line is never shown there; R22-S15 to S17 are in Vitest); verify by reading, not running
-- [ ] 4.3 Final shots of the design.md shot list, with the "before" shot from `main`; verify the files exist and match the list
+- [x] 4.3 Final shots of the design.md shot list, with the "before" shot from `main`; verify the files exist and match the list
 
 ## Workflow follow-up
 
