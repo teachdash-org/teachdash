@@ -18,9 +18,9 @@ Frontend only: no "Failing tests" section and no tests gate. Each slice writes i
 
 ## 3. The button and the dialog (R17)
 
-- [ ] 3.1 Add the `live.add` keys of design.md "Copy" to `en.json` and `ru.json`, and `live.add.adding` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
-- [ ] 3.2 Add the button to `src/ui/LiveParticipants.tsx` and `src/pages/LiveAddStudentsDialog.tsx`, its state in `LiveTeacherPage`; verify R17-S1 to R17-S23 in a new `src/pages/LiveAddStudentsDialog.test.tsx`.
-- [ ] 3.3 Verify R18-S9 to R18-S11 (the add's answer, its events and an older session read) and the button assertion of R18-S6 in `LiveTeacherParticipants.test.tsx`, and the start dialog's tests again, unchanged.
+- [x] 3.1 Add the `live.add` keys of design.md "Copy" to `en.json` and `ru.json`, and `live.add.adding` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
+- [x] 3.2 Add the button to `src/ui/LiveParticipants.tsx` and `src/pages/LiveAddStudentsDialog.tsx`, its state in `LiveTeacherPage`; verify R17-S1 to R17-S23 in a new `src/pages/LiveAddStudentsDialog.test.tsx`.
+- [x] 3.3 Verify R18-S9 to R18-S11 (the add's answer, its events and an older session read) and the button assertion of R18-S6 in `LiveTeacherParticipants.test.tsx`, and the start dialog's tests again, unchanged.
 - [ ] 3.4 Search `frontend/e2e` and `frontend/src` for older tests and texts of the participants panel and update them; read `e2e/liveLesson.spec.ts` and change it only if the button or the presence read breaks one of its tests (written, not run; each changed test read once more: it waits for the state it reads, uses no macOS font or focus behaviour, works on all 3 projects).
 
 ## 4. Verification

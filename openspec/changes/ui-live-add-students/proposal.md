@@ -99,5 +99,5 @@ None.
 
 ## Impact
 
-- `frontend/src`: `pages/LiveTeacherPage.tsx`, `pages/StartLiveDialog.tsx`, new `pages/useStudentPick.ts` and `pages/LiveAddStudentsDialog.tsx`, `ui/LiveParticipants.tsx`, `api/liveSessions.ts`, `api/useLiveStream.ts`, `i18n/en.json`, `i18n/ru.json`, `i18n/busyLabels.test.ts` (one line).
+- `frontend/src`: `pages/LiveTeacherPage.tsx`, `pages/StartLiveDialog.tsx`, new `pages/useStudentPick.ts`, `pages/useLiveMembers.ts` and `pages/LiveAddStudentsDialog.tsx`, `ui/LiveParticipants.tsx`, `api/liveSessions.ts`, `api/useLiveStream.ts`, `i18n/en.json`, `i18n/ru.json`, `i18n/busyLabels.test.ts` (one line).
 - No backend, API, migration or dependency change.
