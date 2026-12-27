@@ -2,7 +2,7 @@
 
 ## Context
 
-`vocabulary_entries` (V34) has `translation_language not null` and one unique index on (student, source, translation language, folded lower-case text). Practice state (V38) and kept results (V57) hang on the entry id. Every course has an instruction language; a target language is optional and never changes. See proposal.md for the decisions (D1-D30) and the specs for behaviour.
+`vocabulary_entries` (V34) has `translation_language not null` and one unique index on (student, source, translation language, folded lower-case text). Practice state (V38) and kept results (V57) hang on the entry id. Every course has an instruction language; a target language is optional and never changes. See proposal.md for the decisions (D1-D36) and the specs for behaviour.
 
 ## Goals / Non-Goals
 
