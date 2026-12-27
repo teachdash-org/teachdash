@@ -120,13 +120,17 @@ export function MatchingEditor({
     setExtras(extrasWithIds(derivedExtras, extras))
   }
   // Read again from each payload that is not the Editor's own emission, a list reload that
-  // changes no row included.
+  // changes no row included; such a payload also ends the record of the last emission, so a
+  // later one equal to it is read too.
   const [keepEmpty, setKeepEmpty] = useState(() => hasEmptyExtras(payload))
   const [seen, setSeen] = useState(payload)
   const [sent, setSent] = useState<MatchingPayload>()
   if (payload !== seen) {
     setSeen(payload)
-    if (!jsonEqual(payload, sent)) setKeepEmpty(hasEmptyExtras(payload))
+    if (!jsonEqual(payload, sent)) {
+      setKeepEmpty(hasEmptyExtras(payload))
+      setSent(undefined)
+    }
   }
 
   const latest = useRef({ rows, extras })

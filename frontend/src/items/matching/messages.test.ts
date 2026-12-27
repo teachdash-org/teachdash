@@ -106,10 +106,12 @@ test('[web-item-matching/R2-S2] The repeat rule stops at the limit of its side, 
   })
   const longer = 'a'.repeat(501)
   expect(matchingErrors(rows(['x', longer], ['y', longer]))).toBeNull()
-  const left = 'a'.repeat(101)
-  expect(matchingErrors(rows(['x', left], ['y', left]))).toEqual({
+  const rightOf101 = 'a'.repeat(101)
+  expect(matchingErrors(rows(['x', rightOf101], ['y', rightOf101]))).toEqual({
     'payload.pairs[1].right': ['INVALID_FORMAT'],
   })
+  const leftOf101 = 'a'.repeat(101)
+  expect(matchingErrors(rows([leftOf101, 'x'], [leftOf101, 'y']))).toBeNull()
 })
 
 test('[web-item-matching/R7-S7] The check walks the extras after the pairs, against the rights seen there', () => {

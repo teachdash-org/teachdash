@@ -1619,12 +1619,18 @@ test.each([
 )
 
 test.each([
-  { run: 'no key to an empty list', from: undefined, to: [] as string[] },
-  { run: 'an empty list to no key', from: [] as string[], to: undefined },
+  { run: 'no key to an empty list', from: undefined, to: [[] as string[]] },
+  { run: 'an empty list to no key', from: [] as string[], to: [undefined] },
+  {
+    run: 'an empty list to a list and back, after an edit and its undo',
+    from: [] as string[],
+    to: [['x'], []],
+    undo: true,
+  },
 ])(
   '[web-item-matching/R7-S4] After a list reload of a clean item from $run, an add and a removal read "Saved" again',
-  async ({ from, to }) => {
-    // given a clean item beside another one, whose list reload brings the other form
+  async ({ from, to, undo }) => {
+    // given a clean item beside another one, whose list reloads bring other forms
     const payloadOf = (extraRights?: string[]) =>
       extraRights
         ? { pairs: twoPairs, extraRights }
@@ -1635,32 +1641,41 @@ test.each([
       title: id === 'm1' ? 'Words' : 'Other',
     })
     const other = listed(payloadOf(), 'm2')
-    let reloaded = false
+    let reloads = 0
+    const stored = () => listed(payloadOf(reloads ? to[reloads - 1] : from))
     backend([], {
       [`GET ${itemsPath}`]: () =>
-        json(
-          reloaded
-            ? [other, listed(payloadOf(to))]
-            : [listed(payloadOf(from)), other],
-        ),
+        json(reloads % 2 ? [other, stored()] : [stored(), other]),
       [`${patch}/position`]: () => {
-        reloaded = true
-        return json(listed(payloadOf(to)))
+        reloads += 1
+        return json(stored())
       },
     })
     open('?item=m1')
     await screen.findByRole('group', { name: en.items.matching.extra.label })
+    if (undo) {
+      type('left', 1, 'x')
+      type('left', 1, 'a')
+      expect(note().textContent).toBe(en.items.editor.note.saved)
+    }
 
     // when the item is moved, which reloads the list, and an extra is added and removed
-    fireEvent.click(button('Down: Words'))
-    await waitFor(() => expect(button('Up: Words').disabled).toBe(false))
+    for (const [at, extraRights] of to.entries()) {
+      fireEvent.click(button(at % 2 ? 'Up: Words' : 'Down: Words'))
+      await waitFor(() => {
+        const back = button(at % 2 ? 'Down: Words' : 'Up: Words')
+        expect(back.disabled).toBe(false)
+        expect(extraTexts()).toEqual(extraRights ?? [])
+      })
+    }
     fireEvent.click(addExtra())
     expect(note().textContent).toBe(en.items.editor.note.unsaved)
     fireEvent.click(extraRemoves()[0])
 
     // then the item reads as saved, with the keys of the reloaded payload
-    expect(emitted.at(-1)).toEqual(payloadOf(to))
-    expect(Object.keys(emitted.at(-1)!)).toEqual(Object.keys(payloadOf(to)))
+    const last = payloadOf(to.at(-1))
+    expect(emitted.at(-1)).toEqual(last)
+    expect(Object.keys(emitted.at(-1)!)).toEqual(Object.keys(last))
     expect(note().textContent).toBe(en.items.editor.note.saved)
     expect(discardButton().disabled).toBe(true)
   },
@@ -1748,11 +1763,13 @@ function expectSavedExtras() {
 }
 
 test('[web-item-matching/R7-S5] "Discard changes" shows the saved extras and the messages of an earlier Save are gone', async () => {
-  // given a saved extra removed, two new ones added and a Save that marked one
+  // given a saved extra removed, two new ones added and a Save that marked both, the first
+  // where the saved one returns
   await openItem({ pairs: twoPairs, extraRights: ['cycling'] })
   replaceExtras()
+  typeExtra(1, '')
   await press()
-  await waitFor(() => expect(markedExtras()).toEqual([2]))
+  await waitFor(() => expect(markedExtras()).toEqual([1, 2]))
 
   // when the teacher confirms "Discard changes"
   fireEvent.click(discardButton())
