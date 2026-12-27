@@ -1530,7 +1530,7 @@
     },
     "matching": {
       "label": "Pairs",
-      "hint": "Each row is one pair. Students see the left items in this order and the right items shuffled. Use {{min}} to {{max}} pairs, each side up to {{length}} characters.",
+      "hint": "Each row is one pair. Students see the left items in this order and the right items shuffled. Use {{min}} to {{max}} pairs. Left items can have up to {{left}} characters, right items up to {{right}}.",
       "counter": "Pairs: {{count}} of {{max}}",
       "leftHeading": "Left item",
       "rightHeading": "Right item",
@@ -1539,7 +1539,21 @@
       "pairName": "Pair {{number}}",
       "add": "Add pair",
       "remove": "Remove pair",
+      "extra": {
+        "label": "Extra right items (optional)",
+        "hint": "They belong to no left item and are shuffled in with the right items. Up to {{length}} characters each.",
+        "item": "Extra right item {{number}}",
+        "add": "Add extra item",
+        "remove": "Remove extra item",
+        "counter": "Extra right items: {{count}} of {{max}}"
+      },
       "errors": {
+        "extra": {
+          "REQUIRED": "Enter the extra item or remove it.",
+          "TOO_LONG": "The extra item is longer than {{max}} characters. Shorten it.",
+          "INVALID_FORMAT": "This extra item repeats a right item or an earlier extra one. Each must differ.",
+          "tooMany": "Use at most {{max}} extra items."
+        },
         "left": {
           "REQUIRED": "Enter the left item.",
           "TOO_LONG": "The left item is longer than {{max}} characters. Shorten it.",

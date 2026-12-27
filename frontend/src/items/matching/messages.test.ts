@@ -95,3 +95,86 @@ test('The mapper gives one message for an input, by row id, and none for a key i
     'items.matching.errors.tooMany',
   ])
 })
+
+const extras = (...texts: string[]) =>
+  texts.map((text, at) => ({ id: at + 50, text }))
+
+test('[web-item-matching/R2-S2] The repeat rule stops at the limit of its side, 100 for a left and 500 for a right', () => {
+  const right = 'a'.repeat(500)
+  expect(matchingErrors(rows(['x', right], ['y', right]))).toEqual({
+    'payload.pairs[1].right': ['INVALID_FORMAT'],
+  })
+  const longer = 'a'.repeat(501)
+  expect(matchingErrors(rows(['x', longer], ['y', longer]))).toBeNull()
+  const rightOf101 = 'a'.repeat(101)
+  expect(matchingErrors(rows(['x', rightOf101], ['y', rightOf101]))).toEqual({
+    'payload.pairs[1].right': ['INVALID_FORMAT'],
+  })
+  const leftOf101 = 'a'.repeat(101)
+  expect(matchingErrors(rows([leftOf101, 'x'], [leftOf101, 'y']))).toBeNull()
+})
+
+test('[web-item-matching/R7-S7] The check walks the extras after the pairs, against the rights seen there', () => {
+  const pairs = rows(['go', 'идти'], ['walk', 'ходить'])
+  expect(
+    matchingErrors(pairs, extras('', 'идти', 'ехать', 'ехать', 'go', '  ')),
+  ).toEqual({
+    'payload.extraRights[0]': ['REQUIRED'],
+    'payload.extraRights[1]': ['INVALID_FORMAT'],
+    'payload.extraRights[3]': ['INVALID_FORMAT'],
+    'payload.extraRights[5]': ['REQUIRED'],
+  })
+  // a right of 101 letters is within its limit, so an extra equal to it repeats it
+  const within = 'a'.repeat(101)
+  expect(
+    matchingErrors(rows(['x', within], ['y', 'z']), extras(within)),
+  ).toEqual({ 'payload.extraRights[0]': ['INVALID_FORMAT'] })
+  // over 500 nothing is compared, and there is no count message for 11 extras
+  const long = 'b'.repeat(501)
+  expect(matchingErrors(pairs, extras(long, long))).toBeNull()
+  expect(matchingErrors(rows(['x', long], ['y', 'z']), extras(long))).toBeNull()
+  expect(matchingErrors(pairs, extras(...'abcdefghijk'.split('')))).toBeNull()
+  // with one pair the count alone, whatever the extras hold
+  expect(matchingErrors(rows(['a', 'b']), extras(''))).toEqual({
+    'payload.pairs': ['TOO_SHORT'],
+  })
+})
+
+test('[web-item-matching/R7-S8] The mapper places an extra by its row id and the list under its Add row', () => {
+  const placed = matchingMessages(
+    {
+      'payload.extraRights[0]': ['REQUIRED'],
+      'payload.extraRights[1]': ['INVALID_FORMAT', 'TOO_LONG'],
+      'payload.extraRights[2]': ['INVALID_FORMAT'],
+      'payload.extraRights[3]': ['INVALID_TYPE'],
+      'payload.extraRights[9]': ['REQUIRED'],
+      'payload.extraRights': ['TOO_LONG', 'INVALID_TYPE'],
+    },
+    rows(['a', 'b'], ['c', 'd']),
+    extras('w', 'x', 'y', 'z'),
+  )
+  expect([...placed.extra]).toEqual([
+    [
+      50,
+      { key: 'items.matching.errors.extra.REQUIRED', values: { max: '500' } },
+    ],
+    [
+      51,
+      { key: 'items.matching.errors.extra.TOO_LONG', values: { max: '500' } },
+    ],
+    [
+      52,
+      {
+        key: 'items.matching.errors.extra.INVALID_FORMAT',
+        values: { max: '500' },
+      },
+    ],
+    [53, { key: 'fieldErrors.INVALID_TYPE', values: {} }],
+  ])
+  expect(placed.extraList).toEqual([
+    { key: 'items.matching.errors.extra.tooMany', values: { max: '10' } },
+    { key: 'fieldErrors.INVALID_TYPE', values: {} },
+  ])
+  // nothing of the extras lands on a pair
+  expect([...placed.left, ...placed.right, ...placed.list]).toEqual([])
+})

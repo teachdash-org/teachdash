@@ -17,8 +17,9 @@ import { setWide } from '../../test-viewport'
 import { ITEM_TYPES, ItemTypesContext } from '../registry'
 import { matchingEntry } from './entry'
 
-// The preview of a matching item in the editor (web-item-matching R4-S1 and R4-S2) and the
-// keyboard order of R3-S8, over the application's registry, with the backend answered by `fetch` stubs.
+// The preview of a matching item in the editor (web-item-matching R4-S1 and R4-S2), the extras in
+// both previews (R7-S11) and the keyboard order through the editor and the box (R3-S8, R8-S4),
+// over the application's registry, with the backend answered by `fetch` stubs.
 
 const fetchMock = vi.fn()
 const registry = ITEM_TYPES
@@ -457,7 +458,8 @@ test.each([
     const order = tabOrderAfterTitle()
 
     // then the order is the Title field, each row's left input, right input, "Up", "Down" and
-    // "Remove pair" (the disabled ones skipped), "Add pair", "Save", "Discard", then the first
+    // "Remove pair" (the disabled ones skipped), "Add pair", "Add extra item" (R8-S4), "Save",
+    // "Discard", then the first
     // list in stored order and the second in the shown order
     const t = bundle().items
     const up = (n: number) =>
@@ -490,6 +492,7 @@ test.each([
       up(3),
       remove(3),
       button(t.matching.add),
+      button(t.matching.extra.add),
       button(t.editor.save),
       button(t.editor.discard),
       within(pane()).getByRole('combobox', {
@@ -506,5 +509,130 @@ test.each([
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(pairs.map((p) => p.left))
+  },
+)
+
+// Three pairs and two extras, as the editor box and the lesson preview page get them.
+const itemWithExtras = {
+  ...itemOf('m1', three),
+  payload: { pairs: three, extraRights: ['cycling', 'cooking'] },
+}
+const offered = ['cooking', 'cycling', 'дом', 'собака', 'яблоко']
+
+// The two lists of the view in `root` hold three items and the five matches, none told apart.
+function expectUnmarkedExtras(root: HTMLElement) {
+  const list = (name: string) =>
+    Array.from(
+      within(root).getByRole('list', { name }).querySelectorAll('button'),
+    )
+  expect(list('Items')).toHaveLength(3)
+  const matches = list('Matches')
+  expect(labels(matches).sort()).toEqual(offered)
+  const markup = matches.map((b) =>
+    b.parentElement!.outerHTML.replaceAll(b.textContent!, ''),
+  )
+  expect(new Set(markup).size).toBe(1)
+  // nothing else is written: the hint, the headings and the texts
+  const words = en.items.matching.view
+  expect(root.textContent).toBe(
+    [
+      words.hint,
+      words.itemsHeading,
+      ...labels(list('Items')),
+      words.matchesHeading,
+      ...labels(matches),
+    ].join(''),
+  )
+}
+
+test('[web-item-matching/R7-S11] The "How students see it" box offers the extras with nothing that marks them', async () => {
+  // given an item with three pairs and two extras
+  // when the editor is shown
+  await open([itemWithExtras], 'm1')
+  const heading = within(pane()).getByRole('heading', { name: 'Items' })
+
+  // then the box holds three items and five unmarked matches
+  expectUnmarkedExtras(heading.parentElement!.parentElement!.parentElement!)
+})
+
+test('[web-item-matching/R7-S11] The lesson preview page offers the extras with nothing that marks them', async () => {
+  // given the lesson preview page over the same item
+  backend([itemWithExtras], {
+    'GET languages': () => json([{ code: 'en', content: false }]),
+  })
+  render(
+    <ItemTypesContext value={registry}>
+      <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1/preview']}>
+        <App />
+      </MemoryRouter>
+    </ItemTypesContext>,
+  )
+
+  // when the page is shown
+  const heading = await screen.findByRole('heading', { name: 'Items' })
+
+  // then it holds three items and five unmarked matches
+  expectUnmarkedExtras(heading.parentElement!.parentElement!.parentElement!)
+})
+
+test.each([
+  { ui: 'en', target: null, extras: ['cycling', 'cooking'] },
+  { ui: 'ru', target: 'ru', extras: ['бег', 'сон'] },
+  { ui: 'en', target: null, extras: Array.from('abcdefghij') },
+])(
+  '[web-item-matching/R8-S4] The Tab order runs through the extras and Enter in one saves, UI language $ui, extras $extras.length',
+  async ({ ui, target, extras }) => {
+    // given the editor over two pairs and some extras
+    await i18next.changeLanguage(ui)
+    const pairs = three.slice(0, 2)
+    await open(
+      [{ ...itemOf('m1', pairs), payload: { pairs, extraRights: extras } }],
+      'm1',
+      {},
+      target,
+    )
+    const t = bundle().items
+    const title = within(pane()).getByRole('textbox', {
+      name: t.editor.titleLabel,
+    })
+    fireEvent.change(title, { target: { value: 'Words' } })
+
+    // when the teacher tabs from the Title field
+    const extraInput = (n: number) =>
+      within(pane()).getByRole('textbox', {
+        name: i18next.t('items.matching.extra.item', { number: n }),
+      }) as HTMLInputElement
+    const pairName = (number: number) =>
+      i18next.t('items.matching.pairName', { number })
+    const expected = [
+      title,
+      input('left', 1),
+      input('right', 1),
+      button(i18next.t('items.move.downFor', { title: pairName(1) })),
+      input('left', 2),
+      input('right', 2),
+      button(i18next.t('items.move.upFor', { title: pairName(2) })),
+      button(t.matching.add),
+      ...extras.flatMap((text, at) => [
+        extraInput(at + 1),
+        button(`${t.matching.extra.remove}: ${text}`),
+      ]),
+      ...(extras.length < 10 ? [button(t.matching.extra.add)] : []),
+      button(t.editor.save),
+      button(t.editor.discard),
+    ]
+
+    // then the order runs through each extra and its Remove
+    expect(tabOrderAfterTitle().slice(0, expected.length)).toEqual(expected)
+
+    // and Enter in an extra input submits the editor form, which runs the check
+    fireEvent.change(extraInput(1), { target: { value: '' } })
+    expect(extraInput(1).form).toBe(title.closest('form'))
+    expect(button(t.editor.save).type).toBe('submit')
+    fireEvent.submit(extraInput(1).form!)
+    await waitFor(() =>
+      expect(extraInput(1).getAttribute('aria-invalid')).toBe('true'),
+    )
+    expect(writes()).toEqual([])
   },
 )

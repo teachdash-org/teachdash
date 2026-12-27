@@ -597,3 +597,59 @@ test.each([
     }
   },
 )
+
+test('[web-item-matching/R7-S10] project offers the extras among the rights', () => {
+  const project = (payload: unknown) =>
+    matchingEntry.project(
+      payload as Parameters<typeof matchingEntry.project>[0],
+    )
+  const none = { left: [], right: [] }
+
+  // given the four pairs with extras that are blank, repeated, not a string or too long
+  const long = 'a'.repeat(501)
+  const payload = {
+    pairs: stored,
+    extraRights: ['cycling', '', '  ', 'яблоко', 'cycling', 5, long],
+  }
+
+  // when project is called, twice
+  const first = project(payload)
+  const second = project(payload)
+
+  // then the keys are left and right alone, the rights the four, "cycling" and the long one,
+  // in the same order in both calls
+  expect(Object.keys(first).sort()).toEqual(['left', 'right'])
+  expect([...first.right].sort()).toEqual(
+    [...storedRights, 'cycling', long].sort(),
+  )
+  expect(second).toEqual(first)
+
+  // and with no complete pair there is nothing, and a non-list counts as none
+  expect(
+    project({ pairs: [{ left: '', right: '' }], extraRights: ['x'] }),
+  ).toEqual(none)
+  expect(project({ pairs: stored, extraRights: 'cycling' })).toEqual(
+    project({ pairs: stored }),
+  )
+
+  // and where every pair's right would stand at its own left index, the rights are rotated,
+  // whether the extras after the pairs stand as stored or swapped
+  const lefts = ['apple', 'dog', 'house']
+  const shuffled = shuffledRights(lefts, ['a', 'b', 'c', 'd', 'e'])
+  const inLine = lefts.map((left, at) => ({ left, right: shuffled[at] }))
+  for (const extraRights of [
+    [shuffled[3], shuffled[4]],
+    [shuffled[4], shuffled[3]],
+  ]) {
+    const { right } = project({ pairs: inLine, extraRights })
+    expect(right).toEqual(rotate(shuffled))
+    expect(inLine.every((pair, at) => right[at] === pair.right)).toBe(false)
+  }
+
+  // and one pair with an extra is rotated too when its right would come first
+  const [head, tail] = shuffledRights(['go'], ['x', 'y'])
+  expect(
+    project({ pairs: [{ left: 'go', right: head }], extraRights: [tail] })
+      .right,
+  ).toEqual([tail, head])
+})
