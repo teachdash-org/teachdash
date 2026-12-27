@@ -6,7 +6,7 @@ The hidden live region of the photo answer and of the voice recorder is emptied 
 
 ## Clarifications
 
-Unattended run. The sources are `.agents/reports/media-announce-after-render/clarify.md` (D1 to D14) and `frontend-researcher-1.md` (ids F1 to F24, Q1, Q2). Every item is decided by the main agent on the engineer's delegation unless it is marked "orchestrator" (unattended run, `.agents/delegated-mode.md`).
+Unattended run. The sources are `.agents/reports/media-announce-after-render/clarify.md` (D1 to D17) and `frontend-researcher-1.md` (ids F1 to F24, Q1, Q2). Every item is decided by the main agent on the engineer's delegation unless it is marked "orchestrator" (unattended run, `.agents/delegated-mode.md`).
 
 - **D1** Take the issue's "Possible fix": the next step starts from an effect on the announcement, so it runs only after the last step is rendered. Changed only if the researcher finds it wrong.
 - **D2** No new dependency.
@@ -22,6 +22,9 @@ Unattended run. The sources are `.agents/reports/media-announce-after-render/cla
 - **D12** The deltas take the wording F23 and F24 literally. Each MODIFIED requirement is copied whole from main, with every scenario; no other word changes and no scenario is renumbered.
 - **D13** UI design: the "UI design: none, <reason>" line and the two `no shot:` lines of the report. No "Design rules in play" in `design.md` (`.agents/design/index.md`: such a change has none). So no screenshots and no `visual-reviewer`. The live-check item of the report is optional.
 - **D14** (orchestrator) F21 lists no other place with the pattern; no follow-up issue is filed.
+- **D15** (critique F1) Each of the two scenarios gets one more AND, which names the held-render component run (actions and expected log of design.md). D12 therefore holds for the rest of each requirement: the wording F23 and F24 stays, and one AND is added per scenario.
+- **D16** (critique F2) The first risk of design.md is corrected: the new risk is that the voice timer is registered only after React renders, so one `runFor` that spans a `say` may end before the timer exists. The old sentence already held before this change.
+- **D17** (critique F3) Fixed in this PR, no issue: the GIVEN of R3-S10 loses the claim "Playwright for the log", because no such test exists. The scenario names the tests that exist, the component tests. No check is removed and no e2e test is added. Goes under "Engineer must look".
 
 ## Research
 
@@ -41,8 +44,8 @@ None.
 
 ### Modified Capabilities
 
-- `web-item-photo-answer`: R3, only one clause of R3-S10 (the render order).
-- `web-item-voice-recording`: R2, only one clause of R2-S7 (the render order).
+- `web-item-photo-answer`: R3, only R3-S10: one clause (the render order), one added AND (the held-render component run) and a GIVEN without the Playwright claim (D17).
+- `web-item-voice-recording`: R2, only R2-S7: one clause (the render order) and one added AND (the held-render component run).
 
 ## Impact
 

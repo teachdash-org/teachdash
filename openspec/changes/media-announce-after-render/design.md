@@ -85,7 +85,7 @@ Live-check items:
 
 ## Risks / Trade-offs
 
-- [The e2e specs were read, not run, and they run only on `main`] → In `itemVoiceRecording.spec.ts` the paused-clock checks call `runFor(10)` after the step, Playwright yields a real task between timers, and the log that holds `[asking, '', asking]` stays. A paused-clock check that reads the region with no `runFor` after a `say` would time out on `main`. Photo e2e reads no announcement log that a search found.
+- [The e2e specs were read, not run, and they run only on `main`] → In `itemVoiceRecording.spec.ts` the paused-clock checks call `runFor(10)` after the step, Playwright yields a real task between timers, and the log that holds `[asking, '', asking]` stays. The `[asking, '', asking]` test installs no clock, nor do the reads with no `runFor`. The new risk: the voice timer is registered only after React renders, so one `runFor` that spans a `say` may end before the timer exists, and such a check would fail on `main`. Photo e2e reads no announcement log that a search found.
 - [An effect on the announcement string alone would never show the first text, `''` to `''` does not re-render] → The effect depends on the state object.
 - [Without the inner `setTimeout`, clear and write can fall in one task and a screen reader may miss the repeat] → The `setTimeout(0)` stays.
 - [On a heavily loaded machine the 100 ms `flush` of the existing R3-S10 test might end before the last text] → Nothing is lost, the assertion would only run early; the exposure is the same today.
