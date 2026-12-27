@@ -109,13 +109,14 @@ test('a read sent after a write is applied, one sent before it is not', () => {
 test('a write that a read sent after the send holds adds nothing and moves the number', () => {
   const store = createAnswerStore()
   const send = store.next()
-  store.applyRead([entry('mine', EARLIER, { checkedAt: LATER })], store.next())
+  const verdict = { checkedAt: LATER, commentedAt: LATER }
+  store.applyRead([entry('mine', EARLIER, verdict)], store.next())
   const between = store.next()
 
   store.saved('i1', put(EARLIER), 'mine', send)
 
   expect(store.get('i1')?.sent).toBeUndefined()
-  expect(store.get('i1')?.told?.checkedAt).toBe(LATER)
+  expect(store.get('i1')?.told).toEqual({ submittedAt: EARLIER, ...verdict })
   expect(store.applyOwn('i1', undefined, between)).toBe(false)
 })
 
@@ -224,16 +225,20 @@ test('an own read leaves what the announcement was told', () => {
 test('an own removal empties the record and refuses a read sent before its answer', () => {
   const store = createAnswerStore()
   store.applyRead([entry('cat')], store.next())
+  store.saved('i1', put(LATER), 'mine', store.next())
   store.removeStarted('i1')
   expect(store.get('i1')?.removing).toBe(true)
   const read = store.next()
 
   store.removed('i1')
 
+  expect(store.get('i1')?.sent).toBeUndefined()
   expect(store.get('i1')).toMatchObject({ removing: false, dropped: 0 })
   expect(store.get('i1')?.told).toBeUndefined()
   expect(store.answers().size).toBe(0)
   expect(store.applyOwn('i1', entry('cat'), read)).toBe(false)
+  store.applyRead([], store.next())
+  expect(store.get('i1')?.dropped).toBe(0)
 })
 
 test('a failed removal leaves the answer and its number', () => {
@@ -247,4 +252,15 @@ test('a failed removal leaves the answer and its number', () => {
   expect(store.get('i1')?.removing).toBe(false)
   expect(store.answers().get('i1')?.answer).toBe('cat')
   expect(store.applyOwn('i1', entry('dog', LATER), read)).toBe(true)
+})
+
+test('a failed removal of an item never seen leaves it as new as the newest whole read', () => {
+  const store = createAnswerStore()
+  const older = store.next()
+  store.applyRead([], store.next())
+
+  store.removeStarted('i1')
+  store.removeFailed('i1')
+
+  expect(store.applyOwn('i1', entry('old'), older)).toBe(false)
 })

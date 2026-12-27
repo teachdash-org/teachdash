@@ -133,6 +133,24 @@ test('an own read sent before an applied page read is not taken', async () => {
   expect(ready().answers.get('i1')).toBe(newer)
 })
 
+test('a failed answers read writes nothing to the records', async () => {
+  const { result, ready } = await loadedLesson([entry('i1', 'first')])
+  const start = result.current.startRead()
+  vi.mocked(listAnswers).mockRejectedValueOnce(new Error('offline'))
+  await act(async () => {
+    await result.current.reload()
+  })
+  expect(ready().answersFailed).toBe(true)
+
+  const own = entry('i1', 'own')
+  act(() => {
+    result.current.recordAnswer('i1', own, start)
+  })
+
+  // A record written by the failed load would refuse this older read.
+  expect(ready().answers.get('i1')).toBe(own)
+})
+
 test('an own read of an earlier identity writes nothing', async () => {
   const { result, rerender, ready } = await loadedLesson([entry('i1', 'one')])
   const { recordAnswer, startRead } = result.current

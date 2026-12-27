@@ -75,7 +75,10 @@ export function createAnswerStore() {
     start > (records.get(itemId)?.at ?? order.newestRead())
 
   const change = (itemId: string, changes: Partial<ItemRecord>) =>
-    records.set(itemId, { ...(records.get(itemId) ?? empty), ...changes })
+    records.set(itemId, {
+      ...(records.get(itemId) ?? { ...empty, at: order.newestRead() }),
+      ...changes,
+    })
 
   return {
     // The number of a request as it starts.
