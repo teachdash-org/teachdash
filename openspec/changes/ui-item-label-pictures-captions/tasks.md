@@ -4,8 +4,8 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 
 ## 1. Projection, content type and the caption in the view
 
-- [ ] 1.1 `LP/project.ts`: the non-blank `caption` in the projection and `LabelPicturesContent`, never `otherAnswers`. Test: web-item-label-pictures/R8-S15 in `LP/Caption.test.tsx`; the existing R3-S1 test stays green.
-- [ ] 1.2 `LP/View.tsx` and `View.module.css`: `figure`/`figcaption` only with a caption, content `lang`, `PlainText`, `aria-describedby` from the input, select and drop button, error first; the state key unchanged. Tests: R8-S13 and R8-S14 in `LP/Caption.test.tsx`.
+- [x] 1.1 `LP/project.ts`: the non-blank `caption` in the projection and `LabelPicturesContent`, never `otherAnswers`. Test: web-item-label-pictures/R8-S15 in `LP/Caption.test.tsx`; the existing R3-S1 test stays green.
+- [x] 1.2 `LP/View.tsx` and `View.module.css`: `figure`/`figcaption` only with a caption, content `lang`, `PlainText`, `aria-describedby` from the input, select and drop button, error first; the state key unchanged. Tests: R8-S13 and R8-S14 in `LP/Caption.test.tsx`.
 
 ## 2. The editor keeps both properties and edits the caption
 
