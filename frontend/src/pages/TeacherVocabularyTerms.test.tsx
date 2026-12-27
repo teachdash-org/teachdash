@@ -297,6 +297,9 @@ test('[web-vocabulary/R12-S1] The teacher of a student of words adds, edits and 
       .getByLabelText(en.vocabulary.form.translation)
       .getAttribute('lang'),
   ).toBe('ru')
+  expect(
+    dialog().getByLabelText(en.vocabulary.form.word).getAttribute('lang'),
+  ).toBe('en')
   await press(en.vocabulary.edit.submit)
   expect(sent().at(-1)).toEqual({
     method: 'PATCH',
