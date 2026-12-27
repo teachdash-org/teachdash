@@ -54,12 +54,13 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the free-text type is not checked automatically
 		assertFalse(new FreeTextItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "unchecked" and no answer text in the body
-		assertSubmitted(submitted, open.item(), "unchecked");
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "unchecked" and no answer text in the body
+		assertSubmitted(submitted, open.item(), "unchecked", NOT_CHECKED);
 		submitted.then().body(not(containsString("get up")));
 		// and the read has one entry with the answer exactly as sent and acceptedAnswers and marks null
 		JsonNode entries = okEntries(read, 1);
-		assertStudentChoiceEntry(entries.get(0), open.item(), "unchecked", quote(sent), false, "null", "null");
+		assertStudentChoiceEntry(entries.get(0), open.item(), "unchecked", quote(sent), false, "null", "null",
+				NOT_CHECKED);
 	}
 
 	@Test
@@ -79,15 +80,15 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then both submits are 200 with the result unchecked
-		assertResults(List.of(first, second), open.item(), "unchecked", "unchecked");
+		assertResults(List.of(first, second), open.item(), List.of(NOT_CHECKED, NOT_CHECKED), "unchecked", "unchecked");
 		// and the first read has the first answer
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "unchecked", quote("Ёлка и ёж в лесу."), false,
-				"null", "null");
+				"null", "null", NOT_CHECKED);
 		// and the second read has the second answer, a later submittedAt, and answers has one row
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "unchecked", quote("Тихий лес."), false, "null",
-				"null");
+				"null", NOT_CHECKED);
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 		assertEquals(1, countAnswers());
 	}
@@ -141,7 +142,7 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 		assertErrors(responses.get(8), errors("answer", "TOO_LONG"), "abcdefghijk");
 		// and the others are 200, and the stored answer is the five-emoji string
 		for (int accepted : new int[] { 1, 2, 4, 5 }) {
-			assertSubmitted(responses.get(accepted), open.item(), "unchecked");
+			assertSubmitted(responses.get(accepted), open.item(), "unchecked", NOT_CHECKED);
 		}
 		assertEquals(json(quote(EMOJI.repeat(5))), answerOf(readAnswer(open.student(), open.item())));
 	}
@@ -166,11 +167,11 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 		Response blank = submitRaw(student, open.course(), open.lesson(), noLimits, textBody(" "));
 
 		// then the answers within the defaults are 200 and the others carry the one error at answer
-		assertSubmitted(maxA, open.item(), "unchecked");
+		assertSubmitted(maxA, open.item(), "unchecked", NOT_CHECKED);
 		assertErrors(maxAbcd, errors("answer", "TOO_LONG"));
 		assertErrors(minAbc, errors("answer", "TOO_SHORT"));
-		assertSubmitted(minAbcd, onlyMin, "unchecked");
-		assertSubmitted(top, noLimits, "unchecked");
+		assertSubmitted(minAbcd, onlyMin, "unchecked", NOT_CHECKED);
+		assertSubmitted(top, noLimits, "unchecked", NOT_CHECKED);
 		assertErrors(over, errors("answer", "TOO_LONG"));
 		assertErrors(blank, errors("answer", "REQUIRED"));
 	}
@@ -197,10 +198,10 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 		// and both entries are unchecked with no marks and itemChanged true, and the teacher's item is as answered
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "unchecked", quote("I get up at 7."), true,
-				"null", "null", "free-text", "My day", json(answered));
+				"null", "null", "free-text", "My day", json(answered), NOT_CHECKED);
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "unchecked", quote("I get up at 7."), true,
-				"null", "null");
+				"null", "null", NOT_CHECKED);
 	}
 
 	@Test

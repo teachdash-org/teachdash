@@ -1,8 +1,6 @@
 package com.teachdash.answers.api;
 
 import static com.teachdash.items.support.SortPayloads.column;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +17,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.sort.SortItemType;
 import com.teachdash.items.support.SortPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -34,12 +33,18 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		return Pattern.compile("\\b" + Pattern.quote(ascii) + "\\b").matcher(capture.text()).find();
 	}
 
+	/** The words of the first item in the order of the student view, which is the order of its units. */
+	private static List<String> studentWords(TestClient student, Open open) {
+		return read(student, open.course(), open.lesson()).path("parts[0].items[0].content.words");
+	}
+
 	@Test
 	@DisplayName("[item-sort/R3-S1] A correct sort answer is correct, and the student reads a mark and an accepted answer per placed word")
 	void aCorrectAnswerIsCorrect() {
 		// given a logged-in student "Anna Smith" assigned to the course "English B1" (en, en) with a lesson open holding the sort item "Sorting", and the injected clock fixed
 		Open open = openItem("sort", "Sorting", SORTING);
 		TestClient anna = loggedInAs("anna@example.com");
+		List<String> words = studentWords(anna, open);
 
 		// when Anna submits every word in its column and then reads the answers of the lesson
 		String answer = "[[\"horse\", \"cat\", \"dog\"], [\"plum\", \"apple\", \"pear\"]]";
@@ -48,15 +53,14 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the sort type is checked automatically
 		assertTrue(new SortItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no word or title in the body
-		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("horse"))).body(not(containsString("plum")))
-				.body(not(containsString("Fruits")));
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no word or title outside the units
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(words));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "key", "acceptedAnswers"), "horse", "plum", "Fruits");
 		// and the read has one entry with the exact properties, a mark and an accepted answer per placed word
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", answer, false,
 				"[[\"Animals\"], [\"Animals\"], [\"Animals\"], [\"Fruits\"], [\"Fruits\"], [\"Fruits\"]]",
-				"[\"correct\", \"correct\", \"correct\", \"correct\", \"correct\", \"correct\"]");
+				"[\"correct\", \"correct\", \"correct\", \"correct\", \"correct\", \"correct\"]", completeUnits(words));
 	}
 
 	@Test
@@ -65,6 +69,7 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		// given a logged-in student "Anna Smith" assigned to the course "English B1" (en, en) with a lesson open holding the sort item "Sorting"
 		Open open = openItem("sort", "Sorting", SORTING);
 		TestClient anna = loggedInAs("anna@example.com");
+		List<String> words = studentWords(anna, open);
 
 		// when Anna submits an answer with two words swapped and reads, then an answer with "plum" unplaced and reads again
 		String swapped = "[[\"cat\", \"apple\"], [\"dog\", \"pear\"]]";
@@ -76,17 +81,18 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
 		// then both submits are 200 with the result wrong
-		assertResults(List.of(first, second), open.item(), "wrong", "wrong");
+		assertResults(List.of(first, second), open.item(), List.of(partialUnits(words), partialUnits(words)), "wrong",
+				"wrong");
 		// and the first read has the answer as sent, a mark and an accepted answer per placed word in sent order
 		JsonNode firstEntries = okEntries(firstRead, 1);
 		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", swapped, false,
 				"[[\"Animals\"], [\"Fruits\"], [\"Animals\"], [\"Fruits\"]]",
-				"[\"correct\", \"wrong\", \"wrong\", \"correct\"]");
+				"[\"correct\", \"wrong\", \"wrong\", \"correct\"]", partialUnits(words));
 		// and the second read has five correct marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "wrong", unplaced, false,
 				"[[\"Animals\"], [\"Animals\"], [\"Animals\"], [\"Fruits\"], [\"Fruits\"]]",
-				"[\"correct\", \"correct\", \"correct\", \"correct\", \"correct\"]");
+				"[\"correct\", \"correct\", \"correct\", \"correct\", \"correct\"]", partialUnits(words));
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -96,25 +102,28 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		// given a logged-in student "Anna Smith" assigned to the course "English B1" (en, en) with a lesson open holding the sort item "Sorting"
 		Open open = openItem("sort", "Sorting", SORTING);
 		TestClient anna = loggedInAs("anna@example.com");
+		List<String> words = studentWords(anna, open);
 
 		// when Anna submits [[], []] and reads, then [null, null] and reads, then [null, ["apple"]] and reads
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[[], []]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, null]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
+		long rowsAfterTheEmptySubmits = countAnswers();
 		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[null, [\"apple\"]]"));
 		Response thirdRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the three submits are 200 with the result wrong
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "wrong");
-		// and the first read has the answer [[], []] with no marks and no accepted answers
-		assertStudentChoiceEntry(okEntries(firstRead, 1).get(0), open.item(), "wrong", "[[], []]", false, "[]", "[]");
-		// and the second read has the answer [null, null] as sent with no marks and no accepted answers
-		assertStudentChoiceEntry(okEntries(secondRead, 1).get(0), open.item(), "wrong", "[null, null]", false, "[]",
-				"[]");
-		// and the third read has one mark and one accepted answer
+		// then the first two submits are 200 with nothing stored, leave no row, and the reads are empty lists
+		assertNothingStored(first);
+		assertNothingStored(second);
+		assertEquals(0, rowsAfterTheEmptySubmits);
+		okEntries(firstRead, 0);
+		okEntries(secondRead, 0);
+		// and the third is 200 with the result wrong
+		assertSubmitted(third, open.item(), "wrong", partialUnits(words));
+		// and its read has the answer, one mark and one accepted answer
 		assertStudentChoiceEntry(okEntries(thirdRead, 1).get(0), open.item(), "wrong", "[null, [\"apple\"]]", false,
-				"[[\"Fruits\"]]", "[\"correct\"]");
+				"[[\"Fruits\"]]", "[\"correct\"]", partialUnits(words));
 	}
 
 	@Test
@@ -126,29 +135,27 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 				"sort", "Слова", SortPayloads.json(SortPayloads.payload(
 						column("Деревья", "ёлка", "дуб"), column("Хвоя", "елка", "Ёж", "Еж"))));
 		TestClient anna = loggedInAs("anna.i@example.com");
+		List<String> words = studentWords(anna, open);
 
-		// when "Анна Иванова" submits the four answers and reads
+		// when "Анна Иванова" submits two answers, reads, and submits a third
 		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"ёлка\", \"дуб\"], [\"Еж\", \"Ёж\", \"елка\"]]"));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"елка\", \"дуб\"], [\"ёлка\", \"Ёж\", \"Еж\"]]"));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
-				body("[[\"ёж\"], []]"));
-		Response fourth = submitRaw(anna, open.course(), open.lesson(), open.item(),
 				body("[[], [\"ёлка\", \"Ёж\", \"Еж\", \"дуб\", \"елка\"]]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body("[[\"ёж\"], []]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
+		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body("[[\"ёлка\", \"дуб\"], [\"Еж\", \"Ёж\", \"елка\"]]"));
 
-		// then the first submit is 200 correct and the second is 200 wrong
-		assertSubmitted(first, open.item(), "correct");
-		assertSubmitted(second, open.item(), "wrong");
-		// and the third is 400 at answer[0] and the fourth is 200 wrong
-		assertErrors(third, errors("answer[0]", "INVALID_FORMAT"));
-		assertSubmitted(fourth, open.item(), "wrong");
-		// and the read has the fourth answer with its marks and accepted answers
+		// then the first submit is 200 wrong and the second is 400 at answer[0]
+		assertSubmitted(first, open.item(), "wrong", completeUnits(words));
+		assertErrors(second, errors("answer[0]", "INVALID_FORMAT"));
+		// and the read has the first answer with its marks and accepted answers
 		assertStudentChoiceEntry(okEntries(read, 1).get(0), open.item(), "wrong",
 				"[[], [\"ёлка\", \"Ёж\", \"Еж\", \"дуб\", \"елка\"]]", false,
 				"[[\"Деревья\"], [\"Хвоя\"], [\"Хвоя\"], [\"Деревья\"], [\"Хвоя\"]]",
-				"[\"wrong\", \"correct\", \"correct\", \"wrong\", \"correct\"]");
+				"[\"wrong\", \"correct\", \"correct\", \"wrong\", \"correct\"]", completeUnits(words));
+		// and the last submit is 200 correct
+		assertSubmitted(third, open.item(), "correct", completeUnits(words));
 	}
 
 	@Test
@@ -224,6 +231,7 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		// given teacher A with the course "English B1" (en, en), Anna assigned and the sort item "Sorting" answered with [["cat", "dog"], ["apple"]]
 		Open open = openItem("sort", "Sorting", SORTING);
 		String answer = "[[\"cat\", \"dog\"], [\"apple\"]]";
+		List<String> words = studentWords(loggedInAs("anna@example.com"), open);
 		createAnswer(open.student(), open.item(), "wrong", answer);
 		// and teacher A edits the item to version 2 with the title "Sorting 2" and three columns
 		TestClient teacher = loggedInAs("a@example.com");
@@ -240,10 +248,11 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 		// then the teacher's entry has the exact properties and the item as answered
 		assertTeacherChoiceEntry(okEntries(teacherRead, 1).get(0), open.item(), "wrong", answer, true,
 				"[[\"Animals\"], [\"Animals\"], [\"Fruits\"]]", "[\"correct\", \"correct\", \"correct\"]", "sort",
-				"Sorting", json(SORTING));
+				"Sorting", json(SORTING), completeUnits(words));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		assertStudentChoiceEntry(okEntries(studentRead, 1).get(0), open.item(), "wrong", answer, true,
-				"[[\"Animals\"], [\"Animals\"], [\"Fruits\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"Animals\"], [\"Animals\"], [\"Fruits\"]]", "[\"correct\", \"correct\", \"correct\"]",
+				completeUnits(words));
 	}
 
 	@Test

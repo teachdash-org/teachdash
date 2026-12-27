@@ -71,14 +71,14 @@ class AnswerCommentReadApiTest extends AnswerReviewApiTest {
 		// then both responses are 200 with no-store and two entries with exactly the properties of R8 and R9
 		JsonNode studentEntries = okEntries(studentRead, 2);
 		JsonNode teacherEntries = okEntries(teacherRead, 2);
-		assertStudentEntry(studentEntries.get(0), hello, "wrong", voiceAnswer(file), false, null, null);
+		assertStudentEntry(studentEntries.get(0), hello, "wrong", voiceAnswer(file), false, null, null, NOT_CHECKED);
 		assertStudentEntry(studentEntries.get(1), cats, "correct", strings("cat"), false,
-				perGap(new String[] { "cat" }), strings("correct"));
+				perGap(new String[] { "cat" }), strings("correct"), completeUnits(1));
 		assertTeacherEntry(teacherEntries.get(0), hello, "wrong", voiceAnswer(file), false, null, null,
-				"voice-recording", "Say hello", json(VOICE_NO_TEXT));
+				"voice-recording", "Say hello", json(VOICE_NO_TEXT), NOT_CHECKED);
 		assertTeacherEntry(teacherEntries.get(1), cats, "correct", strings("cat"), false,
 				perGap(new String[] { "cat" }), strings("correct"), "gap-fill", "Cats",
-				json(readItem(cats).payload()));
+				json(readItem(cats).payload()), completeUnits(1));
 		// and "Say hello" has the replacement comment with its time, the result wrong and the later checkedAt
 		for (JsonNode entries : List.of(studentEntries, teacherEntries)) {
 			assertCommentOf(entries.get(0), "Much better", later);
@@ -121,17 +121,17 @@ class AnswerCommentReadApiTest extends AnswerReviewApiTest {
 		// then Anna's entries (both reads) have the comment exactly, its time and itemChanged true
 		JsonNode annaEntry = okEntries(annaRead, 1).get(0);
 		JsonNode teacherAnnaEntry = okEntries(teacherReadAnna, 1).get(0);
-		assertStudentEntry(annaEntry, photo, "unchecked", photoAnswer(annaPhotos), true, null, null);
+		assertStudentEntry(annaEntry, photo, "unchecked", photoAnswer(annaPhotos), true, null, null, NOT_CHECKED);
 		assertTeacherEntry(teacherAnnaEntry, photo, "unchecked", photoAnswer(annaPhotos), true, null, null,
-				"photo-answer", "Фото тетради", asAnswered);
+				"photo-answer", "Фото тетради", asAnswered, NOT_CHECKED);
 		assertCommentOf(annaEntry, text, time);
 		assertCommentOf(teacherAnnaEntry, text, time);
 		// and Boris's entries have comment and commentedAt null
 		JsonNode borisEntry = okEntries(borisRead, 1).get(0);
 		JsonNode teacherBorisEntry = okEntries(teacherReadBoris, 1).get(0);
-		assertStudentEntry(borisEntry, photo, "unchecked", photoAnswer(borisPhotos), true, null, null);
+		assertStudentEntry(borisEntry, photo, "unchecked", photoAnswer(borisPhotos), true, null, null, NOT_CHECKED);
 		assertTeacherEntry(teacherBorisEntry, photo, "unchecked", photoAnswer(borisPhotos), true, null, null,
-				"photo-answer", "Фото тетради", asAnswered);
+				"photo-answer", "Фото тетради", asAnswered, NOT_CHECKED);
 		assertNoCommentIn(borisEntry);
 		assertNoCommentIn(teacherBorisEntry);
 	}

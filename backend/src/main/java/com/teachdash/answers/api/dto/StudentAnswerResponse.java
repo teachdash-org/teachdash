@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.teachdash.answers.domain.AnswerReadService.StudentAnswer;
+import com.teachdash.answers.domain.AnswerUnit;
 import com.teachdash.answers.domain.PreviousReview;
 
 import tools.jackson.databind.JsonNode;
@@ -23,7 +24,9 @@ public record StudentAnswerResponse(
 		PreviousReview previous,
 		boolean locked,
 		int attempts,
-		Integer maxAttempts) {
+		Integer maxAttempts,
+		boolean complete,
+		List<AnswerUnit> units) {
 
 	public static StudentAnswerResponse from(StudentAnswer a) {
 		return new StudentAnswerResponse(
@@ -40,6 +43,8 @@ public record StudentAnswerResponse(
 				a.previous(),
 				a.locked(),
 				a.attempts(),
-				a.maxAttempts());
+				a.maxAttempts(),
+				a.complete(),
+				a.units());
 	}
 }

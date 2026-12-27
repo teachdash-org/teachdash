@@ -84,8 +84,8 @@ class AnswerRevealTest extends StudentHomeworkApiTest {
 		for (String word : List.of("не", "нет")) {
 			submit(student, open.course(), open.lesson(), gapUsed, word).then().statusCode(200);
 		}
-		submit(student, open.course(), open.lesson(), factsUsed, "true", "true").then().statusCode(200);
 		submit(student, open.course(), open.lesson(), factsUsed, "false", "true").then().statusCode(200);
+		submit(student, open.course(), open.lesson(), factsUsed, "true", "true").then().statusCode(200);
 		List<JsonNode> entryReads = new ArrayList<>();
 		List<JsonNode> homeworkReads = new ArrayList<>();
 		entryReads.add(okEntries(studentReads(student, open.course(), open.lesson()), 6));
@@ -99,7 +99,7 @@ class AnswerRevealTest extends StudentHomeworkApiTest {
 		String facts = "[[\"true\"], [\"false\"]]";
 		List<Expected> expected = List.of(
 				new Expected(gapUsed, word, "[\"wrong\"]", "2", "2"),
-				new Expected(factsUsed, facts, "[\"wrong\", \"wrong\"]", "2", "2"),
+				new Expected(factsUsed, facts, "[\"wrong\", \"wrong\"]", "1", "2"),
 				new Expected(gapCorrect, word, "[\"correct\"]", "1", "2"),
 				new Expected(factsCorrect, facts, "[\"correct\", \"correct\"]", "1", "2"),
 				new Expected(unlimited, word, "[\"wrong\"]", "1", "null"),

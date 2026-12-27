@@ -275,9 +275,12 @@ class ItemAnswersSuggestedTest extends HomeworkReviewApiTest {
 				},
 				() -> {
 					assertEquals(200, submitted.statusCode(), "submit: " + submitted.asString());
-					assertEquals(Set.of("itemId", "result", "submittedAt"), submitted.jsonPath().getMap("").keySet());
+					assertEquals(SUBMIT_PROPERTIES, submitted.jsonPath().getMap("").keySet());
 					assertEquals(item.toString(), submitted.jsonPath().getString("itemId"));
 					assertEquals("correct", submitted.jsonPath().getString("result"));
+					assertEquals(json("true"), tree(submitted).get("complete"));
+					assertEquals(1, tree(submitted).get("units").size(), submitted.asString());
+					assertUnit(tree(submitted), "0", "correct", 1, null, true, List.of("bread"));
 				},
 				() -> assertTrue(storedAnswersSuggested(item), "stored flag"));
 	}

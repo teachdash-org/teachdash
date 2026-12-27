@@ -100,8 +100,8 @@ class AnswerRestartLimitRaceTest extends AnswerReviewApiTest {
 		Placed freshLesson = openLesson(open, "Четвёртый урок", 4);
 		List<Placed> all = List.of(storedItem, storedLesson, freshItem, freshLesson);
 		all.forEach(placed -> setMaxAttempts(placed.item(), 3));
-		used(open.student(), storedItem.item(), 1);
-		used(open.student(), storedLesson.item(), 1);
+		usedUnit(open.student(), storedItem.item(), 1);
+		usedUnit(open.student(), storedLesson.item(), 1);
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient other = student.snapshot();
 		List<Held> runs = new ArrayList<>();

@@ -22,7 +22,7 @@ class GapFillRuleConfigTest extends GapFillNormalisationApiTest {
 		Open open = courseItem("en", null, gap("елка"));
 		TestClient student = loggedInAs(ANNA);
 
-		// when the student submits ["ёлка"], ["Ёлка́"] and ["ёлки"]
+		// when the student submits ["ёлка"], ["Ёлка́"] and ["ёлки"], each as a first answer
 		List<Response> responses = submitAll(student, open,
 				answer("ёлка"),
 				answer("Ёлка́"),

@@ -33,6 +33,7 @@ class AnswerController {
 		UUID studentId = UUID.fromString(principal.getName());
 		AnswerService.Submitted submitted = answers.submit(studentId, courseId, lessonId, itemId,
 				RequestBodyText.read(request));
-		return new AnswerResponse(submitted.itemId(), submitted.result(), submitted.submittedAt());
+		return new AnswerResponse(submitted.itemId(), submitted.result(), submitted.submittedAt(), submitted.complete(),
+				submitted.units());
 	}
 }
