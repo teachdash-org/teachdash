@@ -51,6 +51,9 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 | D36 | New Russian strings have a no-break space after one-letter words (`web-client` R15). | main agent |
 | D37 | The screen renders "Practise" itself instead of the `extra` prop: the focus handoff needs the search field. | main agent |
 | D38 | A term's definition is shown with `white-space: pre-wrap`; a word's translation as before. | main agent |
+| D39 | The teacher's edit dialog of a term sets no `lang`, as R12-S12 says, though the entry's `sourceLanguage` is known there. To undo: remove `noTermLang`. | main agent |
+| D40 | The "deactivated" alert inside a dialog follows the kind of the dialog's title. | main agent |
+| D41 | Numbers in the new strings ("{{count}} terms", "200 characters") have a no-break space after them, as their neighbours (`web-client` R15). | main agent |
 
 Research: one angle, `frontend-researcher` 1 (screens and behaviour). Conclusion: one list with
 `kind=ALL` works without a backend change; headings are per page; two PRs.

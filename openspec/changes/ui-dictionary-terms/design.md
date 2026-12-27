@@ -295,5 +295,8 @@ Routine:
 - D35: R12-S14 names "the marker" for a term with practice null: such a term has none, as a word.
 - D37: the screen renders "Practise" itself, for the focus handoff.
 - D38: a definition shows its spaces as typed (`pre-wrap`).
+- D39: the teacher's edit dialog of a term sets no `lang` on its fields, as R12-S12 says, though the
+  entry has `sourceLanguage`. To undo: remove `noTermLang` (and change R12-S12).
+- D40: the "deactivated" alert inside a dialog follows the dialog's title kind.
 - A term shown once keeps "entries found" until the page is left.
 - The practice route by its address still says "No words to practise yet." until PR 2.
