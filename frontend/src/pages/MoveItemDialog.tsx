@@ -413,6 +413,8 @@ export function MoveItemDialog({
                 ? t('parts.hidden.mark')
                 : undefined
           }
+          // The line is kept where a choice can bring the mark, so the buttons do not move.
+          reserveHint={parts.items.some((entry) => entry.hidden === true)}
           error={fieldErrors.errors.part}
           inputRef={partRef}
           disabled={submitting || !partReady}

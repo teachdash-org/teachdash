@@ -4362,6 +4362,7 @@ function LessonView({
                             <Button
                               ref={button('rename')}
                               variant="muted"
+                              compact
                               ariaLabel={t('parts.rename.actionFor', {
                                 title: part.title,
                               })}
@@ -4381,6 +4382,7 @@ function LessonView({
                             <Button
                               ref={button('up')}
                               variant="muted"
+                              compact
                               disabled={index === 0}
                               ariaLabel={t('parts.move.upFor', {
                                 title: part.title,
@@ -4392,6 +4394,7 @@ function LessonView({
                             <Button
                               ref={button('down')}
                               variant="muted"
+                              compact
                               disabled={index === parts.length - 1}
                               ariaLabel={t('parts.move.downFor', {
                                 title: part.title,
@@ -4403,6 +4406,7 @@ function LessonView({
                             <Button
                               ref={button('visibility')}
                               variant="muted"
+                              compact
                               ariaDisabled={visibilityBusy === part.id}
                               ariaDescribedBy={
                                 visibilityAlert?.partId === part.id

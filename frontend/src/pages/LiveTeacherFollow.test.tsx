@@ -1122,6 +1122,73 @@ test('[web-content-structure/R31-S7] Focusing an item of a part that was hidden,
   }
 })
 
+test('[web-content-structure/R31-S7] The refusal of a hidden part does not wait for the session read', async () => {
+  for (const run of ['answered', 'gone', 'event', 'press'] as const) {
+    const late = held(() =>
+      run === 'gone'
+        ? problem(404)
+        : Response.json({ partId: 'p2', itemId: null }),
+    )
+    let answer: Route = () => problem(409, 'ITEM_TEACHER_ONLY')
+    backend({
+      put: (init) => answer(init),
+      get: late.route,
+      routes: { [PARTS]: partsInTurn(visible(), secondHidden()) },
+    })
+    await running(['p1'])
+
+    pressInChrome(focusSecond())
+
+    // The message and the focus are there while the session read is held.
+    await waitFor(() => expect(alerts()).toEqual([PART_HIDDEN]))
+    expectHiddenPart('Практика', PART_HIDDEN)
+    expect(document.activeElement).toBe(heading('Практика'))
+    const alert = screen.getByRole('alert')
+    if (run === 'event') {
+      await act(async () =>
+        stream().emit('state-changed', { partId: 'p1', itemId: null }),
+      )
+    }
+    // The next press is taken.
+    if (run === 'press') {
+      answer = () => new Response(null, { status: 204 })
+      press(focus1())
+      expect(writes()).toHaveLength(2)
+      await settle()
+    } else if (run === 'answered') {
+      bring1().focus()
+    }
+
+    await late.release()
+    await settle()
+
+    if (run === 'gone') {
+      // A 404 of the late read still ends the lesson.
+      await screen.findByText(en.live.ended)
+      expect(
+        screen.queryByRole('button', { name: /^Bring students here/ }),
+      ).toBeNull()
+    } else if (run === 'answered') {
+      // What it says is applied, the alert stays as it was and the focus is not moved.
+      await waitFor(() => expect(current()).toEqual([heading('Практика')]))
+      expect(screen.getByRole('alert')).toBe(alert)
+      expect(alerts()).toEqual([PART_HIDDEN])
+      expect(document.activeElement).toBe(bring1())
+    } else {
+      // An event or a press of meanwhile is newer and is not undone.
+      expect(current()).toEqual(
+        run === 'press'
+          ? [heading('Разминка'), block('Утро.')]
+          : [heading('Разминка')],
+      )
+      expect(alerts()).toEqual(run === 'press' ? [] : [PART_HIDDEN])
+    }
+    cleanup()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
 test('[web-live-lesson/R10-S24] A part that is refused as hidden and read as not hidden', async () => {
   for (const [earlier, moved] of [
     [false, false],

@@ -28,7 +28,7 @@ export type LiveAnswersOptions = {
   // The lesson and every part's items have settled and there is something to answer.
   enabled: boolean
   // Every part's items have settled and none of them is counted: `answer-saved` and a
-  // reconnect start no read.
+  // reconnect start no read. When that ends, every listed student is read once.
   nothingCounted?: boolean
   // The session has ended.
   ended: boolean
@@ -80,6 +80,8 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
   let ended = false
   let disposed = false
   let restored = false
+  // Nothing was counted at the last `sync`: events were dropped since.
+  let blind = false
   let clock = 0
   let checking: Promise<SessionCheck> | null = null
   let abortCheck: () => void = () => undefined
@@ -304,7 +306,10 @@ function createStore(publish: Dispatch<ReadonlyMap<string, LiveAnswersEntry>>) {
         dropped = true
       }
     }
-    if (restored) {
+    // What counts again is read once, as after a reconnect.
+    const countedAgain = blind && !current.nothingCounted
+    blind = current.nothingCounted === true
+    if (restored || countedAgain) {
       restored = false
       for (const [id, entry] of entries) {
         if (!entry.listed || ended || current.nothingCounted) continue

@@ -219,7 +219,7 @@ The page SHALL list parts by position under the `h1`. A missing lesson or 404 SH
 #### Scenario: web-content-structure/R9-S2 Each part is shown in order with its actions
 - **GIVEN** the backend returns, by position, the parts "Vocabulary" (1), "Dialogues" (2) and "Quiz" (3) for the lesson "Greetings", and the items request of each part answers an empty list
 - **WHEN** the teacher opens the lesson page at 80rem and wider
-- **THEN** a list named "Parts" shows the parts in the order returned, each as a heading of level 2 with the part title and the word button "Delete" at the right on the first line, and the word buttons "Rename", "Up", "Down" and "Hide from students" on a second line
+- **THEN** a list named "Parts" shows the parts in the order returned, each as a heading of level 2 with the part title and the word button "Delete" at the right on the first line, and the word buttons "Rename", "Up", "Down" and "Hide from students" on a second line, wrapping to a next line when they do not fit
 - **AND** the accessible names of the buttons are "Rename: ", "Up: ", "Down: ", "Hide from students: " and "Delete: " followed by the part title, and every part shows all five buttons at once because every part is empty (R9-S18)
 - **AND** each head shows the count "0 items" beside the title and no badge, each part shows the text "No items yet. Use the button below to add the first one." and then its "Add item" button, and "Add part" is the last element after the last part
 
@@ -317,7 +317,7 @@ The page SHALL list parts by position under the `h1`. A missing lesson or 404 SH
 #### Scenario: web-content-structure/R9-S16 A revealed part head shows both action lines
 - **GIVEN** the lesson "Greetings" with the parts "Vocabulary" (three items, the second selected) and "Dialogues" (two items, none selected), at 80rem and wider
 - **WHEN** the lesson page is shown
-- **THEN** the head of "Vocabulary" has a name line with the `h2` "Vocabulary", the muted count "3 items" beside it and the word button "Delete" at the right on that line's baseline, `--space-inline` apart, and a second line with "Rename", "Up", "Down" and "Hide from students", `--space-adjacent` apart and `--space-adjacent` below the name line
+- **THEN** the head of "Vocabulary" has a name line with the `h2` "Vocabulary", the muted count "3 items" beside it and the word button "Delete" at the right on that line's baseline, `--space-inline` apart, and a second line with "Rename", "Up", "Down" and "Hide from students", wrapping to a next line when they do not fit, `--space-adjacent` apart and `--space-adjacent` below the name line
 - **AND** the tab order inside the head is "Delete", "Rename", "Up", "Down", "Hide from students" and their names are "Delete: ", "Rename: ", "Up: ", "Down: " and "Hide from students: " followed by the part title
 
 #### Scenario: web-content-structure/R9-S17 A part head that is not revealed shows only its name and count

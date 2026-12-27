@@ -117,7 +117,7 @@ export function PartHead({
       </div>
       {actions ? (
         <div
-          className={`${styles.actions} ${buttonStyles.startEdge}`}
+          className={`${styles.actions} ${buttonStyles.startEdgeCompact}`}
           data-head-actions=""
           aria-hidden={revealed ? undefined : true}
         >

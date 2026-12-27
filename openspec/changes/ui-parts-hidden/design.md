@@ -68,13 +68,18 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
    `updatedAt` by id (D23). Targets in hidden parts stay offered; while the chosen target is hidden
    (`hidden` of the dialog's own parts read), the "Part" select has the mark's text as its `hint`,
    also for a part chosen by itself (D26). The existing hint "no parts" never applies then.
+    The select reserves the hint's line (`reserveHint`) only when the lesson of the dialog has a
+    hidden part, so the dialog's buttons do not move; the empty line describes nothing (D32).
 10. **Preview.** Filter `part.hidden` in `LessonPreviewPage`, not in `useLessonPreview` or
     `LessonParts`, which the live page uses. The items requests stay one per part (R22-S1).
 11. **Live page.** `LessonParts` renders for a hidden part only its heading and `partExtra`;
     `LiveTeacherPage` puts the mark there, and the alert of D10, instead of the follow row.
     `useLessonPreview` gets a function that reads the parts and merges only `hidden`;
     `useLiveFollow` calls it on `PART_HIDDEN` and `ITEM_TEACHER_ONLY` (the latter keeps its state
-    read). The alert is part level, because the pressed button leaves; focus goes to the heading
+    read). The refusal is said as soon as the parts read answers "hidden": the alert, the focus and
+   the end of the write do not wait for the state read, which is applied when it answers (its 404
+   still ends the lesson) unless an event or another press came meanwhile; it never removes or sets
+   the alert again (D34). The alert is part level, because the pressed button leaves; focus goes to the heading
     unless the teacher moved it. When the read says "not hidden", `PART_HIDDEN` shows the generic
     message of a failed press under the button (D19). Either alert goes at the next follow press.
 12. **Counts.** The counted items (`numberItems`) leave out those of hidden parts: the item
@@ -87,7 +92,8 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
     panel stays with the answers it has and `LiveStudentAnswers` renders no summary.
     `useLiveAnswers` starts no read on `answer-saved` or a reconnect once every part's items have
     settled and none is counted (not on bare `enabled`, also false while a part's items load);
-    the next such event after something counts again reads. "Try again" and the re-read after a
+    when something counts again, every listed student is read once, so an event of the time between
+    is not lost (D35). "Try again" and the re-read after a
     review are the teacher's own presses and stay. The row has no "Answers" button, so "Back to
     students" puts focus on the list's "Students" heading, as `LiveParticipants` does today for a
     row without its opener.
@@ -125,7 +131,10 @@ Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, second
 - Primary: part name (600). Secondary: neutral badge "Hidden from students", item count muted.
   Tertiary: muted word actions.
 - Line 1: name, count, badge (wraps in this order under a long name); "Delete" right. Line 2:
-  Rename, Up, Down, Show to students; wraps (`--space-adjacent`).
+  Rename, Up, Down, Show to students; wraps (`--space-adjacent`). From 64rem these four buttons
+  have the compact side padding `--space-inline` and the row starts and ends further out by
+  `--space-inline` plus `--border-width`, so that the English line fits in the outline on macOS;
+  another font or Russian may still wrap it. Below 64rem the padding is as before (D31).
 - Actions always shown, also when items exist; does not count to the limit of three. No dimming of
   the part or rows. Room beside the badge for #1239.
 - Visible part: the same head by the reveal rule, last button "Hide from students".

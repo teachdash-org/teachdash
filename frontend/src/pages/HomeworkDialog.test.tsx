@@ -1715,3 +1715,101 @@ test('[web-content-structure/R31-S2] A homework refused for a part hidden meanwh
     }
   }
 })
+
+// The dialog open over a lesson of two parts with their items ticked, ready to be sent. The
+// parts reads answer in turn, the last one again.
+async function refusable(reads: Route[], extra: Record<string, Route>) {
+  let count = 0
+  backend({
+    [`GET ${lesson}/parts`]: () => reads[Math.min(count++, reads.length - 1)](),
+    [`GET ${lesson}/parts/p1/items`]: () => json([item('i1', 1)]),
+    [`GET ${lesson}/parts/p2/items`]: () => json([item('i2', 1)]),
+    ...extra,
+  })
+  await selectAll()
+  openDialog()
+  await chooseStudent()
+  type(title(), 'Week 2')
+}
+
+const twoParts = () =>
+  json([row('p1', 'Vocabulary', 1), row('p2', 'Grammar', 2)])
+const secondPartHidden = () =>
+  json([row('p1', 'Vocabulary', 1), hiddenRow('p2', 'Grammar', 2)])
+const markOf = () =>
+  within(partHead('Grammar')).queryByText(en.parts.hidden.mark)
+
+test('[web-content-structure/R31-S2] A newer read of the parts wins over the re-read of a refusal', async () => {
+  // given the re-read of a 404 held, with the mark that the part had before
+  const stale = held(secondPartHidden)
+  const gone = held(() => problem(404))
+  let itemReads = 0
+  await refusable([twoParts, stale.route, twoParts], {
+    [`GET ${lesson}/parts/p2/items`]: () =>
+      itemReads++ === 0 ? json([item('i2', 1)]) : gone.route(),
+    [`POST ${homeworkOf('s1')}`]: () => problem(404),
+  })
+  fireEvent.click(submit())
+  await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(2))
+
+  // when the 404 of a part's items starts a newer read of the list, and the old one answers
+  await gone.release()
+  await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(3))
+  await stale.release()
+  await act(async () => {})
+
+  // then the old mark does not come back
+  expect(markOf()).toBeNull()
+})
+
+test('[web-content-structure/R31-S2] The re-read of a refusal waits for a read of the list in flight', async () => {
+  // given a 404 whose items reload finds a part gone, so that the list is read again
+  const list = held(() =>
+    json([
+      row('p1', 'Vocabulary', 1),
+      row('p2', 'Grammar', 2),
+      row('p3', 'Added elsewhere', 3),
+    ]),
+  )
+  let itemReads = 0
+  let sends = 0
+  await refusable([twoParts, twoParts, list.route, secondPartHidden], {
+    [`GET ${lesson}/parts/p2/items`]: () =>
+      itemReads++ === 1 ? problem(404) : json([item('i2', 1)]),
+    [`GET ${lesson}/parts/p3/items`]: () => json([]),
+    [`POST ${homeworkOf('s1')}`]: () =>
+      sends++ === 0 ? problem(404) : problem(409, 'ITEM_TEACHER_ONLY'),
+  })
+  fireEvent.click(submit())
+  await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(3))
+
+  // when a refusal comes while that read is in flight
+  await waitFor(() => expect(submit().disabled).toBe(false))
+  fireEvent.click(submit())
+  await waitFor(() => expect(sends).toBe(2))
+  await act(async () => {})
+
+  // then its re-read waits, and the newer list is not dropped
+  expect(times(`GET ${lesson}/parts`)).toBe(3)
+  await list.release()
+  await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(4))
+  await waitFor(() => expect(markOf()).not.toBeNull())
+  expect(screen.queryByText('Added elsewhere')).not.toBeNull()
+})
+
+test('[web-content-structure/R31-S2] A re-read of the parts that fails changes nothing and says nothing', async () => {
+  await refusable([twoParts, () => problem(500, 'INTERNAL')], {
+    [`POST ${homeworkOf('s1')}`]: () => problem(409, 'ITEM_TEACHER_ONLY'),
+  })
+
+  fireEvent.click(submit())
+  await waitFor(() => expect(times(`GET ${lesson}/parts`)).toBe(2))
+  await act(async () => {})
+
+  // The dialog keeps its one alert, the refusal, and the page shows no other.
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.getAllByRole('alert', { hidden: true })).toHaveLength(1)
+  expect(screen.queryByText(en.parts.loadFailed)).toBeNull()
+  expect(title().value).toBe('Week 2')
+  expect(markOf()).toBeNull()
+})

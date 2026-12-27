@@ -73,6 +73,8 @@ export function useLiveFollow({
   const events = useRef(0)
   // One write at a time, known before the render that shows it.
   const writing = useRef(false)
+  // Counts the writes: a read that a refusal left behind does not undo a newer one.
+  const presses = useRef(0)
   // The pending write of the last committed render.
   const busy = useRef<Key | null>(null)
   const over = useRef(ended)
@@ -126,6 +128,7 @@ export function useLiveFollow({
   ) {
     if (writing.current) return
     writing.current = true
+    presses.current += 1
     const seen = events.current
     const gone = () => !mounted.current || over.current
     setPending(key)
@@ -169,40 +172,49 @@ export function useLiveFollow({
     code: 'PART_HIDDEN' | 'ITEM_TEACHER_ONLY',
     seen: number,
   ) {
-    const item = code === 'ITEM_TEACHER_ONLY'
-    const [parts, state] = await Promise.allSettled([
-      timed(rereadHidden),
-      item
-        ? timed((signal) => getLiveState(sessionId, signal))
-        : Promise.resolve(null),
-    ])
-    if (!mounted.current || over.current) return
-    if (
-      state.status === 'rejected' &&
-      state.reason instanceof ApiError &&
-      state.reason.status === 404
-    ) {
-      onEnded()
-      return
+    const press = presses.current
+    const gone = () => !mounted.current || over.current
+    // Both reads are settled into values, so a failure waits for its reader.
+    const state =
+      code === 'ITEM_TEACHER_ONLY'
+        ? timed((signal) => getLiveState(sessionId, signal)).then(
+            (value) => ({ value, error: undefined }),
+            (error: unknown) => ({ value: undefined, error }),
+          )
+        : null
+    const parts = await timed(rereadHidden).catch(() => null)
+    if (gone()) return
+    // Applies the session read; answers true when it says that the session is gone.
+    const take = (read: Awaited<typeof state>) => {
+      if (read?.error instanceof ApiError && read.error.status === 404) {
+        onEnded()
+        return true
+      }
+      // A state read moves the marks only when the parts could be read too.
+      if (
+        parts &&
+        read?.value &&
+        events.current === seen &&
+        presses.current === press
+      ) {
+        setShown(read.value)
+      }
+      return false
     }
-    const apply = () => {
-      if (state.status !== 'fulfilled' || !state.value) return
-      if (events.current === seen) setShown(state.value)
-    }
-    if (
-      parts.status === 'fulfilled' &&
-      parts.value.some((part) => part.id === partId && part.hidden)
-    ) {
-      apply()
+    if (parts?.some((part) => part.id === partId && part.hidden)) {
+      // The message and the end of the write do not wait for the session read.
       setFailure({ key, message: 'partHidden', partId })
+      void state?.then((read) => {
+        if (!gone()) take(read)
+      })
       return partId
     }
-    if (item && parts.status === 'fulfilled' && state.status === 'fulfilled') {
-      apply()
-      setFailure({ key, message: 'changed' })
-    } else {
-      setFailure({ key, message: 'failed' })
-    }
+    const read = await state
+    if (gone() || take(read)) return
+    setFailure({
+      key,
+      message: parts && read?.value ? 'changed' : 'failed',
+    })
   }
 
   // After a refusal: the part or item is not what the page lists.

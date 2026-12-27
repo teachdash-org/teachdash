@@ -2811,6 +2811,13 @@ test('[web-content-structure/R31-S3] A move into a hidden part with an item of a
   }
 })
 
+// The lines under a field that hold no text and that nothing can point at.
+function emptyLines(field: HTMLElement) {
+  return [...field.closest('div')!.parentElement!.querySelectorAll('p')]
+    .filter((line) => !line.textContent && !line.id)
+    .map((line) => line.textContent)
+}
+
 test('[web-content-structure/R31-S8] The move dialog says that the chosen part is hidden', async () => {
   try {
     for (const lang of ['en', 'ru'] as const) {
@@ -2837,6 +2844,8 @@ test('[web-content-structure/R31-S8] The move dialog says that the chosen part i
       choose(first.partField(), 'p3')
       expect(describedBy(first.partField())).toEqual([])
       expect(within(first.box).queryByText(mark)).toBeNull()
+      // and its line stays, empty, without an id, so the buttons do not move
+      expect(emptyLines(first.partField())).toEqual([''])
 
       // and in a lesson whose only part is hidden, and so chosen by itself
       reset()
@@ -2845,6 +2854,13 @@ test('[web-content-structure/R31-S8] The move dialog says that the chosen part i
       choose(second.field(copy.items.moveTo.lesson), 'l2')
       await waitFor(() => expect(second.partField().value).toBe('p9'))
       expect(describedBy(second.partField())).toEqual([mark])
+
+      // and a lesson without a hidden part has no empty line
+      reset()
+      backend({ [PARTS]: () => json([vocabulary, dialogues, quiz]) })
+      const plain = await openMoveIn(copy)
+      choose(plain.partField(), 'p2')
+      expect(emptyLines(plain.partField())).toEqual([])
     }
   } finally {
     await i18n.changeLanguage('en')
