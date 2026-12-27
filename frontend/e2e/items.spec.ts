@@ -579,9 +579,16 @@ test('[web-content-structure/R9-S16] A revealed head shows the name line with th
   expect(down.y).toBe(rename.y)
   expect(up.x).toBeGreaterThan(rename.x + rename.width)
   expect(down.x).toBeGreaterThan(up.x + up.width)
-  // and the tab order of the head is Delete, Rename, Up, Down
+  // and "Hide from students" ends the second line, wrapping under it where it does not fit
+  const hide = (await headButton(
+    page,
+    'Hide from students',
+    'Dialogues',
+  ).boundingBox())!
+  expect(hide.y).toBeGreaterThanOrEqual(rename.y)
+  // and the tab order of the head is Delete, Rename, Up, Down, Hide from students
   await headButton(page, 'Delete', 'Dialogues').focus()
-  for (const word of ['Rename', 'Up', 'Down']) {
+  for (const word of ['Rename', 'Up', 'Down', 'Hide from students']) {
     await page.keyboard.press('Tab')
     await expect(headButton(page, word, 'Dialogues')).toBeFocused()
   }
@@ -594,11 +601,11 @@ test('[web-content-structure/R9-S17] A head that is not revealed keeps the space
   // given three parts with items, nothing selected, focused or acted on, at 1280
   await openParts(page, three)
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
-  const words = ['Delete', 'Rename', 'Up', 'Down']
+  const words = ['Delete', 'Rename', 'Up', 'Down', 'Hide from students']
 
   // then no head has a button in the accessibility tree
   expect(await shownHeads(page, titles)).toEqual([])
-  for (const word of ['Up', 'Down']) {
+  for (const word of ['Up', 'Down', 'Hide from students']) {
     await expect(
       page.getByRole('button', { name: new RegExp(`^${word}: `) }),
     ).toHaveCount(0)
@@ -694,10 +701,11 @@ test.describe('a touch screen', () => {
         copy.parts.rename.actionFor,
         copy.parts.move.upFor,
         copy.parts.move.downFor,
+        copy.parts.visibility.hideFor,
       ]
       await openParts(page, parts, 360, '', lang)
 
-      // then every head shows its four buttons and the page does not scroll sideways
+      // then every head shows its five buttons and the page does not scroll sideways
       for (const title of titles) {
         for (const action of actions) {
           await expect(button(action, title)).toBeVisible()
@@ -754,6 +762,23 @@ test.describe('a touch screen', () => {
           if (order < 2 || (order === 2 && index === 0)) continue
           if (order === 3 && index === titles.length - 1) continue
           await openParts(page, parts, 360, '', lang)
+          if (order === 4) {
+            // "Hide from students" sends its PUT
+            await page.route(/\/parts\/[^/]+\/hidden$/, (route) =>
+              route.fulfill({
+                json: {
+                  id: parts[index].id,
+                  title,
+                  position: index + 1,
+                  hidden: true,
+                },
+              }),
+            )
+            const sent = page.waitForRequest(/\/parts\/[^/]+\/hidden$/)
+            await button(action, title).tap()
+            expect((await sent).method()).toBe('PUT')
+            continue
+          }
           const moved = page.waitForRequest(/\/parts\/[^/]+\/position$/)
           await button(action, title).tap()
           await moved
@@ -806,9 +831,10 @@ test('[web-content-structure/R9-S50] Part actions are reachable by keyboard from
   // when Tab enters the first row of the third part and Shift+Tab goes up
   await tabTo(page, tabKey(browserName), firstRowOf(page, 'Quiz'))
 
-  // then "Up" and "Rename" are reached in turn ("Down" of the last part is disabled)
+  // then "Hide from students", "Up" and "Rename" are reached in turn ("Down" of the last
+  // part is disabled)
   await expect(headButton(page, 'Down', 'Quiz')).toBeDisabled()
-  for (const word of ['Up', 'Rename']) {
+  for (const word of ['Hide from students', 'Up', 'Rename']) {
     await page.keyboard.press(shiftTab)
     await expect(headButton(page, word, 'Quiz')).toBeFocused()
   }
@@ -856,8 +882,9 @@ test('[web-content-structure/R9-S23] Keyboard focus in a part shows its actions 
 
   // then its head shows both lines (the first part's head, entered earlier, is hidden)
   expect(await shownHeads(page, titles)).toEqual(['Dialogues'])
-  // and Shift+Tab reaches Down, Up, Rename and Delete in turn; the heading is no tab stop
-  for (const word of ['Down', 'Up', 'Rename', 'Delete']) {
+  // and Shift+Tab reaches Hide from students, Down, Up, Rename and Delete in turn; the
+  // heading is no tab stop
+  for (const word of ['Hide from students', 'Down', 'Up', 'Rename', 'Delete']) {
     await page.keyboard.press(shiftTab)
     await expect(headButton(page, word, 'Dialogues')).toBeFocused()
   }
@@ -944,8 +971,9 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
   browserName,
 }) => {
   await openParts(page, three)
-  // 852 px tall: the third part's name, pressed below, is under the outline head's three rows
-  await page.setViewportSize({ width: 1280, height: 852 })
+  // 1000 px tall: the third part's name, pressed below, is under the outline head's three
+  // rows and under part heads whose second line may wrap
+  await page.setViewportSize({ width: 1280, height: 1000 })
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
 
   // when the mouse is pressed on a row of the second part and held
@@ -983,7 +1011,7 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
 
   // in a further run the first head is shown only by keyboard focus on its row
   await openParts(page, three)
-  await page.setViewportSize({ width: 1280, height: 852 })
+  await page.setViewportSize({ width: 1280, height: 1000 })
   await tabTo(page, tabKey(browserName), firstRowOf(page, 'Vocabulary'))
   await expect.poll(() => shownHeads(page, titles)).toEqual(['Vocabulary'])
   const other = (await firstRowOf(page, 'Dialogues').boundingBox())!
@@ -1025,6 +1053,7 @@ test('[web-content-structure/R9-S29] At most three parts show their actions, an 
   // action (its rename dialog was opened), and keyboard focus is in the second part
   await firstRowOf(page, 'Vocabulary').click()
   await tabTo(page, tab, firstRowOf(page, 'Quiz'))
+  await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
   await page.keyboard.press(shiftTab)
@@ -1328,7 +1357,7 @@ test('[web-content-structure/R9-S37] Tab out of a revealed part keeps the focuse
 
   // and when Shift+Tab goes back (through the third part's own head, shown by the focus; its "Down" is disabled)
   // to the second part's "Add item", the control it reaches stays within 1 CSS px too
-  for (const word of ['Up', 'Rename', 'Delete']) {
+  for (const word of ['Hide from students', 'Up', 'Rename', 'Delete']) {
     await page.keyboard.press('Shift+Tab')
     await expect(headButton(page, word, 'Quiz')).toBeFocused()
   }
@@ -1371,9 +1400,10 @@ test('[web-content-structure/R9-S38] At the ends of the document no row or head 
   // given the window scrolled to 0, the first part's head shown by the selection and the
   // second part's by its last action
   await openParts(page, tall, 1280, '?item=p1-i1')
-  // 1000 px tall, so that the clicked row (below the outline head's three rows of actions) is
-  // wholly in view at scroll 0 and Playwright does not scroll the window before the click
-  await page.setViewportSize({ width: 1280, height: 1000 })
+  // 1150 px tall, so that the clicked row (below the outline head's three rows of actions and
+  // part heads whose second line may wrap) is wholly in view at scroll 0 and Playwright does
+  // not scroll the window before the click
+  await page.setViewportSize({ width: 1280, height: 1150 })
   await actInPart(page, 'Dialogues')
   await expect
     .poll(() => shownHeads(page, tallTitles))
@@ -1423,7 +1453,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
 
   // when Tab is pressed repeatedly
   const order: string[] = []
-  for (let step = 0; step < 13; step++) {
+  for (let step = 0; step < 14; step++) {
     await page.keyboard.press('Tab')
     order.push(
       await page.evaluate(() => {
@@ -1437,7 +1467,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
     )
   }
 
-  // then focus goes through the first part's "Add item", the second part's four actions,
+  // then focus goes through the first part's "Add item", the second part's five actions,
   // rows and "Add item", the third part's rows (its head is hidden until focus enters it,
   // and it is hidden again by the time Tab has moved on), "Add item" and "Add part"
   expect(order).toEqual([
@@ -1446,6 +1476,7 @@ test('[web-content-structure/R9-S33] Tab order across parts skips hidden actions
     'Rename: Dialogues',
     'Up: Dialogues',
     'Down: Dialogues',
+    'Hide from students: Dialogues',
     'Theory, Text of Dialogues 1',
     // the second skip link, right after the selected row (web-content-items/R14)
     'Go to the item editor',
@@ -1633,7 +1664,7 @@ test('[web-content-structure/R9-S49] At the ends of the document a row below a d
     // given the draft open and the window at or near an end of the document
     await openParts(page, tall)
     // tall enough for a row of the second part to be wholly in view at scroll 0
-    await page.setViewportSize({ width: 1280, height: 1100 })
+    await page.setViewportSize({ width: 1280, height: 1250 })
     await openGapFillDraft(page)
     const draft = (await rowOf(
       page,
@@ -4175,7 +4206,12 @@ const dialogueRow = (page: Page) =>
     .first()
 
 async function pressWhileBusy(page: Page) {
-  const heads = ['Rename: Vocabulary', 'Down: Vocabulary', 'Delete: Vocabulary']
+  const heads = [
+    'Rename: Vocabulary',
+    'Down: Vocabulary',
+    'Hide from students: Vocabulary',
+    'Delete: Vocabulary',
+  ]
   for (const name of heads) {
     await page.getByRole('button', { name, exact: true }).click()
   }
@@ -4681,6 +4717,7 @@ test('[web-content-items/R3-S26] While an item move runs the part actions are ig
     'Rename: Vocabulary',
     'Up: Dialogues',
     'Down: Vocabulary',
+    'Hide from students: Vocabulary',
     'Delete: Vocabulary',
   ]) {
     await page.getByRole('button', { name, exact: true }).click()
@@ -4750,6 +4787,7 @@ async function pressEverything(page: Page, withHead: boolean) {
     'Rename: Vocabulary',
     'Up: Dialogues',
     'Down: Vocabulary',
+    'Hide from students: Vocabulary',
     'Delete: Vocabulary',
   ]) {
     await page.getByRole('button', { name, exact: true }).click()

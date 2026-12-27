@@ -177,6 +177,7 @@ test('[web-client/R30-S1] The lesson tree buttons, the part word buttons and "Sh
     `${en.parts.delete.action}: Vocabulary`,
     `${en.parts.rename.action}: Vocabulary`,
     `${en.parts.move.down}: Vocabulary`,
+    en.parts.visibility.hideFor.replace('{{title}}', 'Vocabulary'),
   ]) {
     await expectRingAfterTabbingTo(list.getByRole('button', { name: word }))
   }
