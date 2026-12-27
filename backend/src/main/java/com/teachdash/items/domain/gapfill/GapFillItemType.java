@@ -18,6 +18,8 @@ import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.normalise.CourseNormalisation;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @Component
 public class GapFillItemType implements ItemType<GapFillPayload> {
@@ -176,6 +178,14 @@ public class GapFillItemType implements ItemType<GapFillPayload> {
 			marks.add(gapResult(payload, gaps.get(i), answer == null ? null : answer.get(i), normalisation));
 		}
 		return marks;
+	}
+
+	/** An empty gap is an empty string: the validation refuses null. */
+	@Override
+	public JsonNode emptied(JsonNode value, Set<String> units) {
+		ArrayNode result = (ArrayNode) value.deepCopy();
+		units.forEach(key -> result.set(Integer.parseInt(key), JsonNodeFactory.instance.stringNode("")));
+		return result;
 	}
 
 	private static CourseNormalisation normalisation(AnswerContext context) {

@@ -37,15 +37,9 @@ public class AnswerMediaService implements AnswerFileLookup {
 	 * gets the uniform 404. Returns the teacher.
 	 */
 	public UUID lockTeacherAndStudent(UUID studentId) {
-		UUID teacherId = lockTeacher(studentId);
-		files.lockUserForUpdate(studentId);
-		return teacherId;
-	}
-
-	/** The teacher's part of {@link #lockTeacherAndStudent}, for a write that needs no student row. */
-	public UUID lockTeacher(UUID studentId) {
 		UUID teacherId = files.teacherOfStudent(studentId).orElseThrow(ApiException::notFound);
 		files.lockUserShared(teacherId);
+		files.lockUserForUpdate(studentId);
 		return teacherId;
 	}
 

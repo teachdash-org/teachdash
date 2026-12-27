@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,6 +26,12 @@ public class UnfinishedAnswerRepository {
 			String type,
 			String title,
 			String payload) {
+	}
+
+	/** What a submit reads of a row; the payload is null when its content is unknown. */
+	public record Saved(
+			String answer,
+			String itemPayload) {
 	}
 
 	private static final String SELECT = """
@@ -129,6 +136,40 @@ public class UnfinishedAnswerRepository {
 				.param("itemIds", itemIds)
 				.query(UnfinishedAnswerRepository::map)
 				.list();
+	}
+
+	public Optional<Saved> lock(UUID studentId, UUID itemId) {
+		return jdbc.sql("""
+				select answer::text as answer, item_payload::text as item_payload
+				from unfinished_answers
+				where student_id = :studentId and item_id = :itemId
+				for update
+				""")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.query((rs, rowNum) -> new Saved(rs.getString("answer"), rs.getString("item_payload")))
+				.optional();
+	}
+
+	/** Changes the value only: the row is still the one of its save. */
+	public void updateAnswer(UUID studentId, UUID itemId, String answerJson) {
+		jdbc.sql("""
+				update unfinished_answers set answer = cast(:answer as jsonb)
+				where student_id = :studentId and item_id = :itemId
+				""")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.param("answer", answerJson)
+				.update();
+	}
+
+	/** Marks the content as unknown, which equals no content. */
+	public void forgetPayload(UUID studentId, UUID itemId) {
+		jdbc.sql(
+				"update unfinished_answers set item_payload = null where student_id = :studentId and item_id = :itemId")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.update();
 	}
 
 	/** True when there was a row. */

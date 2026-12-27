@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -39,10 +40,7 @@ public interface ItemType<P> {
 		return false;
 	}
 
-	/**
-	 * Whether an answer of this type links answer files, so the submit takes the student row lock besides the teacher
-	 * row lock of every submit.
-	 */
+	/** Whether an answer of this type links answer files. */
 	default boolean linksFiles() {
 		return false;
 	}
@@ -150,6 +148,13 @@ public interface ItemType<P> {
 		ArrayNode merged = (ArrayNode) sent.deepCopy();
 		instead.forEach((key, value) -> merged.set(Integer.parseInt(key), value));
 		return merged;
+	}
+
+	/** A copy of the value of an answer, well formed or not, with the units of these keys left empty. */
+	default JsonNode emptied(JsonNode value, Set<String> units) {
+		ArrayNode result = (ArrayNode) value.deepCopy();
+		units.forEach(key -> result.setNull(Integer.parseInt(key)));
+		return result;
 	}
 
 	/**

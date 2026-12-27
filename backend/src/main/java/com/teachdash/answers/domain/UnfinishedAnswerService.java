@@ -25,7 +25,6 @@ import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.RequestBodyText;
 import com.teachdash.homework.domain.HomeworkLockReader;
 import com.teachdash.items.domain.AnswerContext;
-import com.teachdash.items.domain.AnswerResult;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
 import com.teachdash.media.domain.AnswerMediaService;
@@ -212,9 +211,7 @@ public class UnfinishedAnswerService {
 		if (autoChecked && sameContent) {
 			AnswerContext context = answerService.context(studentId, courseId, item.id(), type);
 			StoredUnits stored = StoredUnits.of(mapper, type, payload, context, answer);
-			boolean finished = AnswerUnit.of(stored.units(), stored.state(),
-					AnswerResult.CORRECT.code().equals(answer.result()), item.maxAttempts(),
-					locks.isRedo(studentId, item.id()), false)
+			boolean finished = stored.views(answer, item.maxAttempts(), locks.isRedo(studentId, item.id()))
 					.stream()
 					.allMatch(AnswerUnit::finished);
 			if (finished) {

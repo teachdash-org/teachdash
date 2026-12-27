@@ -111,19 +111,6 @@ public class AnswerRepository {
 				.isPresent();
 	}
 
-	public Optional<String> findItemTypeUnlocked(UUID lessonId, UUID itemId) {
-		return jdbc.sql("""
-				select i.type
-				from items i
-				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId
-				""")
-				.param("itemId", itemId)
-				.param("lessonId", lessonId)
-				.query(String.class)
-				.optional();
-	}
-
 	/** The type of the item as the student sees it: a teacher-only or hidden one is not found. No lock: a live draft asks it. */
 	public Optional<String> findVisibleItemTypeUnlocked(UUID lessonId, UUID itemId) {
 		return jdbc.sql("""

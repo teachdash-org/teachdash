@@ -27,6 +27,11 @@ record StoredUnits(
 		return new StoredUnits(units, state);
 	}
 
+	/** The units of the row as its student has them: which of them no submit checks any more. */
+	List<AnswerUnit> views(StoredRow row, Integer maxAttempts, boolean redo) {
+		return AnswerUnit.of(units, state, AnswerResult.CORRECT.code().equals(row.result()), maxAttempts, redo, false);
+	}
+
 	/**
 	 * Reads stored data of the row. A failure is rethrown with ids only, no cause: the stored values may be corrupt
 	 * and must not reach the response or the log.
