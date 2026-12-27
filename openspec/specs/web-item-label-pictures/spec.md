@@ -419,6 +419,12 @@ On the student page the `View` of `label-pictures` in the type and pick modes SH
 - **THEN** the messages stand under their pictures, wrap (`overflow-wrap: anywhere`) and none is clipped, the pictures stand in one column, and the page has no horizontal scroll
 - **AND** focus is on the first marked input or select, not hidden by the tab bar (WCAG 2.4.11) and its ring not clipped by the message below it, and "Check" is full width and not hidden when focused
 
+#### Scenario: web-item-label-pictures/R5-S10 Enter on a closed select does not send
+- **GIVEN** a "pick" item of three pictures with every picture labelled and no stored answer (so "Check" would send), on the student lesson page (a component test)
+- **WHEN** the student presses Enter on each closed select in turn, then presses Enter on "Check", and then activates "Check" by a click
+- **THEN** Enter on a select has no default action (its `keypress` is prevented, its `keydown` is not), so the form is not submitted: no `PUT` is sent by it, no picture is marked and each choice stays
+- **AND** the `keypress` of Enter on "Check" is not prevented, and the click on "Check" sends one `PUT` with the three chosen labels
+
 ### Requirement: R6 The student places labels in the drag mode and sends the answer
 
 In the drag mode the `View` SHALL be controlled the same way: a picture's value is the text of the label placed on it, found by text in the pool, so the pool's order never matters. Placing, taking back and "Start again" report the new array; the frame's `disabled` disables every control natively. "Check" refuses unplaced pictures, marks the cell group of each and focuses the first; a 400 at `answer[i]` marks picture `i`'s group.
