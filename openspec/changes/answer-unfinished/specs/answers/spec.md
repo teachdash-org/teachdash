@@ -143,6 +143,16 @@
 - **WHEN** the student saves ["A"]
 - **THEN** it is 204, the unfinished row holds ["A"] with the corrected payload, and the stored answer is unchanged
 
+#### Scenario: answers/R25-S29 A number or a depth that could not be read back is refused, a long fraction is kept
+- **GIVEN** a student with an open lesson holding a gap-fill item, and the log output being captured
+- **WHEN** the student saves `[1e-1000000]`, `[1e-99999999999]` and a text nested in 33 lists, then a text nested in 32 lists, and then `[0.<500 digits>]`, the unfinished answers being read by the student and by teacher A after each of the last two
+- **THEN** the first three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer", code: "INVALID_FORMAT"}]` and leave no row, the last two are 204 and both reads are 200 with the equal value, and the log holds none of the numbers and no database error
+
+#### Scenario: answers/R25-S30 A value that only in part equals the stored answer is kept
+- **GIVEN** an unchecked test with a stored answer [[0], [1]], a two-gap gap-fill item with a stored answer ["кот", ""] and a sort item with a stored answer that has "a" in its first column, each with an unfinished row
+- **WHEN** the student saves [[0], null] to the test, ["кот"] to the gap-fill item and [["a"], "b"] to the sort item
+- **THEN** all are 204, each row holds the sent value and the stored answers are unchanged
+
 ### Requirement: R26 The student and the teacher read the unfinished answers of a lesson
 `GET .../lessons/{lessonId}/answers/unfinished` SHALL give the student `[{itemId, answer, savedAt, itemChanged}]` for the visible items of an open lesson, and the teacher, under `/api/teacher/courses/{courseId}/students/{studentId}/`, the same plus the current `item` `{type, title, payload}` for all items of an open or closed lesson. Lesson order, `no-store`, no marks or projection; `itemChanged` means another item version. Misses and roles as R8 and R9.
 
@@ -162,9 +172,9 @@
 - **THEN** there is one entry per item, holding Anna's value only, each exactly `{itemId, answer, savedAt, itemChanged, item}` with `item` `{type, title, payload}` as the item is now, `itemChanged` true for the edited one, and no marks or accepted answers beside the payload
 
 #### Scenario: answers/R26-S4 Nothing to show is an empty list
-- **GIVEN** a student with an open lesson and no unfinished row
-- **WHEN** the student and teacher A read the lesson
-- **THEN** both are 200 `[]`
+- **GIVEN** a student with three open lessons and no unfinished row: one with a visible item, one with no part, and one with only a teacher-only item and an item of a hidden part
+- **WHEN** the student and teacher A read each lesson
+- **THEN** all six are 200 `[]`
 
 #### Scenario: answers/R26-S5 Misses and roles of the reads
 - **GIVEN** teacher A and teacher B with a course, lesson, student and unfinished row each, a closed lesson of A's student, a removed student, an admin and a client with no session
@@ -327,14 +337,24 @@
 - **THEN** the row holds ["", "b"]
 
 #### Scenario: answers/R2-S30 A submit that writes the answer keeps a row saved for other content, of unknown content
-- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row ["a", "b"], not equal to it, saved before that payload
+- **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit, and a used-up `redo` item of a `returned` homework with a stored answer for its present payload and a row ["a", "b"], not equal to it, saved before that payload; and another student's row for the first item, saved before the edit too
 - **WHEN** the student submits ["x", ""] to the first and the stored value again to the second, then ["y", ""] to the first, reads the unfinished answers, and saves ["", "c"] to the first
-- **THEN** every submit is 200 and writes the answer; before the save both rows hold their values with no item payload and the read returns them with `itemChanged` true; after the save the first row holds ["", "c"] with the present payload
+- **THEN** every submit is 200 and writes the answer; before the save both rows hold their values with no item payload and the read returns them with `itemChanged` true; after the save the first row holds ["", "c"] with the present payload; the other student's row is unchanged, with the payload it was saved for
 
 #### Scenario: answers/R2-S31 A submit that writes nothing keeps a row saved for other content
 - **GIVEN** a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
 - **WHEN** the student submits ["", ""]
 - **THEN** it is 200, no answer is stored and the unfinished row is unchanged, with the payload it was saved for
+
+#### Scenario: answers/R2-S32 An answer to other content takes no unit out of the row
+- **GIVEN** a two-gap item with `maxAttempts` 1 and a wrong answer ["a", "x"] with both attempts used, its gaps then edited, and an unfinished row ["a", "b"] saved for the present payload
+- **WHEN** the student submits ["", ""]
+- **THEN** it is 200, and the stored answer and the unfinished row are unchanged
+
+#### Scenario: answers/R2-S33 A used-up unit of a redo item is not finished and stays in the row
+- **GIVEN** a two-gap item with `maxAttempts` 1 and the state `redo` in a `returned` homework, a wrong answer ["x", "y"] with both attempts used, and an unfinished row ["a", "b"] of the same content
+- **WHEN** the student submits ["x", "y"] again
+- **THEN** it is 200, no attempt is counted and the unfinished row still holds ["a", "b"]
 
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
 `DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer and unfinished answer (R25) of one answerable item, or of one open lesson, with 204, also if none, except as R23; the whole row goes (files: `item-voice-recording` R2). A locked item (`homework` R6) is 409 `HOMEWORK_LOCKED` for the item delete; the lesson delete keeps it and teacher-only items. Misses are R2's 404, teacher or admin 403, a race never a 500.
@@ -415,9 +435,9 @@
 - **THEN** all are 204 and no item has an answer or a row
 
 #### Scenario: answers/R15-S16 A lesson restart removes the unfinished answers it may
-- **GIVEN** unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item and an item of a hidden part
-- **WHEN** the student sends the lesson `DELETE`
-- **THEN** it is 204, the first two rows are gone and the other four stay
+- **GIVEN** unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item, an item of a hidden part, and a plain item of another open lesson
+- **WHEN** the student sends the lesson `DELETE` of the lesson that holds the first six
+- **THEN** it is 204, the first two rows are gone and the other five stay
 
 #### Scenario: answers/R15-S17 A refused restart keeps the unfinished answer
 - **GIVEN** a locked item and a limited item with a stored answer, each with an unfinished row

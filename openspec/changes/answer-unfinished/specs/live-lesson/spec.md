@@ -54,9 +54,9 @@ A submit SHALL after commit send `answer-saved` `{studentId, itemId}` to every s
 - **THEN** no stream receives anything but `ping`
 
 #### Scenario: live-lesson/R5-S11 A submit that writes no answer but changes the unfinished one tells the teacher
-- **GIVEN** a participant with a stored answer to an item and an unfinished row, and another item with a row
+- **GIVEN** a participant with an open teacher stream and student stream, a stored answer to an item and an unfinished row, and another item with a row
 - **WHEN** the student submits the stored value to the first and a new value to the second
-- **THEN** for the first the teacher gets `unfinished-changed` and no `answer-saved`, for the second `answer-saved` and no `unfinished-changed`
+- **THEN** for the first the teacher gets `unfinished-changed` and no `answer-saved`, for the second `answer-saved` and no `unfinished-changed`; the student stream gets nothing for the first and one `answer-updated` for the second
 
 #### Scenario: live-lesson/R5-S12 A restart or reset that removes only an unfinished answer tells teacher and student
 - **GIVEN** a participant with an open teacher stream and student stream, items with a row and no answer, one of them teacher-only
@@ -72,6 +72,16 @@ A submit SHALL after commit send `answer-saved` `{studentId, itemId}` to every s
 - **GIVEN** a student not in the session, a participant saving in another lesson, an ended session and a session past the max duration
 - **WHEN** each saves and deletes an unfinished answer
 - **THEN** no teacher stream receives `unfinished-changed`
+
+#### Scenario: live-lesson/R5-S15 A lesson restart or reset that removes an answer sends today's events only
+- **GIVEN** a participant with an open teacher stream and student stream and an item that has an answer and a row
+- **WHEN** teacher A resets the lesson, and with an answer and a row there again the student restarts the lesson
+- **THEN** each time the answer and the row are gone, the teacher gets one `answer-saved` and no `unfinished-changed`, and the student one `answer-updated`
+
+#### Scenario: live-lesson/R5-S16 A send that writes no answer but removes the unfinished one tells the teacher only
+- **GIVEN** a participant with an open teacher stream and student stream and a `new` homework with one item with no attempt limit, a stored wrong answer ["x"] and an unfinished row ["x"]
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the answer is unchanged with its attempts and the row is gone, the teacher gets one `unfinished-changed` and no `answer-saved`, and the student stream no `answer-updated`
 
 ### Requirement: R11 A deleted answer is announced to the teacher's streams after commit
 A student's restart (`answers` R15) and a teacher's reset (`answers` R16) of an item or a lesson SHALL, after commit, send `answer-saved` `{studentId, itemId}` to every open stream of the owning teacher, one event per deleted answer (locked ones too for a reset), in any order, only when the student takes part in an active session on that lesson (as R5). A call deleting no answer, a skipped locked item, a refused or rolled-back call sends none. Ids only. An unfinished answer removed alone: R5.

@@ -91,9 +91,13 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 
 - **C1** (LOOK, replaces the first text of D18) One PR also above 800 production lines. The limit is a guideline without a check. A split now would take the approved `homework` R10 and its 18 scenarios out of the deltas and the tests, and between the two PRs `main` would keep unfinished answers and not send them with the homework.
 - **C2** (LOOK, inside D7) A save refuses a number that jsonb cannot store or read back (over 990 digits written in full, an extreme exponent) with the same 400 as other values that cannot be stored. Submit, verdict and comment have the same old weakness; it is not changed here.
-- **C3** Slice review A, F5 to F7: the save also refuses a value nested too deep to be read back, and the number limit and the three guards of typed text get tests. Done in the fix round after the last slice.
-- **C4** Slice review B, F20: a read of a lesson that is empty or has only hidden items gets a test, in the same fix round.
+- **C3** Slice review A, F5 to F7: the save also refuses a value nested too deep to be read back, and the number limit and the three guards of typed text get tests. The bound is 32 nested levels; a valid answer has 2 (`answers/R25-S29`, S30). Done in the fix round after the last slice.
+- **C4** Slice review B, F20: a read of a lesson that is empty or has only hidden items gets a test, in the same fix round (`answers/R26-S4`).
 - **C5** (LOOK, changed THEN) `item-voice-recording/R2-S11` said that a gap-fill submit does not wait for the student's row. D1 needs that lock for every submit: without a common row a save and a submit can lose typed text. The old rule only avoided a needless wait. Now both submits wait and are 200 after the release; the voice half is unchanged. Submits of different students do not wait for each other because of this lock. No other main spec says that a submit takes no student lock. The title of S11 stays as on `main` and now reads against its body: `openspec validate --strict` matches a scenario of a MODIFIED requirement by its whole title and refuses a new one (as in ui-formula-block D13).
+- **C6** Slice review C, F40 to F42: a stored answer of other content takes no unit out of the row (`answers/R2-S32`), a used-up unit of a `redo` item stays (`R2-S33`), another student's row is not touched when the content becomes unknown (`R2-S30`). Tests only.
+- **C7** Slice review D, F60 to F63: a lesson restart keeps the rows of other lessons (`answers/R15-S16`); its events and those of a lesson reset, a submit and a send that writes nothing are tested on both streams (`live-lesson/R5-S11`, S15, S16); one copy of the delete statement.
+- **C8** The send also normalises a sort value and an empty gap (`homework/R10-S6`), and an item of an unknown type is skipped as other corrupt data is (`R10-S18`).
+- **C9** Slice review E, F80: a free text and a value typed after a corrected key are sent although an answer is stored (`homework/R10-S19`). Tests only.
 
 ## Changed scenario THENs
 

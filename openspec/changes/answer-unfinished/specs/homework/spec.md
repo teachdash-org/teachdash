@@ -29,7 +29,7 @@ Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in h
 - **THEN** it is 204, the first two have no answer and keep their rows, the third is checked and its row gone
 
 #### Scenario: homework/R10-S6 Empty units are normalised to the form of the type
-- **GIVEN** a `new` homework with a reorder item of two sentences with a row whose first sentence is built and the second `[]`, a numeric item with a row ["5", "  "] and a dropdown item with a row [1, ""]
+- **GIVEN** a `new` homework with a reorder item of two sentences with a row whose first sentence is built and the second `[]`, a numeric item with a row ["5", "  "], a dropdown item with a row [1, ""], a sort item with one of its three words placed, a blank word beside it and a blank text as its second column, and a two-gap gap-fill item with a row [null, "dog"]
 - **WHEN** the student sends the homework
 - **THEN** it is 204, each built or filled unit is checked, no attempt is counted for an empty one, each answer is stored not complete and each row is gone
 
@@ -89,9 +89,14 @@ Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in h
 - **THEN** it is 204, the first answer and both rows are unchanged, and `answeredCount` is 1
 
 #### Scenario: homework/R10-S18 A corrupt stored item does not fail the send
-- **GIVEN** a `new` homework with a gap-fill item whose stored payload is damaged in the database (no `segments`), with a row saved for that payload, and an item after it with a row, and the log output being captured
+- **GIVEN** a `new` homework with a gap-fill item whose stored payload is damaged in the database (no `segments`), with a row saved for that payload, an item whose stored type is not known, with a row, and an item after them with a row, and the log output being captured
 - **WHEN** the student sends the homework
-- **THEN** it is 204, the damaged item has no answer and keeps its row, the other item is checked, and the log holds the item and student ids and no exception message, cause, answer or payload text
+- **THEN** it is 204, the damaged item and the one of unknown type have no answer and keep their rows, the last item is checked, and the log holds the ids of both skipped items and of the student and no exception message, cause, answer or payload text
+
+#### Scenario: homework/R10-S19 A value typed after a stored answer is submitted
+- **GIVEN** a `new` homework with a free-text item with a stored answer "old text" and a row "new text", and a one-gap item with `maxAttempts` 1 and a used-up wrong answer ["A"], corrected by the teacher so that "A" is accepted, with a row ["A"] saved after that
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the first answer is "new text" and `unchecked`, the second is `correct` with one attempt of the present payload, and both rows are gone
 
 ## MODIFIED Requirements
 

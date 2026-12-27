@@ -44,7 +44,7 @@ A flag or nullable result on `answers` was rejected: every reader in the table b
 In `answers`, in one transaction, in this order:
 
 1. Locks and lookup as the submit: `lockTeacherAndStudent`, `lockAssignment`, `lockOpenLesson`, `findVisibleItemInLesson`. The type must be answerable and not `linksFiles()`, else 404 (D16).
-2. `body.text()` (413), `AnswerService.parse` (`MALFORMED_REQUEST`), the `answer` member (`REQUIRED`), then the storability walk (D7): every string and property name through `AnswerText.hasForbiddenCharacter`, every floating-point number finite. The value is refused before it is bound to any statement.
+2. `body.text()` (413), `AnswerService.parse` (`MALFORMED_REQUEST`), the `answer` member (`REQUIRED`), then the storability walk (D7): every string and property name through `AnswerText.hasForbiddenCharacter`, every number finite and of at most 990 digits written out in full (Postgres writes it so, and a longer one is not read back), and at most 32 nested levels, so that every read can write the value out. A number that the parser itself refuses is 400 `INVALID_FORMAT` too, with no number in the log. The value is refused before it is bound to any statement.
 3. `locks.isLocked` (409 `HOMEWORK_LOCKED`).
 4. `DELETE` ends here: delete the row. `PUT` reads the stored answer `for update` and, when there is nothing to keep (D5), deletes the row and answers 204. On an automatically checked item both comparisons with the stored answer (whole value and filled units) hold only for the same content, so a value retyped after a corrected key is kept; on the others the whole raw value is compared, whatever the content.
 5. Finished (D6): only with a stored answer of an automatically checked item whose snapshot content equals the current payload. The units and their state come from the setup of `overwrite` (`UnitState.ofOldRow` for a null `unit_attempts`, `isRedo`), extracted so that both use it. All units of `AnswerUnit.of` finished: 409 `NO_ATTEMPTS_LEFT`.
@@ -89,7 +89,7 @@ The shape is right when the value is an array of exactly the unit count of the p
 
 1. `lockOpenLesson` false, or `findVisibleItemInLesson` empty: skip.
 2. Content differs (D4, a null `item_payload` included), nothing filled, or (with a stored answer) every unit finished: skip. For a checked test a `[]` counts as filled and R31 decides in the core, as in a direct submit: where the question has a right option it is not checked. If the core writes the answer, that `[]` is stored with it, equals the stored unit and leaves the row, unless the stored answer already holds a selection for that question: the merge keeps the selection, and the `[]` stays in the row. If the core writes nothing, it stays in the row. An unchecked test with only `[]` and `null` is nothing filled. The finished check must precede the core: the core answers 200 for such a value and the cut would remove the row.
-3. Normalise the empty units to the type's empty form (gap-fill `""`, others `null`, a sort column `[]` or `null`; a test `[]` stays).
+3. Normalise the empty units to the type's empty form (gap-fill `""`, others `null`, a blank word leaves its sort column, a sort column that is itself empty text becomes `null`; a test `[]` stays).
 4. Core, then the cut with the normalised value.
 
 Any `RuntimeException` of step 2, 3 or the core skips the item, except `DataAccessException`, which fails the send. An `ApiException` is an expected refusal; every other one is logged with item and student ids, without message or cause (a corrupt payload can throw a `NullPointerException` in type code). The send does not call the response supplier. The cut is outside the catch. The events of each submit are published inside the transaction and delivered after commit; the notification is unchanged.
@@ -175,7 +175,7 @@ Not readers: homework waiting count (status only), delete impact (counts access)
 
 ### Tests
 
-New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28), `UnfinishedAnswerLogTest` (S18), `UnfinishedAnswerRemovalTest` (S19, S20, R15-S15 to S17, R16-S11), `UnfinishedAnswerInvisibleTest` (S21, S22), `UnfinishedAnswerRaceTest` (S23 to S26, R16-S12), `UnfinishedAnswerReadTest` (R26), `UnfinishedAnswerSubmitTest` (R2-S19 to S31); `items/api/MoveItemUnfinishedTest`; `homework/api` `HomeworkSendUnfinishedTest` (R10-S1 to S11, S14 to S18), `HomeworkSendUnfinishedRaceTest` (S12, S13), `HomeworkUnfinishedReadTest` (R4-S10, R7-S11); `live/api/LiveUnfinishedEventApiTest` (R5-S9 to S14). Changed existing test for the student lock: `VoiceRecordingAnswerLockTest` (item-voice-recording/R2-S11). Setups insert unfinished rows by SQL where the endpoint is not the subject. Races use `HeldLock`, `HeldRace` and `support.Parallel`.
+New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27 to S30), `UnfinishedAnswerLogTest` (S18), `UnfinishedAnswerRemovalTest` (S19, S20, R15-S15 to S17, R16-S11), `UnfinishedAnswerInvisibleTest` (S21, S22), `UnfinishedAnswerRaceTest` (S23 to S26, R16-S12), `UnfinishedAnswerReadTest` (R26), `UnfinishedAnswerSubmitTest` (R2-S19 to S33); `items/api/MoveItemUnfinishedTest`; `homework/api` `HomeworkSendUnfinishedTest` (R10-S1 to S11, S14 to S19), `HomeworkSendUnfinishedRaceTest` (S12, S13), `HomeworkUnfinishedReadTest` (R4-S10, R7-S11); `live/api/LiveUnfinishedEventApiTest` (R5-S9 to S16). Changed existing tests: `AnswerRestartLimitRaceTest` (answers/R23-S7) and `VoiceRecordingAnswerLockTest` (item-voice-recording/R2-S11) for the student lock, `StudentHomeworkReadApiTest`, `HomeworkReviewReadApiTest` and the two support bases of `homework` for the key `unfinished`. Setups insert unfinished rows by SQL where the endpoint is not the subject. Races use `HeldLock`, `HeldRace` and `support.Parallel`.
 
 ## Risks / Trade-offs
 
@@ -190,7 +190,7 @@ New classes: `answers/api` `UnfinishedAnswerSaveTest` (R25-S1 to S17, S27, S28),
 
 ## Size (D18)
 
-Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 105; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 795. The code is larger: 960 added lines after the submit (tasks 3.1 to 4.2), before the removers, the events and the send. It stays **one PR** (C1): without the send, `main` would keep unfinished answers and not send them with the homework.
+Estimate of production lines: migration 20; repository 120; save, delete and their controller 145; empty rule, emptying and cut 105; submit split, locks and finished setup 55; send 80; restart, reset and move 60; lesson reads 105; homework reads 60; live event 45. Total about 795. The code has 1328 added lines before the fix round (task 6.2). It stays **one PR** (C1): without the send, `main` would keep unfinished answers and not send them with the homework.
 
 ## Migration Plan
 
