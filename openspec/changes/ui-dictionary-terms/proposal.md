@@ -13,7 +13,7 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 
 | # | Decision | By |
 |---|----------|----|
-| D1 | Two PRs by the issue's size rule. PR 1 `ui-dictionary-terms`: list, dialogs, import, teacher page, navigation (`web-vocabulary` R12, `web-client` R36). PR 2 `ui-dictionary-term-practice`: practice (adds R13, MODIFIES R6, R7, R8), started from main after PR 1 is merged, so no requirement is open in two changes. PR 1 says nothing about how terms are practised. | main agent |
+| D1 | Two PRs by the issue's size rule. PR 1 `ui-dictionary-terms`: list, dialogs, import, teacher page, navigation (`web-vocabulary` R12, `web-client` R36). PR 2 `ui-dictionary-term-practice`: practice (adds R13, MODIFIES R6, R7, R8 and R12), started from main after PR 1 is merged, so no requirement is open in two changes. PR 1 says nothing about how terms are practised. | main agent |
 | D2 | The list reads `kind=ALL`. Headings cannot be complete across pages without a backend change: terms without a lesson are gathered per course within a page, "Other terms" for a null course. No row is hidden or lost. | main agent |
 | D3 | A student with words of one language only sees no change. | issue |
 | D4 | Texts follow the kind of the row, and in the dialogs the chosen course. | main agent |
@@ -21,7 +21,7 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 | D6 | `web-vocabulary` R3 (and R8, if its text needs it) is MODIFIED too; R6 only for "Practise" on the dictionary page. R8 needs no change in this PR. | main agent |
 | D7 | #1332 stays its own issue. `useVocabularyList.ts` may be edited minimally (#1324 is merged): `found` may also get the rows of the answer. No other rule of the hook changes. | main agent |
 | D8 | Between the PRs a student with terms only is not sent to a practice page that says "No words to practise yet": PR 1 hides the link for them, PR 2 shows it. | main agent |
-| D9 | "Words only": no course without a target language among the courses read, and no term in the answers. For such a student, and the teacher's page of one, every text, field, request but `kind=ALL`, focus and order is as before. A student who also has a course without a target language sees new texts. | main agent |
+| D9 | "Words only": no course without a target language among the courses read, and no term in the answers. For such a student, and the teacher's page of one, every text, field, request, focus and order is as before, but for `kind=ALL` on the list reads and the teacher's courses read. A student who also has a course without a target language sees new texts. | main agent |
 | D10 | The kind of an entry is `kind` of the answer, never derived from the course. A `TERM` with a `translationLanguage`, a `WORD` without one, or another `kind` is a malformed entry (load error). List, row texts and edit dialog follow the entry's kind; add and import follow the chosen course. | main agent |
 | D11 | Groups of a page: the lesson groups as received (a group may hold both kinds); "Other words"; one group per course id for lessonless terms, headed by the course title, by first appearance; last "Other terms" for `course` null. Received order inside a group; every row exactly once. Two courses with one title stay two groups. "Other terms" names no course. A heading repeats on each page, without "continued". | main agent |
 | D12 | After a delete the focus goes to the next row in the shown order, else the previous. | main agent |
@@ -40,6 +40,12 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 | D25 | Import: the closing message takes the kind and the course of the last submit. The totals restart when the submitted course is not that of the last answer and either of the two has no target language; between two language courses the sum stays as today. | main agent |
 | D26 | A press with no course chosen sends a request without `courseId`; the backend refuses it (400 `REQUIRED`), so nothing is saved, and the choice stays empty until the person makes it. | main agent |
 | D27 | "Nothing found" is the announcement and the visible text for a student who is not words-only. The other readings under "Decisions to check" in `design.md` are accepted. | main agent |
+| D28 | R12 holds the transitional "Practise" rules, each marked "until `ui-dictionary-term-practice`"; PR 2 MODIFIES R12 too (with R6, R7, R8; it adds R13 and removes the `kind=WORD` read and its hook). | main agent |
+| D29 | An open add or import dialog that loses its last course without a target language keeps the texts and fields of the kind it had until it is closed; a remaining course chosen after that sets the fields, and nothing changes before the choice. | main agent |
+| D30 | A changed text is sent exactly as typed: leading, trailing and double spaces, a line break, a formula. | main agent |
+| D31 | The teacher's duplicate message for a term says only that the student already has this term in this course; the word string stays. | main agent |
+| D32 | A page whose courses are all without a target language loses the held blank line once per load: accepted, nothing is built. The word student's and word teacher's pages are as before. | main agent |
+| D33 | No issue for `openspec/constitution.md` §9 against terms: the engineer's file, named to the engineer with #1290; one line in "Decisions to check". | main agent |
 
 Research: one angle, `frontend-researcher` 1 (screens and behaviour). Conclusion: one list with
 `kind=ALL` works without a backend change; headings are per page; two PRs.

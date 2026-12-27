@@ -2,12 +2,12 @@
 
 ### Requirement: R12 Terms by course on the dictionary pages
 
-Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edit, delete and import a `TERM` with term texts. A term without a lesson SHALL stand under its course, a definition SHALL never be cut, and a course without a target language SHALL be offered. A student of words only (no such course, no term shown) SHALL see no change. "Practise" SHALL be absent for a student found to have no word.
+Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edit, delete and import a `TERM` with term texts. A term without a lesson SHALL stand under its course, a definition SHALL never be cut, and a course without a target language SHALL be offered. A student of words only (no such course, no term shown) SHALL see no change. Until `ui-dictionary-term-practice`, "Practise" SHALL be absent for a student found to have no word.
 
 #### Scenario: web-vocabulary/R12-S1 A student of words only sees no change
 - **GIVEN** a student with native language `ru`, courses with targets `en` and `ru` and none without a target language, and words with and without a lesson, and in a second run the teacher's page of such a student
 - **WHEN** the page is loaded, also with `q` of no match in the URL, searched with 1 result and with none, and a word is added, edited and deleted
-- **THEN** each list request carries `kind=ALL` and no other request differs from R1-R11: in particular no `kind=WORD` read is sent
+- **THEN** each list request and the teacher's courses read carry `kind=ALL` and no other request differs from R1-R11: in particular no `kind=WORD` read is sent
 - **AND** the header button, dialog title, field labels, column header "Word", "Other words", the no-match text, the announcements "1 word found" and "No words match the search", the order of rows and the focus after the delete are as in R1-R11
 
 #### Scenario: web-vocabulary/R12-S2 Terms stand under their course and every row is shown once
@@ -33,7 +33,7 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **GIVEN** a term whose definition is 500 characters with leading and trailing spaces, double spaces, quotes, `**` and `$x \cdot x$`
 - **WHEN** the page is shown, the student opens "Edit term" and presses "Save" without typing, and in a second run changes only the term
 - **THEN** the row and the "Definition" field hold the definition character by character
-- **AND** the `PATCH` body is exactly `{}`, and in the second run exactly `{"text": "<new>"}`
+- **AND** the `PATCH` body is exactly `{}`, and in the second run exactly `{"text": "<new>"}`, the new term as typed with its outer spaces
 - **AND** after a save the row shows the answer's values
 
 #### Scenario: web-vocabulary/R12-S6 Long terms and definitions are never cut on a phone
@@ -44,9 +44,9 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 
 #### Scenario: web-vocabulary/R12-S7 Editing a term never changes its kind or course
 - **GIVEN** a term with a course and a lesson, and in a second run one with both null
-- **WHEN** the student opens its "Edit", changes the definition and the example, and saves
+- **WHEN** the student opens its "Edit", changes the definition and the example to texts with leading, trailing and double spaces, a line break and `$x$`, and saves
 - **THEN** the dialog "Edit term" shows the lines "Course: <title>" and "Lesson: <title>" when present and no languages line, then "Term", a 3-row text area "Definition" and "Example (optional)", each with `lang` equal to `sourceLanguage`, with focus on "Term"
-- **AND** the `PATCH` body holds exactly `translation` and `context`, with no `kind`, `courseId` or language, the row stays in its group and a status reads "“<term>” saved."
+- **AND** the `PATCH` body holds exactly `translation` and `context`, each exactly as typed, with no `kind`, `courseId` or language, the row stays in its group and a status reads "“<term>” saved."
 
 #### Scenario: web-vocabulary/R12-S8 Adding a term
 - **GIVEN** a student whose only offered course is "Physics", instruction language `ru`, with no target language
@@ -67,7 +67,8 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **WHEN** the student opens "Import", pastes two lines with leading and trailing spaces and presses "Import", and the answer adds 2
 - **THEN** the dialog "Import terms" has "Course", no pair line, the text area "Terms", the hint "One term per line: term — definition, with a dash that has a space on each side, or a tab." with no example, and the counter
 - **AND** the body is exactly `courseId` and `text`, the text unchanged, and the message reads "2 terms added. You can find the new terms under “Physics”."
-- **AND** in the second run the dialog is "Import words or terms" and, with none chosen, the text area "Words or terms" with the hint "One word or term per line: word — translation or term — definition, with a dash that has a space on each side, or a tab.", and choosing a course shows the texts of its kind
+- **AND** in the second run the dialog is "Import words or terms" and, with none chosen, the text area "Words or terms" with the hint "One word or term per line: word — translation, or term — definition, with a dash that has a space on each side, or a tab.", and choosing a course shows the texts of its kind
+- **AND** in `ru`, answers that add 1, 3 and 5 terms read «Добавлен 1 термин.», «Добавлено 3 термина.» and «Добавлено 5 терминов.», each followed by «Ищите в разделе «Physics».»
 
 #### Scenario: web-vocabulary/R12-S11 An import never goes into a course the person did not choose
 - **GIVEN** the filled import dialog with a term course chosen, in separate runs: a 404 and a re-read that leaves one other course; a partial result; a partial result followed by a change to another course
@@ -76,6 +77,8 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **AND** after a partial result the same course stays chosen and is sent, and after a change the newly chosen one is sent
 - **AND** when the partial result added 2 terms to "Physics" and the last import, into another course, adds 1 and rejects nothing, the page message counts 1 and names the last course's place, in separate runs from "Physics" to the term course "Chemistry" ("1 term added. You can find the new terms under “Chemistry”."), from "Physics" to a course with a target language ("1 word added", under “Other words”) and from that course to "Physics"
 - **AND** the add dialog after a 404 likewise has no course chosen
+- **AND** when the partial result added 2 terms to "Physics", the person chooses another course and then "Physics" again, and the last import adds 1 and rejects nothing, the message reads "3 terms added. You can find the new terms under “Physics”."
+- **AND** when "Physics" is the only offered course and the re-read after a 404 answers only "English B1" with target `en`, the add dialog and, in another run, the import dialog keep their title, labels and fields ("Add a term", "Term", "Definition"; "Import terms", "Terms") and the typed texts with no course chosen, and choosing "English B1" shows the labels and fields of a word course, the title staying
 
 #### Scenario: web-vocabulary/R12-S12 The teacher's page lists and writes terms
 - **GIVEN** a teacher's page of "Anna Smith", native `ru`, whose courses read holds only courses with no target language, in `en` and `ru`, and in a second run also a course with target `en`
@@ -83,7 +86,9 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **THEN** the courses read is `GET .../vocabulary/courses?kind=ALL` and each list request carries `kind=ALL`
 - **AND** in the first run there is no translation language line, the header button reads "Add term", the empty text reads "No terms for your courses yet. Terms you add, and terms Anna Smith adds in your courses, appear here." and no field has `lang`
 - **AND** the writes use the teacher endpoints with the bodies of R12-S7, S8 and S10, the delete body reads "The term is removed from the student's dictionary. This cannot be undone.", and the messages "“<term>” added to Anna Smith's dictionary. You can find it under “<course>”." and, for the import, "2 terms added to Anna Smith's dictionary. You can find the new terms under “<course>”."
-- **AND** in the second run the language line is shown and the word course's translation field is labelled "Translation (Russian)"
+- **AND** in the second run the language line is shown, the word course's translation field is labelled "Translation (Russian)" and with `total` 0 the empty text reads "No words or terms for your courses yet. Words and terms you add, and those Anna Smith adds in your courses, appear here."
+- **AND** with the student deactivated, "Add term" in the first run and "Add word or term" in the second are natively disabled, as is "Import", with the hint "This student's account is deactivated, so terms cannot be added." and "This student's account is deactivated, so words and terms cannot be added."
+- **AND** in `ru`, imports that add 1, 3 and 5 terms read «Словарь ученика: Anna Smith. Добавлен 1 термин.», «Словарь ученика: Anna Smith. Добавлено 3 термина.» and «Словарь ученика: Anna Smith. Добавлено 5 терминов.», each followed by «Ищите в разделе «<course>».»
 
 #### Scenario: web-vocabulary/R12-S13 Page texts follow the courses and the terms
 - **GIVEN** a student, in separate runs: only courses with no target language; courses of both kinds; only word courses and a first answer that holds a term; only word courses and no term, the courses read held or failed; in `en` and `ru`
@@ -92,6 +97,7 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **AND** the empty text reads "No terms yet. Terms you add, and terms your teacher adds for you, appear here." in the first run, "No words or terms yet. Words and terms you add, and those your teacher adds for you, appear here." in the second and as in R1-S16 in the fourth
 - **AND** in the first three runs the announcements read "1 entry found", "3 entries found", "5 entries found" (Russian «Найдена 1 запись», «Найдено 3 записи», «Найдено 5 записей»), and no match is announced and shown as "Nothing found" («Ничего не найдено»)
 - **AND** in the fourth run they are the word texts of R1
+- **AND** in a further run, with one course whose target is the native language and one with none, the header button reads "Add term" and the empty text is that of the first run
 
 #### Scenario: web-vocabulary/R12-S14 Row texts follow the kind of the entry
 - **GIVEN** a list with a teacher's term, with an example and practice null, and a word, in `en` and `ru`
@@ -100,34 +106,37 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **AND** the dialog "Delete “<term>”?" reads "The term is removed from your dictionary. This cannot be undone." with "Keep term" and "Delete term", and the word's dialog is that of R3-S6
 
 #### Scenario: web-vocabulary/R12-S15 A term refusal is said in term words
-- **GIVEN** the add, edit and delete dialogs of a term
-- **WHEN** the backend answers, in separate runs, 409 `DUPLICATE_ENTRY`, 409 `VOCABULARY_LIMIT_REACHED`, 404 to "Save", and an import that rejects lines with each `field` and `code` of R10-S9
-- **THEN** the alerts read "This term is already in the dictionary." and "The dictionary is full. Delete entries you no longer need, then try again.", and the gone banner "This term no longer exists."
+- **GIVEN** the add, edit, delete and import dialogs of a term, on the student's page and, in a second run, on the teacher's page of "Anna Smith"
+- **WHEN** the backend answers, in separate runs, 409 `DUPLICATE_ENTRY`, 409 `VOCABULARY_LIMIT_REACHED`, 404 to "Save", 409 `VOCABULARY_LIMIT_REACHED` to an import, and an import that rejects lines with each `field` and `code` of R10-S9
+- **THEN** on the student's page the alerts read "This term is already in the dictionary." and "The dictionary is full. Delete entries you no longer need, then try again.", and the gone banner "This term no longer exists."
 - **AND** the reasons read "The term is missing.", "The definition is missing.", "The term is longer than 200 characters." and "The definition is longer than 500 characters.", the other two as for words
+- **AND** the student's refused import reads "Nothing was added: these terms would take the dictionary over its limit. Import fewer lines or delete entries."
+- **AND** on the teacher's page the two alerts read "This student already has this term in this course." and "The student's dictionary is full. Entries need to be deleted before new ones can be added.", the refused import "Nothing was added: these terms would take the student's dictionary over its limit. Import fewer lines or delete entries.", and the gone banner and the reasons are those above
 
 #### Scenario: web-vocabulary/R12-S16 A malformed kind is a load error
 - **GIVEN** in separate runs, an entry with no `kind`, with `kind` "OTHER", a `TERM` with a `translationLanguage`, and a `WORD` with none
 - **WHEN** the list is read
 - **THEN** the load error of R1-S18 is shown and no row
 
-#### Scenario: web-vocabulary/R12-S17 A student with terms and no word gets no Practise
+#### Scenario: web-vocabulary/R12-S17 A student with terms and no word gets no Practise (until `ui-dictionary-term-practice`)
 - **GIVEN** a student whose list answer holds terms and no word, with the read `GET /api/student/vocabulary?kind=WORD&page=0&size=1` held
 - **WHEN** the read answers, in separate runs, `total` 0, `total` 3 and a failure
 - **THEN** exactly one such read is sent, and while it is held "Practise" stays disabled with no hint, as before the list answered
 - **AND** with `total` 0 neither "Practise" nor its hint is in the page, and with `total` 3 or a failure "Practise" is the link
 - **AND** a list answer that holds a word shows the link and sends no such read
 
-#### Scenario: web-vocabulary/R12-S18 Practise follows deletes and late reads
-- **GIVEN** a student with a word and terms, in separate runs: the word is deleted and the next list answer holds only terms; a held `kind=WORD` read followed by a list answer with a word; a held read followed by a newer read; "Practise" focused while the read is held
-- **WHEN** the answers arrive, the older one last
-- **THEN** after the delete a new `kind=WORD` read is sent and `total` 0 removes "Practise", the link staying until then
+#### Scenario: web-vocabulary/R12-S18 Practise follows deletes, writes and late reads (until `ui-dictionary-term-practice`)
+- **GIVEN** a student with a course without a target language and terms, in separate runs: with a word, the word is deleted; with a word, "Save" and, in another run, "Delete word" of it answer 404; a held `kind=WORD` read followed by a list answer with a word; a held read followed by a newer read; "Practise" focused while the read is held; with no word and the read answered `total` 0, the student adds a term and, in another run, imports terms
+- **WHEN** the answers arrive, the older one last, and each list answer after a delete, a 404, an add or an import holds only terms
+- **THEN** after the delete and after each 404 a new `kind=WORD` read is sent and `total` 0 removes "Practise", the link staying until then
+- **AND** after the add and after the import a second `kind=WORD` read is sent, and when it answers `total` 1 "Practise" is the link again
 - **AND** a late answer of an older read changes nothing
 - **AND** when the focused link leaves the page the focus is on the search field
 
-#### Scenario: web-vocabulary/R12-S19 Practise with an empty result
-- **GIVEN** a student, in separate runs: a search with no match with a course without a target language; the same with a term shown before and only word courses; a list with `total` 0 and no search with only courses without a target language; the same with courses of both kinds
+#### Scenario: web-vocabulary/R12-S19 Practise with an empty result (until `ui-dictionary-term-practice`)
+- **GIVEN** a student, in separate runs: a search with no match with a course without a target language; the same with a term shown before and only word courses; a list with `total` 0 and no search with only courses without a target language; the same with courses of both kinds; the first with the courses read answered only after the no-match answer
 - **WHEN** the answers arrive, the `kind=WORD` read answering `total` 0
-- **THEN** each of the first two runs sends one such read and then has no "Practise"
+- **THEN** each of the first two runs sends one such read and then has no "Practise", and so does the fifth once the courses are read
 - **AND** the third has no "Practise" and no hint about practising, and the fourth has the disabled button and hint of R6-S3
 
 #### Scenario: web-vocabulary/R12-S20 A term against the real backend
@@ -762,9 +771,10 @@ The page of R4 SHALL offer "Add word" (terms: R12) with the dialog and checks of
 
 #### Scenario: web-vocabulary/R6-S4 Practise while the number of words is not the whole
 - **GIVEN** the dictionary page, in separate runs: the first list request held; it failed; `?q=a` in the URL with the request held, failed, or answered with `total` 0; one entry that the student then deletes; and a search answered with `total` 0 that the student clears, with the unsearched request held
+- **AND** in every run the student is one of words only (R12-S1)
 - **WHEN** the header is shown
 - **THEN** with no search and nothing loaded "Practise" is disabled with no hint about practising
-- **AND** while a search is active it is enabled, and for a student of words only (R12-S1) no other request is sent to decide it, where a search is active means that the shown `total` is that of a search
+- **AND** while a search is active it is enabled, and no other request is sent to decide it, where a search is active means that the shown `total` is that of a search
 - **AND** so after the clearing it stays enabled, with no hint, until the unsearched answer arrives
 - **AND** after the only entry is deleted and the list is read again it is disabled
 

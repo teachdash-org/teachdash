@@ -9,7 +9,7 @@ no `kind`, throws on `translationLanguage: null`, and groups the received rows b
 ## Goals / Non-Goals
 
 Goals: terms in list, dialogs and import of both roles, with words unchanged (D9). Non-goals:
-practice (PR 2), any backend change.
+practice (PR 2, which also MODIFIES R12), any backend change.
 
 ## Decisions
 
@@ -40,6 +40,13 @@ a course without a target language is read, or a term was shown on this visit. A
 the chosen course's, else `pageKind`; the field is a text area only for `TERM`. When it turns into
 an input, the state's line breaks become one space each (the browser would drop them).
 
+An open add or import dialog that loses its last course without a target language does not fall
+back to `pageKind` (D29): it keeps its title kind and field kind until it is closed. A course chosen
+after that sets the field kind, not the title.
+
+The teacher's term and both empty texts have no unnamed form: `pageKind` is `TERM` or `BOTH` only
+after the courses read, which holds the student's name.
+
 ### Import totals (D25)
 The import dialog keeps the course (id, title, kind) of the last answer beside `totals`. At an
 answer for another course, when either of the two has no target language, `totals` start at zero
@@ -55,6 +62,9 @@ The only edit (D7): `found(total, q, rows)`, so the announcement can choose betw
 and "entries found". The import list and the Students page ignore the third argument.
 
 ### Practise (D17)
+These rules hold until `ui-dictionary-term-practice` (PR 2), which MODIFIES R12 with R6, R7 and R8,
+adds R13 and removes the `kind=WORD` read and its hook (D28).
+
 A small hook `pages/useKnownWords.ts`, called by the screen only for the student. State: `W` =
 `yes`, `no`, or unknown (also after a failed read), and a sequence number.
 - The screen wraps `api.list` and remembers each answer's `items` array; the hook acts only when
@@ -100,6 +110,8 @@ import dialogs, the student's navigation entry.
 Today's full page. Term groups after the lessonless words, the same `VocabularyGroup` and
 `DataTable`; a term row is today's row without the language line. 360 px: header buttons wrap,
 definitions wrap, "Edit" and "Delete" on their own line; the import dialog full screen below 64rem.
+On a page whose courses are all without a target language the held blank line of the lead
+(`holdLead`) goes when the courses arrive, once per load: accepted (D32), nothing is built for it.
 
 ### States per screen
 - List: loading, load error, empty, no match, pending search as today, with the texts of
@@ -118,7 +130,7 @@ busy labels, "Import", the counter and "Search the dictionary" are reused.
 | `vocabulary.columns.term` | Term | Термин |
 | `vocabulary.columns.wordOrTerm` | Word or term | Слово или термин |
 | `vocabulary.emptyTerms` | No terms yet. Terms you add, and terms your teacher adds for you, appear here. | Терминов пока нет. Здесь появятся термины, которые добавите вы или учитель. |
-| `vocabulary.emptyBoth` | No words or terms yet. Words and terms you add, and those your teacher adds for you, appear here. | Слов и терминов пока нет. Здесь появятся слова и термины, которые добавите вы или учитель. |
+| `vocabulary.emptyBoth` | No words or terms yet. Words and terms you add, and those your teacher adds for you, appear here. | Слов и терминов пока нет. Здесь появятся слова и термины, которые добавите вы или учитель. |
 | `vocabulary.search.entries_one` | {{count, number}} entry found | Найдена {{count, number}} запись |
 | `vocabulary.search.entries_few` (ru) | | Найдено {{count, number}} записи |
 | `vocabulary.search.entries_many` (ru) | | Найдено {{count, number}} записей |
@@ -138,41 +150,39 @@ busy labels, "Import", the counter and "Search the dictionary" are reused.
 | `vocabulary.delete.bodyTerm` | The term is removed from your dictionary. This cannot be undone. | Термин будет удалён из словаря. Отменить это нельзя. |
 | `vocabulary.delete.keepTerm` | Keep term | Оставить термин |
 | `vocabulary.delete.confirmTerm` | Delete term | Удалить термин |
-| `vocabulary.addedTerm` | “{{word}}” added. You can find it under “{{course}}”. | Добавлено: «{{word}}». Ищите в разделе «{{course}}». |
+| `vocabulary.addedTerm` | “{{word}}” added. You can find it under “{{course}}”. | Добавлено: «{{word}}». Ищите в разделе «{{course}}». |
 | `vocabulary.errors.goneTerm` | This term no longer exists. | Этого термина больше нет. |
-| `vocabulary.errors.duplicateTerm` | This term is already in the dictionary. | Этот термин уже есть в словаре. |
-| `vocabulary.errors.fullTerm` | The dictionary is full. Delete entries you no longer need, then try again. | Словарь заполнен. Удалите ненужные записи и повторите попытку. |
+| `vocabulary.errors.duplicateTerm` | This term is already in the dictionary. | Этот термин уже есть в словаре. |
+| `vocabulary.errors.fullTerm` | The dictionary is full. Delete entries you no longer need, then try again. | Словарь заполнен. Удалите ненужные записи и повторите попытку. |
 | `vocabulary.import.titleTerm` | Import terms | Импорт терминов |
 | `vocabulary.import.titleBoth` | Import words or terms | Импорт слов или терминов |
 | `vocabulary.import.textTerm` | Terms | Термины |
 | `vocabulary.import.textBoth` | Words or terms | Слова или термины |
-| `vocabulary.import.hintTerm` | One term per line: term — definition, with a dash that has a space on each side, or a tab. | По одному термину в строке: термин — определение. Тире с пробелами вокруг или табуляция. |
-| `vocabulary.import.hintBoth` | One word or term per line: word — translation or term — definition, with a dash that has a space on each side, or a tab. | По одному слову или термину в строке: слово — перевод или термин — определение. Тире с пробелами вокруг или табуляция. |
+| `vocabulary.import.hintTerm` | One term per line: term — definition, with a dash that has a space on each side, or a tab. | По одному термину в строке: термин — определение. Тире с пробелами вокруг или табуляция. |
+| `vocabulary.import.hintBoth` | One word or term per line: word — translation, or term — definition, with a dash that has a space on each side, or a tab. | По одному слову или термину в строке: слово — перевод, а термин — определение. Тире с пробелами вокруг или табуляция. |
 | `vocabulary.import.addedTerm_one` | {{count, number}} term added | Добавлен {{count, number}} термин |
 | `vocabulary.import.addedTerm_few` (ru) | | Добавлено {{count, number}} термина |
 | `vocabulary.import.addedTerm_many` (ru) | | Добавлено {{count, number}} терминов |
 | `vocabulary.import.addedTerm_other` | {{count, number}} terms added | Добавлено {{count, number}} термина |
-| `vocabulary.import.underCourse` | You can find the new terms under “{{course}}”. | Ищите в разделе «{{course}}». |
-| `vocabulary.import.fullTerm` | Nothing was added: these terms would take the dictionary over its limit. Import fewer lines or delete entries. | Ничего не добавлено: с этими терминами словарь превысил бы лимит. Импортируйте меньше строк или удалите записи. |
+| `vocabulary.import.underCourse` | You can find the new terms under “{{course}}”. | Ищите в разделе «{{course}}». |
+| `vocabulary.import.fullTerm` | Nothing was added: these terms would take the dictionary over its limit. Import fewer lines or delete entries. | Ничего не добавлено: с этими терминами словарь превысил бы лимит. Импортируйте меньше строк или удалите записи. |
 | `vocabulary.import.reasons.noTerm` | The term is missing. | Нет термина. |
 | `vocabulary.import.reasons.noDefinition` | The definition is missing. | Нет определения. |
 | `vocabulary.import.reasons.longTerm` | The term is longer than 200 characters. | Термин длиннее 200 символов. |
 | `vocabulary.import.reasons.longDefinition` | The definition is longer than 500 characters. | Определение длиннее 500 символов. |
-| `teacherVocabulary.emptyTerms` | No terms for your courses yet. Terms you add, and terms {{name}} adds in your courses, appear here. | Терминов для ваших курсов пока нет. Здесь появятся термины, которые добавите вы, и термины, которые на ваших курсах добавит ученик: {{name}}. |
-| `teacherVocabulary.emptyTermsUnnamed` | No terms for your courses yet. Terms you add, and terms the student adds in your courses, appear here. | Терминов для ваших курсов пока нет. Здесь появятся термины, которые добавите вы или ученик на ваших курсах. |
-| `teacherVocabulary.emptyBoth` | No words or terms for your courses yet. Words and terms you add, and those {{name}} adds in your courses, appear here. | Слов и терминов для ваших курсов пока нет. Здесь появятся те, что добавите вы, и те, что на ваших курсах добавит ученик: {{name}}. |
-| `teacherVocabulary.emptyBothUnnamed` | No words or terms for your courses yet. Words and terms you add, and those the student adds in your courses, appear here. | Слов и терминов для ваших курсов пока нет. Здесь появятся те, что добавите вы или ученик на ваших курсах. |
+| `teacherVocabulary.emptyTerms` | No terms for your courses yet. Terms you add, and terms {{name}} adds in your courses, appear here. | Терминов для ваших курсов пока нет. Здесь появятся термины, которые добавите вы, и термины, которые на ваших курсах добавит ученик: {{name}}. |
+| `teacherVocabulary.emptyBoth` | No words or terms for your courses yet. Words and terms you add, and those {{name}} adds in your courses, appear here. | Слов и терминов для ваших курсов пока нет. Здесь появятся те, что добавите вы, и те, что на ваших курсах добавит ученик: {{name}}. |
 | `teacherVocabulary.hint.deactivatedTerm` | This student's account is deactivated, so terms cannot be added. | Учётная запись ученика деактивирована, поэтому добавлять термины нельзя. |
-| `teacherVocabulary.hint.deactivatedBoth` | This student's account is deactivated, so words and terms cannot be added. | Учётная запись ученика деактивирована, поэтому добавлять слова и термины нельзя. |
+| `teacherVocabulary.hint.deactivatedBoth` | This student's account is deactivated, so words and terms cannot be added. | Учётная запись ученика деактивирована, поэтому добавлять слова и термины нельзя. |
 | `teacherVocabulary.deleteBodyTerm` | The term is removed from the student's dictionary. This cannot be undone. | Термин будет удалён из словаря ученика. Отменить это нельзя. |
-| `teacherVocabulary.addedTerm` | “{{word}}” added to {{name}}'s dictionary. You can find it under “{{course}}”. | Термин «{{word}}» добавлен в словарь ученика: {{name}}. Ищите в разделе «{{course}}». |
-| `teacherVocabulary.errors.duplicateTerm` | This student already has this term. If you don't see it in the list, it may belong to a course you don't teach. | У ученика уже есть этот термин. Если его нет в списке, возможно, он относится к курсу, который ведёте не вы. |
+| `teacherVocabulary.addedTerm` | “{{word}}” added to {{name}}'s dictionary. You can find it under “{{course}}”. | Термин «{{word}}» добавлен в словарь ученика: {{name}}. Ищите в разделе «{{course}}». |
+| `teacherVocabulary.errors.duplicateTerm` | This student already has this term in this course. | У ученика уже есть этот термин в этом курсе. |
 | `teacherVocabulary.errors.fullTerm` | The student's dictionary is full. Entries need to be deleted before new ones can be added. | Словарь ученика заполнен. Чтобы добавить новые записи, нужно сначала удалить часть старых. |
 | `teacherVocabulary.import.addedTerm_one` | {{count, number}} term added to {{name}}'s dictionary | Словарь ученика: {{name}}. Добавлен {{count, number}} термин |
 | `teacherVocabulary.import.addedTerm_few` (ru) | | Словарь ученика: {{name}}. Добавлено {{count, number}} термина |
 | `teacherVocabulary.import.addedTerm_many` (ru) | | Словарь ученика: {{name}}. Добавлено {{count, number}} терминов |
 | `teacherVocabulary.import.addedTerm_other` | {{count, number}} terms added to {{name}}'s dictionary | Словарь ученика: {{name}}. Добавлено {{count, number}} термина |
-| `teacherVocabulary.import.fullTerm` | Nothing was added: these terms would take the student's dictionary over its limit. Import fewer lines or delete entries. | Ничего не добавлено: с этими терминами словарь ученика превысил бы лимит. Импортируйте меньше строк или удалите записи. |
+| `teacherVocabulary.import.fullTerm` | Nothing was added: these terms would take the student's dictionary over its limit. Import fewer lines or delete entries. | Ничего не добавлено: с этими терминами словарь ученика превысил бы лимит. Импортируйте меньше строк или удалите записи. |
 
 ### a11y (focus order, keyboard, aria-*)
 Tab order, dialog focus and row button names as today. Delete focus follows the shown order.
@@ -192,7 +202,10 @@ All reused (`VocabularyGroup`, `DataTable`, `VocabularyEntryDetail`, `TextArea`,
   under fields. Mixed and none chosen: the one-line "Translation or definition".
 - Edit term dialog: "Course:" and "Lesson:" lines, no languages line, the same fields.
 - Delete term dialog: today's, term copy.
-- Import term dialog: today's without the pair line and the example.
+- Import term dialog: today's without the pair line and the example. With mixed or several term
+  courses and none chosen, the two blank lines that hold the pair and the example stay as today;
+  choosing a term course removes both, so the dialog gets two lines shorter. A single term course
+  is preselected and has neither.
 - Terms-only header: no "Practise", no hint.
 
 ### Live-check items
@@ -233,6 +246,8 @@ valid for this change only; on a conflict `design-code.md` wins
 | Add term dialog, term course chosen | `vocabulary-add-term`, full |
 | Add dialog, mixed courses, none chosen | `vocabulary-add-mixed`, crop (D14 labels) |
 | Import term dialog | `vocabulary-import-term`, crop (no pair line) |
+| Import dialog, mixed courses, none chosen | no shot: R12-S10 |
+| Partial term import with the term reasons | no shot: R12-S15 |
 | Delete term dialog | `vocabulary-delete-term`, crop (copy) |
 | Header of a terms-only student | `vocabulary-terms-header`, crop ("Practise" absent) |
 | Edit term dialog | no shot: the add dialog's fields with today's read-only lines |
@@ -255,8 +270,17 @@ Engineer must look:
 - D24 and changed Thens of approved tests: R2-S1 and R10-S1 lose the "no target language" run
   (the button is now enabled); R2-S4 offers no course without a target language in its Given;
   R36-S35, S38, S39, S42 (any course, `kind=ALL`); `teacherVocabularyReads` "a null target throws".
+- D33: `openspec/constitution.md` §9 says vocabulary applies only to courses with a target language,
+  against `vocabulary` R12 (terms, in `main` since #1290). The file is the engineer's; no issue.
 
 Routine:
+- D28: the "Practise" rules of R12 hold until PR 2, which MODIFIES R12 too.
+- D29: a dialog that lost its last term course keeps its term title also after a word course is
+  chosen; its labels and fields follow that course.
+- D30: a changed text is sent exactly as typed.
+- D31: the teacher's duplicate message for a term names only this course.
+- D32: the held blank line of a page with term courses only goes once per load.
+- The import dialog's two held blank lines go when a term course is chosen.
 - "Nothing found" is both the announcement and the visible no-match text of a student who is not
   words-only; the query is no longer named there.
 - The import dialog's title follows the offered courses, as the add dialog's (D14).
