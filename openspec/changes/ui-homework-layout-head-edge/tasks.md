@@ -13,7 +13,7 @@ Frontend only: no "Failing tests" section and no test review, and one slice, so 
 
 ## 2. Before the code gate
 
-- [ ] 2.1 Capture the final screenshots of the shot list of design.md "UI design", with the "before" shots of shots 1 and 2, and check the live-check items. Verify: the shots are delivered for the visual review and each live-check item has its result.
+- [x] 2.1 Capture the final screenshots of the shot list of design.md "UI design", with the "before" shots of shots 1 and 2, and check the live-check items. Verify: the shots are delivered for the visual review and each live-check item has its result.
 - [ ] 2.2 The main agent runs `scripts/full-build` once, before the first code gate request. Verify: it succeeds.
 
 ## Workflow follow-up
