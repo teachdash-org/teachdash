@@ -28,8 +28,8 @@ less than its scenario is a `QUESTION`, not a change.
 ## 3. Checks and shots
 
 - [x] 3.1 Take the final screenshot set of design.md "Shot list" for the visual review (`.agents/zshots.md`)
-- [x] 3.2 Run `scripts/full-build` once, before the code gate request, and record the result: red on a5a767455 in exactly one test, `web-auth` R6-S6 in `src/auth/sessionEnded.test.tsx` (code-gate-reviewer F2), everything else ok; fixed in the fix round and proven by CI on the PR, with no second local full build
-- [ ] 3.3 PR-level reviews of the whole diff: `code-gate-reviewer` and `visual-reviewer`; their findings are fixed or recorded
+- [x] 3.2 Run `scripts/full-build` once, before the code gate request, and record the result: red on a5a767455 in exactly one test, `web-auth` R6-S6 in `src/auth/sessionEnded.test.tsx` (code-gate-reviewer F2), everything else ok; fixed in the fix round; CI on the PR was green on f0f480bba, eead2792c and c99b57535; no second local full build
+- [x] 3.3 PR-level reviews of the whole diff: `code-gate-reviewer` and `visual-reviewer`; their findings are fixed or recorded
 
 ## Workflow follow-up
 
