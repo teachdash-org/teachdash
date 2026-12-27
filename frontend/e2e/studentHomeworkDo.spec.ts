@@ -51,8 +51,18 @@ async function openHomework(
         })
       : route.fallback(),
   )
+  // one course with a target language: the navigation shows "Dictionary" (web-client R36)
   await page.route('**/api/student/courses', (route) =>
-    route.fulfill({ json: [] }),
+    route.fulfill({
+      json: [
+        {
+          id: '8',
+          title: 'Basic English',
+          instructionLanguage: 'en',
+          targetLanguage: 'en',
+        },
+      ],
+    }),
   )
   await page.route('**/api/student/teachers', (route) =>
     route.fulfill({ json: [] }),

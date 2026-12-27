@@ -36,7 +36,8 @@ const course = (id: string, title: string) => ({
   id,
   title,
   instructionLanguage: 'en',
-  targetLanguage: null,
+  // with a target language the navigation shows "Dictionary" (web-client R36)
+  targetLanguage: 'en',
 })
 
 const ordinary = [
