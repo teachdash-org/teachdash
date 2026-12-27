@@ -156,7 +156,7 @@ Changed pages:
 - 13 `import picture tasks`: exactly the pictures of the two frames of task 1 (one `picture` or two, together holding both frames; two pictures are each found for their frame, one is found for the box round both and holds each frame), `voice-recording` beginning "Describe the photos to your partner.", the kite frame as `picture`, `free-text` beginning "Write a story about the picture."; nothing printed beyond the page (`printedOnly`), so a described picture fails.
 - 20 `import picture shared by two tasks`: the market is exactly one `picture`; the `gap-fill` with 3 gaps is extracted; each of the two task lines lies in a block that is not drafted, or in a drafted open task directly before which the market `picture` stands, lying at least 90% on that task's `rect`; no other block is drafted.
 
-Pages 1 to 12 and 14 to 19 keep their rules, which list their blocks or demand that all are extracted, so a picture fails them; page 10 has a small decoration. A safe fallback (a task as an image that shows its picture) counts as wrong in the table and is a named finding; a drafted task without its picture is a bug to fix.
+Pages 1 to 12 and 14 to 19 keep their rules, which list their blocks or demand that all are extracted, so a picture fails them. Page 10 has a small drawing of a boat, meant as decoration: in the one run (daa2109c0) the model listed it as a picture each time, so "import writing task" is 0/3 (3/3 before this change). Prompt and rule stay as they are until the engineer decides (Risks). A safe fallback (a task as an image that shows its picture) counts as wrong in the table and is a named finding; a drafted task without its picture is a bug to fix.
 
 `build/llm-check/page-answers.txt` holds the blocks of every run of an import page, right or wrong, each with its rectangle, `answerSource`, title and content, so that a page that passed only by a fallback (`LAYOUT_INVALID` on page 24, an undrafted task on page 20) can be named.
 
@@ -187,7 +187,7 @@ No other test changes.
 
 ## Risks / Trade-offs
 
-- The model lists decoration as a picture → an extra image in a hidden part; the teacher deletes it. `llmCheck` page 23.
+- The model lists decoration as a picture → an extra image in a hidden part; the teacher deletes it. In the one `llmCheck` run the logo, icons, ornaments and band of page 23 were left out 3/3, but the small boat beside the writing task of page 10 was kept 3/3, with no text lost. The engineer decides: keep such an illustration (then the rule of page 10 changes) or not (then the prompt gets stricter, with a new run, and may leave out a picture that is needed).
 - A rectangle that is wrong or too tight cuts a picture; a loose one shows text twice. No check is possible beyond the sizes; the page import stays available.
 - A picture that the model does not list is lost, as today; an open task then keeps the refusal and stays an image.
 - D7: a picture behind the whole page is kept and can repeat the page's text.
