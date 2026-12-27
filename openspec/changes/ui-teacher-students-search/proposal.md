@@ -130,6 +130,12 @@ agent. No tests gate (frontend change).
   - `StudentsBulk.test.tsx`, R10-S6 "Nothing added keeps the badges and the removal message": the
     mock lists the new students before the add is submitted, as the backend does; its 404 for a
     just created student would end the pin (K2).
+  - e2e `studentsHomework.spec.ts`, `web-homework` R18-S3 and R18-S4: the Tab walks gain the search
+    field, one step more to the last link (code-gate-reviewer F1).
+  - `sessionEnded.test.tsx`, `web-auth` R6-S6 "A sending page whose query string changed is restored
+    with the latest one": the mock answers the students list with a row and `total` 21, so that
+    `?page=2` exists. With an empty list the page rightly corrects the address (R11-S12). The
+    assertion on the address stays (code-gate-reviewer F2).
 
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
