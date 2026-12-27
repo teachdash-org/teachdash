@@ -30,17 +30,18 @@ Checked 2026-12-27: `content-import` R26 is free. Open PRs: #1327 (web-import, w
 
 #### Nothing of a page disappears silently (the main data check)
 What an image kept, and what happens to it now:
-- D6. A task that needs a picture: the text alone cannot be done. Both extractors answer `other_type`, and the layout prompt gives such a task the type `unknown` with the picture inside its rectangle, so the block stays an image that shows the task AND the picture. "Needs" = the task speaks about, points to or cannot be done without a printed photo, drawing, map, diagram, chart or graph; also when the picture is not in the region; in doubt: `other_type`. Options: (a) this; (b) text item, picture lost; (c) text item plus image of the block: a change of R15 and of what #1285 decides. Taken: (a), nothing is lost, easiest to undo (two sentences). Until #1285, whose spec decides whether to lift it. "Engineer must look".
+- D6. A task that needs a picture: the text alone cannot be done. Both extractors answer `other_type`, and the layout prompt gives such a task the type `unknown` with the picture inside its rectangle, so the block stays an image that shows the task AND the picture. "Needs" = the task speaks about, points to or cannot be done without a printed photo, drawing, map, diagram, chart or graph; also when the picture is not in the region; in doubt: `other_type`. Options: (a) this; (b) text item, picture lost; (c) text item plus image of the block: a change of R15 and of what #1285 decides. Taken: (a), nothing is lost, easiest to undo (two sentences). Until #1285, whose spec decides whether to lift it. "Engineer must look". (Where the picture goes is corrected by F1 and F2 below.)
 - D7. A picture that is only decoration beside a task that can be done without it is not kept, as already for all exercise types; #1285 brings it back. Name it under "Engineer must look".
 - D8. A word list, useful-phrases box, notes, a table, an example answer or model text printed with the task belongs to the task: the layout prompt puts it into the task's rectangle, the extractors copy it whole into the prompt, an example as an example. The rule of the exercise types that keeps printed answers out (`KEEP_ANSWERS_OUT`) does not apply: a printed sample is part of an open task. The model never writes an answer of its own, never solves, shortens or sums up. When something printed cannot be written as Markdown: `other_type`.
 - D9. A table to fill in own words: a Markdown table in the prompt, empty cells stay empty (issue).
-- D10. Reading passage with open questions: today's layout rule holds (passage = `theory` block of its own, questions = `free-text`). In region mode a passage inside the region is copied into the prompt too, not dropped as in the list types. The passage of a read-aloud task is not a `theory` block: it lies in the rectangle of the task and becomes `text`, not repeated in `prompt`.
+- D10. Reading passage with open questions: today's layout rule holds (passage = `theory` block of its own, questions = `free-text`). In region mode a passage inside the region is copied into the prompt too, not dropped as in the list types. The passage of a read-aloud task is not a `theory` block: it lies in the rectangle of the task and becomes `text`, not repeated in `prompt`. (Unless questions are also about it: Q2 and F7 below.)
 - D11. A task that needs a recording: `other_type` always, also "listen and repeat" (issue). So a listening task stays an image.
 - D12. Lines or empty space printed only to write a whole answer on are left out of the prompt; the item has an answer field.
 
 #### The types do not take blocks of each other
 - D13. Layout prompt, a paragraph after the passage paragraph, in substance (hints of the other types are not changed):
   "The types "free-text" and "voice-recording" are only for a task that fits no other exercise type: a task with blanks to fill, choices, pairs or statements to mark keeps the type of that exercise, also when it asks to speak or write about it afterwards. Lines printed for a whole answer in own words are not blanks. A task that asks both to speak and to write is "free-text". The rectangle of such a task includes everything printed for it: its questions, notes, tables, a box of words or phrases and an example answer; the passage of a read-aloud task belongs to it and is no "theory" block. When a writing or speaking task needs a photo, drawing, map, diagram, chart or graph printed on the page, its type is "unknown" and its rectangle includes that picture."
+  (Corrected by F1, F2, F4, F7 and F9 below; the text itself is in design.md "Layout prompt".)
 - D14. Extractor side: both prompts answer `other_type` for blanks inside sentences, choices, pairs or statements to mark, a recording (D11), a picture (D6), and for a task of the other of the two types when it only asks for that (a task only to speak is no free text; a task only to write is no voice recording). Both kinds: `free-text` takes it, `voice-recording` refuses.
 - D15. Risk accepted: several new sentences in one layout prompt can move old cases. The proof is `llmCheck` (baseline 34 cases, all 3/3); a case that got worse is a finding.
 
@@ -51,7 +52,24 @@ What an image kept, and what happens to it now:
 - D17. `ImportPage.tsx` offers each listed code that has a catalogue row and an editor; `free-text` ("Free text") and `voice-recording` have both. `useRegionDraft` opens any payload; both editors read `{prompt}` and `{prompt, text, timeLimitSeconds: 120}`; `answerSource` null gives neither the "suggested" nor the "printed" notice. `web-import` R5-S2 gives its own scripted list of types, so it still holds. The critic checks this again.
 
 #### llmCheck (code phase, once, after the last slice)
-- D18. New invented pages drawn in `LlmCheckImages`, judged by a rule, expected words written before a model answer is seen. (a) English writing task with 3 questions and a useful-phrases box, plus an example answer: one `free-text`, the prompt has the task line first, every question, every phrase and the example. (b) English speaking: a pair discussion, then a read-aloud passage: two `voice-recording`, the second with the passage in `text`. (c) Russian page: a writing and a speaking task. (d) A picture page: "Describe the photos" (speaking) and "Write a story about the picture": no block is `free-text` or `voice-recording`, each block failed `UNKNOWN_TYPE` or `NOT_THIS_TYPE`, and the rectangles cover the pictures. (e) A table to fill in own words: `free-text` with every heading and row label in the prompt. (f) A gap exercise beside open questions with answer lines: `gap-fill` with all its gaps, then `free-text`. (g) A passage with open questions: `theory` with the passage, then `free-text` with all questions. The old cases keep their expectations.
+- D18. New invented pages drawn in `LlmCheckImages`, judged by a rule, expected words written before a model answer is seen. (a) English writing task with 3 questions and a useful-phrases box, plus an example answer: one `free-text`, the prompt has the task line first, every question, every phrase and the example. (b) English speaking: a pair discussion, then a read-aloud passage: two `voice-recording`, the second with the passage in `text`. (c) Russian page: a writing and a speaking task. (d) A picture page: "Describe the photos" (speaking) and "Write a story about the picture": no block is `free-text` or `voice-recording`, each block failed `UNKNOWN_TYPE` or `NOT_THIS_TYPE`, and the rectangles cover the pictures. (e) A table to fill in own words: `free-text` with every heading and row label in the prompt. (f) A gap exercise beside open questions with answer lines: `gap-fill` with all its gaps, then `free-text`. (g) A passage with open questions: `theory` with the passage, then `free-text` with all questions. The old cases keep their expectations. (Rules and pages added by Q1, F1, F3, F5 and F8 below.)
+
+#### After spec-writer 1 (decided by the main agent on the engineer's delegation)
+- Q1 accepted: D18 (d) reads "no block of the picture page is extracted" and a picture counts as kept when at least 90% of its area lies in one block (a `NOT_THIS_TYPE` block keeps its type).
+- Q2 accepted: the read-aloud passage is written as an explicit exception to "never any part of a reading passage". When questions are also about that passage, the passage rule of R11 wins (own `theory` block): it is then a reading passage, and nothing is lost.
+- N1-N3 accepted: empty cells of a table to fill in own words are not blanks, in the layout prompt and both extractor prompts; "cannot be written as Markdown" is limited to parts not left out by D7 and D12; an example is copied "marked as an example".
+
+#### Fix round 1 (decided by the main agent on the engineer's delegation; F1-F9 of spec-critic 1 all taken)
+- F1 (high), corrects D6 and D13: one general rule for pictures, in the way of the rectangle rule of #1231, not a list of layouts. A task that needs a printed picture is "unknown"; its rectangle includes the picture when it then covers no part of another block; otherwise the picture is a block of type "unknown" of its own (once, also when two tasks need it), and the tasks that need it are "unknown" with their own rectangles. So the task and the picture are both kept as images, and no block is dropped by the overlap rule of R11. A new `llmCheck` page: one picture shared by two tasks, standing apart from at least one of them; rule: nothing extracted from these tasks, both task lines and the picture lie in blocks.
+- F2: whatever type the layout model gives such a task, the rectangle holds the printed pictures of the task (same general rule), so that an `other_type` answer leaves an image with the picture.
+- F3: the rules of (a), (c), (e) also refuse text that is not printed (cells of the table empty; nothing beyond the printed lines, compared line by line after normalising). The same check is on every open-task payload of the new pages.
+- F4: choosing a topic, a question or a title to write or speak about is no choice of a `test`; said in the layout paragraph and in both prompts.
+- F5: a new `llmCheck` page with "Listen and repeat" and a listening task with open questions: nothing extracted, both stay images.
+- F6: bold and italics are written as Markdown. When the task refers to a mark Markdown cannot show (underlined, coloured, highlighted or crossed-out words), the answer is `other_type`, and the block stays an image.
+- F7: a read-aloud passage that questions are also about is a `theory` block (R11), said in the layout paragraph; Q1 and Q2 go into Clarifications.
+- F8: the rule of D18 (d) also requires each printed task line to lie in a block.
+- F9: the rectangle sentence of the layout prompt names a model text and a word list.
+- The layout paragraph is written anew as one readable text; it does not contradict the paragraph of #1231 ("The blocks do not overlap").
 
 ### Research angles
 
@@ -65,8 +83,8 @@ The importer has no extractor for writing and speaking tasks, so such a block be
 
 - New extractors for `free-text` (open questions, writing, rewriting, opinion) and `voice-recording` (speaking, reading aloud). Neither has answers or a title; a voice recording gets `timeLimitSeconds` 120 (R26).
 - `GET /api/teacher/imports/extractors` lists both, so region mode offers them.
-- The layout prompt gets their two hints and one paragraph that keeps the other exercise types their blocks and gives a task that needs a picture the type `unknown`, so it stays an image.
-- `llmCheck` gets invented pages with writing, speaking, table, picture and mixed tasks.
+- The layout prompt gets their two hints and one paragraph that keeps the other exercise types their blocks and gives a task that needs a picture the type `unknown`, so it and the picture stay images.
+- `llmCheck` gets invented pages with writing, speaking, table, picture, listening, topic-choice and mixed tasks.
 
 ## Capabilities
 
@@ -86,7 +104,8 @@ None.
 
 Engineer must look:
 
-- D6: a writing or speaking task that needs a picture stays an image of the task and the picture, until #1285.
+- D6, F1: a writing or speaking task that needs a picture stays an image with the picture, until #1285. When its rectangle cannot take the picture without covering another block, or two tasks share it, the picture is an image of its own.
+- F6: a task about underlined, coloured, highlighted or crossed-out words stays an image.
 - D7: a picture that is only decoration beside such a task is not kept, as for the other exercise types; #1285 brings it back.
 - D16 (cost): a block that was `UNKNOWN_TYPE` without a call now costs one, so a teacher's daily token limit is reached earlier on pages full of such tasks. The bounds of 30 blocks and 31 calls a page hold.
 

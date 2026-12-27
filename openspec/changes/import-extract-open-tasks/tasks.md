@@ -22,7 +22,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 5. `llmCheck` cases (backend)
 
-- [ ] 5.1 The pages and rules of design.md "`llmCheck`" in `LlmCheckImages` and `LlmCheckTest`, the expected words written before a model answer is seen. Verify: `./gradlew compileTestJava spotlessCheck` passes
+- [ ] 5.1 Pages 10 to 20 and the rules (a) to (k) of design.md "`llmCheck`" in `LlmCheckImages` and `LlmCheckTest`, with the checks "printed only" and "lies in a block", the expected words written before a model answer is seen. Verify: `./gradlew compileTestJava spotlessCheck` passes
 
 ## 6. Checks
 
