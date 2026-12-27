@@ -3,6 +3,7 @@ package com.teachdash.homework.domain;
 import java.util.UUID;
 
 import com.teachdash.answers.domain.AnswerReadService.TeacherAnswer;
+import com.teachdash.answers.domain.UnfinishedAnswerService.UnfinishedEntry;
 
 public record HomeworkItemView(
 		UUID itemId,
@@ -11,9 +12,10 @@ public record HomeworkItemView(
 		String type,
 		String title,
 		String state,
-		TeacherAnswer answer) {
+		TeacherAnswer answer,
+		UnfinishedEntry unfinished) {
 
-	public HomeworkItemView withAnswer(TeacherAnswer withAnswer) {
-		return new HomeworkItemView(itemId, lessonId, lessonTitle, type, title, state, withAnswer);
+	public HomeworkItemView withAnswers(TeacherAnswer withAnswer, UnfinishedEntry withUnfinished) {
+		return new HomeworkItemView(itemId, lessonId, lessonTitle, type, title, state, withAnswer, withUnfinished);
 	}
 }

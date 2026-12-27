@@ -66,6 +66,7 @@ class HomeworkReviewReadApiTest extends HomeworkReviewApiTest {
 				items.valueStream().map(i -> i.get("state").asString()).toList());
 		for (JsonNode item : items) {
 			assertEquals(HOMEWORK_READ_ITEM_KEYS, keysOf(item));
+			assertTrue(item.get("unfinished").isNull());
 		}
 		assertEquals(List.of(cats, dogs, sayHi, untitled).stream().map(UUID::toString).toList(),
 				items.valueStream().map(i -> i.get("itemId").asString()).toList());

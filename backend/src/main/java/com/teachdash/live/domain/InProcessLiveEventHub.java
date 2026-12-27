@@ -299,14 +299,24 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 	@Override
 	public void answerUpdated(UUID studentId, UUID lessonId, UUID itemId) {
+		tellChange("answer-saved", studentId, lessonId, itemId, true);
+	}
+
+	@Override
+	public void unfinishedChanged(UUID studentId, UUID lessonId, UUID itemId, boolean tellStudent) {
+		tellChange("unfinished-changed", studentId, lessonId, itemId, tellStudent);
+	}
+
+	/** The student is never told about an item that is not visible to them. */
+	private void tellChange(String teacherEvent, UUID studentId, UUID lessonId, UUID itemId, boolean tellStudent) {
 		dispatch(() -> {
 			try {
 				Instant cutoff = clock.instant().minus(properties.maxDuration());
 				liveSessions.findActiveSessionIdForParticipant(studentId, lessonId, cutoff)
 						.ifPresent(sessionId -> {
-							publish(sessionId, Audience.TEACHERS, "answer-saved",
+							publish(sessionId, Audience.TEACHERS, teacherEvent,
 									new LiveAnswerSaved(studentId, itemId));
-							if (!liveSessions.isTeacherOnlyItem(itemId)) {
+							if (tellStudent && !liveSessions.isTeacherOnlyItem(itemId)) {
 								publishToUser(sessionId, studentId, "answer-updated", new LiveAnswerUpdated(itemId));
 							}
 						});

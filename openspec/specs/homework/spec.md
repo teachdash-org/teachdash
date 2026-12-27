@@ -1,7 +1,7 @@
 # homework Specification
 
 ## Purpose
-Lets a teacher give one own student, in an assigned course, a homework of 1 to 50 items from lessons open for that student, with a title, an optional instruction and an optional due date, and list, read, edit, change the items of and delete it while its status is `new`. A homework is deleted with its last item and by the cascades of its assignment, course, student or teacher; an item moved to another lesson is removed from every homework (items R11); answers are never deleted by it.
+Lets a teacher give one own student, in an assigned course, a homework of 1 to 50 items from lessons open for that student, with a title, an optional instruction and an optional due date, and list, read, edit, change the items of and delete it while its status is `new`. A homework is deleted with its last item and by the cascades of its assignment, course, student or teacher; an item moved to another lesson is removed from every homework (items R11); answers are never deleted by it. The student lists and reads their own homework and sends it to review, which first submits their valid unfinished answers and then locks its items against the student's changes; the teacher reads it with the student's answers and unfinished answers and marks its items.
 
 ## Requirements
 
@@ -155,7 +155,7 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 - **THEN** the first three are 409 `ITEM_TEACHER_ONLY` (the hidden theory item too, before `ITEM_NOT_ANSWERABLE`) and the last is 409 `LESSON_NOT_OPEN`; nothing is stored or changed
 
 ### Requirement: R4 The student lists and reads their own homework
-`GET /api/student/homework` SHALL list `{id, courseId, courseTitle, title, dueDate, status, createdAt, itemCount, answeredCount}`, counting complete answers (`answers` R32); `GET .../{homeworkId}` reads one: `createdAt`, `teacherName`, `instruction`, `sentAt`, `completedAt`, `reviewComment`, `reviewCommentAt` and `items` with `hint`, `maxAttempts` (both null if the lesson is closed; `type`, `title`, `lessonTitle` stay). No teacher-only item in items or counts. Else 404 (403, 401); `no-store`.
+`GET /api/student/homework` SHALL list `{id, courseId, courseTitle, title, dueDate, status, createdAt, itemCount, answeredCount}` (complete: `answers` R32); `.../{homeworkId}` reads `createdAt`, `teacherName`, `instruction`, `sentAt`, `completedAt`, `reviewComment`, `reviewCommentAt`, `items` with `hint`, `maxAttempts`, `unfinished` (`answers` R26), null if the lesson is closed (`type`, `title`, `lessonTitle` stay). No teacher-only item in items or counts. Else 404 (403, 401); `no-store`.
 
 #### Scenario: homework/R4-S1 The list holds all courses and statuses newest first, with the item and answered counts
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") and to the course "Литература 9 класс" (instruction "ru") of teacher A, a student "Boris" assigned to "English B1" with a homework, a student "Вера" with no homework, and homework of Anna created directly: in "English B1" at 10:00 titled "Неделя 1" with the due date "2026-03-20", status `completed` and three items of which two are answered (one answer row `wrong`, one `unchecked`); in "English B1" at 12:00 untitled, status `new`, one item, unanswered; in "Литература 9 класс" at 12:00 titled "Сочинение", status `on review`, two items, both answered
@@ -165,12 +165,12 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 #### Scenario: homework/R4-S2 One homework is read with the teacher, the review comment and items that carry the student projection and the answer entry of R8, in ru
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of the teacher "Мария Петрова", the lessons "Сказки" and "Басни" open for her, and a homework of hers created directly with the status `returned`, the title "Неделя 1", the instruction "Сделай оба, ёлка", the due date "2026-03-20", `sent_at` and `review_comment` "Перепиши ещё раз" with `review_comment_at` set, holding in this order the gap-fill item "Лес" (in "Басни", gaps ("кот") and ("сидит", "лежит"), state `redo`), the untitled voice-recording item (in "Сказки", state `todo`, unanswered) and the gap-fill item "Дом" (in "Сказки", state `done`); Анна's answers created directly: "Лес" with `previous_*` set (the earlier teacher's comment "Проверь окончания") and "Дом"
 - **WHEN** "Анна Иванова" sends `GET /api/student/homework/{homeworkId}`, and then reads the answers of "Басни" and of "Сказки" with `GET .../lessons/{lessonId}/answers`
-- **THEN** the first response is 200 with `no-store` and exactly `{id, courseId, courseTitle, teacherName, title, instruction, dueDate, status, createdAt, sentAt, completedAt, reviewComment, reviewCommentAt, items}` with `teacherName` "Мария Петрова", `courseTitle` "Литература 9 класс", `status` "returned", `completedAt` null, and `title`, `instruction`, `dueDate`, `createdAt`, `sentAt`, `reviewComment` and `reviewCommentAt` as stored; `items` has three entries in position order, each exactly `{id, type, title, hint, maxAttempts, content, lessonId, lessonTitle, available, state, locked, answer}`, with `available` true, `state` "redo", "todo" and "done", `locked` false, false and true, `lessonTitle` "Басни", "Сказки" and "Сказки", and `title` null for the voice item; `hint` and `maxAttempts` are null in each, `id`, `type`, `title`, `hint`, `maxAttempts` and `content` equal the student's lesson read for the same item and the `content` of "Лес" holds no accepted answers; `answer` of "Лес" and of "Дом" equals, property for property, the entry of the lesson answers read, including `previous` and `locked`, and is null for the voice item
+- **THEN** the first response is 200 with `no-store` and exactly `{id, courseId, courseTitle, teacherName, title, instruction, dueDate, status, createdAt, sentAt, completedAt, reviewComment, reviewCommentAt, items}` with `teacherName` "Мария Петрова", `courseTitle` "Литература 9 класс", `status` "returned", `completedAt` null, and `title`, `instruction`, `dueDate`, `createdAt`, `sentAt`, `reviewComment` and `reviewCommentAt` as stored; `items` has three entries in position order, each exactly `{id, type, title, hint, maxAttempts, content, lessonId, lessonTitle, available, state, locked, answer, unfinished}` with `unfinished` null, with `available` true, `state` "redo", "todo" and "done", `locked` false, false and true, `lessonTitle` "Басни", "Сказки" and "Сказки", and `title` null for the voice item; `hint` and `maxAttempts` are null in each, `id`, `type`, `title`, `hint`, `maxAttempts` and `content` equal the student's lesson read for the same item and the `content` of "Лес" holds no accepted answers; `answer` of "Лес" and of "Дом" equals, property for property, the entry of the lesson answers read, including `previous` and `locked`, and is null for the voice item
 
 #### Scenario: homework/R4-S3 An item of a closed lesson is listed without content and without answer, and counts as answered in the list
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lessons "Greetings" and "Articles" with a gap-fill item with a hint each, both answered by Anna, and a homework of hers created directly with the status `returned` holding both items, the item of "Greetings" with the state `done` and that of "Articles" with the state `redo`, and then "Articles" closed for her
 - **WHEN** Anna reads the homework and lists her homework, and then teacher A opens "Articles" again and Anna reads the homework
-- **THEN** the first read is 200 with two items, the first with `available` true, `hint` and `content` as in the lesson read and `answer` the entry; the second with `id`, `type`, `title`, `lessonId` and `lessonTitle` "Articles", `available` false, `hint` null, `maxAttempts` null, `content` null, `answer` null, `state` "redo" and `locked` false; the list entry has `itemCount` 2 and `answeredCount` 2; after the lesson is opened again the second item has `available` true, its `hint`, its `content` and its `answer`
+- **THEN** the first read is 200 with two items, the first with `available` true, `hint` and `content` as in the lesson read and `answer` the entry; the second with `id`, `type`, `title`, `lessonId` and `lessonTitle` "Articles", `available` false, `hint` null, `maxAttempts` null, `content` null, `answer` null, `unfinished` null, `state` "redo" and `locked` false; the list entry has `itemCount` 2 and `answeredCount` 2; after the lesson is opened again the second item has `available` true, its `hint`, its `content` and its `answer`
 
 #### Scenario: homework/R4-S4 Another student's, an unknown and a malformed homework are one 404, and a teacher, an admin and a visitor are refused
 - **GIVEN** teacher A with the students "Anna" and "Boris" assigned to a course with a homework each (titled "Неделя Анны" and "Неделя Бориса", with instructions), teacher B with a student "Глеб" with a homework, a student "Вера" of teacher A with a homework and a valid session whom teacher A then removes, a student "Ян" of teacher B with a homework and a valid session, whose teacher B the admin then deactivates, a client with no session and an admin
@@ -202,8 +202,13 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 - **WHEN** the student lists their homework and reads both, and teacher A lists the student's homework of each course and reads both
 - **THEN** for each homework `createdAt` of the student's list entry and of the student's read equals `createdAt` of teacher A's list entry and read; for both it is the instant of the creation, not of the edit
 
+#### Scenario: homework/R4-S10 The student reads the unfinished answer of each available item
+- **GIVEN** an `on review` homework of a student with an item with an unfinished row, a locked item with a row and an answer, an item with none and an item of a closed lesson with a row, one edited in its title, and another student's row for each of these items
+- **WHEN** the student reads the homework
+- **THEN** `unfinished` is exactly `{answer, savedAt, itemChanged}` with the student's own value for the first two, `itemChanged` true for the edited one, and null for the item with no row and the item of the closed lesson; the list counts are as with no rows
+
 ### Requirement: R5 The student sends a homework to review
-`POST /api/student/homework/{homeworkId}/send` SHALL move the student's homework of status `new` or `returned` to `on review`, set `sentAt` to the current time and return 204; any other status is 409 `HOMEWORK_NOT_SENDABLE` and changes nothing. Unanswered items do not block it. Another student's or an unknown homework is the one 404 of R4, a teacher or admin 403, a visitor 401, and a send racing a submit or a restart never gives a 500.
+`POST /api/student/homework/{homeworkId}/send` SHALL move the student's homework of status `new` or `returned` to `on review`, set `sentAt` to the current time and return 204; any other status is 409 `HOMEWORK_NOT_SENDABLE` and changes nothing. Unanswered items do not block it (unfinished ones: R10). Another student's or an unknown homework is the one 404 of R4, a teacher or admin 403, a visitor 401, and a send racing a submit or a restart never gives a 500.
 
 #### Scenario: homework/R5-S1 A new homework is sent with unanswered items, and nothing else changes
 - **GIVEN** a logged-in student "Anna Smith" assigned to a course of teacher A, a homework of hers with the status `new`, the title "Неделя 1" and three gap-fill items of which one is answered, `sent_at` null, and the injected clock fixed
@@ -231,7 +236,7 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 - **THEN** with the submit or the restart first, it is applied (200 with the new answer stored, 204 with the row gone) and the send is 204; with the send first, the send is 204, the submit and the item restart are 409 `HOMEWORK_LOCKED` with the answer row unchanged, and the lesson restart is 204 and keeps the row of "Three" (`answers` R15); of the two sends one is 204 and the other 409 `HOMEWORK_NOT_SENDABLE`; no response is a 500
 
 ### Requirement: R6 A homework locks its items against the student's own changes
-The system SHALL lock an item against the student's own changes when its current homework, the newest by `createdAt` of the student's homework that holds it (ties: smaller id first, as R1), is `on review` or `completed`, or is `returned` and the item state is `done`. Items of a `new` homework, `redo` and `todo` items of a `returned` homework and items in no homework are open. `answers` R2 and R15 refuse a locked item, R8 and R4 give `locked`; the teacher's endpoints are not locked.
+The system SHALL lock an item against the student's own changes when its current homework, the newest by `createdAt` of the student's homework that holds it (ties: smaller id first, as R1), is `on review` or `completed`, or is `returned` and the item state is `done`. Items of a `new` homework, `redo` and `todo` items of a `returned` homework and items in no homework are open. `answers` R2, R15 and R25 refuse a locked item, R8 and R4 give `locked`; the teacher's endpoints are not locked.
 
 #### Scenario: homework/R6-S1 The lock follows the status of the homework and the state of the item
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, a lesson open for her holding gap-fill items answered by her, and homework of hers created directly: `on review` holding "А", `completed` holding "Б", `returned` holding "В" with the state `done`, "Г" with the state `redo` and "Д" with the state `todo`, `new` holding "Е", and "Ж" in no homework
@@ -249,12 +254,12 @@ The system SHALL lock an item against the student's own changes when its current
 - **THEN** every teacher response is 204 as for an item in no homework, the verdict and comment are stored and the student's read gives `locked` true for "Скажи привет", and after the lesson reset the student has no answer row for the lesson's items and the files go as in `item-voice-recording` R2
 
 ### Requirement: R7 The teacher reads a homework with the student's answers and marks its items
-`GET .../homework/{homeworkId}` SHALL give each item the R1 properties (`itemId`, `lessonId`, `lessonTitle`, `type`, `title`, `state`) plus `answer`, the student's current `answers` R9 entry in any status, or null. This extends R1-S5; other teacher homework responses have only the six. `PUT .../items/{itemId}/state` with `{state}` SHALL set it, 204, while `on review`, else 409 `HOMEWORK_NOT_ON_REVIEW`; an item not in the homework is 404 before the body 400; other teachers' data is one 404.
+`GET .../homework/{homeworkId}` SHALL give each item the R1 properties plus `answer`, the student's current `answers` R9 entry in any status, or null, and `unfinished`, the `answers` R26 teacher entry without `itemId`, or null. This extends R1-S5; other teacher responses have only R1's six. `PUT .../items/{itemId}/state` `{state}` SHALL set it, 204, while `on review`, else 409 `HOMEWORK_NOT_ON_REVIEW`; an item not in the homework is 404 before the body 400; other teachers' data is one 404.
 
 #### Scenario: homework/R7-S1 The read holds each item's answer as the R9 entry, null when unanswered
 - **GIVEN** teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, a lesson "Greetings" open for her holding the gap-fill items "Cats" (gaps ("cat", "kitty")) and "Dogs" and a voice-recording item "Say hi", a lesson "Birds" holding a gap-fill item with no title (null), an `on review` homework of hers holding the four items with the states `todo`, `done`, `todo` and `todo`, Anna's answers to "Cats" (answered twice, the first reviewed with the comment "Add the article"), to "Say hi" (one audio file) and to the untitled item, none to "Dogs", teacher A's verdict `wrong` on "Cats", and the lesson "Birds" closed for Anna after she answered
 - **WHEN** teacher A reads the homework, and reads the answers of each lesson with the endpoint of `answers` R9
-- **THEN** the homework read is 200 with a `Cache-Control` containing `no-store`, the four items in order with their `state`, `lessonId` and the existing properties (the untitled item with `title` null), the `answer` of "Cats", of "Say hi" and of the untitled item of the closed lesson each equal property for property to the entry of the same item in the R9 read (exactly `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous`, `attempts`, `maxAttempts`, `complete`, `units`, `teacherOnly` and `item`, and no `locked`), the one of "Cats" with the result `wrong` and a `previous` holding the comment "Add the article", and the `answer` of "Dogs" null
+- **THEN** the homework read is 200 with a `Cache-Control` containing `no-store`, the four items in order with their `state`, `lessonId` and the existing properties (the untitled item with `title` null), the `answer` of "Cats", of "Say hi" and of the untitled item of the closed lesson each equal property for property to the entry of the same item in the R9 read (exactly `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous`, `attempts`, `maxAttempts`, `complete`, `units`, `teacherOnly` and `item`, and no `locked`), the one of "Cats" with the result `wrong` and a `previous` holding the comment "Add the article", the `answer` of "Dogs" null, and `unfinished` null in each
 
 #### Scenario: homework/R7-S2 A Russian homework shows the answer with the item as answered, the teacher's comment and the new state
 - **GIVEN** teacher A with the course "Литература 9 класс" (instruction "ru", no target), the student "Анна Иванова" assigned to it, a lesson open for her holding the gap-fill item "Лес" (gaps ("ёлка") and ("Ёж", "ёж")) answered by her, a comment "Хорошо, ёлка 🙂" put by teacher A on the answer, an `on review` homework holding the item, and the item then edited to the title "Бор" and the gaps ("сосна") and ("ёж")
@@ -300,6 +305,11 @@ The system SHALL lock an item against the student's own changes when its current
 - **GIVEN** a `completed` homework with an answered and an unanswered item, both then hidden
 - **WHEN** the teacher reads the homework
 - **THEN** it holds both items with their R1 properties; the answered one's `answer` has `teacherOnly` true and the unanswered one's `answer` is null
+
+#### Scenario: homework/R7-S11 The teacher reads the unfinished answer of every item
+- **GIVEN** a homework with an item with an unfinished row, an item with a row of a closed lesson, a teacher-only item with a row and an item with none, and another student's row for each of these items
+- **WHEN** teacher A reads it
+- **THEN** `unfinished` is exactly `{answer, savedAt, itemChanged, item}` with the current `item` and this student's value for the first three and null for the fourth, and teacher A's `PATCH` of a `new` homework answers items with no `unfinished`
 
 ### Requirement: R8 The teacher returns or completes a homework with an overall comment
 
@@ -372,3 +382,101 @@ The system SHALL lock an item against the student's own changes when its current
 - **GIVEN** teacher A with a student and an `on review` homework, teacher B with a student and two `on review` homework, a student, an admin, a client with no session, and teacher C deactivated after login with a valid session
 - **WHEN** the student and the admin, then the client and teacher C, read the count, and teachers A and B read it
 - **THEN** the responses of the student and the admin are 403 `FORBIDDEN` and those of the client and teacher C are 401 `UNAUTHENTICATED`, none containing a student name or a course title, and teacher A's total is 1 and teacher B's 2
+
+### Requirement: R10 The send submits the unfinished answers that are valid
+Before the status changes, the send of R5 SHALL submit, as `answers` R2 and in homework order, the unfinished answer (`answers` R25) of each available, not locked item. It skips one saved for another payload or barred by R25, with every unit finished, with nothing filled or refused by the type; a skipped one is kept and the item's answer stays as it is. No item fails the send; a database error fails it whole.
+
+#### Scenario: homework/R10-S1 The send checks the unfinished answers and counts an attempt
+- **GIVEN** an English homework `new` with a two-gap item with a stored wrong gap one and an unfinished row ["", "dog"], a numeric item with no answer and a row ["5"], an item with no row, the student's teacher with open streams and an active session
+- **WHEN** the student sends the homework
+- **THEN** it is 204; each filled unit is checked and counted once, the stored units of the other gap stay, both rows are gone, the homework is `on review` with `sentAt` set, the teacher gets the one `HOMEWORK_SENT` notification, and after commit `answer-saved` for each of the two items and the student `answer-updated`
+
+#### Scenario: homework/R10-S2 A redo item of a returned homework is submitted before it locks
+- **GIVEN** a `returned` Russian homework with a `redo` item whose gap is wrong and used up and an unfinished row ["кот"], and a `done` item with a row
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the redo item holds "кот" with a new `submittedAt` and the review moved to `previous`, its row is gone, and the `done` item's answer and row are unchanged
+
+#### Scenario: homework/R10-S3 A value saved for another payload is not checked
+- **GIVEN** a `new` homework with a two-gap item whose row was saved before the gaps were edited, and one whose row was saved before a title-only edit
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the first item has no answer, keeps its row and counts as not answered, and the second is checked and its row gone
+
+#### Scenario: homework/R10-S4 A finished, empty, closed, locked or unavailable item is skipped and keeps its row
+- **GIVEN** a `new` homework with: an item with every unit finished, one whose row holds only blanks, one of a lesson closed after the save, one that a newer `completed` homework of the student locks, one then made teacher-only and one of a part then hidden, each with a row
+- **WHEN** the student sends the homework
+- **THEN** it is 204, no answer is written or counted for any of them, every row is unchanged, and no `answer-saved` is sent
+
+#### Scenario: homework/R10-S5 A value the type refuses keeps the whole row and does not stop the others
+- **GIVEN** a `new` homework whose first item is a free-text item with `minLength` 20 and row "Hi", second a matching item with a row that uses one right value twice, third a gap-fill item with a row ["cat"]
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the first two have no answer and keep their rows, the third is checked and its row gone
+
+#### Scenario: homework/R10-S6 Empty units are normalised to the form of the type
+- **GIVEN** a `new` homework with a reorder item of two sentences with a row whose first sentence is built and the second `[]`, a numeric item with a row ["5", "  "], a dropdown item with a row [1, ""], a sort item with one of its three words placed, a blank word beside it and a blank text as its second column, and a two-gap gap-fill item with a row [null, "dog"]
+- **WHEN** the student sends the homework
+- **THEN** it is 204, each built or filled unit is checked, no attempt is counted for an empty one, each answer is stored not complete and each row is gone
+
+#### Scenario: homework/R10-S7 A free text and an unchecked test are submitted whole
+- **GIVEN** a `new` homework with a free-text item and an unchecked test with rows
+- **WHEN** the student sends the homework
+- **THEN** it is 204, both answers are stored as `unchecked` with the sent values and both rows are gone
+
+#### Scenario: homework/R10-S8 A corrupt stored answer skips that item only
+- **GIVEN** a `new` homework with an item whose stored answer is damaged so that it cannot be read and an item after it, both with rows, and the log output being captured
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the damaged answer and its row are unchanged, the other item is checked, and the log holds the item and student ids and no answer or payload text
+
+#### Scenario: homework/R10-S9 A corrupt stored answer of a redo item is left as it is
+- **GIVEN** a `returned` homework with a `redo` item whose stored answer is damaged, with an unfinished row
+- **WHEN** the student sends the homework
+- **THEN** it is 204 and the damaged row has the same `submittedAt`, `previous_*` and answer
+
+#### Scenario: homework/R10-S10 A database error fails the whole send
+- **GIVEN** a `new` homework with two items with rows, the database made to raise on the write of the second answer
+- **WHEN** the student sends the homework
+- **THEN** it is 500, the homework is still `new`, neither item has an answer, both rows are unchanged and no notification or event is sent
+
+#### Scenario: homework/R10-S11 A homework that cannot be sent submits nothing
+- **GIVEN** an `on review` and a `completed` homework holding items with rows, and another student's `new` homework
+- **WHEN** the student sends each of the three
+- **THEN** the responses are 409 `HOMEWORK_NOT_SENDABLE`, 409 `HOMEWORK_NOT_SENDABLE` and 404 `NOT_FOUND`, and no answer or row has changed
+
+#### Scenario: homework/R10-S12 A send racing a save, a submit or a restart ends in one order
+- **GIVEN** `new` homeworks each with one item with an unfinished row, the test holding a lock that queues both requests
+- **WHEN** the send and a save, a submit of another value, an item restart and a lesson restart are sent in each order and released
+- **THEN** with the other first it is applied and the send submits what is then unfinished; with the send first a save, a submit and an item restart are 409 `HOMEWORK_LOCKED` and the lesson restart is 204 and keeps the answer that the send stored; no attempt is counted twice and no response is a 500
+
+#### Scenario: homework/R10-S13 A send racing an item edit ends in one order
+- **GIVEN** a `new` homework with an item with an unfinished row, the test holding the teacher row
+- **WHEN** the send and a payload edit of the item are sent in each order and released
+- **THEN** with the send first the value is checked against the old payload, with the edit first it is skipped and kept; both requests succeed
+
+#### Scenario: homework/R10-S14 The send logs no answer text
+- **GIVEN** a `new` homework with an item with a row "секретныйчерновик" and one with a refused row "badsecret", and the log output being captured
+- **WHEN** the student sends it
+- **THEN** it is 204 and the log holds neither string nor the item payload
+
+#### Scenario: homework/R10-S15 A newer submit keeps the value of other content out of the send, also after a reverted edit
+- **GIVEN** a `new` homework with two two-gap items, each with an unfinished row ["a", "b"], the gaps of both then edited
+- **WHEN** the student submits ["x", ""] to both, the teacher takes both edits back, and the student reads the homework, saves ["", "c"] to the second and sends the homework
+- **THEN** the read holds `unfinished` ["a", "b"] with `itemChanged` true for both; the send is 204; the first item keeps its row, and its answer still holds ["x", ""] with the `submittedAt` and attempts of the submit; gap two of the second is checked with "c" and its row is gone
+
+#### Scenario: homework/R10-S16 An empty test selection is sent as `answers` R31 decides
+- **GIVEN** a `new` homework with a test item of two questions, the first with one right option and the second with none, with a row [[], []], a test item whose questions have right options with a row [[]], and an unchecked test with a row [[], null]
+- **WHEN** the student sends the homework
+- **THEN** it is 204; the first item's question two is checked and counted once, its answer holds [[], []] and its row is gone; the second and third have no answer and their rows are unchanged
+
+#### Scenario: homework/R10-S17 A skipped item keeps its stored answer, which counts as before
+- **GIVEN** a `new` homework with a `maxAttempts` 1 item with a complete wrong answer and a row, and an item with no answer and a row saved before a payload edit
+- **WHEN** the student sends the homework and lists their homework
+- **THEN** it is 204, the first answer and both rows are unchanged, and `answeredCount` is 1
+
+#### Scenario: homework/R10-S18 A corrupt stored item does not fail the send
+- **GIVEN** a `new` homework with a gap-fill item whose stored payload is damaged in the database (no `segments`), with a row saved for that payload, an item whose stored type is not known, with a row, and an item after them with a row, and the log output being captured
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the damaged item and the one of unknown type have no answer and keep their rows, the last item is checked, and the log holds the ids of both skipped items and of the student and no exception message, cause, answer or payload text
+
+#### Scenario: homework/R10-S19 A value typed after a stored answer is submitted
+- **GIVEN** a `new` homework with a free-text item with a stored answer "old text" and a row "new text", and a one-gap item with `maxAttempts` 1 and a used-up wrong answer ["A"], corrected by the teacher so that "A" is accepted, with a row ["A"] saved after that
+- **WHEN** the student sends the homework
+- **THEN** it is 204, the first answer is "new text" and `unchecked`, the second is `correct` with one attempt of the present payload, and both rows are gone
