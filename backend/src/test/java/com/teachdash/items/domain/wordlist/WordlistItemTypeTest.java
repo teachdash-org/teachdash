@@ -70,16 +70,16 @@ class WordlistItemTypeTest {
 	@Test
 	@DisplayName("[item-wordlist/R2-S4] The student view of corrupt data throws without echoing stored values")
 	void corruptDataThrowsWithoutEchoingStoredValues() {
-		// given payload records built directly: a null payload, and five payloads with a null field or row
+		// given payload records built directly: a null payload, and five payloads with a blank language, a null field or a null row
 		WordlistPayload nullPayload = null;
-		var nullLanguage = new WordlistPayload(null, List.of(new WordlistWord("Secret-word-777", "Secret-tr-888")));
+		var blankLanguage = new WordlistPayload("  ", List.of(new WordlistWord("Secret-word-777", "Secret-tr-888")));
 		var nullWords = new WordlistPayload("ru", null);
 		var nullWord = new WordlistPayload("ru", List.of(new WordlistWord(null, "Secret-tr-999")));
 		var nullRow = new WordlistPayload("ru", Arrays.asList((WordlistWord) null));
 		var nullTranslation = new WordlistPayload("ru", List.of(new WordlistWord("Secret-word-777", null)));
 
 		// when studentView is called with each payload, then each call throws IllegalStateException
-		for (WordlistPayload payload : Arrays.asList(nullPayload, nullLanguage, nullWords, nullWord, nullRow,
+		for (WordlistPayload payload : Arrays.asList(nullPayload, blankLanguage, nullWords, nullWord, nullRow,
 				nullTranslation)) {
 			assertThatThrownBy(() -> type.studentView(payload))
 					.isExactlyInstanceOf(IllegalStateException.class)
