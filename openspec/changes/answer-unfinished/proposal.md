@@ -6,7 +6,7 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 
 ## What Changes
 
-- New table `unfinished_answers` (migration `V59__unfinished_answers.sql`): one unfinished answer per student and item, never an answer (no result, no attempt, no notification, no count).
+- New table `unfinished_answers` (migration `V60__unfinished_answers.sql`): one unfinished answer per student and item, never an answer (no result, no attempt, no notification, no count).
 - New `PUT` and `DELETE .../items/{itemId}/answer/unfinished`; new code `NO_ATTEMPTS_LEFT` of the save only.
 - New reads `.../lessons/{lessonId}/answers/unfinished` for the student and the teacher; homework item reads gain `unfinished`.
 - A successful submit takes out of the unfinished answer what was checked, is finished, is empty or equals the stored value; one that writes the answer keeps a row saved for other content, still readable, but the send never checks it until the next save replaces it.
@@ -47,7 +47,7 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - **D16** `linksFiles()` types are the same 404 on save and delete.
 - **D17** The live drafts of #589 are not touched; a submit handles them as today.
 - **D18** One PR, also above about 800 production lines (C1 of the code phase).
-- **D19** Migration V59 creates one table and changes no old row; its number is compared again before the merge.
+- **D19** Migration V60 (C11) creates one table and changes no old row; its number is compared again before the merge.
 
 ### Round 2: decisions on the spec critique (they replace the text above where they differ)
 
@@ -72,7 +72,7 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 
 ### Found while writing, from the code
 
-- The requirement numbers `answers` R25 and R26, `homework` R10 and the migration number V59 are free on `be46cfce7`; V59 is compared again before the merge (D19).
+- The requirement numbers `answers` R25 and R26, `homework` R10 and the migration number V59 were free on `be46cfce7`; V59 was taken later (C11).
 - The table also has `item_payload`, the payload at the save (D4), nullable (F12); the issue's column list lacks it.
 - `live-lesson` R15 is modified because its text ("one per stored or deleted answer") would forbid the event of D13; R12 is not, a reset of an unfinished answer is a deletion it already covers.
 
@@ -98,6 +98,7 @@ Issue #1271 (owner, 2026-12-26): answers are to be saved and checked without a b
 - **C7** Slice review D, F60 to F63: a lesson restart keeps the rows of other lessons (`answers/R15-S16`); its events and those of a lesson reset, a submit and a send that writes nothing are tested on both streams (`live-lesson/R5-S11`, S15, S16); one copy of the delete statement.
 - **C8** The send also normalises a sort value and an empty gap (`homework/R10-S6`), and an item of an unknown type is skipped as other corrupt data is (`R10-S18`).
 - **C9** Slice review E, F80: a free text and a value typed after a corrected key are sent although an answer is stored (`homework/R10-S19`). Tests only.
+- **C11** #1337 landed on `main` with a V59 of its own, so this migration is `V60__unfinished_answers.sql`. Its content is unchanged. The trial on old data ran while it had the number 59.
 
 ## Changed scenario THENs
 

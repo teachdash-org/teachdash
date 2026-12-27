@@ -18,7 +18,7 @@
 
 ### Storage
 
-`V59__unfinished_answers.sql`, the only migration:
+`V60__unfinished_answers.sql`, the only migration:
 
 ```sql
 create table unfinished_answers (
@@ -160,14 +160,14 @@ Cost: submits of one student wait for each other, and a login or another insert 
 | restart refusal of a limited item (R23) | `AnswerRepository.hasAnswer` | not an answer | `UnfinishedAnswerRemovalTest`, R15-S16, S17 |
 | move counts (`items` R11) | `ItemAnswerCleanupService` | rows deleted, counts unchanged | `MoveItemUnfinishedTest`, items/R11-S10 |
 | reset (R16), restart (R15) | `AnswerResetService`, `AnswerRestartService` | deleted | `UnfinishedAnswerRemovalTest` |
-| cascades | `V23`, `V59` | deleted | same, R25-S19 |
+| cascades | `V23`, `V60` | deleted | same, R25-S19 |
 | answer files | `MediaFileRepository` | none, those types have no row | `UnfinishedAnswerSaveTest`, R25-S7 |
 
 Not readers: homework waiting count (status only), delete impact (counts access), live drafts, vocabulary, item list and edit, notifications.
 
 ### Data checks of the run rules
 
-1. **Migration on old data.** V59 creates one empty table and alters and updates nothing. Every old answer, homework of every status and review stays byte for byte, so none goes from right to wrong.
+1. **Migration on old data.** V60 creates one empty table and alters and updates nothing. Every old answer, homework of every status and review stays byte for byte, so none goes from right to wrong.
 2. **Two submits, submit and save, submit and send at once.** The pair table above. The student row serialises them; no answer is lost, no attempt counted twice, no 500. Proven by answers/R25-S24, homework/R10-S12 and the existing R31-S31 to S34.
 3. **Item edited between two attempts.** Counting is unchanged (`answers` R31: a new payload restarts the counts). The send skips a row saved for other content (R10-S3, S13), so a row saved for one payload is never checked against another. A submit that writes the answer keeps such a row with no `item_payload`, so it is never checked, also after the edit is taken back (R2-S30, homework/R10-S15); one that writes nothing leaves it as it is (R2-S31). The exception is a stale page that saves after the edit (Risks).
 4. **No right answer of a gap with attempts left.** The reads return the student's own typed value only; the writes return 204; `item_payload` stays in the database; the student's homework `unfinished` has no `item` (R26-S1, homework/R4-S10). The submit response is unchanged.
