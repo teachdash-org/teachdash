@@ -14,7 +14,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 3. Extractors (backend)
 
-- [ ] 3.1 The extractors of `free-text` and `voice-recording` with the schema, prompt and hint of design.md. Verify: R26-S1 to S6 and S8 pass, and the existing tests of `com.teachdash.imports` pass
+- [ ] 3.1 The extractors of `free-text` and `voice-recording` with the schema, prompt and hint of design.md. Verify: R26-S1 to S6 and S8 pass, and the existing tests of `com.teachdash.imports` pass. Prove by a break each assertion that the red run did not reach; for the item order of page 2 in R26-S8 the break is `if (n == 2) Collections.reverse(taken);` in `PageSaver.save`, as a rejected speaking answer empties the script before that assertion
 
 ## 4. Layout prompt (backend)
 
