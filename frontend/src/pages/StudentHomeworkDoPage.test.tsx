@@ -3047,7 +3047,7 @@ test('a 200 with a failed read counts the item as answered', async () => {
   expect(counts()).toEqual(['Answered: 1 of 1'])
 })
 
-test('the read after such a restart takes the focused "Answer again" without moving focus to the heading', async () => {
+test('the read after such a restart takes the focused "Answer again" and focus goes to the heading', async () => {
   const { data, removal } = await restartPendingOverReload()
   question(1)
     .getByRole('button', { name: en.studentLesson.restart.item.action })
@@ -3058,5 +3058,5 @@ test('the read after such a restart takes the focused "Answer again" without mov
 
   await waitFor(() => expect(panelStates()[0]).toBe('Not saved'))
   expect(restartButtons()).toHaveLength(0)
-  expect(document.activeElement).toBe(document.body)
+  expect(document.activeElement).toBe(heading(1))
 })

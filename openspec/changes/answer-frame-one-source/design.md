@@ -411,7 +411,9 @@ Existing live regions and focus targets only. Focus never goes to `<body>`; focu
 When a block goes with focus in it, focus moves to the result line (A7); with no result line left, to
 the send button on the lesson and live pages after the item's own "Try again" (R4-S29), to the
 question heading on the homework page after a reset (A21), and to the h1 on the live page after a
-re-read (R6-S24). A press skipped by A19 moves focus to the result line. After a failed own read with
+re-read (R6-S24). When the read after a removal its frame did not see takes the focused "Answer
+again" or result line, focus goes to the send button on the lesson and live pages and to the question
+heading on the homework page. A press skipped by A19 moves focus to the result line. After a failed own read with
 no error block the frame's live region says the result (A18). No tab order or `aria-*` change.
 
 ### Components and tokens

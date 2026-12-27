@@ -969,3 +969,16 @@ test('a read during a resend ends the busy block of the earlier send', async () 
 
   expect(notLoaded()).toBeNull()
 })
+
+test("a reset under focus is not the frame's own removal: it places no focus", () => {
+  const focusAfterUnseenRemoval = vi.fn()
+  const frame = setup({
+    stored: storedAnswer(['car']),
+    focusAfterUnseenRemoval,
+  })
+  act(() => screen.getByRole('button', { name: 'Answer again' }).focus())
+  frame.update({ stored: undefined })
+
+  expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
+  expect(focusAfterUnseenRemoval).not.toHaveBeenCalled()
+})

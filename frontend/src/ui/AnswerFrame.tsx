@@ -80,6 +80,7 @@ export function AnswerFrame({
   submitBusyLabel,
   submitVariant,
   onUnsavedChange,
+  focusAfterUnseenRemoval,
   read,
   messages,
 }: {
@@ -124,6 +125,9 @@ export function AnswerFrame({
   // `true` while the value differs from the saved one; `false` again when it does not, or the
   // frame goes.
   onUnsavedChange?: (itemId: string, unsaved: boolean) => void
+  // Where focus goes when the read after a removal this frame did not see takes the focused
+  // control away; the send button without it.
+  focusAfterUnseenRemoval?: () => void
   // A number that grows with each read the page applies: new page data.
   read?: number
   messages?: AnswerMessages
@@ -389,6 +393,22 @@ export function AnswerFrame({
     },
     [],
   )
+  // The result block and "Answer again" go when a read lacks the answer.
+  const lostFocus = useRef(false)
+  const answered = useCallback(
+    (node: HTMLElement) => () => {
+      if (node.contains(document.activeElement)) lostFocus.current = true
+    },
+    [],
+  )
+  useLayoutEffect(() => {
+    const lost = lostFocus.current
+    lostFocus.current = false
+    if (!lost || !record?.unseenRemoval) return
+    if (focusAfterUnseenRemoval) focusAfterUnseenRemoval()
+    else sendButton.current?.focus()
+  })
+
   // "Try again" went with focus on it: the result line takes it. Without one (a reset) the
   // page or the retry places focus.
   const showsDetails = partial !== undefined
@@ -699,7 +719,11 @@ export function AnswerFrame({
           />
         </div>
       ) : answer ? (
-        <div className={styles.result} aria-busy={busy ? true : undefined}>
+        <div
+          ref={answered}
+          className={styles.result}
+          aria-busy={busy ? true : undefined}
+        >
           {answer.itemChanged ? (
             <StatusMessage tone="neutral">
               {t('studentLesson.itemChanged')}
@@ -734,6 +758,7 @@ export function AnswerFrame({
       !reloading ? (
         <ButtonRow flush startEdge>
           <Button
+            ref={answered}
             variant="muted"
             ariaLabel={
               title

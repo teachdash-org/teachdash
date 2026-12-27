@@ -5403,6 +5403,40 @@ test('[web-student-content/R8-S1] A 204 after a Reload remounted the item: the a
   expect(deletes()).toHaveLength(1)
 })
 
+test.each([
+  ['"Answer again"', () => startAgain(formOf(0), 'Answer again: Item a')],
+  [
+    'the result line',
+    () => formOf(0).querySelector<HTMLElement>(`.${frameStyles.resultLine}`)!,
+  ],
+])(
+  '[web-student-content/R8-S1] Such a read takes %s from under the focus: "Check" takes it',
+  async (_, target) => {
+    await removedAfterReload({
+      meanwhile: async () => {
+        act(() => target().focus())
+        expect(document.activeElement).toBe(target())
+      },
+    })
+
+    await waitFor(() => expectUnanswered(formOf(0)))
+    expect(document.activeElement).toBe(
+      within(formOf(0)).getByRole('button', { name: 'Check' }),
+    )
+  },
+)
+
+test('[web-student-content/R8-S1] Such a read leaves focus that is elsewhere', async () => {
+  const other = () => within(formOf(1)).getByRole('textbox')
+
+  await removedAfterReload({
+    meanwhile: async () => act(() => other().focus()),
+  })
+
+  await waitFor(() => expectUnanswered(formOf(0)))
+  expect(document.activeElement).toBe(other())
+})
+
 test('[web-student-content/R8-S1] A failed read after such a 204 leaves the page as it was', async () => {
   await removedAfterReload({ afterDelete: failing })
 

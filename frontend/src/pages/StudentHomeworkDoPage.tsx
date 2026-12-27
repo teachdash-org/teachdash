@@ -637,6 +637,9 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             onReload={() => reload(item.id)}
             onStoredChange={storedChanged}
             onUnsavedChange={unsavedChanged}
+            focusAfterUnseenRemoval={() =>
+              focusHeading(entry.items.indexOf(item) + 1)
+            }
           />
         )}
       />
