@@ -94,7 +94,11 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 	volatile Runnable afterPresenceCounted = () -> {
 	};
 
-	/** Guards {@link #presence}; separate from the monitors of {@link LastSent}, and never held across a database call. */
+	/**
+	 * Guards {@link #presence}, and the registration of a stream against the stop flag. Taken before a bin of
+	 * {@link #streams}, never inside one; separate from the monitors of {@link LastSent}, and never held across a
+	 * database call.
+	 */
 	private final Object presenceLock = new Object();
 
 	/** Entries by session, then by user, so a read or a first state touches one session only. */
@@ -153,8 +157,11 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 	/** Completes every open stream with nothing more: the session is not ended, clients reconnect. */
 	@Override
 	public void stop() {
-		if (!generation.stopped.compareAndSet(false, true)) {
-			return;
+		// Under the lock that open() registers under, so no stream is registered after the loop below has started.
+		synchronized (presenceLock) {
+			if (!generation.stopped.compareAndSet(false, true)) {
+				return;
+			}
 		}
 		scheduler.shutdown();
 		writers.shutdownNow();
@@ -194,18 +201,26 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 			// below releases the stream, which takes the count back.
 			connectPresence(opened);
 			afterPresenceCounted.run();
-			streams.compute(request.sessionId(), (id, open) -> {
-				List<Stream> list = open == null ? new CopyOnWriteArrayList<>() : open;
-				list.add(opened);
-				return list;
-			});
+			boolean registered;
+			// stop() sets its flag under this lock, so its loop sees this stream, or the stream is never registered.
+			synchronized (presenceLock) {
+				registered = !opened.generation.stopped.get();
+				if (registered) {
+					streams.compute(request.sessionId(), (id, open) -> {
+						List<Stream> list = open == null ? new CopyOnWriteArrayList<>() : open;
+						list.add(opened);
+						return list;
+					});
+				}
+			}
+			if (!registered) {
+				// The hub of this open is stopped, and maybe started again: no event may reach this stream.
+				close(opened, CloseReason.HUB_STOPPED);
+				return emitter;
+			}
 			afterRegistration.run();
 			if (opened.released.get()) {
 				removeEntry(opened);
-			}
-			if (opened.generation.stopped.get()) {
-				// The hub stopped, and maybe started again, after the count: stop() did not see this stream.
-				close(opened, CloseReason.HUB_STOPPED);
 			}
 			drain(opened);
 			log.info("Live stream opened for session {}, user {}", request.sessionId(), request.userId());

@@ -26,13 +26,15 @@ import com.teachdash.common.ApiException;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
 import com.teachdash.live.persistence.LiveSessionRepository;
+import com.teachdash.live.persistence.LiveSessionRepository.SessionRow;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The draft PUT when the session or the item goes away between its first checks and the put (design decision D25,
  * live-lesson R14): the answer is 404 and the store holds nothing of the session. The teacher is told nothing, except
- * that a send which drops a draft held before it, while the session is still the student's, announces the drop.
+ * that a send which drops a draft held before it announces the drop while the session is still the student's, or still
+ * runs (the student was removed from it).
  */
 class LiveDraftServiceRaceTest {
 
@@ -53,6 +55,8 @@ class LiveDraftServiceRaceTest {
 
 	private LiveEventHub hub;
 
+	private LiveSessionRepository sessionRows;
+
 	private LiveDraftService service;
 
 	@BeforeEach
@@ -65,8 +69,9 @@ class LiveDraftServiceRaceTest {
 		when(freeText.answerable()).thenReturn(true);
 		ItemTypeRegistry registry = mock(ItemTypeRegistry.class);
 		when(registry.find("free-text")).thenAnswer(call -> Optional.of(freeText));
+		sessionRows = mock(LiveSessionRepository.class);
 		service = new LiveDraftService(store, mock(LiveDraftRateLimiter.class), sessions,
-				mock(LiveSessionRepository.class), new LiveSessionProperties(10, java.time.Duration.ofHours(12),
+				sessionRows, new LiveSessionProperties(10, java.time.Duration.ofHours(12),
 						java.time.Duration.ofHours(1), 50),
 				answers, registry, hub, JsonMapper.builder().build(),
 				Clock.fixed(Instant.parse("2026-01-01T10:05:00Z"), ZoneOffset.UTC));
@@ -144,6 +149,72 @@ class LiveDraftServiceRaceTest {
 		assertEquals(404, thrown.status().value());
 		assertFalse(store.holdsDraftsOf(session.id()));
 		verify(hub, never()).draftDropped(any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("R14: a held draft that a send drops because the student is removed from a running session is announced as dropped")
+	void aHeldDraftOfARemovedStudentIsAnnouncedAsDropped() {
+		// given a held draft, and a student removed between the next check and put, from a session that still runs
+		whenTheStudentLosesTheSessionDuringTheSecondSend();
+		sessionRowIs(Instant.parse("2026-01-01T10:00:00Z"), null);
+		service.send(student, item.toString(), "{\"answer\": \"text\"}");
+
+		// when the student sends the next draft
+		ApiException thrown = assertThrows(ApiException.class,
+				() -> service.send(student, item.toString(), "{\"answer\": \"more text\"}"));
+
+		// then the answer is 404, nothing is held and the teacher is told of the drop once
+		assertEquals(404, thrown.status().value());
+		assertFalse(store.holdsDraftsOf(session.id()));
+		verify(hub).draftDropped(session.id(), student, item);
+	}
+
+	@Test
+	@DisplayName("R14: a held draft that a send drops because the session ended is not announced")
+	void aHeldDraftOfAnEndedSessionIsDroppedSilently() {
+		// given a held draft, and a session that ended between the next check and put
+		whenTheStudentLosesTheSessionDuringTheSecondSend();
+		sessionRowIs(Instant.parse("2026-01-01T10:00:00Z"), Instant.parse("2026-01-01T10:04:00Z"));
+		service.send(student, item.toString(), "{\"answer\": \"text\"}");
+
+		// when the student sends the next draft
+		ApiException thrown = assertThrows(ApiException.class,
+				() -> service.send(student, item.toString(), "{\"answer\": \"more text\"}"));
+
+		// then the answer is 404, nothing is held and no drop is announced
+		assertEquals(404, thrown.status().value());
+		assertFalse(store.holdsDraftsOf(session.id()));
+		verify(hub, never()).draftDropped(any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("R14: a held draft that a send drops because the session expired is not announced")
+	void aHeldDraftOfAnExpiredSessionIsDroppedSilently() {
+		// given a held draft, and a session past the maximum duration of 12 hours between the next check and put
+		whenTheStudentLosesTheSessionDuringTheSecondSend();
+		sessionRowIs(Instant.parse("2025-12-31T22:00:00Z"), null);
+		service.send(student, item.toString(), "{\"answer\": \"text\"}");
+
+		// when the student sends the next draft
+		ApiException thrown = assertThrows(ApiException.class,
+				() -> service.send(student, item.toString(), "{\"answer\": \"more text\"}"));
+
+		// then the answer is 404, nothing is held and no drop is announced
+		assertEquals(404, thrown.status().value());
+		assertFalse(store.holdsDraftsOf(session.id()));
+		verify(hub, never()).draftDropped(any(), any(), any());
+	}
+
+	/** The session is found by both checks of the first send and by the first check of the second only. */
+	private void whenTheStudentLosesTheSessionDuringTheSecondSend() {
+		when(sessions.studentSession(student)).thenReturn(Optional.of(session), Optional.of(session),
+				Optional.of(session), Optional.empty());
+		when(answers.findVisibleItemTypeUnlocked(lesson, item)).thenReturn(Optional.of("free-text"));
+	}
+
+	private void sessionRowIs(Instant startedAt, Instant endedAt) {
+		when(sessionRows.findById(session.id()))
+				.thenReturn(Optional.of(new SessionRow(session.id(), UUID.randomUUID(), lesson, startedAt, endedAt)));
 	}
 
 	@Test

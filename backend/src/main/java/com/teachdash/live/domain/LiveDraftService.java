@@ -82,8 +82,11 @@ public class LiveDraftService {
 		put.replacedItemId().ifPresent(replaced -> hub.draftDropped(session.id(), studentId, replaced));
 		boolean sessionValid = stillValid(studentId, session);
 		if (!sessionValid || answers.findVisibleItemTypeUnlocked(session.lessonId(), item).isEmpty()) {
-			// The teacher knows of a draft held before this put; the hub's own drop, if it ran first, has told them.
-			if (store.drop(session.id(), studentId, item) && sessionValid && put.replacedHeldDraft()) {
+			// The teacher knows of a draft held before this put; the hub's own drop, if it ran first, has told them. A
+			// session that still runs but is no longer the student's means a removal, which only this drop can announce;
+			// after an end or expiry nothing is said.
+			if (store.drop(session.id(), studentId, item) && put.replacedHeldDraft()
+					&& (sessionValid || running(session.id()))) {
 				hub.draftDropped(session.id(), studentId, item);
 			}
 			throw ApiException.notFound();
@@ -96,6 +99,14 @@ public class LiveDraftService {
 	/** Whether the session of the check before the put is still the student's; the put must not outlive it. */
 	private boolean stillValid(UUID studentId, StudentLiveSessionResponse session) {
 		return sessions.studentSession(studentId).filter(current -> current.id().equals(session.id())).isPresent();
+	}
+
+	/** Whether the session is still there, not ended and not past the maximum duration. */
+	private boolean running(UUID sessionId) {
+		return sessionRows.findById(sessionId)
+				.filter(session -> session.endedAt() == null
+						&& session.startedAt().plus(properties.maxDuration()).isAfter(clock.instant()))
+				.isPresent();
 	}
 
 	/** The drafts of a participant of the teacher's active session. */
