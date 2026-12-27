@@ -77,7 +77,7 @@ R36-S36 changes only its Given. R6-S4 keeps its test; R6-S3 changes only a fixtu
 | `teacherVocabulary.spec.ts` | the courses route matches `?kind=ALL`; entry mocks gain `kind` |
 | `vocabulary.spec.ts` | entry mocks gain `kind` |
 | `studentSetup.ts` `isFrameRead` | the dictionary read is `?kind=ALL&page=0&size=1` |
-| `dictionaryEntry.spec.ts` R36-S35 | a student with no course (a course without a target language now shows the entry) |
+| `dictionaryEntry.spec.ts` | the dictionary read it waits for is `?kind=ALL&page=0&size=1`; R36-S35 needs a student with no course (a course without a target language now shows the entry, and no dictionary read is sent) |
 | Specs using `seedStudent` with its default `targetLanguage: null` | the student now has "Dictionary" ("More" at phone width): search tab orders and navigation counts, `rail.spec.ts` first |
 
 ## Workflow follow-up
