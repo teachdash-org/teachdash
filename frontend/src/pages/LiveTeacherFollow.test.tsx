@@ -1031,8 +1031,8 @@ test('[web-content-structure/R31-S6] Following a part that was hidden meanwhile'
     backend({
       put: (init) => answer(init),
       routes: {
-        [PARTS]: (init) =>
-          count++ === 0 ? Response.json(visible()) : read.route(init),
+        [PARTS]: () =>
+          count++ === 0 ? Response.json(visible()) : read.route(),
       },
     })
     await running(['p1'])
@@ -1137,9 +1137,9 @@ test('[web-live-lesson/R10-S24] A part that is refused as hidden and read as not
     backend({
       put: (init) => answer(init),
       routes: {
-        [PARTS]: (init) => {
+        [PARTS]: () => {
           if (count++ === 0) return Response.json(visible())
-          return hold ? read.route(init) : Response.json(list)
+          return hold ? read.route() : Response.json(list)
         },
       },
     })
