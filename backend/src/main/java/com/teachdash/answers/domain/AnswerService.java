@@ -118,7 +118,11 @@ public class AnswerService {
 		ItemType<?> type = registry.find(item.type()).filter(ItemType::answerable).orElseThrow(ApiException::notFound);
 		JsonNode sent = parse(body.text());
 		Outcome outcome = store(studentId, courseId, lessonId, item, type, sent);
-		unfinishedCut.apply(studentId, courseId, item, type, outcome, sent.path("answer"));
+		boolean cut = unfinishedCut.apply(studentId, courseId, item, type, outcome, sent.path("answer"));
+		// Where the answer was written, its own event already has both read again.
+		if (cut && !outcome.wrote()) {
+			events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, false));
+		}
 		return outcome.response().get();
 	}
 

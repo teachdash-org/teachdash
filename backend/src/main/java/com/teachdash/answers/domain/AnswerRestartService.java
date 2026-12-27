@@ -1,5 +1,6 @@
 package com.teachdash.answers.domain;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.answers.persistence.AnswerRepository.AnswerableItem;
+import com.teachdash.answers.persistence.UnfinishedAnswerRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.homework.domain.HomeworkLockReader;
 import com.teachdash.items.domain.ItemType;
@@ -29,10 +31,14 @@ public class AnswerRestartService {
 
 	private final ApplicationEventPublisher events;
 
+	private final UnfinishedAnswerRepository unfinished;
+
 	AnswerRestartService(AnswerRepository answers, ItemTypeRegistry registry, AnswerMediaService answerMedia,
 			HomeworkLockReader locks,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events,
+			UnfinishedAnswerRepository unfinished) {
 		this.answers = answers;
+		this.unfinished = unfinished;
 		this.registry = registry;
 		this.answerMedia = answerMedia;
 		this.locks = locks;
@@ -47,14 +53,17 @@ public class AnswerRestartService {
 		if (locks.isLocked(studentId, itemId)) {
 			throw ApiException.homeworkLocked();
 		}
-		if (item.maxAttempts() != null) {
-			// No delete at all: one after this check would remove a first answer committed between the two.
-			if (answers.hasAnswer(studentId, itemId)) {
-				throw ApiException.conflict("RESTART_NOT_ALLOWED");
-			}
-			return;
+		boolean answerDeleted = false;
+		if (item.maxAttempts() == null) {
+			answerDeleted = deleteAnswer(studentId, lessonId, itemId);
 		}
-		deleteAnswer(studentId, lessonId, itemId);
+		// A limited item gets no delete of its answer at all, only of what is unfinished.
+		else if (answers.hasAnswer(studentId, itemId)) {
+			throw ApiException.conflict("RESTART_NOT_ALLOWED");
+		}
+		if (unfinished.delete(studentId, itemId) && !answerDeleted) {
+			events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true));
+		}
 	}
 
 	@Transactional
@@ -62,16 +71,27 @@ public class AnswerRestartService {
 		lockLesson(studentId, courseId, lessonId);
 		List<UUID> answered = answers.findAnsweredVisibleItemIdsOfLesson(studentId, lessonId);
 		Set<UUID> locked = locks.lockedItems(studentId, answered);
+		Set<UUID> deleted = new HashSet<>();
 		answered.stream()
 				.filter(itemId -> !locked.contains(itemId))
-				.forEach(itemId -> deleteAnswer(studentId, lessonId, itemId));
+				.filter(itemId -> deleteAnswer(studentId, lessonId, itemId))
+				.forEach(deleted::add);
+		List<UUID> restartable = unfinished.findRestartableItemIds(studentId, lessonId);
+		Set<UUID> lockedUnfinished = locks.lockedItems(studentId, restartable);
+		restartable.stream()
+				.filter(itemId -> !lockedUnfinished.contains(itemId))
+				.filter(itemId -> unfinished.delete(studentId, itemId) && !deleted.contains(itemId))
+				.forEach(itemId -> events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, true)));
 	}
 
-	private void deleteAnswer(UUID studentId, UUID lessonId, UUID itemId) {
+	/** True when there was an answer, which is then announced. */
+	private boolean deleteAnswer(UUID studentId, UUID lessonId, UUID itemId) {
 		answerMedia.replaceLinks(studentId, itemId, List.of());
-		if (answers.deleteByStudentAndItem(studentId, itemId) == 1) {
+		boolean deleted = answers.deleteByStudentAndItem(studentId, itemId) == 1;
+		if (deleted) {
 			events.publishEvent(new AnswerSaved(studentId, lessonId, itemId));
 		}
+		return deleted;
 	}
 
 	/** The lock order of the submit: teacher, student, assignment, then the access row. */

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +77,8 @@ public class UnfinishedAnswerService {
 
 	private final HomeworkLockReader locks;
 
+	private final ApplicationEventPublisher events;
+
 	UnfinishedAnswerService(
 			UnfinishedAnswerRepository unfinished,
 			AnswerRepository answers,
@@ -84,7 +87,8 @@ public class UnfinishedAnswerService {
 			ObjectMapper mapper,
 			Clock clock,
 			AnswerMediaService answerMedia,
-			HomeworkLockReader locks) {
+			HomeworkLockReader locks,
+			ApplicationEventPublisher events) {
 		this.unfinished = unfinished;
 		this.answers = answers;
 		this.answerService = answerService;
@@ -93,23 +97,30 @@ public class UnfinishedAnswerService {
 		this.clock = clock;
 		this.answerMedia = answerMedia;
 		this.locks = locks;
+		this.events = events;
 	}
 
-	/** True when a row was stored or removed. */
 	@Transactional
-	public boolean save(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, RequestBodyText body) {
+	public void save(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		Lookup found = lookUp(studentId, courseId, lessonId, itemId);
 		JsonNode value = value(body);
 		requireUnlocked(studentId, itemId);
-		return store(studentId, courseId, found.item(), found.type(), value);
+		if (store(studentId, courseId, found.item(), found.type(), value)) {
+			announce(studentId, lessonId, itemId);
+		}
 	}
 
-	/** True when a row was removed. */
 	@Transactional
-	public boolean delete(UUID studentId, UUID courseId, UUID lessonId, UUID itemId) {
+	public void delete(UUID studentId, UUID courseId, UUID lessonId, UUID itemId) {
 		lookUp(studentId, courseId, lessonId, itemId);
 		requireUnlocked(studentId, itemId);
-		return unfinished.delete(studentId, itemId);
+		if (unfinished.delete(studentId, itemId)) {
+			announce(studentId, lessonId, itemId);
+		}
+	}
+
+	private void announce(UUID studentId, UUID lessonId, UUID itemId) {
+		events.publishEvent(new UnfinishedChanged(studentId, lessonId, itemId, false));
 	}
 
 	public List<UnfinishedEntry> readForStudent(UUID studentId, UUID courseId, UUID lessonId) {
@@ -197,6 +208,7 @@ public class UnfinishedAnswerService {
 		}
 	}
 
+	/** True when a row was stored or removed. */
 	private <P> boolean store(UUID studentId, UUID courseId, AnswerableItem item, ItemType<P> type, JsonNode value) {
 		JsonNode storedPayload = mapper.readTree(item.payload());
 		P payload = mapper.convertValue(storedPayload, type.payloadClass());

@@ -385,4 +385,26 @@ public class AnswerRepository {
 				.param("lessonId", lessonId)
 				.update();
 	}
+
+	/** True when there was a row. */
+	public boolean deleteUnfinishedByStudentAndItem(UUID studentId, UUID itemId) {
+		return jdbc.sql("delete from unfinished_answers where student_id = :studentId and item_id = :itemId")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.update() == 1;
+	}
+
+	/** The items whose row was deleted. */
+	public List<UUID> deleteUnfinishedByStudentAndLesson(UUID studentId, UUID lessonId) {
+		return jdbc.sql("""
+				delete from unfinished_answers u
+				using items i, parts p
+				where u.student_id = :studentId and u.item_id = i.id and p.id = i.part_id and p.lesson_id = :lessonId
+				returning u.item_id
+				""")
+				.param("studentId", studentId)
+				.param("lessonId", lessonId)
+				.query(UUID.class)
+				.list();
+	}
 }

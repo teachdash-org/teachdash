@@ -180,6 +180,39 @@ public class UnfinishedAnswerRepository {
 				.update() == 1;
 	}
 
+	/**
+	 * The items of the lesson whose row a lesson restart may delete: visible ones, but for a limited item with a stored
+	 * answer. Homework locks are for the caller.
+	 */
+	public List<UUID> findRestartableItemIds(UUID studentId, UUID lessonId) {
+		return jdbc.sql("""
+				select u.item_id
+				from unfinished_answers u
+				join items i on i.id = u.item_id
+				join parts p on p.id = i.part_id
+				where u.student_id = :studentId and p.lesson_id = :lessonId and not i.teacher_only and not p.hidden
+				    and (i.max_attempts is null or not exists (
+				        select 1 from answers a where a.student_id = u.student_id and a.item_id = u.item_id))
+				""")
+				.param("studentId", studentId)
+				.param("lessonId", lessonId)
+				.query(UUID.class)
+				.list();
+	}
+
+	public List<UUID> findStudentIds(UUID itemId) {
+		return jdbc.sql("select student_id from unfinished_answers where item_id = :itemId")
+				.param("itemId", itemId)
+				.query(UUID.class)
+				.list();
+	}
+
+	public void deleteByItem(UUID itemId) {
+		jdbc.sql("delete from unfinished_answers where item_id = :itemId")
+				.param("itemId", itemId)
+				.update();
+	}
+
 	private static UnfinishedRow map(ResultSet rs, int rowNum) throws SQLException {
 		Timestamp savedAt = rs.getTimestamp("saved_at");
 		return new UnfinishedRow(
