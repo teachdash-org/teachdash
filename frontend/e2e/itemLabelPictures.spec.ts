@@ -17,7 +17,7 @@ import {
   lessonUrl,
   resultBlock,
   seedStudent,
-  isLivePoll,
+  isFrameRead,
 } from './studentSetup'
 
 // The "Picture labels" item type (web-item-label-pictures R1 to R4) against the real backend: the
@@ -496,7 +496,7 @@ test('[web-item-label-pictures/R3-S9] The student page and the lesson preview sh
     expect(loaded.filter((status) => status >= 400)).toEqual([])
     page.removeAllListeners('response')
     page.on('request', (request) => {
-      if (!isLivePoll(request.url())) sent.push(request.url())
+      if (!isFrameRead(request.url())) sent.push(request.url())
     })
     await selects.nth(0).selectOption({ label: 'a ferry' })
     await expect(selects.nth(0).locator('option:checked')).toHaveText('a ferry')

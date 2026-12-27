@@ -45,7 +45,7 @@ The page's own courses read is repeated on `/student` and course pages. Sharing 
 
 `Rail` gets a flag that leaves `/student/vocabulary` out of its links, before the bar is split, so "More" follows from the count (R47).
 
-On a phone the arriving entry moves "Teachers" under "More" and removes its link. Just before storing "shown", the hook's owner notes the focused element if it is inside `[data-frame-layout]`. In a layout effect of the same commit, if that element is no longer connected, focus goes to the "More" button. Any other focus, and "Teachers" on the wide rail, stays connected and is not touched.
+On a phone the arriving entry moves "Teachers" under "More" and removes its link. Just before storing "shown", the hook's owner notes the focused element if it is inside `[data-frame-layout]`, and the hook stores "shown" with `flushSync`, so no input event can move the focus between the note and the commit. In a layout effect of that commit, if that element is no longer connected, focus goes to the "More" button. Any other focus, and "Teachers" on the wide rail, stays connected and is not touched.
 
 ## Risks / Trade-offs
 

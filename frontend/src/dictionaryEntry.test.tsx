@@ -253,14 +253,15 @@ test('[web-client/R36-S36] The dictionary page opens by its address without the 
     // given
     read = {}
     open('/student/vocabulary', wide)
+    const heading = { name: en.rail.dictionary }
+    await screen.findByRole('heading', heading)
 
-    // when: the second read follows the first one's answer
-    await requested(VOCABULARY)
+    // when: both reads are answered; the page's own reads are counted with them
+    await arrived('courses', 2)
+    await arrived('vocabulary', 2)
 
     // then
-    expect(
-      await screen.findByRole('heading', { name: en.rail.dictionary }),
-    ).toBeTruthy()
+    expect(screen.getByRole('heading', heading)).toBeTruthy()
     expect(texts()).toEqual([
       en.rail.home,
       en.rail.homework,
@@ -378,6 +379,17 @@ test('[web-client/R36-S40] A 401 at the entry’s reads ends the session', async
   }
 })
 
+const tick = () => new Promise((resolve) => setTimeout(resolve))
+
+// Tab in the navigation: to the control that follows the focused one.
+function tabOn() {
+  const controls = Array.from(nav().children).filter(
+    (child) => child.getAttribute('role') !== 'menu',
+  )
+  const next = controls[controls.indexOf(document.activeElement!) + 1]
+  ;(next as HTMLElement).focus()
+}
+
 test('[web-client/R36-S41] The entry arrives without losing focus', async () => {
   const runs: [string, boolean, () => HTMLElement, boolean][] = [
     ['"Teachers" on the rail', true, () => link(en.rail.teachers), false],
@@ -424,6 +436,39 @@ test('[web-client/R36-S41] The entry arrives without losing focus', async () => 
     } else {
       expect(document.activeElement, name).toBe(focused)
     }
+    cleanup()
+    fetchMock.mockClear()
+  }
+
+  // A key pressed between the answer and the commit acts on the navigation of that moment.
+  const presses: [string, () => HTMLElement, () => HTMLElement][] = [
+    ['Tab from "Homework"', () => link(en.rail.homework), () => moreButton()!],
+    [
+      'Tab from "Teachers"',
+      () => link(en.rail.teachers),
+      () => button(en.header.profile),
+    ],
+  ]
+  for (const [name, control, target] of presses) {
+    // given
+    read = {}
+    const answer = held()
+    routes['student/courses'] = answer.handler
+    open('/profile', false)
+    await screen.findByLabelText(en.profile.name)
+    await requested(COURSES)
+    act(() => control().focus())
+
+    // when: `act` holds back what React has only scheduled, so the key comes before it
+    await act(async () => {
+      answer.finish(reply('courses', [course('en')]))
+      while (!read.courses) await tick()
+      await tick()
+      tabOn()
+    })
+
+    // then
+    expect(document.activeElement, name).toBe(target())
     cleanup()
     fetchMock.mockClear()
   }

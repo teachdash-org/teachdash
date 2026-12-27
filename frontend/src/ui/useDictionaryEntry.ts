@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import { currentSessionEpoch } from '../api/client'
 import { readDictionaryEntry } from '../api/dictionaryEntry'
 import type { User } from '../auth/AuthProvider'
@@ -11,7 +12,8 @@ export type DictionaryEntryState = readonly [
 
 // Whether the signed-in student's navigation shows "Dictionary". The answer belongs to one
 // sign-in, so another account, or the same one signing in again, never inherits it.
-// Only "shown" is stored; `onShow` runs just before it, while the old navigation is there.
+// Only "shown" is stored, and committed at once: `onShow` runs just before, while the old
+// navigation is there, and no input event comes between the two.
 export function useDictionaryEntry(
   user: User | undefined,
   [shownFor, setShownFor]: DictionaryEntryState,
@@ -27,7 +29,7 @@ export function useDictionaryEntry(
     void readDictionaryEntry(request.signal).then((entry) => {
       if (!entry || request.signal.aborted) return
       onShow()
-      setShownFor(key)
+      flushSync(() => setShownFor(key))
     })
     return () => request.abort()
   }, [key, shown, setShownFor, onShow])

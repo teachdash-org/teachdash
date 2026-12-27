@@ -31,7 +31,8 @@ test('[web-client/R36-S35] A student without a language course or words has no D
 
   for (const [language, copy] of COPIES) {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto('/profile')
+    // answered, so that no read of this load can pass for one of the next
+    await loadAnswered(page, '/profile', dictionaryRead)
     await chooseLanguage(page, language)
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 800 })
