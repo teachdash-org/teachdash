@@ -8,9 +8,11 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
+  createTeacher,
   createTeacherAndLoginInUi,
   fillLoginForm,
   loginAsAdminInUi,
+  tabKey,
 } from './accounts'
 import { holdRequest } from './hold'
 import { settle, stableBox } from './layout'
@@ -508,4 +510,158 @@ test('[web-client/R29-S8] A row action icon is centred on its label, idle and bu
   ).toBe(true)
   create.release()
   await create.stop()
+})
+
+// A faced row button: its box, its face's box, the left edges of the icon and the shown label,
+// and the space before the icon's drawing and after the label inside the face.
+async function facedGeometry(button: Locator, label: string) {
+  await settle(button.page())
+  return button.evaluate((element, name) => {
+    const face = element.querySelector(':scope > span')!
+    const icon = face.querySelector('svg')!.getBoundingClientRect()
+    const walker = document.createTreeWalker(face, NodeFilter.SHOW_TEXT)
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (text.textContent !== name) continue
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const shown = range.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const ring = face.getBoundingClientRect()
+      const probe = document.createElement('span')
+      probe.style.width = 'var(--button-icon-inset)'
+      probe.style.display = 'block'
+      document.body.append(probe)
+      const inset = probe.getBoundingClientRect().width
+      probe.remove()
+      return {
+        box: [box.x, box.y, box.width, box.height],
+        iconLeft: icon.left,
+        labelLeft: shown.left,
+        before: icon.left - ring.left + inset,
+        after: ring.right - shown.right,
+        kept: box.right - ring.right,
+      }
+    }
+    throw new Error(`Button label not found in the face: "${name}"`)
+  }, label)
+}
+
+// The computed colour of a colour token.
+function colourOf(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${name})`
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, token)
+}
+
+const NONE = 'rgba(0, 0, 0, 0)'
+
+test("[web-client/R29-S10] A quiet row button's focus ring and fills hug its shown icon and label (en and ru)", async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  await narrowOnPhone(page, testInfo)
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const name = `Face Row ${unique}`
+  const admin = await playwright.request.newContext({ baseURL })
+  await createTeacher(admin, name)
+  await admin.dispose()
+  await loginAsAdminInUi(page)
+  await page.goto(`/admin?q=${encodeURIComponent(unique)}`)
+  const row = page.locator('tbody').getByRole('row').filter({ hasText: name })
+
+  for (const [code, t] of LANGUAGES) {
+    await switchLanguage(page, code)
+    const idleLabel = t.adminTeachers.actions.inviteLink
+    const busyLabel = t.adminTeachers.busy.inviteLink
+    const button = row.getByRole('button', { name: idleLabel, exact: true })
+    const face = button.locator(':scope > span').first()
+    await button.scrollIntoViewIfNeeded()
+    await page.mouse.move(0, 0)
+    await stableBox(button)
+    const idle = await facedGeometry(button, idleLabel)
+    const unmoved = (now: typeof idle, state: string) => {
+      const pairs = [
+        ...now.box.map((value, i) => [value, idle.box[i]]),
+        [now.iconLeft, idle.iconLeft],
+      ]
+      for (const [after, before] of pairs) {
+        expect(Math.abs(after - before), `${state} ${code}`).toBeLessThan(0.5)
+      }
+    }
+    expect(
+      Math.abs(idle.before - idle.after),
+      `space before the icon and after the label (${code})`,
+    ).toBeLessThanOrEqual(1)
+    expect(idle.kept, 'the kept width is outside the face').toBeGreaterThan(1)
+
+    // keyboard focus: one ring, on the face
+    await button.focus()
+    await page.keyboard.press(`Shift+${tabKey(browserName)}`)
+    await page.keyboard.press(tabKey(browserName))
+    await expect(button).toBeFocused()
+    await expect(face).toHaveCSS('outline-style', 'solid')
+    await expect(face).toHaveCSS('outline-width', '2px')
+    await expect(face).toHaveCSS('outline-offset', '2px')
+    await expect(face).toHaveCSS(
+      'outline-color',
+      await colourOf(page, '--color-focus-ring'),
+    )
+    await expect(button).toHaveCSS('outline-color', NONE)
+    await expect(button).toHaveCSS('background-color', NONE)
+    await expect(button).toHaveCSS('border-top-width', '0px')
+    const focused = await facedGeometry(button, idleLabel)
+    unmoved(focused, 'focused')
+    expect(Math.abs(focused.labelLeft - idle.labelLeft)).toBeLessThan(0.5)
+    await button.evaluate((element) => (element as HTMLElement).blur())
+
+    // hover and pressed: the fill is the face's
+    await button.hover()
+    if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
+      await expect(face).toHaveCSS(
+        'background-color',
+        await colourOf(page, '--color-surface'),
+      )
+      await expect(button).toHaveCSS('background-color', NONE)
+    }
+    await page.mouse.down()
+    await expect(face).toHaveCSS(
+      'background-color',
+      await colourOf(page, '--color-neutral-background'),
+    )
+    await expect(button).toHaveCSS('background-color', NONE)
+    // released off the button, so no request starts
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+
+    // a press in the kept width starts the request
+    const link = await holdRequest(
+      page,
+      '**/api/admin/users/*/reset-link',
+      'POST',
+    )
+    const box = await stableBox(button)
+    await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2)
+    const busy = row.getByRole('button', { name: busyLabel, exact: true })
+    await expect(busy).toBeDisabled()
+    await page.mouse.move(0, 0)
+    const busyFace = busy.locator(':scope > span').first()
+    await expect(busyFace).toHaveCSS('outline-style', 'none')
+    await expect(busyFace).toHaveCSS('background-color', NONE)
+    await expect(busy).toHaveCSS('background-color', NONE)
+    const running = await facedGeometry(busy, busyLabel)
+    unmoved(running, 'busy')
+    expect(Math.abs(running.labelLeft - idle.labelLeft)).toBeLessThan(0.5)
+    link.release()
+    await link.stop()
+    await expect(
+      row.getByRole('button', { name: idleLabel, exact: true }),
+    ).toBeEnabled()
+  }
 })

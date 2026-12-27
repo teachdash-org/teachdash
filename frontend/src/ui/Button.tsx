@@ -64,6 +64,9 @@ export function Button({
   const Icon = icon ? icons[icon] : null
   const showBusyLabel = busy && busyLabel !== undefined
   const reserved = reserveLabel ?? busyLabel
+  // A quiet row button that keeps width for its busy label draws its ring and fills on an
+  // inner face around the icon and the shown label; the other label stays outside it.
+  const faced = variant === 'quiet' && rowAction && Boolean(busyLabel)
   const classes = [styles.button, styles[variant]]
   if (Icon) classes.push(styles.withIcon)
   if (rowAction) classes.push(styles.rowAction)
@@ -77,6 +80,8 @@ export function Button({
       ref={ref}
       type={type}
       className={classes.join(' ')}
+      // An attribute, not a class: the look at rest is that of the other quiet row buttons.
+      data-faced={faced ? true : undefined}
       disabled={disabled || busy}
       aria-busy={busy ? true : undefined}
       aria-disabled={ariaDisabled ? true : undefined}
@@ -89,8 +94,24 @@ export function Button({
       onClick={onClick}
       onMouseDown={onMouseDown}
     >
-      {Icon && <Icon />}
-      {showBusyLabel ? (
+      {Icon && !faced && <Icon />}
+      {faced ? (
+        <>
+          <span className={styles.face}>
+            {Icon && <Icon />}
+            <span className={showBusyLabel ? styles.label : dimmedLabel}>
+              {showBusyLabel ? busyLabel : children}
+            </span>
+          </span>
+          <span className={styles.ghost} aria-hidden="true">
+            {showBusyLabel ? (
+              <span className={styles.inactive}>{children}</span>
+            ) : (
+              <span className={styles.busyReserve} data-label={busyLabel} />
+            )}
+          </span>
+        </>
+      ) : showBusyLabel ? (
         <span className={styles.labels}>
           <span className={styles.inactive} aria-hidden="true">
             {children}
