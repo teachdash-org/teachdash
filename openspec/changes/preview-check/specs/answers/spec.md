@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R30 A teacher checks an answer of an own item without storing it
-`POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` SHALL check `{answer}` on any own item, hidden or teacher-only: no limit or lock, storing, announcing nothing. 200 `no-store` `{result, marks (R8), acceptedAnswers, units}`; unit `{key, mark, attemptsMax (R31), acceptedAnswers}`. Empty unit: null `mark`, `wrong` in `marks`; all-empty lists units. Order: 403, 401, one 404 (not own, unanswerable), 413, 400 malformed, 409 `ITEM_NOT_CHECKABLE` (photo, voice), 400 invalid.
+`POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` SHALL check `{answer}` on any own item, hidden or teacher-only, by R2/R31 without limit or lock, storing and announcing nothing. 200 `no-store` `{result, marks (R8), acceptedAnswers, units: [{key, mark, attemptsMax (R31), acceptedAnswers}]}`. Empty unit: null `mark`, wrong in `marks`; all-empty lists units. 403, 401, 404 (not own, unanswerable), 413, 400 malformed, 409 `ITEM_NOT_CHECKABLE` (photo, voice), 400 invalid.
 
 #### Scenario: answers/R30-S1 A right answer gives the result, the marks, the accepted answers and the units
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), its lesson "Greetings" holding the gap-fill item "Cats" with the gaps ("cat", "kitty") and ("mat", "rug") and no `maxAttempts`
