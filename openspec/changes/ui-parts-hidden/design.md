@@ -124,7 +124,7 @@ No new screen and no significant layout change: see the visual plan.
 
 ### Visual plan
 
-Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, secondary),
+Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, secondary; the four head buttons with its new `compact` side padding, D31),
 `StatusMessage`, `LiveStatus`, `Text`, `ButtonRow`.
 
 **Lesson page, hidden part head (outline, 64rem, 80rem, 360)**
