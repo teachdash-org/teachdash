@@ -2834,6 +2834,49 @@ function expectNoAnswer() {
   expect(question(1).queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
 }
 
+test('[web-homework/R13-S35] An answer saved on another device', async () => {
+  const stored = answer('a', { result: 'unchecked' })
+  const data = server({
+    items: [
+      item({ id: 'a', answer: stored }),
+      item({ id: 'b' }),
+      item({ id: 'c' }),
+    ],
+  })
+  const later = '2026-03-21T11:00:00Z'
+  backend(data.read, {
+    [answerPath('11', 'b')]: () => {
+      data.setItem('a', {
+        answer: { ...stored, answer: ['dog'], submittedAt: later },
+      })
+      data.setItem('b', { answer: answer('b') })
+      data.setItem('c', {
+        answer: answer('c', { answer: ['fish'], submittedAt: later }),
+      })
+      return saved('b')()
+    },
+  })
+  open()
+  await h1('Week 1')
+  type(2, 'cat')
+  press(saveButton(2))
+  await waitFor(() => expect(panelStates()[1]).toBe('Answered'))
+  await settle()
+
+  expect(box(1).value).toBe('cat')
+  expect(box(3).value).toBe('')
+  for (const number of [1, 3]) {
+    expect(
+      question(number).getByText(en.studentLesson.previousResult),
+    ).toBeTruthy()
+  }
+  expect(panelStates()).toEqual(['Not saved', 'Answered', 'Answered'])
+  expect(counts()).toContain('Not saved: 1')
+  expect(confirmationLines()).toEqual([
+    '1 answer is not saved and will not be sent.',
+  ])
+})
+
 test('[web-homework/R13-S36] The read after a save fails after a newer read', async () => {
   const items = [freeTextItem('a'), freeTextItem('b')]
   const data = queuedReads({ items })

@@ -77,7 +77,7 @@ minimal because of #1349.
 
 ## 5. Answers from another device, deleted files, a blank send
 
-- [ ] 5.1 Move the baseline on an external save, with the A10 and `itemChanged` rules; add
+- [x] 5.1 Move the baseline on an external save, with the A10 and `itemChanged` rules; add
   `[web-live-lesson/R6-S31]` and `[web-homework/R13-S35]`; verify both page test files, R13-S27 and
   R6-S12 unchanged and R6-S36 unchanged
 - [ ] 5.2 Pass the dropped and the kept answers and `replaced` to the `View` (`items/registry.ts`

@@ -206,10 +206,13 @@ Frame rules on the record:
   send started: with one, the baseline is unset and `removed` starts as `droppedAnswers`, so the
   reset files leave. The value it starts from is not added to `removed`: a just sent photo would
   leave with it.
-- `external` grew (A5): the stored answer becomes the baseline; the fitted value is kept if
-  `sameAnswer`. For an `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is
-  the one the own `PUT` returned is not external, so a finished unit that kept its old value (#1289)
-  does not say "Not saved". After an O2 `PUT` the frame does not set the baseline to the sent value.
+- `external` grew (A5): the stored answer becomes the baseline; the field is not written. The
+  frame needs no fitted copy: the baseline is only compared by the body it sends. For an
+  `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is the one the own
+  `PUT` returned is not external, so a finished unit that kept its old value (#1289) does not say
+  "Not saved"; a read that shows the own save before the `PUT` has answered is external until
+  then, and the end sets the baseline to the sent value. After an O2 `PUT` the frame does not set
+  the baseline to the sent value.
 - After its send a frame does not take the focus back when the student has moved it outside the form
   meanwhile.
 - A10: a blank field whose baseline is blank does not move its baseline.

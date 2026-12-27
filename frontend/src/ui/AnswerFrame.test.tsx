@@ -1659,3 +1659,48 @@ test('the page hears of a save also when the frame that sent it is gone', async 
 
   expect(onStoredChange).toHaveBeenCalledWith('i1', 'answered')
 })
+
+// A read that brings a save of another device.
+const otherSave = (answer: unknown) => ({
+  ...storedAnswer(answer),
+  submittedAt: '2026-03-03T10:00:00Z',
+})
+
+test('a field the student emptied takes a save of another device as the saved one', () => {
+  const frame = setup({ stored: storedAnswer(['car']) })
+  type('')
+
+  frame.update({ stored: otherSave(['bus']) })
+  type('car')
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('text typed before the first answer arrives stays, and is unsent', () => {
+  const frame = setup()
+  type('car')
+
+  frame.update({ stored: otherSave(['bus']) })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a read that shows the own save before the `PUT` answers leaves a kept unit saved after the end', async () => {
+  const put = deferred<SentAnswer>()
+  const reread = vi.fn(() => Promise.resolve([storedAnswer(['car'])]))
+  const frame = setup({ send: () => put.promise, reread })
+  type('bus')
+  await press('Check')
+
+  // The server kept the old value of a finished unit.
+  const own = { ...storedAnswer(['car']), submittedAt: sent.submittedAt! }
+  reread.mockImplementation(() => Promise.resolve([own]))
+  frame.update({ stored: own })
+  expect(frame.unsaved()).toBe(true)
+  await act(async () => put.resolve(sent))
+
+  expect(gap().value).toBe('bus')
+  expect(frame.unsaved()).toBe(false)
+})

@@ -3206,6 +3206,62 @@ test("[web-live-lesson/R6-S30] a load sent before the student's own removal", as
   expect(pageSaid()).toBe('')
 })
 
+// What the page shows of `i1` once another device saved "dog" over what this page knew.
+function expectOtherAnswer() {
+  expect(resultText('Мой день')).toContain(en.studentLesson.result.unchecked)
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.previousResult),
+  ).not.toBeNull()
+}
+const otherDevice = () =>
+  stored({ answer: 'dog', submittedAt: '2026-03-02T09:20:00Z' })
+
+test.each([
+  ['a stored', 'cat', [stored({ answer: 'cat' })], unsentNotice()],
+  ['no', '', [], en.live.ended],
+])(
+  '[web-live-lesson/R6-S31] An answer changed on another device, over %s answer',
+  async (_, held, entries, notice) => {
+    const server = answersServer(...entries)
+    await settled({ [ANSWERS]: server.route })
+    expect(value('Мой день')).toBe(held)
+    const untouched = field('Мой день')
+
+    server.entries = [otherDevice()]
+    await updated()
+    await reread()
+
+    expect(field('Мой день')).toBe(untouched)
+    expect(value('Мой день')).toBe(held)
+    expectOtherAnswer()
+    expect(pageSaid()).toBe('')
+    await endLesson()
+    expect(noticeText()).toBe(notice)
+  },
+)
+
+test('[web-live-lesson/R6-S31] An answer changed on another device before the 200 of a later press', async () => {
+  const put = gate(accepted)
+  const server = answersServer(stored({ answer: 'cat' }))
+  await settled({ [ANSWERS]: server.route, [PUT]: put.route })
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.entries = [otherDevice()]
+  await updated()
+  await reread()
+  server.failure = failing
+
+  await put.release()
+  await tick()
+
+  expectOtherAnswer()
+  expect(value('Мой день')).toBe('cat')
+  expect(notLoaded()).toBeNull()
+  expect(itemSaid('Мой день').join('')).toBe('')
+  await endLesson()
+  expect(noticeText()).toBe(unsentNotice())
+})
+
 test('[web-live-lesson/R6-S35] a review is announced after a re-read that was refused', async () => {
   const put = gate(accepted)
   const held = slowRead([reviewed()])

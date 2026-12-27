@@ -241,16 +241,6 @@ export function AnswerFrame({
   // of an earlier one shows.
   const partial = sending ? sending.earlier : record?.sent
 
-  // The 200 of the pending send: what was sent is saved, also while the own read runs, unless
-  // a reset has been seen since the send started (A26).
-  const [seenSent, setSeenSent] = useState(record?.sent)
-  if (record?.sent !== seenSent) {
-    setSeenSent(record?.sent)
-    if (sending && record?.sent && record.dropped === sending.dropped) {
-      setBaseline(sending.value)
-    }
-  }
-
   const unstored =
     fromSending !== undefined &&
     !sameAnswer(entry, fromSending.value, storedValue(record))
@@ -268,6 +258,27 @@ export function AnswerFrame({
     setRemoved([...record.droppedAnswers, baseline])
     setConflict(null)
     setBaseline(undefined)
+  }
+
+  // Another save than this page's counts as saved now, and the field stays. A blank field with
+  // a blank baseline keeps it, so its "Save" cannot store blanks over that answer (A10). This
+  // follows the drop above, which unsets the baseline, and reads the values of before it.
+  const [seenExternal, setSeenExternal] = useState(record?.external ?? 0)
+  if (record && record.external !== seenExternal) {
+    setSeenExternal(record.external)
+    if (!(isBlankValue(value) && isBlankValue(baseline))) {
+      setBaseline(record.answer?.itemChanged ? undefined : storedValue(record))
+    }
+  }
+
+  // The 200 of the pending send: what was sent is saved, also while the own read runs, unless
+  // a reset has been seen since the send started (A26).
+  const [seenSent, setSeenSent] = useState(record?.sent)
+  if (record?.sent !== seenSent) {
+    setSeenSent(record?.sent)
+    if (sending && record?.sent && record.dropped === sending.dropped) {
+      setBaseline(sending.value)
+    }
   }
 
   // A later read ends the lock of a refused request only when it is of another save, or the
