@@ -532,6 +532,17 @@ export function StudentsPage() {
     }
   }, [items, loadError, stale, searchField])
 
+  // "Clear search" leaves when a re-read or Back brings rows or a load error: the focus it
+  // holds goes to the search field.
+  const clearButton = useCallback(
+    (button: HTMLButtonElement | null) => () => {
+      if (document.activeElement === button) {
+        pendingFocus.set(() => searchField.current?.focus())
+      }
+    },
+    [pendingFocus, searchField],
+  )
+
   // The toggle was disabled while the panel loaded, which took focus away: give it back,
   // unless the panel moved focus to one of its own controls.
   useLayoutEffect(() => {
@@ -995,7 +1006,7 @@ export function StudentsPage() {
         <>
           <Text wrap>{t('students.search.noMatch')}</Text>
           <ButtonRow flush>
-            <Button variant="secondary" onClick={clearSearch}>
+            <Button ref={clearButton} variant="secondary" onClick={clearSearch}>
               {t('students.search.clear')}
             </Button>
           </ButtonRow>

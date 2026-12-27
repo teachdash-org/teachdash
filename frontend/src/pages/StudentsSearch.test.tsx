@@ -1967,6 +1967,103 @@ test('[web-teacher-students/R11-S29] A pinned row over a search without a match'
   await act(async () => gate.release())
 })
 
+test.each(['rows', 'a failure'])(
+  '[web-teacher-students/R11-S6] Back that answers with %s takes the focused "Clear search" to the field',
+  async (outcome) => {
+    // given Back from a search with no match, held, the focus on "Clear search"
+    const gate = held()
+    const answer = searchable(people(5))
+    backend((params) =>
+      params.get('q')
+        ? answer(params)
+        : gate.promise.then(() =>
+            outcome === 'rows' ? answer(params) : failure(),
+          ),
+    )
+    openAt(['/teacher/students', '/teacher/students?q=zzz'])
+    const clear = await screen.findByRole('button', {
+      name: en.students.search.clear,
+    })
+    await go(-1)
+    clear.focus()
+    expect(document.activeElement).toBe(clear)
+
+    // when
+    await act(async () => gate.release())
+
+    // then
+    await screen.findByText(
+      outcome === 'rows' ? 'Student 01' : en.students.loadFailed,
+    )
+    expect(clear.isConnected).toBe(false)
+    await waitForFocus(searchBox)
+  },
+)
+
+test('[web-teacher-students/R11-S6] A "Clear search" that leaves without the focus moves nothing', async () => {
+  // given Back from a search with no match, held, the focus on "Add student"
+  const gate = held()
+  const answer = searchable(people(5))
+  backend((params) =>
+    params.get('q') ? answer(params) : gate.promise.then(() => answer(params)),
+  )
+  openAt(['/teacher/students', '/teacher/students?q=zzz'])
+  await screen.findByText(en.students.search.noMatch)
+  await go(-1)
+  addButton().focus()
+
+  // when
+  await act(async () => gate.release())
+
+  // then
+  await screen.findByText('Student 01')
+  expect(document.activeElement).toBe(addButton())
+})
+
+test.each(['rows', 'a failure'])(
+  '[web-teacher-students/R11-S6] A re-read that ends in %s takes the focused "Clear search" to the field',
+  async (outcome) => {
+    // given a search with no match, a student added, and what the re-read brings still held
+    const gate = held()
+    let added = false
+    const state = world(
+      people(5),
+      {
+        [ADD]: () => {
+          added = true
+          state.all = [...state.all, zoe()]
+          return json({ id: '999', setPasswordLink: NEW_LINK }, 201)
+        },
+        'GET teacher/students/999': () => gate.promise.then(() => json(zoe())),
+      },
+      (answer) => (params) =>
+        added && outcome === 'a failure'
+          ? gate.promise.then(failure)
+          : answer(params),
+    )
+    openAt(['/teacher/students?q=zzz'])
+    await screen.findByText(en.students.search.noMatch)
+    await add()
+    const clear = screen.getByRole('button', {
+      name: en.students.search.clear,
+    })
+    clear.focus()
+    expect(document.activeElement).toBe(clear)
+
+    // when
+    await act(async () => gate.release())
+
+    // then
+    if (outcome === 'rows') {
+      await waitFor(() => expect(rowNames()).toEqual(['Zoe Young']))
+    } else {
+      await screen.findByText(en.students.loadFailed)
+    }
+    expect(clear.isConnected).toBe(false)
+    await waitForFocus(searchBox)
+  },
+)
+
 test('[web-teacher-students/R11-S30] A corrected address and a pinned or searched row', async () => {
   // a pinned student outside the page, with the notice: the new address shows at once
   const gate = held()

@@ -22,11 +22,13 @@ rules (used by the vocabulary screens and the import list).
   filters `items` and `total` by teacher and answers 404 for another teacher's student
   (`list-paging` R1 and the enrolment tests on `main`; no backend change).
 - **Hook (O2).** Reuse `useVocabularyList`; the admin page is not touched. It needs, as small
-  options that leave its present users unchanged: the announcement texts independent of `options`
-  (`options` also turns on held-row focus, which would fight R3-S14 and R3-S20); the target of the
+  options that leave its present users unchanged: the announcement texts; the target of the
   focus after a successful "Try again" (h1, D4), while a pager that is gone still hands focus to
   the search field; a way for `drop` to lower `total`, only when the row is in `items` and never
-  below 0 (K6). A rename is not needed. Alternatives:
+  below 0 (K6). The held focus of the list area (`web-vocabulary` R3) stays on for every user but
+  one with `retryTarget`, that is this page, whose own rules (R3-S14, R3-S20) it would fight; the
+  page itself hands a focused "Clear search" that leaves to the search field. A rename is not
+  needed. Alternatives:
   a new hook extracted from the admin page (about 450 lines moved, risk for its R6 and R2) or a
   copy inside `StudentsPage.tsx` (a third copy of the rules).
 - **Pin (D3, K2-K5, K8).** The shown list is the pinned students in the order added, then the
@@ -155,7 +157,8 @@ U+00A0 after a one-letter word.
 - Pager: `nav` "Pages", icon buttons with tooltip, ends `disabled`, focus to the other chevron,
   never `<body>`.
 - Status region announces each search, page, Back once. After "Clear search" focus the field; after
-  removing the sole row focus "Add student"; after a successful "Try again" focus the h1 (D4).
+  removing the sole row focus "Add student"; after a successful "Try again" focus the h1 (D4). When a
+  re-read or Back removes a focused "Clear search", focus the field.
 
 ### Components and tokens
 
