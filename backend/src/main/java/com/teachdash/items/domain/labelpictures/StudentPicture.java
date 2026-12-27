@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record StudentPicture(
 		String url,
 		String alt,
-		String caption) { // STUB: the student view does not fill it yet
+		String caption) {
 
 	public StudentPicture(String url, String alt) {
 		this(url, alt, null);

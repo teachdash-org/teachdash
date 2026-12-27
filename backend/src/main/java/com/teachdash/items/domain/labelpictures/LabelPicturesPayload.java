@@ -31,4 +31,8 @@ public record LabelPicturesPayload(
 	public static final int MAX_LABEL_LENGTH = 100;
 
 	public static final int MAX_ALT_LENGTH = 300;
+
+	public static final int MAX_CAPTION_LENGTH = 300;
+
+	public static final int MAX_OTHER_ANSWERS = 4;
 }

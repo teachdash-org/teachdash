@@ -12,8 +12,8 @@ public record LabelPicture(
 		@NotBlank @CanonicalUuid String mediaId,
 		@NotBlank @Size(max = LabelPicturesPayload.MAX_LABEL_LENGTH) String label,
 		@NotBlankIfPresent @Size(max = LabelPicturesPayload.MAX_ALT_LENGTH) String alt,
-		String caption, // STUB: no constraints yet
-		List<String> otherAnswers) { // STUB: no constraints or behaviour yet
+		@NotBlankIfPresent @Size(max = LabelPicturesPayload.MAX_CAPTION_LENGTH) String caption,
+		@Size(max = LabelPicturesPayload.MAX_OTHER_ANSWERS) List<@NotBlank @Size(max = LabelPicturesPayload.MAX_LABEL_LENGTH) String> otherAnswers) {
 
 	public LabelPicture(String mediaId, String label, String alt) {
 		this(mediaId, label, alt, null, null);
