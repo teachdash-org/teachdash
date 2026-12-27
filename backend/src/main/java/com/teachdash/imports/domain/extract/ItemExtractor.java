@@ -25,6 +25,14 @@ public interface ItemExtractor {
 	/** What to transcribe for this type. */
 	String promptText();
 
+	/**
+	 * The same for a region with kept pictures at these {@code places}, empty for none. Only a type whose text speaks of
+	 * pictures overrides it.
+	 */
+	default String promptText(String places) {
+		return promptText();
+	}
+
 	/** One line on how the type looks on a page, for the layout prompt. */
 	default String layoutHint() {
 		return "";

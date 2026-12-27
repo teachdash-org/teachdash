@@ -65,7 +65,7 @@ public class ImportExtractionService {
 		String outcome = "INTERNAL_ERROR";
 		try (ExtractionPermits.Permit permit = permits.acquire(teacherId)) {
 			byte[] jpeg = crops.cut(teacherId, importId, n, rect);
-			ExtractionAnswer draft = regions.ask(teacherId, course, extractor, jpeg);
+			ExtractionAnswer draft = regions.ask(teacherId, course, extractor, jpeg, "");
 			outcome = "OK";
 			return draft;
 		}

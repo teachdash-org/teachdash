@@ -22,7 +22,7 @@ Backend scenarios only, one test per scenario, the scenario ID at the start of t
 
 ## 5. Prompts and the guard (backend)
 
-- [ ] 5.1 The layout texts, the variant of the two open prompts and the picture places given to the block request. Verify: R34-S9 to S11, R35-S7, R26-S5 to S8, R11-S2, R11-S12 and R21-S11 pass; a break of the guard (the sentence given without a picture) fails R34-S10
+- [x] 5.1 The layout texts, the variant of the two open prompts and the picture places given to the block request. Verify: R34-S9 to S11, R35-S7, R26-S5 to S8, R11-S2, R11-S12 and R21-S11 pass; a break of the guard (the sentence given without a picture) fails R34-S10
 
 ## 6. `llmCheck` cases (backend)
 

@@ -33,13 +33,19 @@ class FreeTextExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
+		return promptText("");
+	}
+
+	@Override
+	public String promptText(String places) {
 		return OpenTaskPrompts.of(
 				"This type is a task the student answers in own writing: open questions, writing, rewriting or giving "
 						+ "an opinion. Copy into \"prompt\", as Markdown, everything printed for the task: the task line, "
 						+ "its questions and points, notes, tables, a box of words or phrases, an example answer or "
 						+ "model text and a reading passage. Only what is named below is left out.",
 				"Answer \"other_type\" when the task only asks to speak. A task that asks both to speak and to write "
-						+ "is of this type.");
+						+ "is of this type.",
+				places);
 	}
 
 	@Override
