@@ -1171,7 +1171,10 @@
       "hideFor": "Hide from students: {{title}}",
       "shown": "Part “{{title}}” is shown to students.",
       "hiddenDone": "Part “{{title}}” is hidden from students.",
-      "inHomework": "An item of this part is in a homework that is not finished."
+      "inHomework": "An item of this part is in a homework that is not finished.",
+      "showAll": "Show all hidden parts",
+      "showingAll": "Showing…",
+      "allShown": "All parts are shown to students."
     },
     "delete": {
       "action": "Delete",

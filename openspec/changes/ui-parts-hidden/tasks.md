@@ -17,10 +17,10 @@ and updated, never run.
 
 ## 2. Show, hide and show all
 
-- [ ] 2.1 The head button and its states, merge by id, failures and 404, the pressed button held (`ui/useRevealedParts.ts`) (design.md decisions 2-5); verify R28-S2 to S8, R28-S11 and R29-S5 (R28-S11: the test sets the measured tops itself, answers after more than 500 ms and checks the scroll, so it depends on no font; proven to fail without the compensation and without the new trigger) in `frontend/src/pages/LessonPageHiddenParts.test.tsx` (or a second file if it grows large)
-- [ ] 2.2 "Show all hidden parts"; verify R29-S1 to S4 there
-- [ ] 2.3 Data rules; verify R28-S9, R28-S10 and R29-S6 there, each proven able to fail by replacing the list or part with the answer and by taking the delete's "part gone" path
-- [ ] 2.4 Russian and keyboard; verify R30-S1 and R30-S3 there
+- [x] 2.1 The head button and its states, merge by id, failures and 404, the pressed button held (`ui/useRevealedParts.ts`) (design.md decisions 2-5); verify R28-S2 to S8, R28-S11 and R29-S5 (R28-S11: the test sets the measured tops itself, answers after more than 500 ms and checks the scroll, so it depends on no font; proven to fail without the compensation and without the new trigger) in `frontend/src/pages/LessonPageHiddenParts.test.tsx` (or a second file if it grows large)
+- [x] 2.2 "Show all hidden parts"; verify R29-S1 to S4 there
+- [x] 2.3 Data rules; verify R28-S9, R28-S10 and R29-S6 there, each proven able to fail by replacing the list or part with the answer and by taking the delete's "part gone" path
+- [x] 2.4 Russian and keyboard; verify R30-S1 and R30-S3 there
 - [x] 2.5 Update the older Vitest tests of the lists that gain a button: search `frontend/src` for "Down: ", "Вниз: " and the four-button assertions (`PartDialogs.test.tsx`, which also takes web-content-structure R10-S2; `LessonPage.test.tsx`, `ruPages.test.tsx`, `ui/useRevealedParts.test.tsx` uses its own harness); verify those files pass
 
 ## 3. Items of a hidden part

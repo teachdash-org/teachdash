@@ -33,7 +33,13 @@ import {
   type Item,
 } from '../api/items'
 import { listLessons, type Lesson, type ListedLesson } from '../api/lessons'
-import { listParts, movePart, setPartHidden, type Part } from '../api/parts'
+import {
+  listParts,
+  movePart,
+  setPartHidden,
+  showAllParts,
+  type Part,
+} from '../api/parts'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryFor,
@@ -45,6 +51,7 @@ import { catalogueRow } from '../items/catalogue'
 import { FrameBanner, OWN_QUERY_CHANGE } from '../ui/AppFrame'
 import { BuilderHeader, UnseenActions } from '../ui/BuilderHeader'
 import { Button } from '../ui/Button'
+import { ButtonRow } from '../ui/ButtonRow'
 import { ButtonLink } from '../ui/ButtonLink'
 import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -158,6 +165,7 @@ type Status =
   | { kind: 'homework'; name: string; count: number }
   | { kind: 'gone' }
   | { kind: 'error' }
+  | { kind: 'allShown' }
 
 type PartButton = 'rename' | 'up' | 'down' | 'delete' | 'visibility'
 
@@ -322,6 +330,10 @@ function LessonView({
     partId: string
     message: 'errors.generic' | 'parts.visibility.inHomework'
   }>()
+  // "Show all hidden parts" runs.
+  const [showingAll, setShowingAll] = useState(false)
+  // Counts the show and hide presses: a press takes banners away above the pressed button.
+  const [visibilityPresses, setVisibilityPresses] = useState(0)
   // The list reload after an action failed: the rows stay and an alert offers "Try again".
   const [listError, setListError] = useState(false)
   const [listRetrying, setListRetrying] = useState(false)
@@ -943,12 +955,91 @@ function LessonView({
     setSettled((count) => count + 1)
   }
 
+  // The answer of a show or hide is a snapshot that may be older than what the page has read
+  // since, so only `hidden` and `updatedAt` are taken from it, by id.
+  function mergeVisibility(answered: Part[]) {
+    // A list read that started earlier must not bring the old mark back.
+    partsSeq.current++
+    const byId = new Map(answered.map((part) => [part.id, part]))
+    setParts((current) =>
+      current?.map((item) => {
+        const part = byId.get(item.id)
+        return part
+          ? { ...item, hidden: part.hidden, updatedAt: part.updatedAt }
+          : item
+      }),
+    )
+  }
+
+  // Show all hidden parts (web-content-structure R29). It holds the page as a move does.
+  async function onShowAll(button: HTMLButtonElement) {
+    if (lock.current || items.busy()) return
+    lock.current = 'move'
+    setStatus(undefined)
+    setVisibilityAlert(undefined)
+    setShowingAll(true)
+    let answer: Part[] | undefined
+    let failure: unknown
+    try {
+      answer = await showAllParts(courseId, lessonId)
+    } catch (caught) {
+      failure = caught
+    }
+    if (!mounted.current || notFoundShown.current) {
+      lock.current = undefined
+      return
+    }
+    setShowingAll(false)
+    // The button leaves with the last hidden part: the lesson's title takes the focus,
+    // unless the teacher has moved it meanwhile.
+    const focusTitle = () => {
+      pendingFocus.set(() => {
+        if (!focusMoved(button)) heading.current?.focus()
+      })
+      setSettled((count) => count + 1)
+    }
+    if (answer) {
+      mergeVisibility(answer)
+      setStatus({ kind: 'allShown' })
+      focusTitle()
+      void reloadParts()
+      void releaseLock('move')
+      return
+    }
+    if (isNotFound(failure)) {
+      // The lesson is gone.
+      lock.current = undefined
+      showGone()
+      return
+    }
+    // (A 401 shows nothing: the session-ended flow runs.)
+    if (failure instanceof ApiError && failure.status === 401) {
+      lock.current = undefined
+      return
+    }
+    // The server may have applied the call, so the parts are read again.
+    setStatus({ kind: 'error' })
+    void reloadParts()
+    await releaseLock('move')
+    const read = await latestReload.current
+    if (
+      mounted.current &&
+      Array.isArray(read) &&
+      !(read as Part[]).some((part) => part.hidden)
+    ) {
+      focusTitle()
+    }
+  }
+
   // Show or hide one part (web-content-structure R28). It holds the page as a move does. The
-  // answer is a snapshot that may be older than what the page has read since, so only
-  // `hidden` and `updatedAt` are taken from it, by id.
+  // pressed button keeps its place (R28-S11).
   async function onVisibility(part: Part) {
     if (lock.current || items.busy()) return
     reveal.markAction(part.id)
+    // Not only the focused element: a click gives Safari's buttons no focus.
+    const pressed = () => partButtons.get(`visibility:${part.id}`) ?? null
+    reveal.holdPosition(pressed())
+    setVisibilityPresses((count) => count + 1)
     lock.current = 'move'
     setStatus(undefined)
     setVisibilityAlert(undefined)
@@ -968,14 +1059,10 @@ function LessonView({
     }
     setVisibilityBusy(undefined)
     if (answer) {
-      const { id, hidden, updatedAt } = answer
-      // A list read that started earlier must not bring the old mark back.
-      partsSeq.current++
-      setParts((current) =>
-        current?.map((item) =>
-          item.id === id ? { ...item, hidden, updatedAt } : item,
-        ),
-      )
+      const { id, hidden } = answer
+      // Measured right before the change, however long the answer took.
+      reveal.holdPosition(pressed())
+      mergeVisibility([answer])
       // The title as the page shows it now: the answer's may be an older one.
       const title =
         latestParts.current?.find((item) => item.id === id)?.title ?? part.title
@@ -1288,8 +1375,13 @@ function LessonView({
   // This also clears the id of a part deleted before its items answered (the holder of the
   // id was unknown then, R1-S34).
   // The reveal rule of the part heads (R9-S16 to R9-S29): S is the part of the selected item.
+  const hiddenIds = parts
+    ?.filter((part) => part.hidden)
+    .map((part) => part.id)
+    .sort()
   const reveal = useRevealedParts({
     wide,
+    layoutState: `${visibilityPresses} ${hiddenIds?.join()}`,
     selectedItemId,
     selectedPartId:
       selection?.kind === 'found'
@@ -3976,7 +4068,8 @@ function LessonView({
                 status.kind !== 'error' &&
                 status.kind !== 'lessonRenamed' &&
                 status.kind !== 'itemMoved' &&
-                status.kind !== 'homework'
+                status.kind !== 'homework' &&
+                status.kind !== 'allShown'
               )
                 ? status.kind === 'gone'
                   ? t('parts.errors.gone')
@@ -3986,13 +4079,17 @@ function LessonView({
                       ? status.to === undefined
                         ? t('items.movedTo', { part: status.title })
                         : t('items.movedToLesson', { lesson: status.title })
-                      : status.kind === 'homework'
-                        ? t('homeworkDialog.success', status)
-                        : status.kind === 'moved'
-                          ? t('parts.moved', status)
-                          : status.kind === 'lessonRenamed'
-                            ? t('lessons.renamed', { title: status.title })
-                            : t(`parts.${status.kind}`, { title: status.title })
+                      : status.kind === 'allShown'
+                        ? t('parts.visibility.allShown')
+                        : status.kind === 'homework'
+                          ? t('homeworkDialog.success', status)
+                          : status.kind === 'moved'
+                            ? t('parts.moved', status)
+                            : status.kind === 'lessonRenamed'
+                              ? t('lessons.renamed', { title: status.title })
+                              : t(`parts.${status.kind}`, {
+                                  title: status.title,
+                                })
                 : undefined}
             </StatusMessage>
             {status?.kind === 'itemMoved' && status.to !== undefined ? (
@@ -4026,6 +4123,26 @@ function LessonView({
                 retryRef={listRetry}
                 onRetry={() => void retryList()}
               />
+            ) : null}
+            {!selecting && parts.some((part) => part.hidden) ? (
+              <ButtonRow flush>
+                <Button
+                  variant="secondary"
+                  ariaDisabled={showingAll}
+                  reserveLabel={t(
+                    showingAll
+                      ? 'parts.visibility.showAll'
+                      : 'parts.visibility.showingAll',
+                  )}
+                  onClick={(event) => void onShowAll(event.currentTarget)}
+                >
+                  {t(
+                    showingAll
+                      ? 'parts.visibility.showingAll'
+                      : 'parts.visibility.showAll',
+                  )}
+                </Button>
+              </ButtonRow>
             ) : null}
             {parts.length === 0 ? (
               // Under the load alert the list is not known to be empty (R12-S10).
