@@ -174,9 +174,9 @@ class LlmCheckTest {
 			new Page("import too many gaps", 5, "ru", "en", LlmCheckTest::notShortened),
 			new Page("import column bands", 6, "ru", null,
 					List.of("theory", "gap-fill", "true-false", "test", "theory", "gap-fill", "test"), 0),
-			Page.titled("import task line", 7, "ru", "en", LlmCheckTest::taskLineTitled),
-			Page.titled("import task line in Russian", 8, "ru", null, LlmCheckTest::russianTaskLineTitled),
-			Page.titled("import passage under the task line", 9, "ru", "en", LlmCheckTest::passageKept));
+			new Page("import task line", 7, "ru", "en", LlmCheckTest::taskLineTitled),
+			new Page("import task line in Russian", 8, "ru", null, LlmCheckTest::russianTaskLineTitled),
+			new Page("import passage under the task line", 9, "ru", "en", LlmCheckTest::passageKept));
 
 	/** The task lines and words of the passage as pages 7 to 9 print them, written before any answer was seen. */
 	private static final String PAST_TASK = "Put the verbs into the past simple.";
@@ -229,8 +229,7 @@ class LlmCheckTest {
 
 	/**
 	 * {@code gaps} is the number of gaps the gap-fill item must have, so that it is whole; 0 is not checked. A page with
-	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}. Of a {@code detailed} page a wrong answer
-	 * is written with its blocks.
+	 * a {@code rule} is judged by it and not by {@code types} and {@code gaps}.
 	 */
 	private record Page(
 			String name,
@@ -239,20 +238,14 @@ class LlmCheckTest {
 			String target,
 			List<String> types,
 			int gaps,
-			Predicate<List<PageAnalysis.Block>> rule,
-			boolean detailed) {
+			Predicate<List<PageAnalysis.Block>> rule) {
 
 		Page(String name, int number, String instruction, String target, List<String> types, int gaps) {
-			this(name, number, instruction, target, types, gaps, null, false);
+			this(name, number, instruction, target, types, gaps, null);
 		}
 
 		Page(String name, int number, String instruction, String target, Predicate<List<PageAnalysis.Block>> rule) {
-			this(name, number, instruction, target, List.of(), 0, rule, false);
-		}
-
-		static Page titled(String name, int number, String instruction, String target,
-				Predicate<List<PageAnalysis.Block>> rule) {
-			return new Page(name, number, instruction, target, List.of(), 0, rule, true);
+			this(name, number, instruction, target, List.of(), 0, rule);
 		}
 	}
 
@@ -299,7 +292,7 @@ class LlmCheckTest {
 		return passage && task;
 	}
 
-	private static boolean extracted(PageAnalysis.Block block, String type) {
+	static boolean extracted(PageAnalysis.Block block, String type) {
 		return block.status() == PageAnalysis.Status.EXTRACTED && type.equals(block.type());
 	}
 
@@ -308,16 +301,16 @@ class LlmCheckTest {
 	}
 
 	/** Whether the block is a theory block whose text holds the printed words. */
-	private static boolean holds(PageAnalysis.Block block, String printed) {
+	static boolean holds(PageAnalysis.Block block, String printed) {
 		return extracted(block, "theory") && plain((String) block.payload().get("text")).contains(plain(printed));
 	}
 
 	/** Without letter case, repeated spaces and the final stop. */
-	private static String plain(String text) {
+	static String plain(String text) {
 		return text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip().replaceAll("\\.$", "");
 	}
 
-	/** Every block with its rectangle, title and theory text: the pages are invented, so this is no book's content. */
+	/** Every block with its rectangle, title and content: the pages are invented, so this is no book's content. */
 	private static String described(List<PageAnalysis.Block> blocks) {
 		return blocks.stream().map(block -> {
 			String line = (block.status() == PageAnalysis.Status.EXTRACTED
@@ -326,8 +319,21 @@ class LlmCheckTest {
 					+ " at " + rectangle(block.rect())
 					+ (block.continues() == null ? "" : " continued at " + rectangle(block.continues()))
 					+ ", title " + block.title();
-			return extracted(block, "theory") ? line + "\n" + block.payload().get("text") : line;
+			return block.status() == PageAnalysis.Status.EXTRACTED ? line + "\n" + content(block) : line;
 		}).collect(Collectors.joining("\n"));
+	}
+
+	/** The texts of a theory block or an open task in full, of another exercise the start of its payload. */
+	private static String content(PageAnalysis.Block block) {
+		return switch (block.type()) {
+			case "theory" -> String.valueOf(block.payload().get("text"));
+			case "free-text", "voice-recording" -> "prompt:\n" + block.payload().get("prompt")
+					+ (block.payload().containsKey("text") ? "\ntext:\n" + block.payload().get("text") : "");
+			default -> {
+				String payload = String.valueOf(block.payload());
+				yield payload.length() > 300 ? payload.substring(0, 300) + "..." : payload;
+			}
+		};
 	}
 
 	private static String rectangle(CropRect rect) {
@@ -360,6 +366,15 @@ class LlmCheckTest {
 		}
 	}
 
+	/** The number of gaps of the gap-fill items. */
+	static long gaps(List<PageAnalysis.Block> blocks) {
+		return blocks.stream()
+				.filter(block -> "gap-fill".equals(block.type()) && block.payload() != null)
+				.flatMap(block -> ((List<?>) block.payload().get("segments")).stream())
+				.filter(segment -> "gap".equals(((Map<?, ?>) segment).get("type")))
+				.count();
+	}
+
 	@Test
 	@DisplayName("llmCheck: translation and import against a real model")
 	void translationAndImport() throws IOException, InterruptedException, ExecutionException {
@@ -369,7 +384,7 @@ class LlmCheckTest {
 		Files.createDirectories(OUTPUT);
 		Files.deleteIfExists(OUTPUT.resolve("table.txt"));
 		Files.deleteIfExists(OUTPUT.resolve("wrong-answers.txt"));
-		List<byte[]> images = List.of(
+		List<byte[]> images = new ArrayList<>(List.of(
 				LlmCheckImages.twoColumns(OUTPUT.resolve("page-1.png")),
 				LlmCheckImages.beyondTheLimits(OUTPUT.resolve("page-2.png")),
 				LlmCheckImages.continued(OUTPUT.resolve("page-3.png")),
@@ -378,11 +393,18 @@ class LlmCheckTest {
 				LlmCheckImages.columnBands(OUTPUT.resolve("page-6.png")),
 				LlmCheckImages.taskLine(OUTPUT.resolve("page-7.png")),
 				LlmCheckImages.russianTaskLine(OUTPUT.resolve("page-8.png")),
-				LlmCheckImages.passageUnderTaskLine(OUTPUT.resolve("page-9.png")));
+				LlmCheckImages.passageUnderTaskLine(OUTPUT.resolve("page-9.png"))));
+		List<Page> pages = new ArrayList<>(PAGES);
+		for (LlmCheckOpenRules.Case open : LlmCheckOpenRules.CASES) {
+			int number = images.size() + 1;
+			LlmCheckImages.Drawn drawn = open.draw().apply(OUTPUT.resolve("page-" + number + ".png"));
+			images.add(drawn.png());
+			pages.add(new Page(open.name(), number, open.instruction(), open.target(), open.ruleFor(drawn)));
+		}
 		String baseUrl = System.getenv("LLM_BASE_URL");
 		if (baseUrl == null || baseUrl.isBlank()) {
 			try (LlmCheckBridge bridge = new LlmCheckBridge(OUTPUT.resolve("bridge.log"))) {
-				check(images, bridge.baseUrl(), bridge.key(), "scripts/llm-bridge");
+				check(images, pages, bridge.baseUrl(), bridge.key(), "scripts/llm-bridge");
 			}
 		}
 		else {
@@ -391,7 +413,7 @@ class LlmCheckTest {
 				fail("llmCheck cannot run: LLM_BASE_URL is set and LLM_API_KEY is not");
 			}
 			requireReachable(URI.create(baseUrl));
-			check(images, baseUrl, key, "LLM_BASE_URL");
+			check(images, pages, baseUrl, key, "LLM_BASE_URL");
 		}
 	}
 
@@ -406,7 +428,7 @@ class LlmCheckTest {
 		}
 	}
 
-	private void check(List<byte[]> images, String baseUrl, String key, String server)
+	private void check(List<byte[]> images, List<Page> pages, String baseUrl, String key, String server)
 			throws IOException, InterruptedException, ExecutionException {
 		StandardEnvironment environment = new StandardEnvironment();
 		Map<String, Object> given = new LinkedHashMap<>();
@@ -432,7 +454,7 @@ class LlmCheckTest {
 			for (Words words : WORDS) {
 				runs.put(words.name(), submitted(threads, () -> translated(words, llm, llmProperties, translation)));
 			}
-			for (Page page : PAGES) {
+			for (Page page : pages) {
 				byte[] png = images.get(page.number() - 1);
 				runs.put(page.name(), submitted(threads, () -> analysed(page, png, llm, extraction)));
 			}
@@ -488,27 +510,15 @@ class LlmCheckTest {
 						: block.type() + " failed " + block.failureCode())
 				.toList();
 		if (page.rule() != null) {
-			if (page.rule().test(analysis.blocks())) {
-				return Outcome.pass();
-			}
-			String types = String.join(", ", found);
-			return page.detailed()
-					? Outcome.wrong(types, described(analysis.blocks()))
-					: Outcome.wrong(types);
+			return page.rule().test(analysis.blocks())
+					? Outcome.pass()
+					: Outcome.wrong(String.join(", ", found), described(analysis.blocks()));
 		}
 		if (!found.equals(page.types())) {
-			return Outcome.wrong(String.join(", ", found));
+			return Outcome.wrong(String.join(", ", found), described(analysis.blocks()));
 		}
-		if (page.gaps() > 0) {
-			long gaps = analysis.blocks()
-					.stream()
-					.filter(block -> "gap-fill".equals(block.type()))
-					.flatMap(block -> ((List<?>) block.payload().get("segments")).stream())
-					.filter(segment -> "gap".equals(((Map<?, ?>) segment).get("type")))
-					.count();
-			if (gaps != page.gaps()) {
-				return Outcome.wrong("gap-fill with " + gaps + " gaps");
-			}
+		if (page.gaps() > 0 && gaps(analysis.blocks()) != page.gaps()) {
+			return Outcome.wrong("gap-fill with " + gaps(analysis.blocks()) + " gaps", described(analysis.blocks()));
 		}
 		return Outcome.pass();
 	}
