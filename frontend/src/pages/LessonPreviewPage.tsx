@@ -119,7 +119,7 @@ function Preview({
     },
   )
 
-  const courseTypes = useCourseItemTypes(preview.targetLanguage === null)
+  const courseTypes = useCourseItemTypes(preview.targetLanguage)
 
   const page = (
     <Page layout="lesson">

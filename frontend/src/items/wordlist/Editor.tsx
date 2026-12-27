@@ -60,8 +60,19 @@ function wordsFrom(payload: WordlistPayload | null | undefined): Word[] {
 
 // A position that `before` already has keeps its id, so a payload that only changes texts
 // leaves the inputs mounted.
-const withIds = (words: Word[], before: readonly Row[] = []): Row[] =>
-  words.map((word, at) => ({ id: before[at]?.id ?? newId(), ...word }))
+// While the course is not known, a translation with a line break takes the growing field: a
+// one-line input would drop the break at the first edit (D25). A row keeps that mark.
+const withIds = (
+  words: Word[],
+  unknownCourse: boolean,
+  before: readonly Row[] = [],
+): Row[] =>
+  words.map((word, at) => ({
+    id: before[at]?.id ?? newId(),
+    ...word,
+    grows:
+      before[at]?.grows || (unknownCourse && /[\r\n]/.test(word.translation)),
+  }))
 
 const wordsOf = (rows: readonly Row[]): Word[] =>
   rows.map(({ word, translation }) => ({ word, translation }))
@@ -136,7 +147,8 @@ function Field({
   max: number
   error: string | undefined
   inputRef?: (element: HTMLInputElement | null) => void
-  // A field of several lines that grows with its text: the definition of a term.
+  // A field of several lines that grows with its text: the definition of a term, and a
+  // translation with a line break while the course is not known.
   multiline?: boolean
   // The row of a definition or translation, to find the field again when it is replaced.
   translationRow?: number
@@ -194,7 +206,9 @@ export function WordlistEditor({
   const { t, i18n } = useTranslation()
   const hintId = useId()
   const listId = useId()
-  const termList = use(TermListContext)
+  const listCase = use(TermListContext)
+  const termList = listCase === 'terms'
+  const unknownCourse = listCase === 'unknown'
   const maxTranslation = termList
     ? MAX_DEFINITION_LENGTH
     : MAX_TRANSLATION_LENGTH
@@ -202,10 +216,14 @@ export function WordlistEditor({
     typeof payload?.translationLanguage === 'string'
       ? payload.translationLanguage
       : ''
-  const [rows, setRows] = useState(() => withIds(wordsFrom(payload)))
+  const [rows, setRows] = useState(() =>
+    withIds(wordsFrom(payload), unknownCourse),
+  )
   // Resync during the render, as React advises for state derived from a prop.
   const derived = wordsFrom(payload)
-  if (!jsonEqual(derived, wordsOf(rows))) setRows(withIds(derived, rows))
+  if (!jsonEqual(derived, wordsOf(rows))) {
+    setRows(withIds(derived, unknownCourse, rows))
+  }
 
   const latest = useRef(rows)
   const snapshot = useRef<readonly Row[] | undefined>(undefined)
@@ -402,7 +420,7 @@ export function WordlistEditor({
                         lang={
                           translationLanguage || (termList && lang) || undefined
                         }
-                        multiline={termList}
+                        multiline={termList || row.grows}
                         translationRow={row.id}
                         from={
                           termList

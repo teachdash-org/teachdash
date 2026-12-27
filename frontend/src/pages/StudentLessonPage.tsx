@@ -152,7 +152,7 @@ function Lesson({
         createVocabularyEntry({ courseId, lessonId, ...entry }),
     },
   )
-  const courseTypes = useCourseItemTypes(course?.targetLanguage === null)
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
   const heading =
     loaded.status === 'notFound'
       ? t('parts.pageTitleFallback')

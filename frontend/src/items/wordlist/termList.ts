@@ -1,6 +1,7 @@
 import { use, useMemo } from 'react'
 import { ItemTypesContext, type AnyItemTypeEntry } from '../registry'
 import { wordlistEntry } from './entry'
+import type { ListCase } from './TermListContext'
 
 // A course known to have no target language has a list of terms in place of the word list
 // (web-item-wordlist R4). It is the same type with the same Editor and View, so that neither
@@ -20,21 +21,31 @@ export const termListEntry: typeof wordlistEntry = {
 
 export type CourseItemTypes = {
   types: readonly AnyItemTypeEntry[]
-  termList: boolean
+  termList: ListCase
 }
 
 // The one source of the fact and of the item types it gives, for every page that shows a
-// lesson. `termList` is true only for a course that answered and has no target language.
-export function useCourseItemTypes(termList: boolean): CourseItemTypes {
+// lesson. It takes the course's target language: null when the course answered that it has
+// none, undefined while the course is not known.
+export function useCourseItemTypes(
+  targetLanguage: string | null | undefined,
+): CourseItemTypes {
   const types = use(ItemTypesContext)
+  const termList: ListCase =
+    targetLanguage === null
+      ? 'terms'
+      : targetLanguage === undefined
+        ? 'unknown'
+        : 'words'
   return useMemo(
     () => ({
       termList,
-      types: termList
-        ? types.map((entry) =>
-            entry.code === termListEntry.code ? termListEntry : entry,
-          )
-        : types,
+      types:
+        termList === 'terms'
+          ? types.map((entry) =>
+              entry.code === termListEntry.code ? termListEntry : entry,
+            )
+          : types,
     }),
     [types, termList],
   )

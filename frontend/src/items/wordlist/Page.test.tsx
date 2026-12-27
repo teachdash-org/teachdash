@@ -885,67 +885,109 @@ test.each([
   },
 )
 
-test('[web-item-wordlist/R4-S11] A later failed course request keeps the known answer', async () => {
-  let courses = 0
-  let lessons = 0
-  let answer: (response: Response) => void = () => {}
-  backend([itemOf({ words: terms })], null, {
-    'GET teacher/courses/c1': () =>
-      ++courses === 1
-        ? courseOfTerms()
-        : new Promise<Response>((resolve) => {
-            answer = resolve
-          }),
-    'GET teacher/courses/c1/lessons': () =>
-      ++lessons === 1
-        ? problem(500, 'INTERNAL_ERROR')
-        : json([{ id: 'l1', title: 'Greetings', position: 1 }]),
-  })
-  open('?item=w1')
-  await screen.findByRole('group', { name: 'Terms' })
-  const retry = screen.getByRole('button', { name: en.ui.tryAgain })
-  retry.focus()
-  fireEvent.click(retry)
-  const field = termInput(1)
-  field.focus()
-  fireEvent.change(field, { target: { value: 'Forces' } })
+test.each([
+  {
+    run: 'no target language',
+    target: null,
+    group: 'Terms',
+    label: termInput,
+    rows: /^Terms, Force - A push or a pull/,
+    offered: en.items.types.termList.full,
+    missing: en.items.types.wordlist.full,
+    lang: 'ru',
+    meaningLang: 'ru',
+  },
+  {
+    run: 'the target language en',
+    target: 'en',
+    group: 'Words',
+    label: (n: number) => input(`Word ${n}`),
+    rows: /^Vocab, Force - A push or a pull/,
+    offered: en.items.types.wordlist.full,
+    missing: en.items.types.termList.full,
+    lang: 'en',
+    meaningLang: null,
+  },
+])(
+  '[web-item-wordlist/R4-S11] A later failed course request keeps the known answer: $run',
+  async ({
+    target,
+    group,
+    label,
+    rows,
+    offered,
+    missing,
+    lang,
+    meaningLang,
+  }) => {
+    const known = () =>
+      json({
+        id: 'c1',
+        title: 'Physics 7',
+        instructionLanguage: 'ru',
+        targetLanguage: target,
+      })
+    const meaning = (n: number) =>
+      target ? input(`Translation ${n}`) : definition(n)
+    let courses = 0
+    let lessons = 0
+    let answer: (response: Response) => void = () => {}
+    backend([itemOf({ words: terms })], target, {
+      'GET teacher/courses/c1': () =>
+        ++courses === 1
+          ? known()
+          : new Promise<Response>((resolve) => {
+              answer = resolve
+            }),
+      'GET teacher/courses/c1/lessons': () =>
+        ++lessons === 1
+          ? problem(500, 'INTERNAL_ERROR')
+          : json([{ id: 'l1', title: 'Greetings', position: 1 }]),
+    })
+    open('?item=w1')
+    await screen.findByRole('group', { name: group })
+    const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+    retry.focus()
+    fireEvent.click(retry)
+    const field = label(1)
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Forces' } })
 
-  // when the course request fails and the lessons answer
-  await act(async () => answer(problem(500, 'INTERNAL_ERROR')))
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull(),
-  )
+    // when the course request fails and the lessons answer
+    await act(async () => answer(problem(500, 'INTERNAL_ERROR')))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull(),
+    )
 
-  // then the same Editor, with its text and focus
-  expect(courses).toBe(2)
-  expect(termInput(1)).toBe(field)
-  expect(field.value).toBe('Forces')
-  expect(document.activeElement).toBe(field)
-  const row = within(
-    screen.getByRole('list', { name: 'Items in “Vocabulary”' }),
-  ).getByRole('button')
-  expect(row.getAttribute('aria-label') ?? row.textContent).toMatch(
-    /^Terms, Force - A push or a pull/,
-  )
-  for (const n of [1, 2, 3]) {
-    expect(termInput(n).getAttribute('lang')).toBe('ru')
-    expect(definition(n).getAttribute('lang')).toBe('ru')
-  }
-  // with nothing unsaved "Add item" opens the picker at once
-  fireEvent.change(field, { target: { value: 'Force' } })
-  fireEvent.click(screen.getByRole('button', { name: en.items.add }))
-  const list = screen.getByRole('list', { name: en.items.picker.label })
-  expect(
-    within(list).getByRole('button', {
-      name: new RegExp(en.items.types.termList.full),
-    }),
-  ).toBeTruthy()
-  expect(
-    within(list).queryByRole('button', {
-      name: new RegExp(en.items.types.wordlist.full),
-    }),
-  ).toBeNull()
-})
+    // then the same Editor, with its text and focus
+    expect(courses).toBe(2)
+    expect(label(1)).toBe(field)
+    expect(field.value).toBe('Forces')
+    expect(document.activeElement).toBe(field)
+    const row = within(
+      screen.getByRole('list', { name: 'Items in “Vocabulary”' }),
+    ).getByRole('button')
+    expect(row.getAttribute('aria-label') ?? row.textContent).toMatch(rows)
+    for (const n of [1, 2, 3]) {
+      expect(label(n).getAttribute('lang')).toBe(lang)
+      expect(meaning(n).getAttribute('lang')).toBe(meaningLang)
+    }
+    // with nothing unsaved "Add item" opens the picker at once
+    fireEvent.change(field, { target: { value: 'Force' } })
+    fireEvent.click(screen.getByRole('button', { name: en.items.add }))
+    const list = screen.getByRole('list', { name: en.items.picker.label })
+    expect(
+      within(list).getByRole('button', {
+        name: new RegExp(offered),
+      }),
+    ).toBeTruthy()
+    expect(
+      within(list).queryByRole('button', {
+        name: new RegExp(missing),
+      }),
+    ).toBeNull()
+  },
+)
 
 test('[web-item-wordlist/R4-S13] The keyboard works without the language select', async () => {
   await openTerms({ words: terms.slice(0, 2) })

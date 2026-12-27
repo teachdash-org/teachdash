@@ -515,7 +515,7 @@ export function StudentLivePage() {
         }),
     },
   )
-  const courseTypes = useCourseItemTypes(course?.targetLanguage === null)
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
   const heading = session?.lessonTitle || t('live.title')
   const ready = loaded.status === 'ready' ? loaded : undefined
   const again = read.status === 'ready' && !ended ? read.again : undefined

@@ -590,10 +590,13 @@ const typed = 'The amount of matter here'
 
 // The lesson page whose course and lessons requests failed, with the word list Editor of a
 // stored list open; "Try again" reads both once more, the course held.
-async function lessonWithUnknownCourse(routes: Record<string, Route> = {}) {
+async function lessonWithUnknownCourse(
+  routes: Record<string, Route> = {},
+  words = two,
+) {
   const course = held()
   const lesson = { id: 'l1', title: 'Forces', position: 1 }
-  backend({ words: two }, 'TEACHER', {
+  backend({ words }, 'TEACHER', {
     'GET teacher/courses/c1': inTurn(failing, course.route),
     'GET teacher/courses/c1/lessons': inTurn(failing, () => json([lesson])),
     [`PATCH ${ITEMS}/w1`]: (init) =>
@@ -617,6 +620,17 @@ async function lessonWithUnknownCourse(routes: Record<string, Route> = {}) {
     answer: async () => {
       await course.release(json(courseOfTerms))
       await screen.findByRole('group', { name: 'Terms' })
+    },
+    // the course answers: it has a target language
+    answerWithLanguage: async () => {
+      await course.release(json({ ...courseOfTerms, targetLanguage: 'en' }))
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByRole('button')
+            .filter((b) => b.textContent === en.ui.tryAgain),
+        ).toEqual([]),
+      )
     },
   }
 }
@@ -693,6 +707,237 @@ test.each([
     })
   },
 )
+
+// A line break of a stored definition while the course is not known.
+
+const broken = word('Force', 'A push.\nUnit: newton.')
+
+const echo: Route = (init) =>
+  json({
+    id: 'w1',
+    type: 'wordlist',
+    title: 'Mechanics',
+    payload: (JSON.parse(String(init!.body)) as { payload: unknown }).payload,
+    position: 1,
+    version: 2,
+    createdAt: '',
+    updatedAt: '',
+  })
+
+const savedWords = async () => {
+  fireEvent.click(within(pane()).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent()).toHaveLength(1))
+  return (sent()[0].body as { payload: Payload }).payload.words
+}
+
+// One typed character at the end of what the field holds.
+const typeOne = (field: HTMLInputElement) =>
+  fireEvent.change(field, { target: { value: `${field.value}!` } })
+
+test.each([
+  { run: 'a line feed', stored: '\n' },
+  { run: 'a carriage return', stored: '\r' },
+])(
+  '[web-item-wordlist/R4-S10] An edit keeps the line break of a definition while the course is not known: $run',
+  async ({ stored }) => {
+    const words = [word('Force', `A push.${stored}Unit: newton.`), two[1]]
+    backend({ words }, 'TEACHER', {
+      'GET teacher/courses/c1': failing,
+      [`PATCH ${ITEMS}/w1`]: echo,
+    })
+    open(PAGES.editor)
+    await screen.findByRole('group', { name: 'Words' })
+    expect(textbox('Translation 2').tagName).toBe('INPUT')
+
+    typeOne(textbox('Translation 1'))
+    expect(textbox('Translation 1').tagName).toBe('TEXTAREA')
+    expect(await savedWords()).toEqual([
+      word('Force', 'A push.\nUnit: newton.!'),
+      two[1],
+    ])
+  },
+)
+
+test.each([
+  { run: 'no target language', terms: true },
+  { run: 'the target language en', terms: false },
+])(
+  '[web-item-wordlist/R4-S12] A late answer keeps the field of a definition with a line break: $run',
+  async ({ terms }) => {
+    const page = await lessonWithUnknownCourse({}, [broken, two[1]])
+    pressPageRetry()
+    const field = textbox('Translation 1')
+    field.focus()
+    typeOne(field)
+    field.setSelectionRange(2, 6)
+
+    await (terms ? page.answer() : page.answerWithLanguage())
+    const after = textbox(terms ? 'Definition 1' : 'Translation 1')
+    expect(after).toBe(field)
+    expect(document.activeElement).toBe(field)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 6])
+    expect(field.value).toBe(`${broken.translation}!`)
+    expect(await savedWords()).toEqual([
+      word('Force', `${broken.translation}!`),
+      two[1],
+    ])
+  },
+)
+
+test('[web-item-wordlist/R4-S10] "Discard changes" while the course is not known keeps the line break of the rows it makes', async () => {
+  backend({ words: [two[1], broken] }, 'TEACHER', {
+    'GET teacher/courses/c1': failing,
+    [`PATCH ${ITEMS}/w1`]: echo,
+  })
+  open(PAGES.editor)
+  await screen.findByRole('group', { name: 'Words' })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove word 1' }))
+  fireEvent.click(within(pane()).getByRole('button', { name: /^Discard/ }))
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: en.items.discard.confirm,
+    }),
+  )
+  // the second row is a new one
+  const field = await waitFor(() => textbox('Translation 2'))
+
+  expect(field.tagName).toBe('TEXTAREA')
+  typeOne(field)
+  expect(await savedWords()).toEqual([
+    two[1],
+    word('Force', `${broken.translation}!`),
+  ])
+})
+
+test('[web-item-wordlist/R4-S10] "Load saved version" while the course is not known keeps the line break it brings into a row', async () => {
+  let saves = 0
+  const stored = (translation: string, version: number) => () =>
+    json([
+      {
+        id: 'w1',
+        type: 'wordlist',
+        title: 'Mechanics',
+        payload: { words: [word('Force', translation)] },
+        position: 1,
+        version,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ])
+  backend({ words: [] }, 'TEACHER', {
+    'GET teacher/courses/c1': failing,
+    [`GET ${ITEMS}`]: inTurn(
+      stored('A push.', 1),
+      stored(broken.translation, 2),
+    ),
+    [`PATCH ${ITEMS}/w1`]: (init) =>
+      ++saves === 1
+        ? json({ status: 409, code: 'VERSION_CONFLICT' }, 409)
+        : echo(init),
+  })
+  open(PAGES.editor)
+  await screen.findByRole('group', { name: 'Words' })
+  expect(textbox('Translation 1').tagName).toBe('INPUT')
+  typeOne(textbox('Translation 1'))
+  fireEvent.click(within(pane()).getByRole('button', { name: 'Save' }))
+  const load = await screen.findByRole('button', {
+    name: en.items.editor.conflict.load,
+  })
+  // a press is ignored until the list request of the conflict has answered
+  const confirm = await waitFor(() => {
+    fireEvent.click(load)
+    return screen.getByRole('button', { name: en.items.discard.confirm })
+  })
+  fireEvent.click(confirm)
+
+  await waitFor(() =>
+    expect(textbox('Translation 1').value).toBe(broken.translation),
+  )
+  typeOne(textbox('Translation 1'))
+  fireEvent.click(within(pane()).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent()).toHaveLength(2))
+  expect((sent()[1].body as { payload: Payload }).payload.words).toEqual([
+    word('Force', `${broken.translation}!`),
+  ])
+})
+
+test('[web-item-wordlist/R4-S10] A course known to have a target language keeps a one-line translation', async () => {
+  backend(
+    { translationLanguage: 'ru', words: [broken] },
+    'TEACHER',
+    {},
+    {
+      ...courseOfTerms,
+      targetLanguage: 'en',
+    },
+  )
+  open(PAGES.editor)
+  await screen.findByRole('group', { name: 'Words' })
+  expect(textbox('Translation 1').tagName).toBe('INPUT')
+})
+
+test('[web-item-wordlist/R4-S10] A live session of another course whose course list fails is a word list', async () => {
+  const session = (id: string, courseId: string, lessonId: string) => () =>
+    json({
+      id,
+      courseId,
+      lessonId,
+      lessonTitle: 'Forces',
+      teacherName: 'Anna Smith',
+      startedAt: '2026-03-02T09:00:00Z',
+      endedAt: null,
+      participants: [],
+    })
+  const next = 'student/courses/c2/lessons/l2'
+  backend({ words: two }, 'STUDENT', {
+    'GET student/live-session': inTurn(
+      session('s1', 'c1', 'l1'),
+      session('s2', 'c2', 'l2'),
+    ),
+    'GET student/courses': inTurn(() => json([courseOfTerms]), failing),
+    [`GET ${next}`]: () =>
+      json({
+        id: 'l2',
+        title: 'Verbs',
+        position: 1,
+        parts: [
+          {
+            id: 'p2',
+            title: 'Vocabulary',
+            position: 1,
+            items: [
+              {
+                id: 'w2',
+                type: 'wordlist',
+                title: null,
+                content: { words: [word('run', 'бежать')] },
+              },
+            ],
+          },
+        ],
+      }),
+    [`GET ${next}/answers`]: () => json([]),
+  })
+  open(PAGES.studentLive)
+  const first = await listOf('Force')
+  await waitFor(() => expect(marks(first)[0]).toEqual([false, true]))
+
+  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
+  await act(async () =>
+    FakeEventSource.instances[0].emit('state', {
+      sessionId: 's2',
+      lessonId: 'l2',
+      endedAt: null,
+      partId: null,
+      itemId: null,
+      presence: { teacherConnected: true, participants: [] },
+    }),
+  )
+  const list = await listOf('run')
+  // the failed course list has been read
+  await act(async () => {})
+  expect(marks(list)).toEqual([[false, false]])
+})
 
 test('[web-item-wordlist/R4-S12] A late answer sends the focus of the language select to the first term', async () => {
   const page = await lessonWithUnknownCourse()

@@ -307,9 +307,11 @@ function LessonView({
     title?: string
     language?: string
     hasTargetLanguage?: boolean
+    // Null when the course has none, undefined while not known.
+    targetLanguage?: string | null
     failed: boolean
   }>()
-  const courseTypes = useCourseItemTypes(course?.hasTargetLanguage === false)
+  const courseTypes = useCourseItemTypes(course?.targetLanguage)
   const itemTypes = courseTypes.types
   const [lessons, setLessons] = useState<ListedLesson[]>()
   const [parts, setParts] = useState<Part[]>()
@@ -512,6 +514,7 @@ function LessonView({
               courseResult.value.targetLanguage ??
               courseResult.value.instructionLanguage,
             hasTargetLanguage: Boolean(courseResult.value.targetLanguage),
+            targetLanguage: courseResult.value.targetLanguage,
             failed: false,
           }
         : // A failed re-read keeps what an answer said of the course's languages.
@@ -519,6 +522,7 @@ function LessonView({
             failed: true,
             language: known?.language,
             hasTargetLanguage: known?.hasTargetLanguage,
+            targetLanguage: known?.targetLanguage,
           },
     )
     const results = [courseResult, lessonsResult, partsResult]
@@ -1537,7 +1541,7 @@ function LessonView({
             position: selection.index + 1,
             total: selection.count,
             // The content is in the course's language; the UI language stands in only when the
-            // course request failed.
+            // course request failed and never answered.
             lang: course?.language ?? i18n.resolvedLanguage ?? i18n.language,
             draft: itemDraft,
             saving: savingItem === selection.item.id,

@@ -276,7 +276,7 @@ test('[web-item-wordlist/R1-S8] A payload that changes from outside replaces the
 function Terms({ words }: { words: Word[] }) {
   const [payload, setPayload] = useState<WordlistPayload>({ words })
   return (
-    <TermListContext value>
+    <TermListContext value="terms">
       <WordlistEditor
         payload={payload}
         onChange={(next) => {

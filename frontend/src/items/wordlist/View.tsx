@@ -36,7 +36,7 @@ export function WordlistView({
     reload,
   } = useWordlistAdd()
   const ui = i18n.resolvedLanguage ?? i18n.language
-  const termList = use(TermListContext)
+  const termList = use(TermListContext) === 'terms'
   const words = Array.isArray(content?.words) ? content.words : []
   const language = content?.translationLanguage ?? ''
   // A stored language of a list of terms is never shown as text.

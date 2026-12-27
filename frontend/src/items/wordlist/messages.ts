@@ -10,7 +10,14 @@ import {
 
 // A row of the Editor with its local id; the snapshot is the rows as they stood at the Save
 // press, so a message goes to a row by its id, not by its position.
-export type Row = { id: number; word: string; translation: string }
+// `grows` marks a row whose translation stands in the growing field whatever the course turns
+// out to be (the Editor sets it; it is never sent).
+export type Row = {
+  id: number
+  word: string
+  translation: string
+  grows?: boolean
+}
 export type Side = 'word' | 'translation'
 
 export type Message = { key: string; values: Record<string, number> }

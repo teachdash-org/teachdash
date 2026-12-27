@@ -197,7 +197,7 @@ function Live({ sessionId }: { sessionId: string }) {
     [sessionId],
   )
 
-  const courseTypes = useCourseItemTypes(preview.targetLanguage === null)
+  const courseTypes = useCourseItemTypes(preview.targetLanguage)
   const numbered = numberItems(preview.parts, courseTypes.types)
   const studentIds = participants.map(({ studentId }) => studentId)
   const answers = useLiveAnswers({
