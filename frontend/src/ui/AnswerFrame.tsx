@@ -53,6 +53,10 @@ export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
 const savedAt = (record: ItemRecord | undefined) =>
   record?.sent?.submittedAt ?? record?.answer?.submittedAt
 
+// What the record holds as stored: a mount, the recorder note and A25 must agree on it.
+const storedValue = (record: ItemRecord | undefined): unknown =>
+  record?.sent ? record.sent.value : record?.answer?.answer
+
 // A field with nothing in it: no value, blank text, or only blank parts.
 function isBlankValue(value: unknown): boolean {
   if (value === undefined || value === null) return true
@@ -160,9 +164,7 @@ export function AnswerFrame({
   // is gone again, as after a reset of another item, nothing is restored.
   const leftDuringSend = useRef(false)
   // What a mount starts from: the sent value until a read covers it, else the stored one.
-  const [start] = useState<unknown>(() =>
-    record?.sent ? record.sent.value : record?.answer?.answer,
-  )
+  const [start] = useState(() => storedValue(record))
   // The send whose value the mount takes: a pending one, or a failed one that no frame has
   // shown, as none could while the fields were held.
   const [taken] = useState(
@@ -251,11 +253,7 @@ export function AnswerFrame({
 
   const unstored =
     fromSending !== undefined &&
-    !sameAnswer(
-      entry,
-      fromSending.value,
-      record?.sent ? record.sent.value : answer?.answer,
-    )
+    !sameAnswer(entry, fromSending.value, storedValue(record))
 
   // Whether a stored entry is an answer of the current item with this value.
   const holds = (answer: StoredAnswer | undefined, value: unknown) =>
@@ -519,7 +517,7 @@ export function AnswerFrame({
   // Field and baseline as a mount has them, with the files of the `View`: what was typed for a
   // failed send is not stored and can no longer be sent (A25).
   function showStored() {
-    const stored = record?.sent ? record.sent.value : record?.answer?.answer
+    const stored = storedValue(record)
     setValue(stored)
     setBaseline(stored)
     setViewKey((count) => count + 1)
