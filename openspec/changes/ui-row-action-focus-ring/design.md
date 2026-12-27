@@ -14,7 +14,7 @@
 
 ### D1 An inner face carries the ring and the fills (B2)
 
-Only for `rowAction` with `busyLabel`, the `button` is the invisible hit area with today's size and an inner `span.face` around the icon and the shown label carries the ring and the fills; the hidden reserve shares the grid cell.
+Only for a quiet row button (`variant="quiet"` and `rowAction`) with a `busyLabel`, the `button` is the invisible hit area with today's size and an inner `span.face` around the icon and the shown label carries the ring and the fills; the hidden reserve shares the grid cell.
 
 Rejected:
 
@@ -30,29 +30,30 @@ A fill on the whole button would have the same lopsided blank and disagree with 
 
 ### D3 Forced colours show two rings
 
-The button keeps the global outline with a transparent colour, never `outline: none` or `outline: 0`. In forced-colours mode the system paints transparent outlines, so the button's ring shows around the face's ring. Accepted (proposal D3), as for the current rail item. R29-S10 is stated with forced colours off.
+The button keeps the global outline with a transparent colour, never `outline: none` or `outline: 0`. In forced-colours mode the system paints transparent outlines, so the button's ring shows around the face's ring. Accepted (proposal D3), as for the current rail item. The R29 sentence excepts forced colours (proposal D10), and R29-S10 is stated with them off.
 
 ### D4 Scope inside the shared `Button`
 
-The face applies to every `rowAction` button with a `busyLabel`; no page is edited (proposal D4). Face fills are written for `quiet` only, the one variant used that way (constitution §7); a later row action of another variant with a `busyLabel` adds its own face fill. Form submits, the password toggle, other `reserveLabel` buttons, row actions without a busy label and `ButtonLink` keep today's markup and CSS.
+The face applies only to a `variant="quiet"` `rowAction` button with a `busyLabel`, the one variant used that way today (proposal D4 as narrowed by D11, constitution §7); no page is edited. A row action of another variant with a `busyLabel` keeps today's markup and look, so an on-accent or danger label is never left on an unfilled face. Form submits, the password toggle, other `reserveLabel` buttons, row actions without a busy label and `ButtonLink` keep today's markup and CSS.
 
 ### D5 Implementation constraint (from the research; not spec text)
 
 **B2 shape that keeps the tests (implementation constraint, not spec text):**
 - `button.rowAction.faced` (padding 0, no border, transparent, one grid cell) > `span.face` [svg, `span.label`] + `span.ghost` [the other label: `span.busyReserve[data-label]` idle, `span.inactive` busy].
 - This keeps `:scope > span > span` = shown + hidden. In the busy state put `aria-hidden` on the ghost wrapper: `Button.test.tsx:120-123` takes the first span whose text is the idle label.
-- `.face`: the button's padding, border width and radius, `justify-self: start`, stretched height, `align-items` and `align-content: center`; `.labels` keeps `align-self: baseline`. Measured: width, height, icon, label and row baseline identical.
+- `.face`: the button's padding (with the icon-led start inset `calc(var(--space-group) - var(--button-icon-inset))`, which the faced button no longer applies), the `--space-inline` gap, border width and radius, the `.button` `transition` with `transition: none` under `prefers-reduced-motion: reduce` (neither is inherited), `justify-self: start`, stretched height, `align-items` and `align-content: center`; `.labels` keeps `align-self: baseline`. Measured: width, height, icon, label and row baseline identical.
 - Tokens: `--space-group`, `--button-icon-inset`, `--icon-size`, `--space-inline`, `--border-width`, `--radius`, the three focus tokens and the existing fill colours. None added or changed.
 
 Also:
 
-- The rules that reach the icon and the label through the button (`.rowAction:not(.danger) > svg` for the muted icon, `.rowAction > .labels` and `.withIcon.rowAction > .labels` for the baseline) must still apply inside the face.
+- The rules that reach the icon and the label through the button (`.rowAction:not(.danger) > svg` for the muted icon, `.quiet[aria-disabled='true'] > svg` for the dimmed icon, `.rowAction > .labels` and `.withIcon.rowAction > .labels` for the baseline) must still apply inside the face.
 - **Specificity.** `.quiet:hover…`, `:where([data-hover-row]) .quiet:hover…` and `.quiet:active…` paint the button itself (the same kind of rule exists for `.dangerText`). Their faced-button override must win over them, so that the faced button paints no fill in any state; the face takes the quiet fills, with the `[data-hover-row]` surface fill on hover and the pressed fill winning over it. The existing selectors stay as they are.
 - `styles/cssRules.test.ts` (R27-S7) allows `:hover` only inside the one `@media (hover: hover)` block of `Button.module.css`, so the face's hover rules go there.
 - Fills follow the button's state (`button:hover`, `button:active`, not the face's own), so the whole hit area lights the face; a disabled button gets no fill.
 
 ### Other requirements
 
+- **web-client/R27-S8** is reworded (proposal D9): in a faced button the icon is first in the face. Its existing tests render no faced button and stay as they are.
 - **web-client/R30-S1 stays true:** `base.css` keeps its one `:focus-visible` rule, no CSS file gets `outline: none` or `outline: 0`, and the elements it tabs through (login and not-found pages) are not faced buttons. A faced button still computes a 2px solid outline at 2px offset; its colour is transparent and the face draws the visible ring with the same tokens (R29-S10), as the current rail item does.
 - **web-client/R38-S7 stays true:** its "Rename" has no busy label, so it is not faced and takes the surface and neutral fills itself. For a faced quiet button in a hovered row, the R38 rule "takes the surface fill on its own hover" holds on its face.
 - **web-client/R29-S2 and R29-S8 stay true:** the button's size and the two labels in one grid cell are unchanged; the centring is kept (measured in the research prototype; at one forced width, 160 px, the height differs, 48.8 against 51 px).
@@ -69,7 +70,7 @@ Draft #1324 changes `StudentsPage.tsx`, its test and `web-teacher-students` R1, 
 - [Two rings in forced colours] → accepted (D3).
 - [e2e runs on `main` only; a DOM that breaks the sweep selectors of `busyButton.spec.ts` turns `main` red] → the D5 shape keeps `:scope > span > span`.
 - [The visible gap to "Deactivate" on focus or hover is wider where the spare width is] → nothing is drawn at rest.
-- [Real Safari, Firefox and Windows forced colours were not checked] → live-check item for Safari.
+- [Real Safari, Firefox and Windows forced colours were not checked] → live-check items for Safari and for forced colours.
 
 ## Migration Plan
 
@@ -79,7 +80,7 @@ None: frontend only, no Flyway migration, no new dependency. Undo by reverting t
 
 ### Screens touched
 
-`/admin` (admin) and `/teacher/students` (teacher), row actions with a busy label, through the shared `Button`.
+`/admin` (admin) and `/teacher/students` (teacher), quiet row actions with a busy label, through the shared `Button`.
 
 ### Layout (desktop and 360 px)
 
@@ -128,6 +129,8 @@ Reused: `ui/Button`, `--space-group`, `--button-icon-inset`, `--icon-size`, `--s
 - `/admin`, admin, en, 1280: activate by keyboard (Enter); busy label without movement; ring returns on the idle button afterwards. A transition, not a still.
 - `/teacher/students`, teacher, ru, 1280 and 360: focus and busy unchanged; nothing shifts. Other locale and width.
 - `/admin`, Safari (keyboard): no leftover lopsided ring while busy. Browser not covered by shots.
+- `/admin`, admin, en, 1280: hold the mouse button down on "New invite link", then move off the button before releasing (no request starts): the pressed fill is on the face only. A held pointer state, no shot.
+- `/admin`, admin, en, forced colours (browser emulation, or a Windows contrast theme): Tab to "New invite link": both rings show (the button's and the face's). A system mode not covered by shots.
 
 ### Design rules in play
 
@@ -158,7 +161,9 @@ valid for this change only; on a conflict `design-code.md` wins
 4. Crop: `/admin` focused "Reactivate" on a deactivated teacher (the #926 path).
 5. Crop: `/admin` hovered row, pointer on "New invite link" (hover shot: face fill).
 6. Crop: `/admin` busy "Creating invite link…" (nothing moved; no ring).
-- `/admin` idle: no shot of its own: unchanged, and visible in the other rows of shot 1.
+- Two full shots only, not 3 to 5: the change shows only on the two screens that use this component state, so there is no third screen to shoot.
+- `/admin` idle: no shot: unchanged, and visible in the other rows of shot 1.
+- `/teacher/students` idle: no shot: unchanged (the idle label fills the kept width), and visible in the other rows of shot 2.
 - `/teacher/students` hover and busy: no shot: the same rule as shots 5 and 6 in the same component; the Vitest CSS test covers the fill, the live check the busy state.
-- Pressed: no shot: Vitest CSS test (fill targets `.face`) and the keyboard live check.
+- Pressed: no shot: the Vitest CSS test (the fill targets `.face`), the Playwright test of R29-S10 (pressed) and the held-pointer live-check item on `/admin`.
 - ru and 360: no shot: the live-check items above and the `main` Playwright geometry test.

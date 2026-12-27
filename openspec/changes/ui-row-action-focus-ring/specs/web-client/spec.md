@@ -1,8 +1,71 @@
 ## MODIFIED Requirements
 
+### Requirement: R27 Button roles and states
+
+`Button` SHALL have the variants `primary`, `secondary`, `quiet`, `dangerText`, `muted`
+and `danger`, no green one, of design tokens only, with hover, disabled, focus and
+(danger fill aside) active states. "Add teacher" (with its plus icon) and
+"Create teacher" SHALL be primary, the row "Deactivate" `dangerText`, its dialog's
+"Deactivate" `danger`. The `icon` prop SHALL accept any shared icon. The full-width
+variant SHALL be used only by a submit of the public pages (R43) and "Join {teacher}".
+
+#### Scenario: web-client/R27-S1 Add teacher and Create teacher are the accent primary
+- **GIVEN** a logged-in admin on `/admin`
+- **WHEN** the "Add teacher" button and, in the open dialog, the "Create teacher" button are read by role and name
+- **THEN** each has the primary class of `Button`, and not any other variant class
+- **AND** the primary rule fills with `--color-accent` and sets `--color-on-accent` text
+
+#### Scenario: web-client/R27-S2 There is no success variant
+- **GIVEN** `Button.tsx` and `Button.module.css`, read as text
+- **WHEN** the variants are read
+- **THEN** the variant type is `'primary' | 'secondary' | 'quiet' | 'dangerText' | 'muted' | 'danger'`
+- **AND** the CSS has no `.success` rule and no token starting `--color-action-success`
+
+#### Scenario: web-client/R27-S3 The danger rule fills with the danger action colour
+- **GIVEN** `Button.module.css`, read as text
+- **WHEN** the `.danger` rule is read
+- **THEN** it fills and edges with `--color-danger-action` and sets `--color-on-accent` text
+
+#### Scenario: web-client/R27-S4 The row Deactivate button stays a danger button
+- **GIVEN** an admin page with an active teacher
+- **WHEN** the row "Deactivate" button is read by role and name, and the confirmation dialog is opened to read its "Deactivate" button
+- **THEN** the row button has the `dangerText` class of `Button` and the dialog button has the `danger` class
+
+#### Scenario: web-client/R27-S5 The new variants have their own look
+- **GIVEN** `Button.tsx` and `Button.module.css`, read as text, and a `Button` rendered with each of `quiet`, `dangerText` and `muted` in a unit test
+- **WHEN** each button's classes and the CSS rules are read
+- **THEN** each carries its own variant class and no other, and the label is shown
+- **AND** `quiet` is transparent with `--color-text` text and the `--color-surface-sunken` hover fill, `dangerText` has `--color-danger-text` text and a `--color-danger-background` hover fill, and `muted` has `--color-text-muted` text that goes to `--color-text` on hover; both have an active fill of `--color-neutral-background`
+
+#### Scenario: web-client/R27-S6 The secondary button has text colour
+- **GIVEN** `Button.module.css`, read as text
+- **WHEN** the `.secondary` rule is read
+- **THEN** its text colour is `--color-text`, its fill `--color-surface` and its border `--color-control-border`
+- **AND** no rule of a variant other than `primary` uses `--color-accent` as a text colour
+
+#### Scenario: web-client/R27-S7 Every button state is a token
+- **GIVEN** `Button.module.css`, read as text
+- **WHEN** the base, hover, active and disabled rules are read
+- **THEN** the base has `min-height: var(--control-height)`, `padding: 0 var(--space-group)`, `font-weight: var(--weight-strong)` and `line-height: var(--line-height-tight)`
+- **AND** hover (on an enabled button only) is `--color-accent-hover` for primary, `--color-surface-sunken` for secondary and quiet, and `--color-danger-action-hover` for danger; active is `--color-accent-active` for primary and `--color-neutral-background` for secondary, quiet, `dangerText` and `muted`, and the danger fill has no active step; primary and danger change fill and border together on hover and active, and every hover rule is inside `@media (hover: hover)`
+- **AND** disabled is `opacity: var(--opacity-disabled)` with `cursor: not-allowed`, and the transitions use `--duration-fast` on `background-color`, `border-color`, `color` and `opacity` only
+
+#### Scenario: web-client/R27-S8 The icon prop takes any icon and insets an icon-led button
+- **GIVEN** `Button` rendered with `icon` set to the plus and to other icons of the shared set (a unit test), and `Button.module.css` read as text
+- **WHEN** the markup and the rules are read
+- **THEN** each icon is first in the button's content, which is the button itself or, for a quiet row button that keeps width for its busy label (R29-S10), its inner face; it is `aria-hidden="true"` and `focusable="false"`, with its own path from the icon table, and the button has the icon-led class; a button without an icon has no such class
+- **AND** the icon-led rule has `padding-inline-start: calc(var(--space-group) - var(--button-icon-inset))`, written with logical properties and without `:has`, and the gap stays `--space-inline`; where there is a face, the face has this icon-led start inset and that gap
+- **AND** "Add teacher" has the icon-led class and "Create teacher" does not
+
+#### Scenario: web-client/R27-S9 The full-width variant is for the lone submit on phones
+- **GIVEN** `Button.module.css` and the TSX files under `frontend/src`, read as text
+- **WHEN** the full-width rule and its uses are read
+- **THEN** the rule is inside `@media (max-width: 63.999rem)` and makes the button fill its row, and above that width the button keeps its natural width
+- **AND** only the submit buttons of `LoginPage`, `SetPasswordPage`, `JoinPage` and `ForgotPasswordPage` and the "Join {teacher}" button of `JoinPage` use it, so the files that use it are exactly `LoginPage.tsx`, `SetPasswordPage.tsx`, `JoinPage.tsx` and `ForgotPasswordPage.tsx`, and the `ButtonRow` rules do not set a width
+
 ### Requirement: R29 Busy button
 
-A button with a request in flight SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and an unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (Log out: R36-S30). A busy label ends with "…" (Russian: a noun). A row button keeping width for its busy label SHALL show its focus ring and fills around the shown icon and label only.
+A button awaiting a request SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (not Log out: R36-S30). A busy label ends with "…" (Russian: a noun). Outside forced colours, a quiet row button keeping width for its busy label SHALL ring and fill only its shown icon and label.
 
 #### Scenario: web-client/R29-S1 A busy button is disabled, marked busy and named by its busy label
 - **GIVEN** a `Button` with an idle label and a busy label, rendered idle and then busy (a unit test)
@@ -65,12 +128,12 @@ A button with a request in flight SHALL be natively disabled and `aria-busy="tru
 - **AND** while the request runs, the fields of the login, set-password and "Add teacher" forms are disabled, with the "Show" buttons of the password fields
 - **AND** where another scenario names a target for a failure, that target wins (web-auth/R2-S12)
 
-#### Scenario: web-client/R29-S10 A row button's focus ring and fills hug its shown icon and label
-- **GIVEN** `Button.module.css`, read as text, a `Button` with `rowAction`, an icon and a `busyLabel` longer than its idle label (a unit test), and `/admin` in `en` and in `ru` with a "New invite link" row button, forced colours off
-- **WHEN** the button gets keyboard focus, is hovered (where hover exists) and is pressed
+#### Scenario: web-client/R29-S10 A quiet row button's focus ring and fills hug its shown icon and label
+- **GIVEN** `Button.module.css`, read as text, a `quiet` `Button` with `rowAction`, an icon and a `busyLabel` longer than its idle label (a unit test), and `/admin` in `en` and in `ru` with a "New invite link" row button whose request is held, forced colours off
+- **WHEN** the button gets keyboard focus, is hovered (where hover exists) and is pressed, then is pressed in the width kept for its busy label and is read while busy
 - **THEN** one ring of the common look (2px solid, at an offset of 2px, `--color-focus-ring`) is visible, drawn around one box that holds the icon and the shown label, and the width kept for the busy label is outside it
 - **AND** the space before the icon's drawing equals the space after the label within 1 CSS px: the first is measured from that box's left edge to the icon box's left edge, plus the icon box's empty inset (`--button-icon-inset`, 3px); the second from the right edge of the shown label's text to that box's right edge
 - **AND** the hover fill (`--color-surface` in a hovered data row, `--color-surface-sunken` elsewhere) and the pressed fill (`--color-neutral-background`) cover that same box, and the rest of the button paints no ring, fill or border
 - **AND** the button's box, its icon's left edge and its label's left edge are the same idle, focused and busy (within 0.5 CSS px), and a press in the kept width activates the button
-- **AND** a row action without a busy label, a form submit and a button with `reserveLabel` keep the ring on the button itself
+- **AND** a row action without a busy label, a row action of a variant other than `quiet`, a form submit and a button with `reserveLabel` keep the ring on the button itself
 - **AND** a busy (disabled) button shows no fill
