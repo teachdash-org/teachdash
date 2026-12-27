@@ -19,7 +19,7 @@ Frontend only: no "Failing tests" section and no test review stop. Each group la
 ## 3. The view, the student and the teacher views
 
 - [ ] 3.1 The View's term case (no translation line, `lang`, `data-lines` and its `pre-line` rule, columns, "failed" text); verify R2-S6, R4-S6 to R4-S9 in Vitest (S9 on the live page, the preview page and "How students see it"), proven able to fail by removing `data-lines`, by putting it on a word list and by cutting a definition's text
-- [ ] 3.2 Unknown and late course; verify R4-S10 and R4-S12 in Vitest, S10 for each page and each of failed, held and missing course, S12 proven able to fail by giving the two cases different component types and, for its lesson page runs, by emitting `translationLanguage: ''` again
+- [ ] 3.2 Unknown and late course, with the Editor's focus and caret move (design.md decision 2); verify R4-S10 and R4-S12 in Vitest, S10 for each page and each of failed, held and missing course, S12 proven able to fail by giving the two cases different component types and, for its lesson page runs, by emitting `translationLanguage: ''` again; each focus Then of S12 is also proven on its own: no focus move (the body), no selection restored, the row's term or another row's definition focused instead, the select case left out, and focus moved away from a term input
 
 ## 4. e2e specs, shots and live check
 

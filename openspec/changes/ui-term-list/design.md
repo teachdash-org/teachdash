@@ -2,7 +2,7 @@
 
 ## Context
 
-The backend (#1290, on main) stores a `wordlist` item of a course without a target language with no `translationLanguage` and definitions up to 500, and saves its rows as terms (`item-wordlist` R1, R4; `vocabulary` R12). The web hides the type there (`needsTargetLanguage`), the Editor and the View do not know the course, and no auto-growing textarea exists. See proposal.md for the decisions (D1-D23).
+The backend (#1290, on main) stores a `wordlist` item of a course without a target language with no `translationLanguage` and definitions up to 500, and saves its rows as terms (`item-wordlist` R1, R4; `vocabulary` R12). The web hides the type there (`needsTargetLanguage`), the Editor and the View do not know the course, and no auto-growing textarea exists. See proposal.md for the decisions (D1-D24).
 
 ## Goals / Non-Goals
 
@@ -13,7 +13,7 @@ The backend (#1290, on main) stores a `wordlist` item of a course without a targ
 ## Decisions
 
 1. **One provider for the fact and the types (D1, D20).** A helper in `items/wordlist/` gives both: the item types with the `wordlist` entry mapped to a term entry (`{...wordlistEntry, names, needsTargetLanguage: false, draftPayload}`; its names are not the catalogue's, the exception `web-content-items` R12 names, D10b), and a context flag the Editor and the View read. `LessonPage` (which also reads the types itself), `StudentLessonPage`, `StudentLivePage`, `LessonPreviewPage` and `LiveTeacherPage` use it. Homework excludes material items and the import page offers no word list: nothing there. Rejected: a new context read by picker, rows, headings and dialogs (more places to forget); deriving the case from the payload (a new draft and a stored list with a language look alike).
-2. **Same component identity (D15).** `Editor` and `View` of the term entry are the very same components. The provider is always rendered at the same place and changes only its values. The mapped list and entry are stable (module constant or memo), else every render remounts the Editor.
+2. **Same component identity (D15).** `Editor` and `View` of the term entry are the very same components. The provider is always rendered at the same place and changes only its values. The mapped list and entry are stable (module constant or memo), else every render remounts the Editor. The Editor keeps its rows, but the word list's translation `<input>` becomes a `TextArea`, so React drops that node and focus would fall to the body (D24). On the render that turns it into the term case, while the old nodes are still in the document, the Editor notes which of its own controls has the focus: for a row's translation input the row and the selection start and end, for the "Translation language" select only the fact. In a layout effect after that change it focuses the same row's definition field and sets that selection, or focuses the first row's term field. It moves no other focus. The word list's field stays an `<input>`: no textarea for word lists.
 3. **When the course counts as one without a language.** Only an answer that holds the course and has no target language. Not: loading, a failed request, a course list without the course. On the student's pages the answer must be of the current `courseId` (`useStudentLesson` keeps the previous course until the new one answers). On the lesson page a failed re-read after such an answer keeps it (decision 4).
 4. **A known answer holds on the lesson page (D14, D22).** `LessonPage` keeps the fact and the content language together from a fulfilled answer of the current course and resets neither on a failed re-read, so `lang` of the rows, fields and views does not fall back to the UI language. Reachable with an open editor at 80rem and wider when only the lessons request had failed: the editor pane stands beside "Try again" (R4-S11). The preview and live pages are not reworked: after a failed re-read they show the list as in an unknown course, read-only.
 5. **Payload (D8, D17, D23).** One rule, on the payload the Editor was given (the draft): while it has no `translationLanguage` key and no language was chosen, the Editor emits `{words}`, in the word list case too; a payload that has the key is emitted as today by the word list Editor (a new word draft has `''`). The term Editor emits the key only when that payload has a non-empty string there, unchanged, and never `''` or `null`; a language chosen while the course was unknown is such a string (R4-S12). Nothing is emitted on mount, as today. In a course with a target language every payload has the key, so its "Choose the translation language." (the backend's 400 at Save) is as before; the backend answers a missing and a blank language alike (`REQUIRED`). A 400 at `payload.translationLanguage` marks no control in the term Editor, so the footer banner of `web-content-items` R7-S13 shows.
@@ -96,7 +96,7 @@ Reused unchanged: `characters`, `view.add`, `addName`, `addAll`, `adding`, `adde
 
 ### a11y (focus order, keyboard, aria-*)
 
-As the word list without the select: a draft focuses Title; Tab goes Title, term 1, definition 1, "Remove term", ..., "Add term", footer. "Add term" focuses the new term input; a removal focuses the term input that took its place. Enter in the term saves; Enter in the definition makes a line (native, no key handler); Tab leaves the textarea. Errors: `aria-invalid="true"`, `aria-describedby`, focus on the first. A shown counter describes its field. Each term and definition carries its content `lang`. The student's focus rules of R3 are unchanged.
+As the word list without the select: a draft focuses Title; Tab goes Title, term 1, definition 1, "Remove term", ..., "Add term", footer. "Add term" focuses the new term input; a removal focuses the term input that took its place. Enter in the term saves; Enter in the definition makes a line (native, no key handler); Tab leaves the textarea. Errors: `aria-invalid="true"`, `aria-describedby`, focus on the first. A shown counter describes its field. Each term and definition carries its content `lang`. The student's focus rules of R3 are unchanged. When a late answer turns an open word list Editor into the term list's, focus never goes to the body: from a row's translation to the same row's definition with its caret, from "Translation language" to term 1, any other focus is not moved (decision 2, D24).
 
 ### Components and tokens
 
@@ -129,7 +129,7 @@ States: adding (busy "Adding…"), "In your dictionary" badge, result line, fail
 - `/teacher/courses/:c/lessons/:l`, teacher, ru, 360: picker entry «Список терминов» and the term editor with a 500-character definition and an unbroken 100-character term (phone width is not shot).
 - Same route, teacher, en, 1280: "How students see it", scrolled to below the editor: whole.
 - Same route, teacher, en, about 96rem (1536 CSS px; editor and preview side by side, each column about 24rem): the term rows and the preview stack without overflow (other width).
-- `/student/courses/:c/lessons/:l`, student, ru, 360 and 320: long definition next to a short term, whole; all button states (phone, locale).
+- `/student/courses/:c/lessons/:l`, student, ru, 360 and 320: long definition next to a short term, whole; a 100-character term and a 500-character definition, both without a space: no horizontal scroll, no covered button; all button states (phone, locale).
 - `/teacher/courses/:c/lessons/:l/preview`, teacher, ru, 360: the two columns stack, whole (phone).
 - `/teacher/live/:sessionId`, teacher, en, 1280 and 360: terms and definitions whole, no add action (a touched screen, not shot).
 - `/student/live`, student, en, 360: a term list with the same look and actions, whole (same component, not shot).
@@ -206,6 +206,7 @@ Routine (decided on the engineer's delegation):
 - D8 and D17 a stored language is kept, unseen; its 400 shows as the footer banner.
 - D9 a term saved before is known only after "Add".
 - D14, D15, D19 a course not known stays a word list; a known answer holds on the lesson page; a late answer changes the look without a remount.
+- D24 when a late answer swaps the translation input for the definition field, focus and caret follow to the same row, from the removed select to term 1; word lists get no textarea.
 - D16 `lang` of a definition; D18 line breaks only in a term list; D20 one provider.
 - D12, for #1280: its rule "start with the instruction language" must leave out courses without a target language; #1280 is not touched.
 - The two texts for `design-code.md` above.
