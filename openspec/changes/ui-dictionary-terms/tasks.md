@@ -6,11 +6,11 @@ proven able to fail by the break of the table below. No e2e spec is run in any w
 
 ## 1. List, "Practise", navigation (about 420 production lines with i18n)
 
-- [ ] 1.1 `api/vocabulary.ts`: entry union with `kind` (D10), list `kind` parameter (`ALL` on both pages), teacher courses `?kind=ALL` with a null target; guard the edit dialog's languages line. Tests in `api/vocabulary.test.ts`, `api/teacherVocabularyReads.test.ts`.
-- [ ] 1.2 `pages/vocabularyGroups.ts` and its test; screen: groups, keys, column header, term row, focus in shown order.
-- [ ] 1.3 Courses hook (D19, D22, D23), `pageKind`, `found(total, q, rows)`, the page-level strings of both roles, teacher lead.
-- [ ] 1.4 `pages/useKnownWords.ts` and the header (D17); until `ui-dictionary-term-practice`, which MODIFIES R12 too (D28).
-- [ ] 1.5 `api/dictionaryEntry.ts` (D18); `dictionaryEntry.test.tsx`.
+- [x] 1.1 `api/vocabulary.ts`: entry union with `kind` (D10), list `kind` parameter (`ALL` on both pages), teacher courses `?kind=ALL` with a null target; guard the edit dialog's languages line. Tests in `api/vocabulary.test.ts`, `api/teacherVocabularyReads.test.ts`.
+- [x] 1.2 `pages/vocabularyGroups.ts` and its test; screen: groups, keys, column header, term row, focus in shown order.
+- [x] 1.3 Courses hook (D19, D22, D23), `pageKind`, `found(total, q, rows)`, the page-level strings of both roles, teacher lead.
+- [x] 1.4 `pages/useKnownWords.ts` and the header (D17); until `ui-dictionary-term-practice`, which MODIFIES R12 too (D28).
+- [x] 1.5 `api/dictionaryEntry.ts` (D18); `dictionaryEntry.test.tsx`.
 
 ## 2. Dialogs and import, both roles (about 320 production lines with i18n)
 

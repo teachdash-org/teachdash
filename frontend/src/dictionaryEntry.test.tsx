@@ -224,6 +224,8 @@ test('[web-client/R36-S35] The entry is hidden without a language course and wit
 
     // when
     await arrived('vocabulary')
+    expect(sent(VOCABULARY), language).toBe(1)
+    fetchMock.mockClear()
 
     // then: the three links and Profile, with nothing between them
     expect(texts(copy)).toEqual([
@@ -532,6 +534,7 @@ test('[web-client/R36-S42] A late answer of the first account does not show the 
     await signIn('2')
     await requested(COURSES, 2)
     if (secondAnswered) await arrived('vocabulary')
+    if (secondAnswered) expect(sent(VOCABULARY)).toBe(1)
     const coursesRead = read.courses ?? 0
 
     // when
