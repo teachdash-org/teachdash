@@ -44,7 +44,7 @@ The app's own flows always move the epoch with the user, so no page-level test r
 
 ## 2. e2e, shots, live check
 
-- [ ] 2.1 e2e (D11), verified by reading, not running: each waits for the state it reads, needs no macOS fonts or focus, works on all 3 projects
+- [x] 2.1 e2e (D11), verified by reading, not running: each waits for the state it reads, needs no macOS fonts or focus, works on all 3 projects
 
 | Spec | Change |
 | --- | --- |
@@ -56,7 +56,7 @@ The app's own flows always move the epoch with the user, so no page-level test r
 
 Need nothing: `railMore.spec.ts` (stand-in links); `vocabulary`, `practice`, `teacherVocabulary`, `itemWordlist` (by address or teacher flows); `join`, `linkStateUsers`, `profileMenuLanguage`, `adminTeacher`, `adminTeachers`, `auth` and the other real-student specs (they use Home, Homework or the bar's box, not "Dictionary" or "More"). Before finishing, search `frontend/e2e` again for `rail.dictionary`, `openMore`, `rail.more` and `student/courses`
 
-- [ ] 2.2 New `e2e/dictionaryEntry.spec.ts` with real accounts, at 1280 and 360, `en` and `ru`: a student with no course has no entry (R36-S35), one with a language course has it (R36-S37). For "hidden" it waits for the dictionary response before asserting; verify by reading
+- [x] 2.2 New `e2e/dictionaryEntry.spec.ts` with real accounts, at 1280 and 360, `en` and `ru`: a student with no course has no entry (R36-S35), one with a language course has it (R36-S37). For "hidden" it waits for the dictionary response before asserting; verify by reading
 - [ ] 2.3 Final shots of the design.md shot list by `.agents/zshots.md`; verify the files match the list
 - [ ] 2.4 Live check of the design.md items; record what was checked and what was not
 
