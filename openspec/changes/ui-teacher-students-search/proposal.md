@@ -137,6 +137,19 @@ agent. No tests gate (frontend change).
     `?page=2` exists. With an empty list the page rightly corrects the address (R11-S12). The
     assertion on the address stays (code-gate-reviewer F2).
 
+- **T2** Findings of code-gate-reviewer round 2. F8 ("Try again" that leaves with the focus) is fixed
+  here although it has the class of the closed F3. `openspec/workflow.md`: "When a re-review opens a
+  finding whose `class` equals the `class` of a finding an earlier round of the same role closed, the
+  orchestrator stops fix rounds for that class". Reason: F8 is not in the fix of F3 but in 51a10ba54,
+  code first reviewed in that round, and it breaks R11 on the page of this change. It is the last fix
+  round for this class. Engineer must look.
+  - F10 (a row that a plain re-read drops) and F11 (3 s for one `findByText` of R11-S5, same
+    assertion) are taken in the same round.
+  - F9 (the same loss on the dictionaries and the import list) is older and outside this page: filed
+    as #1348.
+- **T3** Merge of `main` with #1081: the held focus of the hook is on for the dictionaries and the
+  import list and off for this page only. Engineer must look.
+
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
 - **K1** Deltas, all in `web-teacher-students`: ADDED R11; MODIFIED R1 (its text says "the
