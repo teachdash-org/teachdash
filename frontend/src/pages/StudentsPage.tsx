@@ -517,14 +517,18 @@ export function StudentsPage() {
     return () => document.removeEventListener('focusin', onFocus)
   }, [listArea])
 
-  // The rows of a new view took the focused row control away (browser Back): the search field
-  // gets the focus.
+  // A focused row control that leaves with its rows hands the focus on: to the search field when
+  // the rows of a new view took it (browser Back), to "Add student" when the page's own
+  // past-the-end replace did.
   useLayoutEffect(() => {
-    if (!viewMoved.current || stale) return
+    if (stale) return
+    const moved = viewMoved.current
     viewMoved.current = false
+    const emptied = items === undefined && !loadError
+    if (!moved && !emptied) return
     const held = rowFocus.current
     if (held && !held.isConnected && focusUnmoved(null)) {
-      searchField.current?.focus()
+      ;(moved ? searchField : addStudent).current?.focus()
     }
   }, [items, loadError, stale, searchField])
 
@@ -572,10 +576,12 @@ export function StudentsPage() {
 
   const clearRefocus = useCallback(() => setRefocusId(undefined), [])
   // A list reload took a focused "Change email" away (the student has a password now, or left
-  // the list): the row's link button gets the focus, else "Add student".
+  // the list): the row's link button gets the focus, else "Add student". Not when the rows of a
+  // new view took it: the focus is on the search field by then.
   const focusAfterChangeEmail = useCallback(
     (rowLink: HTMLButtonElement | null) =>
       pendingFocus.set(() => {
+        if (!focusUnmoved(null)) return
         ;(rowLink?.isConnected ? rowLink : addStudent.current)?.focus()
       }),
     [pendingFocus],

@@ -1229,7 +1229,8 @@ const ADD = 'POST teacher/students'
 const LANGUAGES = 'GET languages'
 const languages = () => json([{ code: 'en', content: false }])
 
-async function add(name = 'Zoe Young', email = 'zoe@example.com') {
+// Opens the add dialog with every field filled.
+async function fillAdd(name = 'Zoe Young', email = 'zoe@example.com') {
   fireEvent.click(addButton())
   const dialog = within(await screen.findByRole('dialog'))
   fireEvent.change(dialog.getByLabelText(en.students.create.name), {
@@ -1242,6 +1243,11 @@ async function add(name = 'Zoe Young', email = 'zoe@example.com') {
   fireEvent.change(dialog.getByLabelText(en.students.create.nativeLanguage), {
     target: { value: 'en' },
   })
+  return dialog
+}
+
+async function add(name?: string, email?: string) {
+  const dialog = await fillAdd(name, email)
   fireEvent.click(
     dialog.getByRole('button', { name: en.students.create.submit }),
   )
@@ -1530,14 +1536,15 @@ test('[web-teacher-students/R11-S23] The lookups are repeated while the pin last
 })
 
 test.each([
-  ['a server error', failure],
-  ['a 404', () => problem(404, 'NOT_FOUND')],
-  ['a malformed body', () => json({ id: '999' })],
+  ['a server error', failure, 'link'],
+  ['a 404', () => problem(404, 'NOT_FOUND'), 'link'],
+  ['a malformed body', () => json({ id: '999' }), 'link'],
+  ['a server error, the notice', failure, 'mail'],
 ] as const)(
   '[web-teacher-students/R11-S24] A failed lookup only leaves out its own student (%s)',
-  async (_name, answer) => {
+  async (_name, answer, mode) => {
     // given a single add whose lookup fails
-    await openWithPinnedZoe({ lookups: [answer] })
+    await openWithPinnedZoe({ lookups: [answer], mode })
     await waitFor(() => expect(lookupsSent()).toBe(1))
     await pause(50)
 
@@ -1545,7 +1552,8 @@ test.each([
     expect(rowNames()).toHaveLength(20)
     expect(rowNames()).not.toContain('Zoe Young')
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(linkField().closest('table')).toBeNull()
+    const shown = mode === 'link' ? linkField() : notice('zoe@example.com')
+    expect(shown.closest('table')).toBeNull()
     expect(screen.queryByText(en.students.justAdded)).toBeNull()
   },
 )
@@ -1723,6 +1731,12 @@ test('[web-teacher-students/R11-S26] Removing the only row of the last page', as
 
     // when the removal is confirmed
     await remove('Student 21')
+    if (run === 'pinned') {
+      // the neighbour that takes the focus is the pinned row
+      await waitForFocus(() =>
+        rowButton(en.students.remove.actionFor, 'Zoe Young'),
+      )
+    }
 
     if (run === 'failed reload') {
       // then the load error alone
@@ -1740,8 +1754,9 @@ test('[web-teacher-students/R11-S26] Removing the only row of the last page', as
       await waitFor(() => expect(here()).toBe('/teacher/students|REPLACE'))
       if (run === 'plain') {
         expect(screen.getByText(en.ui.loading)).toBeTruthy()
-        expect(document.activeElement).toBe(addButton())
       }
+      // also in the pinned run, whose focused row left with the table
+      expect(document.activeElement).toBe(addButton())
       await act(async () => gate.release())
       await screen.findByText('Student 01')
       expect(lastRequest().get('page')).toBe('0')
@@ -2105,6 +2120,7 @@ type LateRun =
   | 'Next'
   | 'Back, focus on body'
   | 'Back, focus on a row control'
+  | 'Back, focus on "Change email"'
 
 test.each(
   (
@@ -2115,6 +2131,7 @@ test.each(
       'Next',
       'Back, focus on body',
       'Back, focus on a row control',
+      'Back, focus on "Change email"',
     ] as const
   ).flatMap((how) => [500, 404].map((status) => [how, status] as const)),
 )(
@@ -2124,8 +2141,13 @@ test.each(
     const answer = held()
     const rows = held()
     let holdRows = false
+    // Student 22 is invited, so their row has "Change email".
+    const all = people(45)
+    if (how === 'Back, focus on "Change email"') {
+      all[21] = student({ ...all[21], hasPassword: false })
+    }
     world(
-      people(45),
+      all,
       {
         'POST teacher/students/120/reset-link': () =>
           answer.promise.then(() =>
@@ -2157,11 +2179,11 @@ test.each(
     } else if (how === 'Next') {
       press(pagerButton(0, 'next'))
     } else {
-      holdRows = how === 'Back, focus on a row control'
-      if (how === 'Back, focus on body') {
-        dropFocus(button)
-      } else {
+      holdRows = how !== 'Back, focus on body'
+      if (how === 'Back, focus on a row control') {
         dictionary('Student 22').focus()
+      } else {
+        dropFocus(button)
       }
       await go(-1)
     }
@@ -2173,8 +2195,18 @@ test.each(
 
     // then no alert, the list is read again, and the focus is on a named control
     expect(screen.queryByRole('alert')).toBeNull()
-    if (how === 'Back, focus on a row control') {
-      expect(document.activeElement).toBe(control)
+    if (
+      how === 'Back, focus on a row control' ||
+      how === 'Back, focus on "Change email"'
+    ) {
+      if (how === 'Back, focus on a row control') {
+        expect(document.activeElement).toBe(control)
+      } else {
+        // the old rows are still shown and their buttons enabled again
+        const change = rowButton(en.students.changeEmail.aria, 'Student 22')
+        change.focus()
+        expect(document.activeElement).toBe(change)
+      }
       holdRows = false
       await act(async () => rows.release())
       await screen.findByText('Student 01')
@@ -2192,6 +2224,49 @@ test.each(
     await pause(20)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(document.activeElement).not.toBe(resetLink('Student 21'))
+  },
+)
+
+test.each(['add', 'Change email'] as const)(
+  '[web-teacher-students/R11-S33] A row action that fails after the view changed is silent (in the %s dialog)',
+  async (which) => {
+    // given the dialog open on page 2, where Student 21 is invited
+    const all = people(45)
+    all[20] = student({ ...all[20], hasPassword: false })
+    world(all, {
+      [ADD]: failure,
+      'POST teacher/students/120/email': failure,
+    })
+    openAt(['/teacher/students', '/teacher/students?page=2'])
+    await screen.findByText('Student 21')
+    let submit: () => void
+    if (which === 'add') {
+      const form = await fillAdd()
+      submit = () =>
+        fireEvent.click(
+          form.getByRole('button', { name: en.students.create.submit }),
+        )
+    } else {
+      fireEvent.click(rowButton(en.students.changeEmail.aria, 'Student 21'))
+      const form = within(await screen.findByRole('dialog'))
+      fireEvent.change(form.getByLabelText(en.emailCorrect.field), {
+        target: { value: 'other@example.com' },
+      })
+      submit = () =>
+        fireEvent.click(
+          form.getByRole('button', { name: en.emailCorrect.save }),
+        )
+    }
+
+    // when the teacher goes Back and then the submit fails
+    await go(-1)
+    await screen.findByText('Student 01')
+    submit()
+
+    // then the failure is in the dialog, which stays, and nowhere on the page
+    const dialog = screen.getByRole('dialog')
+    const alert = await within(dialog).findByRole('alert')
+    expect(screen.getAllByRole('alert')).toEqual([alert])
   },
 )
 
@@ -2238,8 +2313,8 @@ test('[web-teacher-students/R11-S33] A row action that fails after the view chan
   const alert = await screen.findByRole('alert')
   expect(alert.closest('table')).toBeNull()
   expect(
-    alert.compareDocumentPosition(notice('student1@example.com')),
-  ).toBeTruthy()
+    notice('student1@example.com').closest('section')!.contains(alert),
+  ).toBe(true)
   expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
   cleanup()
   fetchMock.mockClear()
