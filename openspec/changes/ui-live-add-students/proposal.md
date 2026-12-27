@@ -65,7 +65,7 @@ All findings F1-F11 of the `frontend-spec-critic` are fixed in the spec as each 
 
 ### Later decisions
 
-- **A33.** Decided by the main agent on the engineer's delegation. The `live.add.full` banner is shown only while no place is left; when a place gets free it goes together with the disabled state, and the hint with the real number of places returns. With it, **A33a** (the orchestrator, follows from A33 and A30): the banner is gone for good then, so places running out again without a new refused add show `live.add.full` as the muted hint.
+- **A33.** Decided by the main agent on the engineer's delegation. The `live.add.full` banner is shown only while no place is left; when a place gets free it goes together with the disabled state, and the hint with the real number of places returns when the students to add exceed the places. With it, **A33a** (the orchestrator, follows from A33 and A30): the banner is gone for good then, so places running out again without a new refused add show `live.add.full` as the muted hint.
 - **A34.** Decided by the orchestrator in the unattended run, after main was merged in with #1230 (hidden parts). R2's "the lesson as its preview shows it" gets the exception that a part hidden from students keeps its heading and its mark (as `web-live-lesson` R10 and `web-content-structure` R31 say). Source: the comment of antonspl of 2026-12-27 on #1247. No new scenario (`web-content-structure` R31-S4 covers it) and no behaviour of this change differs.
 
 ## Research angles

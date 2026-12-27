@@ -165,6 +165,7 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **AND** in a run where the add request answers 400 `TOO_LONG` and the session read answers 30 participants, neither ticked student among them, the dialog shows the same no-place state with both ticks, and "The live lesson already has 30 students." stands once, as the error banner and not as the hint
 - **AND** when `participant-removed` then frees one place in that run, that banner is gone, "You can choose up to 1 more student." stands as the hint and both ticked checkboxes are enabled; when `participant-added` then names a student who is not ticked, "The live lesson already has 30 students." stands as the hint, not as a banner
 - **AND** in a run where the limit text stood as the field error or the banner before the places ran out, neither returns when a place is free again
+- **AND** in that run, while no place is left, "The live lesson already has 30 students." stands as the hint, not as a banner
 
 #### Scenario: web-live-lesson/R17-S23 A second add of as many students is announced
 - **GIVEN** an add of one student has succeeded and a status region reads "Students added: 1."
