@@ -161,7 +161,7 @@ class AnswerCheckRefusalTest extends AnswerCheckApiTest {
 			checks.add(() -> {
 				for (String stored : List.of("English B1", "English B2", "Greetings", "Food", "Travel", "Cats",
 						"Apples", "Trains", "Грамматика", "Глагол", "Прошедшее", "apple", "bread", "train",
-						"сказал")) {
+						"сказал", "Hello", "Fruit", "Road", "Часть")) {
 					assertFalse(response.asString().contains(stored), stored + " in " + response.asString());
 				}
 			});
@@ -310,7 +310,7 @@ class AnswerCheckRefusalTest extends AnswerCheckApiTest {
 					() -> assertTrue(log.contains(marker), "the capture is empty"),
 					() -> {
 						for (String text : List.of("секретныйответ", "badsecret", "brokensecret", "secretanswer3",
-								"секретныйключ", "Fill: ")) {
+								"секретныйключ", "Fill: ", "сказал")) {
 							assertFalse(log.contains(text), "The log holds " + text);
 						}
 					});
