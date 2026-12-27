@@ -80,6 +80,12 @@ None agreed: the run is unattended and the orchestrator read the code and the sp
 - F10: a picture printed behind the text of other blocks gets no block of its own; the limit is in the design risks.
 - F11: page (a) of `llmCheck` has a small decoration beside the task and must still be extracted.
 
+### Code phase (decided by the main agent on the engineer's delegation)
+
+- C1: #1289 (PR #1305) landed on `main` after this branch started. It changes the check, the attempts and the answer responses, not the payload or the validation of `free-text` and `voice-recording`; both have no units, so an answer to a drafted item stays `unchecked` with `units` null. The drafted payloads stay as they are, and `main` is not merged.
+- C2: how `llmCheck` answers are judged, fixed before the first run. An answer that keeps everything printed and that the "Terms of the rules" of design.md accept, but the code of the rule refuses, is a fault of the test; the expected words are never widened. An answer that loses printed content, invents some or makes a text item of a task that must stay an image is a fault of the prompt and is fixed, also when it is one run of three.
+- C3: a wrong answer of every import page is written with its blocks, of pages 1 to 6 too, so that one run explains an old case that got worse. Their images and rules do not change.
+
 ## Why
 
 The importer has no extractor for writing and speaking tasks, so such a block becomes an image the student cannot answer. In two real books they are about 60% of the exercises, and the item types `free-text` and `voice-recording` exist.

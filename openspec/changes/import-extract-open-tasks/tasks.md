@@ -10,7 +10,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Extractors (backend)
 
