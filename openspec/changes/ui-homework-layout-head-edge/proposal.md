@@ -10,6 +10,7 @@ Unattended run: the engineer delegated gates and questions to the main agent. No
 4. **Spec home** (decided by the main agent on the engineer's delegation): ADDED `web-client` R52, one requirement. Not taken: MODIFIED `web-homework` R13; ADDED `web-live-lesson` R19; MODIFIED `web-live-lesson` R2 (collides with PR #1326). Undo: move the requirement. Risk: another PR may take R52; `origin/main` and the open PRs are checked right before the spec gate request, and the next free number is taken if so.
 5. **Tests** (decided by the main agent on the engineer's delegation): a CSS-text Vitest check in `HomeworkLayout.test.tsx` and Playwright geometry cases titled with the scenario IDs. The e2e cases are written and never run by the change. No existing test changes. Not taken: no option was recorded beyond this one. Undo: remove the tests.
 6. **Shots** (decided by the main agent on the engineer's delegation): at 1023x800, plus one 1280x800 shot after, to show no change there. Not taken: the standard 1280x800 shots, where this change cannot be seen. Undo: retake. **Engineer must look:** a departure from the shot standard.
+7. **Critique round 1** (decided by the main agent on the engineer's delegation): findings F1 to F6 of `frontend-spec-critic-1` are all fixed as the critic proposes; F1's widths 943 and 1280 also go into R52-S2, because the no-panel state has its own CSS rule. Not taken: no option was recorded beyond this one. Undo: shorten the scenarios.
 
 ## Research
 
