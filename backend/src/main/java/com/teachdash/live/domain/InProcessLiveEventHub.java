@@ -214,7 +214,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 				}
 			}
 			if (!registered) {
-				// The hub stopped, and maybe started again, after the count: no event may reach this stream.
+				// The hub of this open is stopped, and maybe started again: no event may reach this stream.
 				close(opened, CloseReason.HUB_STOPPED);
 				return emitter;
 			}
