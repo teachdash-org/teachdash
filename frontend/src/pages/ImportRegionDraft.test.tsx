@@ -324,12 +324,13 @@ describe('the draft', () => {
           }),
         ),
       )
-      await settle()
 
-      const section = screen.getByRole('region', {
+      const section = await screen.findByRole('region', {
         name: words.items.editor.label,
       })
       const inside = within(section)
+      await inside.findByRole('combobox', { name: words.items.moveTo.lesson })
+      await inside.findByRole('combobox', { name: words.items.moveTo.part })
       const field = inside.getByRole<HTMLTextAreaElement>('textbox', {
         name: words.items.theory.textLabel,
       })
