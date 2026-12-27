@@ -126,7 +126,7 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 - **AND** a list answer that holds a word shows the link and sends no such read
 
 #### Scenario: web-vocabulary/R12-S18 Practise follows deletes, writes and late reads (until `ui-dictionary-term-practice`)
-- **GIVEN** a student with a course without a target language and terms, in separate runs: with a word, the word is deleted; with a word, "Save" and, in another run, "Delete word" of it answer 404; a held `kind=WORD` read followed by a list answer with a word; a held read followed by a newer read; "Practise" focused while the read is held; with no word and the read answered `total` 0, the student adds a term and, in another run, imports terms
+- **GIVEN** a student with a course without a target language and terms, in separate runs: with a word, the word is deleted; with a word, "Save" and, in another run, "Delete word" of it answer 404; a held `kind=WORD` read followed by a list answer with a word; a held read followed by a newer read; with `?q=a` in the URL, so the link is shown, "Practise" focused while the read is held; with no word and the read answered `total` 0, the student adds a term and, in another run, imports terms
 - **WHEN** the answers arrive, the older one last, and each list answer after a delete, a 404, an add or an import holds only terms
 - **THEN** after the delete and after each 404 a new `kind=WORD` read is sent and `total` 0 removes "Practise", the link staying until then
 - **AND** after the add and after the import a second `kind=WORD` read is sent, and when it answers `total` 1 "Practise" is the link again
