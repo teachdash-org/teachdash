@@ -163,18 +163,21 @@ export function AnswerFrame({
   const [start] = useState<unknown>(() =>
     record?.sent ? record.sent.value : record?.answer?.answer,
   )
-  // While a send is pending, the field holds what is sent.
-  const [value, setValue] = useState(() =>
-    record?.sending ? record.sending.value : start,
+  // The send whose value the mount takes: a pending one, or a failed one that no frame has
+  // shown, as none could while the fields were held.
+  const [taken] = useState(
+    () =>
+      record?.sending ?? (record?.ended?.failure ? record.ended : undefined),
   )
-  // What the mount took from a pending send: a `View` says nothing of a stored file while the
-  // record does not hold it (A27).
+  const [value, setValue] = useState(() => (taken ? taken.value : start))
+  // What the mount took from a send: a `View` says nothing of a stored file while the record
+  // does not hold it (A27).
   const [fromSending, setFromSending] = useState(
-    () => record?.sending && { value: record.sending.value },
+    () => taken && { value: taken.value },
   )
-  // A frame mounted during a send counts the drops since the send started (A26).
+  // Such a mount counts the drops since the send started (A26).
   const [droppedDuringSend] = useState(
-    () => !!record?.sending && record.dropped !== record.sending.dropped,
+    () => !!taken && record?.dropped !== taken.dropped,
   )
   // The value that counts as saved.
   const [baseline, setBaseline] = useState(
@@ -556,13 +559,15 @@ export function AnswerFrame({
     setRestore((count) => count + 1)
   }
 
-  // An end that was there at the mount is not shown again.
-  const shownEnd = useRef(record?.ended)
+  // A success that was there at the mount is not news; a failure still there was never shown.
+  const shownEnd = useRef(record?.ended?.failure ? undefined : record?.ended)
   useLayoutEffect(() => {
     const end = record?.ended
+    // The ref stops the second run of StrictMode, which still sees the record with the end.
     if (!end || end === shownEnd.current) return
     shownEnd.current = end
     showEnd(end)
+    store.endShown(itemId, end.at)
   })
 
   // The result word of a stored answer, said in the frame's live region.

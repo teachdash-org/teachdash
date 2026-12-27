@@ -1001,17 +1001,134 @@ test('a 200 counts as saved while the own read runs', async () => {
   expect(frame.unsaved()).toBe(false)
 })
 
-test('a send that ended before the mount is not shown again', () => {
-  setup({
+test('a successful send that ended before the mount is not shown again', () => {
+  const frame = setup({
     seed: (store) => {
-      const at = store.startSend('i1', ['car'])!
+      store.applyRead([storedAnswer(['car'])], store.next())
+      const at = store.startSend('i1', ['bus'])!
       store.endSend('i1', at, {
-        failure: { cause: new Error('offline'), at: store.next() },
+        sent: { ...sent, submittedAt: storedAnswer(['car']).submittedAt },
       })
     },
   })
 
+  expect(gap().value).toBe('car')
+  expect(spoken()).toBe('')
+  expect(frame.unsaved()).toBe(false)
+})
+
+// A frame mounted after the send of `value` failed with `cause` while no frame could show it.
+function mountedAfterFailure(
+  cause: unknown,
+  value: unknown = ['car'],
+  {
+    before,
+    after,
+    ...overrides
+  }: Partial<Props> & {
+    // Writes of the store before the send, and between its start and its end.
+    before?: (store: ReturnType<typeof createAnswerStore>) => void
+    after?: (store: ReturnType<typeof createAnswerStore>) => void
+  } = {},
+) {
+  return setup({
+    ...overrides,
+    seed: (store) => {
+      before?.(store)
+      const at = store.startSend('i1', value)!
+      after?.(store)
+      store.endSend('i1', at, { failure: { cause, at: store.next() } })
+    },
+  })
+}
+
+test('a mount after a failed send that nobody saw has its value, unsent, says the failure once and moves no focus', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = mountedAfterFailure(new Error('offline'), ['car'], {
+    before: (store) => store.applyRead([storedAnswer(['bus'])], store.next()),
+    send,
+  })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByRole('alert').textContent).toContain('could not be sent')
+  expect(document.activeElement).toBe(document.body)
+  expect(frame.store.get('i1')?.ended).toBeUndefined()
+
+  await press('Check')
+  expect(send).toHaveBeenCalledWith('i1', { answer: ['car'] })
+})
+
+test('a mount after a 409 that nobody saw has the value and the lock', () => {
+  mountedAfterFailure(
+    new ApiError({ message: 'locked', status: 409, code: 'LOCKED' }),
+  )
+
+  expect(gap().value).toBe('car')
+  expect(gap().matches(':disabled')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('a mount after a 400 with unit errors that nobody saw has the value and marks the unit', () => {
+  mountedAfterFailure(unitProblem(0))
+
+  expect(gap().value).toBe('car')
+  expect(gap().getAttribute('aria-invalid')).toBe('true')
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('a mount after a failed send in a closed homework shows the stored answer, says nothing and takes the end out', () => {
+  const frame = mountedAfterFailure(new Error('offline'), ['car'], {
+    before: (store) => store.applyRead([storedAnswer(['bus'])], store.next()),
+    takesNoAnswers: true,
+  })
+
+  expect(gap().value).toBe('bus')
   expect(screen.queryByRole('alert')).toBeNull()
+  expect(frame.unsaved()).toBe(false)
+  expect(frame.store.get('i1')?.ended).toBeUndefined()
+})
+
+test('a mount after a failed send keeps a reset seen since the send started', () => {
+  const frame = mountedAfterFailure(new Error('offline'), ['car'], {
+    before: (store) => store.applyRead([storedAnswer(['bus'])], store.next()),
+    after: (store) => {
+      store.applyRead([], store.next())
+      // A changed item shows no result, so only the baseline says what is saved.
+      store.applyRead(
+        [{ ...storedAnswer(['car']), itemChanged: true }],
+        store.next(),
+      )
+    },
+  })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a mount after a failed send of photos keeps the new one and drops the reset one', async () => {
+  const [old, taken] = [
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71',
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72',
+  ]
+  const frame = mountedAfterFailure(
+    new Error('offline'),
+    { mediaIds: [old, taken] },
+    {
+      entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+      content: { prompt: 'Photograph it.', maxPhotos: 3 },
+      before: (store) =>
+        store.applyRead([storedAnswer({ mediaIds: [old] })], store.next()),
+      after: (store) => store.applyRead([], store.next()),
+    },
+  )
+  await act(async () => {})
+
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(frame.unsaved()).toBe(true)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
 })
 
 test('a later save of another device applied before the 200 keeps the field unsent', async () => {
@@ -1230,11 +1347,8 @@ test('nothing says the details are missing while the own read of a 200 runs', as
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 })
 
-// A voice item that takes the place of one whose send of the take `MEDIA` is pending.
-function recorderDuringSend(
-  stored?: StoredAnswer,
-  overrides: Partial<Props> = {},
-) {
+// The browser can record.
+function stubRecorder() {
   vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true })
   Object.defineProperty(navigator, 'mediaDevices', {
     value: { getUserMedia: vi.fn() },
@@ -1244,6 +1358,14 @@ function recorderDuringSend(
     Reflect.deleteProperty(navigator, 'mediaDevices')
     vi.unstubAllGlobals()
   })
+}
+
+// A voice item that takes the place of one whose send of the take `MEDIA` is pending.
+function recorderDuringSend(
+  stored?: StoredAnswer,
+  overrides: Partial<Props> = {},
+) {
+  stubRecorder()
   let at = 0
   const frame = setup({
     entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
@@ -1284,6 +1406,23 @@ test.each([
     expect(note()).toBeNull()
   },
 )
+
+test('no recorder note for a take whose send failed before the mount', () => {
+  stubRecorder()
+  mountedAfterFailure(
+    new Error('offline'),
+    { mediaId: MEDIA },
+    {
+      entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+      content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+      before: (store) =>
+        store.applyRead([storedAnswer({ mediaId: OTHER })], store.next()),
+    },
+  )
+
+  expect(screen.getByRole('alert')).toBeTruthy()
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+})
 
 test('the recorder note is shown once the record holds the take', async () => {
   const { note, succeed } = recorderDuringSend()

@@ -58,7 +58,7 @@ export type ItemRecord = {
     dropped: number
     earlier?: ItemRecord['sent']
   }
-  // How the last send ended.
+  // How the last send ended, until a frame has shown it.
   ended?: SendEnd
 }
 
@@ -226,6 +226,11 @@ export function createAnswerStore(
         sending: undefined,
         ended: { ...outcome, value, at, dropped },
       })
+    },
+    // A frame has shown the end of the send `at`; the end of a newer one stays.
+    endShown(itemId: string, at: number) {
+      if (records.get(itemId)?.ended?.at !== at) return
+      change(itemId, { ended: undefined })
     },
     // The own `DELETE` starts, then answers 204 or fails.
     removeStarted(itemId: string) {

@@ -5608,3 +5608,75 @@ test('a send pending while the answers read of a "Reload" fails keeps its value 
     within(formOf(0)).getByRole('button', { name: en.studentLesson.sending }),
   ).toBeTruthy()
 })
+
+// "dog" is sent in `a`, the "Reload" of `b` fails on the answers read, the send fails while the
+// fields are held, and "Try again" opens them.
+async function failedWhileHeld() {
+  const put = pending()
+  let reads = 0
+  let sends = 0
+  backend(twoItems({ type: 'free-text', content: { prompt: 'Write.' } }), {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([])
+    },
+    [PUT_A]: () =>
+      (++sends === 1 ? put.promise : new Promise(() => {})) as never,
+    [`${LESSON}/items/b/answer`]: () =>
+      withErrors(400, 'VALIDATION_FAILED', [
+        { field: 'answer', code: 'TOO_SHORT' },
+      ]),
+  })
+  open()
+  await screen.findByText('Item b')
+  await act(async () => {})
+  const reload = async () => {
+    fireEvent.click(within(formOf(1)).getByRole('button', { name: 'Check' }))
+    await banner(en.studentLesson.answerInvalid)
+    await act(async () => {
+      fireEvent.click(
+        within(formOf(1)).getByRole('button', {
+          name: en.studentLesson.reload,
+        }),
+      )
+    })
+  }
+  const box = () => within(formOf(0)).getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(box(), { target: { value: 'dog' } })
+  await send(formOf(0))
+  await reload()
+  await screen.findByText(en.studentLesson.answersFailed)
+
+  await act(async () => put.finish(failing()))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  })
+  await waitFor(() => expect(box().matches(':disabled')).toBe(false))
+
+  expect(box().value).toBe('dog')
+  expect(within(formOf(0)).getAllByRole('alert')).toHaveLength(1)
+  expect(within(formOf(0)).getByText(en.studentLesson.sendFailed)).toBeTruthy()
+  return { box, reload }
+}
+
+test('a send that failed while its fields were held leaves its text unsent in the opened field, with the failure, and a press sends it', async () => {
+  await failedWhileHeld()
+
+  await send(formOf(0))
+
+  const sent = puts().filter((call) => String(call[0]).includes(PUT_A))
+  expect(sent).toHaveLength(2)
+  expect(String((sent[1][1] as RequestInit).body)).toContain('dog')
+})
+
+test('a failure shown once is gone at the next "Reload", and its text is dropped', async () => {
+  const { box, reload } = await failedWhileHeld()
+  const before = formOf(0)
+
+  await reload()
+  await waitFor(() => expect(formOf(0)).not.toBe(before))
+  await act(async () => {})
+
+  expect(box().value).toBe('')
+  expect(within(formOf(0)).queryByText(en.studentLesson.sendFailed)).toBeNull()
+})

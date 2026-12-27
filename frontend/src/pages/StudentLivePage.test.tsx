@@ -3441,6 +3441,48 @@ test('[web-live-lesson/R6-S34] A "Reload" while a send that then fails is pendin
   expect(noticeText()).toBe(unsentNotice())
 })
 
+// A failed answers read keeps the live page's frames, so the frame shows the failure itself.
+test('a send that fails after a "Reload" that failed says so once, and the next load shows neither the failure nor the text', async () => {
+  const put = gate(failing)
+  const server = answersServer()
+  await running({
+    [ANSWERS]: server.route,
+    [PUT]: put.route,
+    [`${LESSON}/items/i2/answer`]: refused,
+  })
+  await bodiesRead(ANSWERS, 2)
+  type('Мой вечер', 'Вечером я')
+  press('Мой вечер', en.studentLesson.send)
+  const reload = await within(item('Мой вечер')).findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+  type('Мой день', 'dog')
+  press('Мой день', en.studentLesson.send)
+  const typed = field('Мой день')
+  server.failure = failing
+  await act(async () => void fireEvent.click(reload))
+  await screen.findByText(en.studentLesson.loadFailed)
+
+  await act(async () => put.release())
+
+  await within(item('Мой день')).findByText(en.studentLesson.sendFailed)
+  expect(field('Мой день')).toBe(typed)
+  expect(value('Мой день')).toBe('dog')
+  expect(disabled('Мой день')).toBe(false)
+
+  server.failure = undefined
+  await act(
+    async () => void fireEvent.click(screen.getByRole('button', retryName)),
+  )
+  await waitFor(() => expect(field('Мой день')).not.toBe(typed))
+  await act(async () => {})
+
+  expect(value('Мой день')).toBe('')
+  expect(
+    within(item('Мой день')).queryByText(en.studentLesson.sendFailed),
+  ).toBeNull()
+})
+
 test.each([
   ['and "Reload" is pressed', true],
   ['without "Reload"', false],

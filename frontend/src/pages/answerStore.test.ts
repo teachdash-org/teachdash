@@ -305,6 +305,20 @@ test('an unseen removal ends with a new save, and with a read that still holds a
   expect(store.get('i1')?.unseenRemoval).toBe(false)
 })
 
+test('a shown end is taken out, and the end of another send stays', () => {
+  const store = createAnswerStore()
+  const first = store.startSend('i1', 'dog')!
+  store.endSend('i1', first, {})
+  const second = store.startSend('i1', 'cow')!
+  store.endSend('i1', second, {})
+
+  store.endShown('i1', first)
+  expect(store.get('i1')?.ended?.at).toBe(second)
+
+  store.endShown('i1', second)
+  expect(store.get('i1')?.ended).toBeUndefined()
+})
+
 const sentAnswer = (submittedAt = LATER) => ({
   itemId: 'i1',
   ...put(submittedAt),
