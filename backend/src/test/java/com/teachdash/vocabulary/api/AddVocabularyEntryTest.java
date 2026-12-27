@@ -73,6 +73,10 @@ class AddVocabularyEntryTest extends VocabularyApiTest {
 		assertEquals("en", blank.jsonPath().getString("translationLanguage"));
 		assertNull(blank.jsonPath().get("context"));
 		assertCreated(none);
+		// and every one of them is a word
+		for (Response response : List.of(created, blank, none)) {
+			assertEquals("WORD", response.jsonPath().getString("kind"));
+		}
 		assertNull(none.jsonPath().get("context"));
 		assertEquals(2, countEntries(boris));
 	}
@@ -248,26 +252,22 @@ class AddVocabularyEntryTest extends VocabularyApiTest {
 	@Test
 	@DisplayName("[vocabulary/R1-S6] No target language or equal languages give no translation")
 	void noTargetLanguageOrEqualLanguagesGiveNoTranslation() {
-		// given a student with native language ru, an assigned course with no target language, an assigned course with target language ru, and an unassigned course of teacher B with no target language
+		// given a student with native language ru, an assigned course with target language ru, and an unassigned course of teacher B with no target language
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID teacherB = createTeacher("b@example.com", TEACHER_PASSWORD);
-		UUID noTarget = createCourse(teacher, "No target", "ru", null);
 		UUID same = createCourse(teacher, "Russian", "en", "ru");
 		UUID foreign = createCourse(teacherB, "Foreign", "en", null);
-		UUID student = assignedStudent(teacher, noTarget, "Anna", "anna@example.com", "ru");
-		assignCourse(same, student);
+		UUID student = assignedStudent(teacher, same, "Anna", "anna@example.com", "ru");
 		TestClient client = loggedInAs("anna@example.com");
 
-		// when the student adds an entry for each of the three courses
-		Response first = add(client, noTarget, "apple", "яблоко");
-		Response second = add(client, same, "apple", "яблоко");
-		Response third = add(client, foreign, "apple", "яблоко");
+		// when the student adds an entry for each of the two courses
+		Response first = add(client, same, "apple", "яблоко");
+		Response second = add(client, foreign, "apple", "яблоко");
 
-		// then the first two responses are 409 TRANSLATION_NOT_APPLICABLE with no errors and no-store
+		// then the first response is 409 TRANSLATION_NOT_APPLICABLE with no errors and no-store
 		assertConflict(first, "TRANSLATION_NOT_APPLICABLE");
-		assertConflict(second, "TRANSLATION_NOT_APPLICABLE");
-		// and the third is 404 with no-store, and no entry is stored
-		assertHidden(third);
+		// and the second is 404 with no-store, and no entry is stored
+		assertHidden(second);
 		assertEquals(0, countEntries(student));
 	}
 

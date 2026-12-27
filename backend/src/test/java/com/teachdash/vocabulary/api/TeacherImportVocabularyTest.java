@@ -129,10 +129,8 @@ class TeacherImportVocabularyTest extends TeacherVocabularyApiTest {
 		// given a student of teacher A with native language ru and the courses of the scenario
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID teacherB = createTeacher("b@example.com", TEACHER_PASSWORD);
-		UUID noTarget = createCourse(teacher, "No Target Title", "ru", null);
-		UUID student = assignedStudent(teacher, noTarget, "Anna", "anna@example.com", "ru");
 		UUID samePair = createCourse(teacher, "Same Pair Title", "en", "ru");
-		assignCourse(samePair, student);
+		UUID student = assignedStudent(teacher, samePair, "Anna", "anna@example.com", "ru");
 		UUID notAssigned = createCourse(teacher, "Not Assigned Title", "ru", "en");
 		UUID removed = createCourse(teacher, "Removed Title", "ru", "en");
 		assignCourse(removed, student);
@@ -144,16 +142,14 @@ class TeacherImportVocabularyTest extends TeacherVocabularyApiTest {
 		List<UUID> missing = List.of(notAssigned, removed, foreign, unknown);
 		List<String> titles = List.of("Not Assigned Title", "Removed Title", "Foreign Title", "no title");
 
-		// when A imports for the four, then 301 lines for B's course, then "broken" for the last two
+		// when A imports for the four, then 301 lines for B's course, then "broken" for the last
 		List<Response> notFound = new ArrayList<>();
 		for (UUID course : missing) {
 			notFound.add(Imports.teacherPost(client, student, course, "apple - яблоко"));
 		}
 		Response tooMany = Imports.teacherPost(client, student, foreign,
 				String.join("\n", java.util.Collections.nCopies(301, "apple - яблоко")));
-		List<Response> conflicts = List.of(
-				Imports.teacherPost(client, student, noTarget, "broken"),
-				Imports.teacherPost(client, student, samePair, "broken"));
+		Response conflict = Imports.teacherPost(client, student, samePair, "broken");
 
 		// then the first four are 404 NOT_FOUND naming no course
 		for (int i = 0; i < missing.size(); i++) {
@@ -162,11 +158,9 @@ class TeacherImportVocabularyTest extends TeacherVocabularyApiTest {
 		// and the next is 400 TOO_LONG on text, with no-store
 		assertValidationFailed(tooMany, error("text", "TOO_LONG"));
 		tooMany.then().header("Cache-Control", containsString("no-store"));
-		// and the last two are 409 TRANSLATION_NOT_APPLICABLE without errors and rejected, and nothing is stored
-		for (Response response : conflicts) {
-			assertConflict(response, "TRANSLATION_NOT_APPLICABLE");
-			assertFalse(response.jsonPath().getMap("$").containsKey("rejected"));
-		}
+		// and the last is 409 TRANSLATION_NOT_APPLICABLE without errors and rejected, and nothing is stored
+		assertConflict(conflict, "TRANSLATION_NOT_APPLICABLE");
+		assertFalse(conflict.jsonPath().getMap("$").containsKey("rejected"));
 		assertEquals(0, countRows("vocabulary_entries"));
 	}
 

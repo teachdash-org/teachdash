@@ -1,12 +1,12 @@
 # item-wordlist Specification
 
 ## Purpose
-A teacher adds and edits content items of the type `wordlist`: a translation language and up to 50 words with translations, stored as structured JSON. The student reads the item as stored, in order, and adds selected or all of its words to their own dictionary in one transaction, in the language pair of the course target language and the item's translation language. There is no answer.
+A teacher adds and edits content items of the type `wordlist`: up to 50 words with translations and a translation language, or, in a course without a target language, terms with definitions and no translation language needed, stored as structured JSON. The student reads the item as stored, in order, and adds selected or all of its words to their own dictionary in one transaction, as words in the language pair of the course target language and the item's translation language, or as terms of the course when it has no target language. There is no answer.
 
 ## Requirements
 
 ### Requirement: R1 A teacher adds and edits a wordlist item with a translation language and words
-The type `wordlist` SHALL have the payload `{translationLanguage, words: [{word, translation}]}`, content-only, added, edited, listed, moved, deleted and copied by the existing item endpoints (items R1, R4) in any course, stored as sent. `translationLanguage`: a code of the `languages` table, else `REQUIRED` or `INVALID_FORMAT`. `words`: 1-50 (`REQUIRED`, `TOO_LONG`), no null row, duplicates allowed; `word` 1-100, `translation` 1-200, not blank (items R5). Errors follow items R2.
+The type `wordlist` SHALL have the content-only payload `{translationLanguage?, words: [{word, translation}]}`, handled by the item endpoints (items R1, R4) in any course, stored as sent. `translationLanguage`: a `languages` code, else `INVALID_FORMAT`; `REQUIRED` only in a course with a target language. `words`: 1-50 (`REQUIRED`, `TOO_LONG`), no null row, duplicates allowed; `word` 1-100, `translation` 1-200 with a target language, else 1-500, not blank (items R5). Errors: items R2.
 
 #### Scenario: item-wordlist/R1-S1 Add an English wordlist item, it is stored and listed exactly
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part
@@ -39,7 +39,7 @@ The type `wordlist` SHALL have the payload `{translationLanguage, words: [{word,
 - **THEN** all three responses are 404 with code `NOT_FOUND` and no `errors` property, no body contains a word or translation of teacher A's item, and teacher A's part still has exactly the one item with its payload and `version` unchanged
 
 #### Scenario: item-wordlist/R1-S7 A missing, null, blank or unknown translation language is rejected
-- **GIVEN** a logged-in teacher A with a part
+- **GIVEN** a logged-in teacher A with a part of a course with target language "en"
 - **WHEN** teacher A adds items of the type `wordlist` with one valid word and the `translationLanguage` missing, `null`, `""`, `"   "`, `"xx"`, `"EN"`, `"eng"` and `"ёё"`
 - **THEN** the first four responses are 400 with code `VALIDATION_FAILED` and `errors` exactly `[{field: "payload.translationLanguage", code: "REQUIRED"}]`, the last four with `errors` exactly `[{field: "payload.translationLanguage", code: "INVALID_FORMAT"}]`, no body contains a `rejectedValue`, and the part has no item
 
@@ -49,12 +49,39 @@ The type `wordlist` SHALL have the payload `{translationLanguage, words: [{word,
 - **THEN** the first three responses are 400 with `errors` exactly `[{field: "payload.words", code: "REQUIRED"}]`, the fourth is 400 with `errors` exactly `[{field: "payload.words", code: "TOO_LONG"}]`, the last two are 201 with the rows exactly as sent and in order, and the part has exactly the last two items
 
 #### Scenario: item-wordlist/R1-S9 A word or translation is required, not blank, and within its length
-- **GIVEN** a logged-in teacher A with a part
+- **GIVEN** a logged-in teacher A with a part of a course with target language "en"
 - **WHEN** teacher A adds items of the type `wordlist` with the rows (a) `{"translation": "b"}`, (b) `{"word": "  ", "translation": "b"}`, (c) `{"word": "a", "translation": null}`, (d) `{"word": "a", "translation": "\n\t"}` as the second row, (e) a `word` of 101 characters, (f) a `translation` of 201 characters, (g) the `words` `[null]` and (h) `[{"word": "a", "translation": "b"}, null]`, (i) a row `{"word": "a", "translation": "b", "note": "x"}` (`note` is a property of no row), and then with a `word` of 100 and a `translation` of 200 English characters, and with the same lengths in Cyrillic "я" and in emoji "😀" (50 and 100, which are 100 and 200 UTF-16 units)
 - **THEN** (a) and (c) are 400 with `errors` exactly `[{field: "payload.words[0].word", code: "REQUIRED"}]` and `[{field: "payload.words[0].translation", code: "REQUIRED"}]`, (b) is `REQUIRED` on `payload.words[0].word`, (d) is `REQUIRED` on `payload.words[1].translation`, (e) is `TOO_LONG` on `payload.words[0].word` and (f) `TOO_LONG` on `payload.words[0].translation`, (g) is `REQUIRED` on `payload.words[0]`, (h) `REQUIRED` on `payload.words[1]`, (i) 400 with `errors` exactly `[{field: "payload", code: "UNKNOWN_FIELD"}]`, the three at-limit items are 201 with the rows exactly as sent, and the part has exactly those three items
 
+#### Scenario: item-wordlist/R1-S10 In a course without a target language the item needs no translation language
+- **GIVEN** a logged-in teacher A with parts of the courses "Физика" (instruction "ru", no target) and "Maths" (instruction "en", no target)
+- **WHEN** A adds `wordlist` items with `words` [("Сила", "F = m·a\nньютон")] with no `translationLanguage`, with `null`, and [("set", "a collection")] with none, then edits the first with no `translationLanguage`, and lists
+- **THEN** the adds are 201 and the edit 200, each stored and listed payload has exactly `words`, with the line break as sent
+- **AND** `translationLanguage` "", "  ", "xx" and "EN" are each 400 with `errors` exactly `[{field: "payload.translationLanguage", code: "INVALID_FORMAT"}]`
+
+#### Scenario: item-wordlist/R1-S11 A definition takes 500 characters and a word 100
+- **GIVEN** a logged-in teacher A with a part of a course with no target language
+- **WHEN** A adds items with a `translation` of 500 "Ж" and of 501 "Ж", with and without a `translationLanguage`, and with a `word` of 101 characters; and edits a stored item to a `translation` of 501
+- **THEN** the two with 500 are 201, the two with 501 and the edit are 400 `TOO_LONG` on `payload.words[0].translation`, the 101 is `TOO_LONG` on `payload.words[0].word`, and no body contains the value
+
+#### Scenario: item-wordlist/R1-S12 An existing item with a translation language is read, edited and copied as before
+- **GIVEN** a course "Литература" with no target language with a `wordlist` item stored with `translationLanguage` "en" and the rows ("Ёлка", "fir tree")
+- **WHEN** teacher A lists the items, edits it with the same payload, copies its lesson, copies the course by its share link as another teacher, and the student reads the lesson
+- **THEN** all succeed, and every payload, the copies' and the student view's too, has `translationLanguage` "en" and the rows unchanged
+
+#### Scenario: item-wordlist/R1-S13 A foreign course is not told apart from an unknown one
+- **GIVEN** teacher B, and teacher A with a part of a course with no target language
+- **WHEN** B adds a `wordlist` item with no `translationLanguage` to A's part, and to a part path with an unknown course id
+- **THEN** both are 400 with `errors` exactly `[{field: "payload.translationLanguage", code: "REQUIRED"}]`, and A's part has no item
+
+#### Scenario: item-wordlist/R1-S14 In a course with a target language an edit keeps the language and the limits
+- **GIVEN** a logged-in teacher A with a stored `wordlist` item with `translationLanguage` "ru" and the row ("cat", "кот") in a course with target language "en"
+- **WHEN** A edits it with no `translationLanguage`, with "  ", and with "ru" and a `translation` of 201 "Ж", and adds an item with no `translationLanguage` and a `word` of 101 "a"
+- **THEN** the edits are 400, with `payload.translationLanguage` `REQUIRED` for the first two and `payload.words[0].translation` `TOO_LONG` for the third, and the stored payload and version are unchanged
+- **AND** the add is 400 with both `payload.translationLanguage` `REQUIRED` and `payload.words[0].word` `TOO_LONG` in one answer, and adds nothing
+
 ### Requirement: R2 A student reads a wordlist item as stored, in order, with nothing hidden
-The student view of a `wordlist` item SHALL be the allowlist `{translationLanguage, words: [{word, translation}]}` in stored order, nothing hidden or shuffled, delivered as `content` in the student lesson read (student-content R3, unchanged). Corrupt data throws `IllegalStateException`, no stored value in its message.
+The student view of a `wordlist` item SHALL be the allowlist `{translationLanguage?, words: [{word, translation}]}` in stored order, nothing hidden or shuffled, delivered as `content` in the student lesson read (student-content R3, unchanged). With no stored `translationLanguage` the property is absent. Corrupt data, a blank `translationLanguage` included, throws `IllegalStateException`, no stored value in its message.
 
 #### Scenario: item-wordlist/R2-S1 An English lesson shows the wordlist exactly as stored
 - **GIVEN** a logged-in student "Anna Smith" (native language "ru") assigned to the course "English B1" (instruction "en", target "en") of teacher A, with the lesson "Fruit" open for her holding a theory item and a `wordlist` item "Fruit words" with the payload `{"translationLanguage": "ru", "words": [{"word": "pear", "translation": "груша"}, {"word": "apple", "translation": "яблоко"}, {"word": "pear", "translation": "бергамот"}]}`
@@ -72,17 +99,22 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 - **THEN** each view is an instance of the allowlist record whose record components are exactly `[translationLanguage, words]` (a field added to the payload and not to the view is not in it), its row records have exactly `[word, translation]`, the JSON objects have exactly the keys `translationLanguage` and `words` (each row exactly `word` and `translation`), and the values and the order equal the stored ones
 
 #### Scenario: item-wordlist/R2-S4 The student view of corrupt data throws without echoing stored values
-- **GIVEN** the `wordlist` type and payload records built directly (not validated, unit level): (a) a `null` payload; (b) a payload with a `null` `translationLanguage` and a row ("Secret-word-777", "Secret-tr-888"); (c) a payload with the `translationLanguage` "ru" and `null` `words`; (d) a payload with a row whose `word` is `null` and whose translation is "Secret-tr-999"
+- **GIVEN** the `wordlist` type and payload records built directly (not validated, unit level): (a) a `null` payload; (b) a payload with a blank `translationLanguage` and a row ("Secret-word-777", "Secret-tr-888"); (c) a payload with the `translationLanguage` "ru" and `null` `words`; (d) a payload with a row whose `word` is `null` and whose translation is "Secret-tr-999"
 - **WHEN** `studentView` is called with each payload
 - **THEN** each call throws `IllegalStateException` (not a `NullPointerException`) and returns no view, and no message contains a stored value, such as "777", "888" or "999"
 
+#### Scenario: item-wordlist/R2-S5 A list of terms shows exactly the words
+- **GIVEN** a student assigned to the courses "Физика" (instruction "ru", no target) and "Maths" (instruction "en", no target), each with an open lesson with a `wordlist` item with no `translationLanguage`: [("Сила", "F = m·a")] and [("set", "a collection")]
+- **WHEN** the student reads both lessons
+- **THEN** both are 200, and each `content` has exactly the key `words`, the rows as stored
+
 ### Requirement: R3 A student adds the words of a wordlist item to their dictionary
-`POST /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/vocabulary` with `{words: [1-50 stored words]}` or `{all: true}` SHALL add them atomically as entries of the pair (course target, item's `translationLanguage`; unlike vocabulary R1): 200 `{added, skipped: [{word, reason: DUPLICATE}]}` in request/item order. Order: 404 access (student-content R4; teacher-only too), 400 body (read after it), 409 `TRANSLATION_NOT_APPLICABLE`, 409 `VOCABULARY_LIMIT_REACHED`; a 409 adds nothing.
+`POST /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/vocabulary` `{words: [1-50 stored words]}` or `{all: true}` SHALL add them atomically (terms: R4; words: pair (course target, item's `translationLanguage`, unlike vocabulary R1)): 200 `{added, skipped: [{word, reason: DUPLICATE}]}` in request/item order. Order: 404 access (student-content R4; teacher-only too), 400 body (read after it), 409 `TRANSLATION_NOT_APPLICABLE`, 409 `VOCABULARY_LIMIT_REACHED`; a 409 adds nothing.
 
 #### Scenario: item-wordlist/R3-S1 The selected words are added with the item's own pair, even when the student's native language differs
 - **GIVEN** a student "Anna Smith" with native language "uk" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with a lesson open for her holding the `wordlist` item "Fruit words" (`translationLanguage` "de") with the rows ("apple", "Apfel"), ("pear", "Birne") and ("plum", "Pflaume"), and no entries
 - **WHEN** Anna posts `{"words": ["plum", "apple"]}` to the add endpoint
-- **THEN** the response is 200 with `no-store`, exactly the properties `added` and `skipped`, `skipped` empty and `added` holding two entries in the request order ("plum", then "apple"), each with the properties of vocabulary R1 (`id`, `text`, `translation`, `context`, `sourceLanguage`, `translationLanguage`, `course`, `lesson`, `itemId`, `addedBy`, `createdAt`, `updatedAt`): `text` and `translation` of the row ("plum", "Pflaume"), `context` null, `sourceLanguage` "en", `translationLanguage` "de" (not "uk"), `course` the course's `id` and `title`, `lesson` the lesson's `id` and `title`, `itemId` the item's id and `addedBy` "STUDENT"; the student's own list holds exactly these two entries, with the owning teacher A, and not "pear"
+- **THEN** the response is 200 with `no-store`, exactly the properties `added` and `skipped`, `skipped` empty and `added` holding two entries in the request order ("plum", then "apple"), each with the properties of vocabulary R1 (`id`, `kind`, `text`, `translation`, `context`, `sourceLanguage`, `translationLanguage`, `course`, `lesson`, `itemId`, `addedBy`, `createdAt`, `updatedAt`): `text` and `translation` of the row ("plum", "Pflaume"), `kind` "WORD", `context` null, `sourceLanguage` "en", `translationLanguage` "de" (not "uk"), `course` the course's `id` and `title`, `lesson` the lesson's `id` and `title`, `itemId` the item's id and `addedBy` "STUDENT"; the student's own list holds exactly these two entries, with the owning teacher A, and not "pear"
 
 #### Scenario: item-wordlist/R3-S2 Add all the words of a Russian wordlist, the first of repeated rows is used
 - **GIVEN** a student "Анна Иванова" with native language "en" assigned to the course "Русский язык" (instruction "ru", target "ru") of teacher A, with a lesson open for her holding the `wordlist` item with `translationLanguage` "en" and the rows ("Ёлка", "fir tree"), ("щётка", "brush"), ("Ёлка", "spruce") and ("дом", "house"), and no entries
@@ -100,9 +132,9 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 - **THEN** (a) and (b) are 400 with `errors` exactly `[{field: "words", code: "REQUIRED"}]`, (c) and (d) are 400 with `errors` exactly `[{field: "all", code: "INVALID_FORMAT"}]`, (e) and (f) are 400 with `[{field: "words[1]", code: "INVALID_FORMAT"}]`, (g) is 400 with `[{field: "words", code: "INVALID_FORMAT"}]`, (h) is 400 with `[{field: "words[0]", code: "INVALID_FORMAT"}]`, `[{field: "words[1]", code: "INVALID_FORMAT"}]` and `[{field: "words[0]", code: "INVALID_FORMAT"}]` (a number or a nested value is not coerced to a string), (i) is 400 with exactly `[{field: "words", code: "TOO_LONG"}]` (the count error alone, no `words[i]` errors), no body contains a sent word or a `rejectedValue`, and the student has no entry
 
 #### Scenario: item-wordlist/R3-S5 Without a usable language pair the add is 409 TRANSLATION_NOT_APPLICABLE and nothing is added
-- **GIVEN** a student with native language "en" assigned to (a) the course "Литература 9 класс" (instruction "ru", no target language) with a `wordlist` item with `translationLanguage` "en", (b) the course "English B1" (target "en", the student's native language) with a `wordlist` item with `translationLanguage` "ru", and (c) the course "Русский язык" (target "ru") with a `wordlist` item with `translationLanguage` "ru" (the item's language equals the target; the item was created, R1-S3), each of teacher A with a lesson open for the student, each item with valid rows
-- **WHEN** the student posts `{"all": true}` to the item of (a), of (b) and of (c), and then posts the invalid body `{}` to the item of (a)
-- **THEN** the first three responses are 409 with code `TRANSLATION_NOT_APPLICABLE`, no `errors` property and no word in the body, the fourth is 400 `REQUIRED` on `words` (the body is checked before the language rule), and the student has no entry
+- **GIVEN** a student with native language "en" assigned to (b) the course "English B1" (target "en", the student's native language) with a `wordlist` item with `translationLanguage` "ru", and (c) the course "Русский язык" (target "ru") with a `wordlist` item with `translationLanguage` "ru" (the item's language equals the target; the item was created, R1-S3), each of teacher A with a lesson open for the student, each item with valid rows
+- **WHEN** the student posts `{"all": true}` to the item of (b) and of (c), and then posts the invalid body `{}` to the item of (b)
+- **THEN** the first two responses are 409 with code `TRANSLATION_NOT_APPLICABLE`, no `errors` property and no word in the body, the third is 400 `REQUIRED` on `words` (the body is checked before the language rule), and the student has no entry
 
 #### Scenario: item-wordlist/R3-S6 The cap counts only new entries; over it nothing is added, at it everything is
 - **GIVEN** a student with `teachdash.vocabulary.max-per-student` set to 5, assigned to a course with target "en" of teacher A, with a lesson open holding a `wordlist` item (`translationLanguage` "ru") with the rows w1 to w6 and native language "uk", and 2 existing entries: "w1" (pair "en" to "ru") and "x"
@@ -148,3 +180,30 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 - **GIVEN** a student with an open lesson with a hidden Russian wordlist and a visible one
 - **WHEN** the student adds all words of the hidden one, also with the body `{`; then, in two runs, hiding the visible one and adding its words are sent in both orders while the test holds the teacher row `FOR UPDATE`
 - **THEN** the first calls are 404 `NOT_FOUND` and add nothing; with the flag first the add is 404; with the add first it is 200 and the entries stay
+
+### Requirement: R4 A word list of a course without a target language adds terms
+In such a course the add of R3 SHALL save terms (vocabulary R12): `text` the row's `word`, `translation` its definition with each line break as a space, `kind` `TERM`, `sourceLanguage` the instruction language, `translationLanguage` null; a `translationLanguage` of the item is ignored. Duplicates, by vocabulary R12, are reported in `skipped`; the cap counts words and terms. Access, body and cap rules and order are those of R3; there is no 409 for languages.
+
+#### Scenario: item-wordlist/R4-S1 All rows of a Russian list with no translation language become terms
+- **GIVEN** a student with native language "ru" assigned to the course "Физика" (instruction "ru", no target) with an open lesson with a `wordlist` item with no `translationLanguage` and the rows ("Сила", "F = m·a\r\nв ньютонах"), ("ёмкость", "C = q/U"), ("емкость", "x") and ("Путь", "s = v·t")
+- **WHEN** the student posts `{"all": true}`
+- **THEN** the response is 200 with `added` "Сила", "ёмкость" and "Путь", each with exactly the properties of vocabulary R1, `kind` "TERM", `sourceLanguage` "ru", `translationLanguage` null, `context` null, the course, lesson and `itemId` of the item, "Сила" with `translation` "F = m·a в ньютонах"
+- **AND** `skipped` is exactly `[{word: "емкость", reason: "DUPLICATE"}]` and the item's stored payload is unchanged
+
+#### Scenario: item-wordlist/R4-S2 An item with a translation language adds terms, and letter case keeps them apart
+- **GIVEN** a student with native language "en" assigned to the course "Physics" (instruction "en", no target) with a `wordlist` item with `translationLanguage` "en" and the rows ("P", "power"), ("p", "pressure"), ("n!", "factorial"), ("n", "a number"), and the word "P" in the student's dictionary
+- **WHEN** the student posts `{"words": ["p", "P", "n!", "n"]}`, and then the same again
+- **THEN** the first is 200 with four terms in the request order and `skipped` `[]`, never 409 `TRANSLATION_NOT_APPLICABLE`
+- **AND** the second is 200 with `added` `[]` and the four words skipped
+
+#### Scenario: item-wordlist/R4-S3 The cap counts words and terms, a repeat at the cap is skipped, and parallel adds stay under it
+- **GIVEN** `teachdash.vocabulary.max-per-student` set to 3, students X and Y with one word each, and a course with no target language with `wordlist` items holding the rows ("a", "1"), ("b", "2"), ("c", "3"), and ("d", "4"), ("e", "5")
+- **WHEN** X posts `{"words": ["a", "b", "c"]}`, then `{"words": ["a", "b"]}`, then the same again; and Y posts `{"words": ["a", "b"]}` to the first item and `{"all": true}` to the second at the same time
+- **THEN** X gets 409 `VOCABULARY_LIMIT_REACHED` with nothing added, then 200 with two terms added, then 200 with both skipped
+- **AND** exactly one of Y's responses is 200 and the other 409 `VOCABULARY_LIMIT_REACHED`, and Y has 3 entries
+
+#### Scenario: item-wordlist/R4-S4 The add of terms keeps the access checks and logs no word
+- **GIVEN** a course with no target language of teacher A, a student not assigned to it, a student assigned with the lesson open, a teacher-only and a visible `wordlist` item in that lesson, and the log output captured
+- **WHEN** the first student posts `{"all": true}` and `{}`, the second posts both to the teacher-only item, then `{}` and then `{"all": true}` to the visible item
+- **THEN** the first four are 404 `NOT_FOUND`, the fifth is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "words", code: "REQUIRED"}]`, none of the five adds anything, and the last is 200
+- **AND** the log holds no word and no definition

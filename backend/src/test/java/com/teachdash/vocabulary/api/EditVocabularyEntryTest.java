@@ -3,6 +3,7 @@ package com.teachdash.vocabulary.api;
 import static com.teachdash.support.EchoCheck.assertAbsent;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -10,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.sql.Timestamp;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -525,5 +528,99 @@ class EditVocabularyEntryTest extends VocabularyApiTest {
 
 	private static List<String> sorted(List<String> texts) {
 		return texts.stream().sorted().toList();
+	}
+
+	private Map<String, Object> storedRow(UUID entry) {
+		return jdbc.sql("select * from vocabulary_entries where id = :id").param("id", entry).query().singleRow();
+	}
+
+	private static void assertTermEdited(Response response) {
+		edited(response);
+		assertEquals("TERM", response.jsonPath().getString("kind"));
+		assertNull(response.jsonPath().get("translationLanguage"));
+	}
+
+	@Test
+	@DisplayName("[vocabulary/R3-S10] An edit of a term follows the rules of terms")
+	void anEditOfATermFollowsTheRulesOfTerms() {
+		// given a student with the terms "P", "M", "ёж" and "n!" of one course with no target language, "p" of another, and the word "apple"
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID physics = createCourse(teacher, "Physics", "en", null);
+		UUID chemistry = createCourse(teacher, "Химия", "ru", null);
+		UUID student = assignedStudent(teacher, physics, "Anna", "anna@example.com", "ru");
+		assignCourse(chemistry, student);
+		UUID power = insertTerm(student, teacher, physics, "P", "power", "en");
+		UUID mass = insertTerm(student, teacher, physics, "M", "mass", "en");
+		UUID hedgehog = insertTerm(student, teacher, physics, "ёж", "зверь", "en");
+		UUID factorial = insertTerm(student, teacher, physics, "n!", "factorial", "en");
+		insertTerm(student, teacher, chemistry, "p", "pressure", "ru");
+		UUID apple = insertEntry(student, teacher, "apple", "яблоко", "en", "ru");
+		TestClient client = loggedInAs("anna@example.com");
+
+		// when the student patches "M" with text "P", then with a definition and a context with line breaks
+		Map<String, Object> massBefore = storedRow(mass);
+		Response duplicate = edit(client, mass, fields("text", "P"));
+		Map<String, Object> massAfterDuplicate = storedRow(mass);
+		Response lineBreaks = edit(client, mass,
+				fields("translation", "масса\r\nтела\u2028в кг", "context", "a\nb"));
+		Map<String, Object> massAfterLineBreaks = storedRow(mass);
+		// and sends that definition again, the stored updatedAt first put a day back so that a write would show
+		Instant dayBefore = Instant.now(clock).minus(Duration.ofDays(1)).truncatedTo(ChronoUnit.SECONDS);
+		jdbc.sql("update vocabulary_entries set updated_at = :at where id = :id")
+				.param("at", Timestamp.from(dayBefore))
+				.param("id", mass)
+				.update();
+		Map<String, Object> massBeforeResend = storedRow(mass);
+		Response resent = edit(client, mass, fields("translation", "масса\r\nтела\u2028в кг"));
+		Map<String, Object> massAfterResend = storedRow(mass);
+		// and patches "P" with "p", "ёж" with "еж", "n!" with "ёж"
+		Response letterCase = edit(client, power, fields("text", "p"));
+		Response yo = edit(client, hedgehog, fields("text", "еж"));
+		Map<String, Object> factorialBefore = storedRow(factorial);
+		Response yoDuplicate = edit(client, factorial, fields("text", "ёж"));
+		Map<String, Object> factorialAfterDuplicate = storedRow(factorial);
+		// and "n!" with "n", with a definition of 501 letters and with the kind "WORD"
+		Response punctuation = edit(client, factorial, fields("text", "n"));
+		Map<String, Object> factorialRenamed = storedRow(factorial);
+		Response tooLong = edit(client, factorial, fields("translation", "Ж".repeat(501)));
+		Map<String, Object> factorialAfterTooLong = storedRow(factorial);
+		Response kind = edit(client, factorial, fields("kind", "WORD"));
+		// and the word with a definition of two lines
+		Response word = edit(client, apple, fields("translation", "яблоко\nплод"));
+
+		assertAll(
+				// then "P" for "M" is 409 DUPLICATE_ENTRY with no errors and "M" is unchanged
+				() -> assertAll("M to P", () -> assertConflict(duplicate, "DUPLICATE_ENTRY"),
+						() -> assertEquals(massBefore, massAfterDuplicate)),
+				// and the second patch is 200 with the definition in one line and the context as sent
+				() -> assertAll("line breaks", () -> assertTermEdited(lineBreaks),
+						() -> assertEquals("масса тела в кг", lineBreaks.jsonPath().getString("translation")),
+						() -> assertEquals("a\nb", lineBreaks.jsonPath().getString("context")),
+						() -> assertEquals("масса тела в кг", massAfterLineBreaks.get("translation")),
+						() -> assertEquals("a\nb", massAfterLineBreaks.get("context"))),
+				// and the same definition again is 200 and leaves updatedAt as it was
+				() -> assertAll("same again", () -> assertTermEdited(resent),
+						() -> assertEquals(dayBefore, Instant.parse(resent.jsonPath().getString("updatedAt"))),
+						() -> assertEquals(massBeforeResend, massAfterResend)),
+				// and "P" to "p" is 200, "ёж" to "еж" is 200
+				() -> assertAll("P to p", () -> assertTermEdited(letterCase),
+						() -> assertEquals("p", storedRow(power).get("text"))),
+				() -> assertAll("ёж to еж", () -> assertTermEdited(yo),
+						() -> assertEquals("еж", storedRow(hedgehog).get("text"))),
+				// and "n!" to "ёж" is 409 and "n!" to "n" is 200
+				() -> assertAll("n! to ёж", () -> assertConflict(yoDuplicate, "DUPLICATE_ENTRY"),
+						() -> assertEquals(factorialBefore, factorialAfterDuplicate)),
+				() -> assertAll("n! to n", () -> assertTermEdited(punctuation),
+						() -> assertEquals("n", factorialRenamed.get("text"))),
+				// and the 501 is 400 TOO_LONG on translation
+				() -> assertAll("501", () -> assertValidationFailed(tooLong, error("translation", "TOO_LONG")),
+						() -> assertEquals(factorialRenamed, factorialAfterTooLong)),
+				// and the kind patch is 200 with kind "TERM" still
+				() -> assertAll("kind", () -> assertTermEdited(kind),
+						() -> assertEquals("term", storedRow(factorial).get("kind"))),
+				// and the word is 200 and keeps its two lines as sent
+				() -> assertAll("word", () -> edited(word),
+						() -> assertEquals("яблоко\nплод", word.jsonPath().getString("translation")),
+						() -> assertEquals("яблоко\nплод", storedRow(apple).get("translation"))));
 	}
 }

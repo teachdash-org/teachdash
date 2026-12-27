@@ -30,7 +30,10 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Adds the words of a wordlist item to the student's dictionary in one transaction (item-wordlist R3). */
+/**
+ * Adds the words of a wordlist item to the student's dictionary in one transaction (item-wordlist R3), as terms in a
+ * course with no target language (R4).
+ */
 @Service
 public class WordlistAddService {
 
@@ -86,17 +89,19 @@ public class WordlistAddService {
 		StoredItem item = wordlists.findItem(lessonId, itemId)
 				.filter(stored -> ITEM_TYPE.equals(stored.type()))
 				.orElseThrow(ApiException::notFound);
-		WordlistPayload payload = payload(item);
+		boolean term = course.targetLanguage() == null;
+		WordlistPayload payload = payload(item, term);
 		List<WordlistWord> rows = chooseRows(parse(body.text()), payload.words());
 
-		String source = course.targetLanguage();
-		String translation = payload.translationLanguage();
-		if (source == null || source.equals(student.getNativeLanguage()) || source.equals(translation)) {
+		String source = term ? course.instructionLanguage() : course.targetLanguage();
+		// a term has no translation language, whatever its item names
+		String translation = term ? null : payload.translationLanguage();
+		if (!term && (source.equals(student.getNativeLanguage()) || source.equals(translation))) {
 			throw new ApiException(HttpStatus.CONFLICT, "TRANSLATION_NOT_APPLICABLE");
 		}
 
-		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, course.teacherId(), courseId, lessonId,
-				itemId, source, translation, "STUDENT");
+		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, course.teacherId(), courseId, term,
+				lessonId, itemId, source, translation, "STUDENT");
 		Optional<VocabularyBatch.Outcome> outcome = batch.add(target,
 				rows.stream().map(row -> new VocabularyBatch.Word(row.word(), row.translation())).toList());
 		if (outcome.isEmpty()) {
@@ -110,10 +115,11 @@ public class WordlistAddService {
 		return new Result(added, skipped);
 	}
 
-	private WordlistPayload payload(StoredItem item) {
+	/** Only the list of a course with no target language may name no translation language. */
+	private WordlistPayload payload(StoredItem item, boolean term) {
 		try {
 			WordlistPayload payload = mapper.readValue(item.payload(), WordlistPayload.class);
-			if (payload == null || payload.translationLanguage() == null || payload.words() == null
+			if (payload == null || !term && payload.translationLanguage() == null || payload.words() == null
 					|| payload.words().stream().anyMatch(row -> row == null || row.word() == null
 							|| row.translation() == null)) {
 				throw new IllegalStateException("Corrupt wordlist payload");

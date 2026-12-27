@@ -62,6 +62,32 @@ public class VocabularyPracticeService {
 			int learned) {
 	}
 
+	/** The terms of a student by the course they were added for; {@code groupId} is null only with no group. */
+	public record TermBatch(
+			List<Group> groups,
+			UUID groupId,
+			List<Task> tasks) {
+
+		@Override
+		public String toString() {
+			return "TermBatch[groups=" + groups.size() + ", tasks=" + tasks.size() + "]";
+		}
+	}
+
+	/** {@code courseId} and {@code courseTitle} are null when the course is deleted or not assigned. */
+	public record Group(
+			UUID groupId,
+			UUID courseId,
+			String courseTitle,
+			int total,
+			int learned) {
+
+		@Override
+		public String toString() {
+			return "Group[groupId=" + groupId + ", total=" + total + ", learned=" + learned + "]";
+		}
+	}
+
 	/** One task; {@code options} is null when the answer is typed. */
 	public record Task(
 			UUID entryId,
@@ -106,6 +132,37 @@ public class VocabularyPracticeService {
 			.thenComparing(stats -> stats.pair().sourceLanguage())
 			.thenComparing(stats -> stats.pair().translationLanguage());
 
+	private record GroupStats(
+			Group group,
+			Instant newest,
+			List<PracticeEntry> entries) {
+
+		static GroupStats of(UUID studentId, UUID termCourseId, List<PracticeEntry> entries) {
+			PairStats stats = PairStats.of(Languages.of(entries.get(0)), entries);
+			return new GroupStats(
+					new Group(
+							groupId(studentId, termCourseId),
+							entries.get(0).courseId(),
+							entries.get(0).courseTitle(),
+							stats.pair().total(),
+							stats.pair().learned()),
+					stats.newest(),
+					entries);
+		}
+
+		/** Computed on each read and stored nowhere; it does not name the course. */
+		private static UUID groupId(UUID studentId, UUID termCourseId) {
+			return UUID.nameUUIDFromBytes((studentId + ":" + termCourseId).getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
+	/** Most terms first, then the newest term, then the id as text ({@code UUID.compareTo} orders differently). */
+	private static final Comparator<GroupStats> GROUP_ORDER = Comparator
+			.comparingInt((GroupStats stats) -> stats.group().total())
+			.reversed()
+			.thenComparing(GroupStats::newest, Comparator.reverseOrder())
+			.thenComparing(stats -> stats.group().groupId().toString());
+
 	private final Random random = new Random();
 
 	private final VocabularyPracticeRepository practice;
@@ -119,11 +176,11 @@ public class VocabularyPracticeService {
 	}
 
 	/**
-	 * The next trainer batch of the student: up to {@code size} entries of one language pair that are not learned. With
-	 * no languages given it is the pair with most entries. Nothing is stored.
+	 * The next trainer batch of the student's words: up to {@code size} entries of one language pair that are not
+	 * learned. With no languages given it is the pair with most entries. Nothing is stored.
 	 */
 	public Batch batch(UUID studentId, boolean choose, int size, String sourceLanguage, String translationLanguage) {
-		List<PracticeEntry> entries = practice.entriesInServingOrder(studentId);
+		List<PracticeEntry> entries = practice.entriesInServingOrder(studentId, "word");
 		List<Pair> pairs = entries.stream()
 				.collect(Collectors.groupingBy(Languages::of))
 				.entrySet()
@@ -146,6 +203,34 @@ public class VocabularyPracticeService {
 		List<PracticeEntry> served = ofPair.stream().filter(entry -> !entry.learned()).limit(size).toList();
 		return new Batch(languages.source(), languages.translation(), pairs,
 				choose ? choiceTasks(languages, ofPair, served) : typingTasks(served));
+	}
+
+	/**
+	 * The next trainer batch of the student's terms: up to {@code size} terms of one group that are not learned. With
+	 * no {@code groupId} it is the group with most terms; one that is no group of the student has no tasks. Nothing is
+	 * stored.
+	 */
+	public TermBatch termBatch(UUID studentId, boolean choose, int size, UUID groupId) {
+		List<GroupStats> stats = practice.entriesInServingOrder(studentId, "term")
+				.stream()
+				.collect(Collectors.groupingBy(PracticeEntry::termCourseId))
+				.entrySet()
+				.stream()
+				.map(group -> GroupStats.of(studentId, group.getKey(), group.getValue()))
+				.sorted(GROUP_ORDER)
+				.toList();
+		List<Group> groups = stats.stream().map(GroupStats::group).toList();
+		UUID chosen = groupId != null ? groupId : groups.stream().findFirst().map(Group::groupId).orElse(null);
+		List<PracticeEntry> ofGroup = stats.stream()
+				.filter(group -> group.group().groupId().equals(chosen))
+				.flatMap(group -> group.entries().stream())
+				.toList();
+		List<PracticeEntry> served = ofGroup.stream().filter(entry -> !entry.learned()).limit(size).toList();
+		if (!choose) {
+			return new TermBatch(groups, chosen, typingTasks(served));
+		}
+		return new TermBatch(groups, chosen,
+				served.isEmpty() ? List.of() : choiceTasks(Languages.of(served.get(0)), ofGroup, served));
 	}
 
 	private List<Task> choiceTasks(Languages languages, List<PracticeEntry> ofPair, List<PracticeEntry> served) {
@@ -184,9 +269,10 @@ public class VocabularyPracticeService {
 		}
 		CourseNormalisation normalisation = normalisation(entry.sourceLanguage(), entry.translationLanguage());
 		if (choose) {
-			requireEnoughForChoice(new TranslationGroups(
-					practice.pairTranslations(studentId, entry.sourceLanguage(), entry.translationLanguage()),
-					normalisation));
+			List<String> translations = entry.termCourseId() == null
+					? practice.pairTranslations(studentId, entry.sourceLanguage(), entry.translationLanguage())
+					: practice.termDefinitions(studentId, entry.termCourseId());
+			requireEnoughForChoice(new TranslationGroups(translations, normalisation));
 		}
 		String expected = choose ? entry.translation() : entry.text();
 		boolean correct = normalisation.normalise(answer).equals(normalisation.normalise(expected));
@@ -217,8 +303,14 @@ public class VocabularyPracticeService {
 		}
 	}
 
-	/** The gap-fill comparison of both languages of the pair, with the locale of the source language. */
+	/**
+	 * The gap-fill comparison of both languages of the pair, with the locale of the source language. A term has no
+	 * translation language: its source language is the instruction language of its course, and the only one.
+	 */
 	private CourseNormalisation normalisation(String sourceLanguage, String translationLanguage) {
+		if (translationLanguage == null) {
+			return normaliser.forLanguages(sourceLanguage, null);
+		}
 		return normaliser.forLanguages(translationLanguage, sourceLanguage);
 	}
 

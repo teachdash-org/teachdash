@@ -16,7 +16,8 @@ public class VocabularyPracticeRepository {
 			String text,
 			String translation,
 			String sourceLanguage,
-			String translationLanguage) {
+			String translationLanguage,
+			UUID termCourseId) {
 
 		@Override
 		public String toString() {
@@ -43,6 +44,10 @@ public class VocabularyPracticeRepository {
 		}
 	}
 
+	/**
+	 * One entry to practise. A term has {@code termCourseId}, the course it was added for, and {@code courseId} with
+	 * {@code courseTitle} only while that course is assigned to the student; a word has none of the three read for it.
+	 */
 	public record PracticeEntry(
 			UUID id,
 			String text,
@@ -50,7 +55,10 @@ public class VocabularyPracticeRepository {
 			String sourceLanguage,
 			String translationLanguage,
 			Instant createdAt,
-			boolean learned) {
+			boolean learned,
+			UUID termCourseId,
+			UUID courseId,
+			String courseTitle) {
 
 		@Override
 		public String toString() {
@@ -70,7 +78,7 @@ public class VocabularyPracticeRepository {
 	 */
 	public Optional<PractisedEntry> lockEntry(UUID id, UUID studentId) {
 		return jdbc.sql("""
-				select text, translation, source_language, translation_language
+				select text, translation, source_language, translation_language, term_course_id
 				from vocabulary_entries
 				where id = :id and student_id = :studentId
 				for update
@@ -81,21 +89,26 @@ public class VocabularyPracticeRepository {
 						rs.getString("text"),
 						rs.getString("translation"),
 						rs.getString("source_language"),
-						rs.getString("translation_language")))
+						rs.getString("translation_language"),
+						rs.getObject("term_course_id", UUID.class)))
 				.optional();
 	}
 
 	/**
-	 * All the student's entries in serving order: never practised (newest first), then last answered wrong, then the
-	 * rest, both by the oldest practice; ties by id, in the order of the database.
+	 * The student's entries of one kind ({@code word} or {@code term}) in serving order: never practised (newest
+	 * first), then last answered wrong, then the rest, both by the oldest practice; ties by id, in the order of the
+	 * database.
 	 */
-	public List<PracticeEntry> entriesInServingOrder(UUID studentId) {
+	public List<PracticeEntry> entriesInServingOrder(UUID studentId, String kind) {
 		return jdbc.sql("""
 				select e.id, e.text, e.translation, e.source_language, e.translation_language, e.created_at,
-				    coalesce(p.learned, false) as learned
+				    coalesce(p.learned, false) as learned, e.term_course_id, c.id as course_id, c.title as course_title
 				from vocabulary_entries e
 				left join vocabulary_practice p on p.entry_id = e.id
-				where e.student_id = :studentId
+				left join course_assignments ca on ca.course_id = e.course_id and ca.student_id = e.student_id
+				    and e.kind = 'term'
+				left join courses c on c.id = ca.course_id
+				where e.student_id = :studentId and e.kind = :kind
 				order by case when p.entry_id is null then 0
 				              when not p.learned and not p.last_answer_correct then 1
 				              else 2 end,
@@ -104,6 +117,7 @@ public class VocabularyPracticeRepository {
 				    e.id
 				""")
 				.param("studentId", studentId)
+				.param("kind", kind)
 				.query((rs, rowNum) -> new PracticeEntry(
 						rs.getObject("id", UUID.class),
 						rs.getString("text"),
@@ -111,7 +125,10 @@ public class VocabularyPracticeRepository {
 						rs.getString("source_language"),
 						rs.getString("translation_language"),
 						rs.getTimestamp("created_at").toInstant(),
-						rs.getBoolean("learned")))
+						rs.getBoolean("learned"),
+						rs.getObject("term_course_id", UUID.class),
+						rs.getObject("course_id", UUID.class),
+						rs.getString("course_title")))
 				.list();
 	}
 
@@ -126,6 +143,19 @@ public class VocabularyPracticeRepository {
 				.param("studentId", studentId)
 				.param("sourceLanguage", sourceLanguage)
 				.param("translationLanguage", translationLanguage)
+				.query(String.class)
+				.list();
+	}
+
+	/** The definitions of all the student's terms added for one course, also after its deletion. */
+	public List<String> termDefinitions(UUID studentId, UUID termCourseId) {
+		return jdbc.sql("""
+				select translation
+				from vocabulary_entries
+				where student_id = :studentId and term_course_id = :termCourseId
+				""")
+				.param("studentId", studentId)
+				.param("termCourseId", termCourseId)
 				.query(String.class)
 				.list();
 	}

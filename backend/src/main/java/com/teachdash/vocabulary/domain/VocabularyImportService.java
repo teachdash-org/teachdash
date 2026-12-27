@@ -57,15 +57,16 @@ public class VocabularyImportService {
 	}
 
 	private Result add(UUID studentId, UUID courseId, VocabularyAccess.Granted granted, String addedBy, String text) {
-		String source = granted.course().targetLanguage();
-		String translation = granted.nativeLanguage();
-		if (source == null || source.equals(translation)) {
+		boolean term = granted.course().targetLanguage() == null;
+		String source = term ? granted.course().instructionLanguage() : granted.course().targetLanguage();
+		String translation = term ? null : granted.nativeLanguage();
+		if (!term && source.equals(translation)) {
 			throw new ApiException(HttpStatus.CONFLICT, "TRANSLATION_NOT_APPLICABLE");
 		}
 
 		ImportLines.Parsed parsed = ImportLines.parse(text);
 		VocabularyBatch.Target target = new VocabularyBatch.Target(studentId, granted.course().teacherId(), courseId,
-				null, null, source, translation, addedBy);
+				term, null, null, source, translation, addedBy);
 		Optional<VocabularyBatch.Outcome> outcome = insert(target, parsed.candidates());
 		if (outcome.isEmpty()) {
 			log.info("Vocabulary import refused: student={} addedBy={} added=0 rejected={} "

@@ -19,6 +19,8 @@ import com.teachdash.support.TestClient;
 import static com.teachdash.items.support.WordlistPayloads.json;
 import static com.teachdash.items.support.WordlistPayloads.payload;
 import static com.teachdash.items.support.WordlistPayloads.row;
+import static com.teachdash.items.support.WordlistPayloads.words;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** item-wordlist R2: a student reads a wordlist item. */
 class ReadWordlistLessonTest extends StudentContentApiTest {
@@ -90,5 +92,44 @@ class ReadWordlistLessonTest extends StudentContentApiTest {
 		assertEquals(stored, response.jsonPath().getMap("parts[0].items[0].content"));
 		String body = new String(response.asByteArray(), java.nio.charset.StandardCharsets.UTF_8);
 		assertEquals(true, body.contains("Ёлка") && body.contains("Щётка"));
+	}
+
+	@Test
+	@DisplayName("[item-wordlist/R2-S5] A list of terms shows exactly the words")
+	void aListOfTermsShowsExactlyTheWords() {
+		// given a student in two courses with no target language, each with an open lesson with a list of terms
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID physics = createCourse(teacher, "Физика", "ru", null);
+		UUID maths = createCourse(teacher, "Maths", "en", null);
+		UUID anna = studentWithNativeLanguage(teacher, physics, "Анна", "anna@example.com", "ru");
+		assignCourse(maths, anna);
+		var force = words(row("Сила", "F = m·a"));
+		var set = words(row("set", "a collection"));
+		UUID forceLesson = openWordlist(teacher, physics, anna, force);
+		UUID setLesson = openWordlist(teacher, maths, anna, set);
+		TestClient student = loggedInAs("anna@example.com");
+
+		// when the student reads both lessons
+		Response first = read(student, physics, forceLesson);
+		Response second = read(student, maths, setLesson);
+
+		// then both are 200, and each content has exactly the key words, the rows as stored
+		assertAll(
+				() -> {
+					first.then().statusCode(200);
+					assertEquals(force, first.jsonPath().getMap("parts[0].items[0].content"));
+				},
+				() -> {
+					second.then().statusCode(200);
+					assertEquals(set, second.jsonPath().getMap("parts[0].items[0].content"));
+				});
+	}
+
+	private UUID openWordlist(UUID teacher, UUID course, UUID student, Map<String, Object> payload) {
+		UUID lesson = createLesson(teacher, course, "Terms", 1);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		createItem(teacher, part, "wordlist", json(payload), 1, "Terms");
+		createAccess(course, student, lesson);
+		return lesson;
 	}
 }

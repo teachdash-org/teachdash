@@ -79,6 +79,7 @@ class ImportVocabularyTest extends VocabularyApiTest {
 		for (int i = 0; i < 2; i++) {
 			Map<String, Object> entry = first.jsonPath().getMap("added[" + i + "]");
 			assertEquals(ENTRY_PROPERTIES, entry.keySet());
+			assertEquals("WORD", entry.get("kind"));
 			assertEquals("en", entry.get("sourceLanguage"));
 			assertEquals("ru", entry.get("translationLanguage"));
 			assertEquals(Map.of("id", f.course().toString(), "title", "English B1"), entry.get("course"));
@@ -88,6 +89,7 @@ class ImportVocabularyTest extends VocabularyApiTest {
 			assertEquals("STUDENT", entry.get("addedBy"));
 			assertEquals(entry.get("createdAt"), entry.get("updatedAt"));
 		}
+		assertEquals(List.of("WORD"), second.jsonPath().getList("added.kind"));
 		// and each stored row has the student as owner, teacher A and no context, lesson or item
 		List<Map<String, Object>> rows = jdbc.sql("select student_id, teacher_id, context, lesson_id, item_id "
 				+ "from vocabulary_entries where student_id = :student")
@@ -368,10 +370,8 @@ class ImportVocabularyTest extends VocabularyApiTest {
 		// given a student with native language ru and the courses of the scenario
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID teacherB = createTeacher("b@example.com", TEACHER_PASSWORD);
-		UUID noTarget = createCourse(teacher, "No Target Title", "ru", null);
 		UUID samePair = createCourse(teacher, "Same Pair Title", "en", "ru");
-		UUID student = assignedStudent(teacher, noTarget, "Anna", "anna@example.com", "ru");
-		assignCourse(samePair, student);
+		UUID student = assignedStudent(teacher, samePair, "Anna", "anna@example.com", "ru");
 		UUID notAssigned = createCourse(teacher, "Not Assigned Title", "ru", "en");
 		UUID foreign = createCourse(teacherB, "Foreign Title", "ru", null);
 		UUID unknown = UUID.randomUUID();
@@ -382,22 +382,18 @@ class ImportVocabularyTest extends VocabularyApiTest {
 		List<UUID> missing = List.of(notAssigned, foreign, unknown, removed);
 		List<String> missingTitles = List.of("Not Assigned Title", "Foreign Title", "no title", "Removed Title");
 
-		// when the student imports broken lines for the first two and a good line for the others
-		List<Response> conflicts = List.of(
-				Imports.post(client, noTarget, "broken\nещё одна"),
-				Imports.post(client, samePair, "broken\nещё одна"));
+		// when the student imports broken lines for the first and a good line for the others
+		Response conflict = Imports.post(client, samePair, "broken\nещё одна");
 		List<Response> notFound = new ArrayList<>();
 		for (UUID course : missing) {
 			notFound.add(Imports.post(client, course, "apple - яблоко"));
 		}
 
-		// then the first two are 409 TRANSLATION_NOT_APPLICABLE without errors or result lists
-		for (Response response : conflicts) {
-			assertConflict(response, "TRANSLATION_NOT_APPLICABLE");
-			assertFalse(response.jsonPath().getMap("$").containsKey("added"));
-			assertFalse(response.jsonPath().getMap("$").containsKey("skipped"));
-			assertFalse(response.jsonPath().getMap("$").containsKey("rejected"));
-		}
+		// then the first is 409 TRANSLATION_NOT_APPLICABLE without errors or result lists
+		assertConflict(conflict, "TRANSLATION_NOT_APPLICABLE");
+		assertFalse(conflict.jsonPath().getMap("$").containsKey("added"));
+		assertFalse(conflict.jsonPath().getMap("$").containsKey("skipped"));
+		assertFalse(conflict.jsonPath().getMap("$").containsKey("rejected"));
 		// and the other four are 404 NOT_FOUND naming no course, with no-store
 		for (int i = 0; i < missing.size(); i++) {
 			Response response = notFound.get(i);

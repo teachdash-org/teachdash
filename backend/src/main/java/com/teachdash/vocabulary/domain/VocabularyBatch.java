@@ -19,7 +19,8 @@ import com.teachdash.vocabulary.persistence.WordlistRepository.Keyed;
 
 /**
  * Adds many words to a dictionary inside the caller's transaction: duplicates are skipped and the cap holds
- * for the whole batch. The caller must hold the lock of the student row, which serialises the cap.
+ * for the whole batch. The caller must hold the lock of the student row, which serialises the cap. A term target takes
+ * terms of its course: their definitions are stored in one line.
  */
 @Component
 class VocabularyBatch {
@@ -38,6 +39,7 @@ class VocabularyBatch {
 			UUID studentId,
 			UUID teacherId,
 			UUID courseId,
+			boolean term,
 			UUID lessonId,
 			UUID itemId,
 			String sourceLanguage,
@@ -74,8 +76,12 @@ class VocabularyBatch {
 
 	/** Empty when the batch would exceed the cap; nothing is written then. */
 	Optional<Outcome> add(Target target, List<Word> words) {
-		List<Keyed> keyed = wordlists.keys(target.studentId(), target.sourceLanguage(), target.translationLanguage(),
-				words.stream().map(Word::text).toList());
+		boolean term = target.term();
+		VocabularyRepository.requireKind(term, target.translationLanguage());
+		List<String> texts = words.stream().map(Word::text).toList();
+		List<Keyed> keyed = term
+				? wordlists.termKeys(target.studentId(), target.courseId(), texts)
+				: wordlists.keys(target.studentId(), target.sourceLanguage(), target.translationLanguage(), texts);
 		List<Integer> fresh = new ArrayList<>();
 		List<Integer> skipped = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
@@ -98,9 +104,13 @@ class VocabularyBatch {
 
 		List<UUID> ids = fresh.stream().map(position -> UUID.randomUUID()).toList();
 		Set<UUID> inserted = new HashSet<>(wordlists.insertAll(target.studentId(), target.teacherId(),
-				target.courseId(), target.lessonId(), target.itemId(), ids,
+				target.courseId(), term, target.lessonId(), target.itemId(), ids,
 				fresh.stream().map(position -> words.get(position).text()).toList(),
-				fresh.stream().map(position -> words.get(position).translation()).toList(), target.sourceLanguage(),
+				fresh.stream()
+						.map(position -> words.get(position).translation())
+						.map(translation -> term ? VocabularyService.oneLine(translation) : translation)
+						.toList(),
+				target.sourceLanguage(),
 				target.translationLanguage(), target.addedBy(), now()));
 		List<UUID> keptIds = new ArrayList<>();
 		for (int i = 0; i < ids.size(); i++) {

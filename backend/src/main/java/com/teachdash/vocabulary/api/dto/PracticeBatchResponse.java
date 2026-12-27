@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import com.teachdash.vocabulary.domain.VocabularyPracticeService;
 import com.teachdash.vocabulary.domain.VocabularyPracticeService.Batch;
 
 public record PracticeBatchResponse(
@@ -42,10 +43,11 @@ public record PracticeBatchResponse(
 						.map(pair -> new Pair(pair.sourceLanguage(), pair.translationLanguage(), pair.total(),
 								pair.learned()))
 						.toList(),
-				batch.tasks()
-						.stream()
-						.map(task -> new Task(task.entryId(), task.prompt(), task.options()))
-						.toList());
+				tasks(batch.tasks()));
+	}
+
+	static List<Task> tasks(List<VocabularyPracticeService.Task> tasks) {
+		return tasks.stream().map(task -> new Task(task.entryId(), task.prompt(), task.options())).toList();
 	}
 
 	@Override

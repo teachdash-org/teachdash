@@ -25,6 +25,7 @@ import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
+import com.teachdash.courses.persistence.CourseRepository;
 import com.teachdash.items.persistence.ItemRepository;
 import com.teachdash.lessons.persistence.LessonRepository;
 import com.teachdash.media.domain.MediaLookup;
@@ -42,6 +43,8 @@ public class ItemService {
 	private final UserRepository users;
 
 	private final PartRepository parts;
+
+	private final CourseRepository courses;
 
 	private final LessonRepository lessons;
 
@@ -70,6 +73,7 @@ public class ItemService {
 	ItemService(
 			UserRepository users,
 			PartRepository parts,
+			CourseRepository courses,
 			LessonRepository lessons,
 			ItemAnswerCleanup answerCleanup,
 			ItemLiveFocus liveFocus,
@@ -84,6 +88,7 @@ public class ItemService {
 			@Value("${teachdash.items.max-per-part}") int maxPerPart) {
 		this.users = users;
 		this.parts = parts;
+		this.courses = courses;
 		this.lessons = lessons;
 		this.answerCleanup = answerCleanup;
 		this.liveFocus = liveFocus;
@@ -124,6 +129,16 @@ public class ItemService {
 			List<MediaRef> mediaRefs,
 			boolean answersSuggested) {
 		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, answersSuggested);
+	}
+
+	/**
+	 * Which item rules hold in the course. An unknown course and one of another teacher count as one with a target
+	 * language, so the answer tells nothing about them. The languages of a course never change, so no lock is needed.
+	 */
+	public boolean hasTargetLanguage(UUID teacherId, UUID courseId) {
+		return courses.findByIdAndTeacher(courseId, teacherId)
+				.map(course -> course.targetLanguage() != null)
+				.orElse(true);
 	}
 
 	private Item add(
@@ -409,7 +424,8 @@ public class ItemService {
 				.orElseThrow(ApiException::notFound);
 		ItemType<?> type = registry.find(locked.type())
 				.orElseThrow(() -> new IllegalStateException("Unknown item type: " + locked.type()));
-		ItemPayloadValidator.Validated validated = validator.validated(type, payload);
+		ItemPayloadValidator.Validated validated = validator.validated(type, payload,
+				hasTargetLanguage(teacherId, courseId));
 		if (locked.version() != version) {
 			throw new ApiException(HttpStatus.CONFLICT, "VERSION_CONFLICT");
 		}
