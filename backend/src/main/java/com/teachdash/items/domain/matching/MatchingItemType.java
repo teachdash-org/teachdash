@@ -169,7 +169,7 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 
 	@Override
 	public int unitOptions(MatchingPayload payload, int unit) {
-		return storedPairs(payload).size();
+		return storedPairs(payload).size() + extraRights(payload).size();
 	}
 
 	@Override
