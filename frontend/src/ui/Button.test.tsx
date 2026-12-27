@@ -502,7 +502,7 @@ test('[web-client/R29-S10] the face has the icon-led inset, the gap and the tran
   expect(ghost).not.toContain('padding-block')
   expect(ghost).not.toMatch(/--button-icon-inset|--icon-size|--space-inline/)
   expect(body('.withIcon .ghost')).toContain(
-    'var(--icon-size) + var(--space-inline)',
+    'padding-inline-start: calc( var(--space-group) - var(--button-icon-inset) + var(--icon-size) + var(--space-inline) );',
   )
   expect(body('.face > .labels')).toContain('align-self: baseline;')
   expect(body('.withIcon .face > .labels')).toContain('margin-block-start:')
