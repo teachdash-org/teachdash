@@ -4,9 +4,9 @@
 
 Backend scenarios only, one test per scenario, the scenario ID at the start of the title. Constitution §2 "Red (pass 1)": no stub and no migration is needed (design.md "Tests"). Invented pages and texts only.
 
-- [ ] 1.1 Tests of content-import/R34-S1 to S5, S8 and S11 (what is a picture block, place, repeats, pictures only, the limit of the part, the log). Verify: each fails at its THEN step
+- [x] 1.1 Tests of content-import/R34-S1 to S5, S8 and S11 (what is a picture block, place, repeats, pictures only, the limit of the part, the log). Verify: each fails at its THEN step
 - [ ] 1.2 Tests of content-import/R34-S6 and S7, R35-S1, S2 and S4 to S7 (drafted pages) and R35-S3 (`PageSaverTest`). Verify: each fails at its THEN step
-- [ ] 1.3 Tests of content-import/R34-S9 and S10 (prompts, extractor list) with the sentences of design.md "The layout texts, whole" and "The picture variant", and the changed sentence of R26-S7. Verify: each fails at its THEN step; `cd backend && ./gradlew spotlessCheck` passes
+- [x] 1.3 Tests of content-import/R34-S9 and S10 (prompts, extractor list) with the sentences of design.md "The layout texts, whole" and "The picture variant", and the changed sentence of R26-S7. Verify: each fails at its THEN step; `cd backend && ./gradlew spotlessCheck` passes
 
 ## 2. Test review
 

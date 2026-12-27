@@ -46,10 +46,9 @@ class PageAnalysisOpenTasksTest extends PageAnalysisTestBase {
 					+ "task and no \"theory\" block; when questions are also about it, it is a reading passage.",
 			"Whatever type a writing or speaking task gets, its rectangle includes the pictures printed for it when "
 					+ "it then covers no part of another block.",
-			"A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph has the "
-					+ "type \"unknown\"; when its rectangle cannot include that picture, the picture is a block of type "
-					+ "\"unknown\" of its own, listed once, also when two tasks need it, unless it lies behind the "
-					+ "text of other blocks.");
+			"A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph "
+					+ "keeps its type, \"free-text\" or \"voice-recording\", and that photo, drawing, map, diagram, chart "
+					+ "or graph is listed as a \"picture\".");
 
 	@Test
 	@DisplayName("[content-import/R26-S7] The layout prompt offers both types without taking blocks of other exercises")
