@@ -3,12 +3,12 @@
 ## ADDED Requirements
 
 ### Requirement: R30 A teacher checks an answer of an own item without storing it
-`POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` SHALL check `{answer}` for any own item, teacher-only or hidden, as a first submit (R2, R31), storing and announcing nothing, with no attempt limit or lock. 200 `no-store` `{result, marks, acceptedAnswers, units}`; a unit is `{key, mark, attemptsMax, acceptedAnswers}`. Refusals: 403, 401, one 404 (not own, takes no answer), 413 (over 64 KiB), 400, 409 `ITEM_NOT_CHECKABLE` (photo, voice), 400.
+`POST /api/teacher/courses/{courseId}/lessons/{lessonId}/items/{itemId}/check` SHALL check `{answer}` on any own item, hidden or teacher-only: no limit or lock, storing, announcing nothing. 200 `no-store` `{result, marks (R8), acceptedAnswers, units}`; unit `{key, mark, attemptsMax (R31), acceptedAnswers}`. Empty unit: null `mark`, `wrong` in `marks`; all-empty lists units. Order: 403, 401, one 404 (not own, unanswerable), 413, 400 malformed, 409 `ITEM_NOT_CHECKABLE` (photo, voice), 400 invalid.
 
 #### Scenario: answers/R30-S1 A right answer gives the result, the marks, the accepted answers and the units
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), its lesson "Greetings" holding the gap-fill item "Cats" with the gaps ("cat", "kitty") and ("mat", "rug") and no `maxAttempts`
 - **WHEN** teacher A checks `{"answer": ["kitty", "rug"]}` on "Cats"
-- **THEN** the response is 200 with a `Cache-Control` containing `no-store` and exactly the properties `result`, `marks`, `acceptedAnswers` and `units`; `result` is "correct", `marks` ["correct", "correct"], `acceptedAnswers` [["cat", "kitty"], ["mat", "rug"]]; `units` has two entries with exactly `key`, `mark`, `attemptsMax` and `acceptedAnswers`: "0", "correct", null, ["cat", "kitty"] and "1", "correct", null, ["mat", "rug"]
+- **THEN** the response is 200 with the header `Cache-Control` exactly `no-store` and exactly the properties `result`, `marks`, `acceptedAnswers` and `units`; `result` is "correct", `marks` ["correct", "correct"], `acceptedAnswers` [["cat", "kitty"], ["mat", "rug"]]; `units` has two entries with exactly `key`, `mark`, `attemptsMax` and `acceptedAnswers`: "0", "correct", null, ["cat", "kitty"] and "1", "correct", null, ["mat", "rug"]
 
 #### Scenario: answers/R30-S2 A wrong and partly empty answer marks the empty unit null in units and wrong in marks
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru", no target), holding the gap-fill item "Звери" with the gaps ("кот"), ("пёс") and ("дом") and `maxAttempts` 5
@@ -18,7 +18,7 @@
 #### Scenario: answers/R30-S3 An all-empty answer has no result but lists its units
 - **GIVEN** a logged-in teacher A with a course (instruction "en", target "en") holding a gap-fill item with the gaps ("cat") and ("mat"), and a sort item with the columns "Animals" ("cat", "dog") and "Things" ("table")
 - **WHEN** teacher A checks `{"answer": ["", "  "]}` on the gap-fill item and `{"answer": [[], []]}` on the sort item
-- **THEN** both are 200 with `result` null; the gap-fill response has `marks` ["wrong", "wrong"], `acceptedAnswers` [["cat"], ["mat"]] and the units "0" and "1" with `mark` null and their accepted answers; the sort response has `marks` [] and `acceptedAnswers` [], and three units keyed "cat", "dog" and "table", each with `mark` null, `attemptsMax` null and the title of its column as `acceptedAnswers`
+- **THEN** both are 200 with `result` null; the gap-fill response has `marks` ["wrong", "wrong"], `acceptedAnswers` [["cat"], ["mat"]] and the units "0" and "1" with `mark` null and their accepted answers; the sort response has `marks` [] and `acceptedAnswers` [], and three units, in any order, keyed "cat", "dog" and "table", each with `mark` null, `attemptsMax` null and the title of its column as `acceptedAnswers`
 
 #### Scenario: answers/R30-S4 For every automatically checked type the check equals a first submit
 - **GIVEN** teacher A with the course "Русский язык" (instruction "ru", no target), a student assigned to it with an open lesson holding one item of each of these types, each with `maxAttempts` 5 and no answer: gap-fill (gaps ("кот"), ("пёс"), ("дом")); gap-fill-word-box (gaps "кот", "пёс", "лес", extra word "ёж"); dropdown (options ("был", "была", "были") with 1 right, then ("шла", "шёл") with 0 right); test (a three-option question with option 1 right, a `multiple` question with options 0 and 2 right, a `multiple` question with no right option); true-false with `allowNotStated` (right "true", "false", "not-stated"); matching ("Зверь"-"ёж", "Дерево"-"ёлка", "Здание"-"дом"); sort (columns "Живое": "кот", "пёс"; "Неживое": "стол"); numeric (answers 1 and 2.5); reorder (sentences "я", "иду", "домой" and "он", "спит"); label-pictures in the mode "type" (pictures labelled "кот" with the further answer "котик" and the caption "Кто это?", and "пёс")
@@ -30,7 +30,7 @@
 #### Scenario: answers/R30-S5 Checks are never refused or counted, whatever the limit and the homework say
 - **GIVEN** a gap-fill item (gap ("cat")) with `maxAttempts` 1 of teacher A, in an `on review` homework of a student whose wrong stored answer has used up the attempt
 - **WHEN** teacher A checks ["dog"], ["cow"], ["hen"] and ["cat"] on the item, one after another
-- **THEN** all four are 200 with `attemptsMax` 1 and the unit's `acceptedAnswers` ["cat"] and the entry's `acceptedAnswers` [["cat"]], the results being "wrong", "wrong", "wrong" and "correct", and the student's answer row and its counts are unchanged
+- **THEN** all four are 200 with `attemptsMax` 1 and the unit's `acceptedAnswers` ["cat"] and the response's `acceptedAnswers` [["cat"]], the results being "wrong", "wrong", "wrong" and "correct", and the student's answer row and its counts are unchanged
 
 #### Scenario: answers/R30-S6 An item that is not checked automatically gives unchecked and three nulls
 - **GIVEN** a logged-in teacher A with a free-text item "Напишите о себе" and a test item with `unchecked` true and one question
@@ -86,3 +86,11 @@
 - **GIVEN** a logged-in teacher A with a gap-fill item with the gap ("секретныйключ") and teacher B with a gap-fill item, and the log output being captured
 - **WHEN** teacher A checks ["секретныйответ"], a string "badsecret" repeated 201 times, the broken JSON `{"answer": ["brokensecret"` and ["secretanswer3"] on B's item
 - **THEN** the responses are 200, 400, 400 and 404, and the captured log output contains none of "секретныйответ", "badsecret", "brokensecret", "secretanswer3" and "секретныйключ" and no item payload text
+
+#### Scenario: answers/R30-S17 An all-right answer and a partly placed sort answer equal a first submit
+- **GIVEN** teacher A with the course "Русский язык" (instruction "ru", no target), a student assigned to it with an open lesson holding, each with `maxAttempts` 5 and no answer: a dropdown (options ("был", "была", "были") with 1 right, then ("шла", "шёл") with 0 right); a test (a three-option question with option 1 right, a `multiple` question with options 0 and 2 right, a `multiple` question with no right option); and two sort items "S" and "T", each with the columns "Живое": "кот", "пёс" and "Неживое": "стол"
+- **WHEN** for each item teacher A checks an answer, then the student submits the same answer and teacher A reads the student's answers (R9). The answers are `[1,0]` for the dropdown, `[[1],[0,2],[]]` for the test, `[["кот","пёс"],["стол"]]` for "S" and `[["кот"],["стол"]]` for "T"
+- **THEN** every check, submit and read is 200; for every item the check's `result` equals the submit's, its `marks` and `acceptedAnswers` equal those of the R9 entry, and its `units` have the same `key`, `mark`, `attemptsMax` and `acceptedAnswers` in the same order as the units of the R9 entry
+- **AND** the `result` is "correct" for the dropdown, the test and "S" and "wrong" for "T"
+- **AND** the `marks` are all "correct": two for the dropdown, three for the test, three for "S" and two for "T"
+- **AND** every unit's `mark` is "correct", the third test question's (selection `[]`) included, except the unit "пёс" of "T", whose `mark` is null

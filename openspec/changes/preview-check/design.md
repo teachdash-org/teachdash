@@ -16,7 +16,7 @@ The student's submit is `AnswerController.submit` and `AnswerService.submit` in 
 
 | File | Content |
 |---|---|
-| `answers/api/AnswerCheckController.java` | `@PostMapping` of the path; reads `RequestBodyText.read(request)`; the teacher id is `principal.getName()`; returns `ResponseEntity` with `CacheControl.noStore()` |
+| `answers/api/AnswerCheckController.java` | `@PostMapping` of the path; reads `RequestBodyText.read(request)`; the teacher id is `principal.getName()`; returns `ResponseEntity` with `CacheControl.noStore()`, so the header is exactly `no-store` and Spring Security's default is not written |
 | `answers/api/dto/AnswerCheckResponse.java` | `{result, marks, acceptedAnswers, units}` with a nested unit record `{key, mark, attemptsMax, acceptedAnswers}` |
 | `answers/domain/AnswerCheckService.java` | the calls below, and its own result record |
 | `answers/persistence/AnswerCheckRepository.java` | the teacher-scoped select |
@@ -48,7 +48,7 @@ The service is `@Transactional(readOnly = true)`. It must not call `findItemInLe
 
 Steps 9, 10 and 12 also give the all-empty case of D2 with no branch of its own.
 
-The marks of the teacher's read (`AnswerReadService`) are those of the unit state, with an empty unit `wrong`. For a first submit they equal `type.marks`, so step 11 does not repeat that code; R30-S4 holds the two together.
+The marks of the teacher's read (`AnswerReadService`) are those of the unit state, with an empty unit `wrong`. For a first submit they equal `type.marks`, so step 11 does not repeat that code; R30-S4 and R30-S17 hold the two together.
 
 One picture of a `label-pictures` item is one unit and one element of `marks`, with or without a `caption`: the caption is shown text and is never compared (`item-label-pictures` R5). In the mode `type` the accepted answers of a picture are its label and then its `otherAnswers` (`LabelPicturesItemType.acceptedAnswers`). R30-S4 has both.
 
@@ -66,6 +66,6 @@ One picture of a `label-pictures` item is one unit and one element of `marks`, w
 
 ## Risks / Trade-offs
 
-- [A rule later added to the submit inside `AnswerService.storeByUnit`, not in `UnitMerge` or an `ItemType`, is missed by the check] → R30-S4 compares a first submit and the check for every automatically checked type; a new type or unit rule belongs in that test.
+- [A rule later added to the submit inside `AnswerService.storeByUnit`, not in `UnitMerge` or an `ItemType`, is missed by the check] → R30-S4 compares a first submit and the check for every automatically checked type, and R30-S17 for all-right answers and a partly placed sort, where `result` does not follow from `marks`; a new type or unit rule belongs in that test.
 - [About 15 lines of orchestration are repeated] → accepted for D1.
 - [PR #1336 changes `ItemType`, `AnswerRepository` and `AnswerService`] → this change edits none of them; it only calls `parse`, `findCourseLanguages` and methods that PR keeps. The only shared file is the `answers` spec, where both add requirements. If #1336 merges first, the build shows a changed signature.
