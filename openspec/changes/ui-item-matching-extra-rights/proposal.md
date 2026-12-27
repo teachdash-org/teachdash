@@ -40,6 +40,7 @@ Each of D1-D14 was decided by the main agent on the engineer's delegation (27 De
 - D12: Shots at 1280x800 and the live-check items as design.md lists them.
 - D13: The "loaded `[]`" flag of D6 is refreshed from the last payload that the editor did not emit itself, so opening an item or undoing an edit is never dirty, a list reload included. Not taken: keep the flag from mount and resync only and record the limit. Undo: one condition.
 - D14: The hint of the extras and the pairs hint above it both get `max-inline-size: var(--hint-width)`, an existing token that `design-code.md` gives to the hint above an item editor's rows. Not taken: cap only the new hint (two hints of one editor with different widths). Undo: one CSS line.
+- D15 (code phase): Shots 1 and 6 of the shot list are two images each. The editor and its preview box do not fit one 1280x800 view, and the check before Save stops a blank or repeated extra before the backend can refuse a length. Not taken: a taller viewport or a faked state. Undo: none needed.
 
 Research angles: one, the UI of the matching editor, views and tests (read in code, nothing run). Conclusion: only the editor (`Editor.tsx`, `limits.ts`, `messages.ts`, CSS, i18n) and `project` in `entry.tsx` change. The student `View` and its CSS already work with more matches than items, and long texts already wrap. No new dependency and no token change.
 

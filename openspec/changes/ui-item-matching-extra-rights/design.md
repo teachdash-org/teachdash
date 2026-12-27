@@ -189,12 +189,12 @@ valid for this change only; on a conflict `design-code.md` wins
 
 ### Shot list (desktop 1280x800)
 
-1. Full: editor, 3 pairs + 2 extras, preview showing 5 matches, en. Reason: the block with 1-9 extras, the pairs block and the box with extras, in one view.
+1. Full, two views (they do not fit one, D15): editor, 3 pairs + 2 extras, en; the same editor scrolled to the box, showing 5 matches. Reason: the block with 1-9 extras, the pairs block and the box with extras.
 2. Full: student page, unanswered, 3 items, 5 matches, one of 500 characters. Reason: the unused and long matches as a student meets them.
 3. Full: lesson preview page with extras, one pair made. Reason: the other surface fed by `project`.
 4. Crop: extras block empty ("0 of 10"); "before" crop of the area under "Add pair" today. Reason: the new empty state.
 5. Crop: extras block at 10 (Add disabled). Reason: the disabled state.
-6. Crop: extras errors (blank, repeat) + a right over 500 marked. Reason: the field error look in the block and the pairs block.
+6. Two crops (they cannot be marked together, D15): extras errors (blank, repeat); a right over 500 marked. Reason: the field error look in the block and the pairs block.
 7. Crop: paired 500-character match with its badge (side by side). Reason: wrapping and the badge's place.
 - Editor, pairs block (hint, right message): seen in shots 1 and 6.
 - no shot: list message under the Add row - R7-S8.
