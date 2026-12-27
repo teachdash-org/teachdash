@@ -15,7 +15,7 @@ proven able to fail by the break of the table below. No e2e spec is run in any w
 ## 2. Dialogs and import, both roles (about 320 production lines with i18n)
 
 - [ ] 2.1 `texts.byKind` of both roles; add, edit and delete dialogs, messages, refusals (D4, D13, D14, D16, D20).
-- [ ] 2.2 Import dialog (D4, D15).
+- [ ] 2.2 Import dialog (D4, D15, D25).
 - [ ] 2.3 Search `frontend/src` for older tests and texts of the changed behaviour and update them.
 
 ## 3. E2e, shots, checks
@@ -41,7 +41,8 @@ G = `pages/vocabularyGroups.test.ts`, A = `api/vocabulary.test.ts`, N = `diction
 | R12-S8 | T | `lang` from the target language (no `lang`); add `kind` to the POST; "Other words" in the message |
 | R12-S9 | T | do not replace line breaks on the switch ("ab", not "a b"); clear the texts on a course change; title from the chosen course |
 | R12-S10 | T | keep the pair line or the example; trim the text; word texts for `BOTH` |
-| R12-S11 | T | preselect the single course left after a refusal; reset the course after a partial result |
+| R12-S11 | T | preselect the single course left after a refusal; reset the course after a partial result; keep the totals over a change of course (the message counts 3); take the kind or the title from the first course of the dialog |
+| R10-S10, other language course before the last import | `VocabularyPage.test.tsx` | restart the totals on every change of course (the message counts 1) |
 | R12-S12 | TT | no `kind=ALL` on the courses read; keep the lead or `lang`; word delete body for terms |
 | R12-S13 | T | `pageKind` from the rows instead of the courses (empty list reads as words); drop the `few` form |
 | R12-S14 | T | pair line on a term; `lang` of the definition from `translationLanguage` |

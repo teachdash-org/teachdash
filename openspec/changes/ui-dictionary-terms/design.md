@@ -40,6 +40,11 @@ a course without a target language is read, or a term was shown on this visit. A
 the chosen course's, else `pageKind`; the field is a text area only for `TERM`. When it turns into
 an input, the state's line breaks become one space each (the browser would drop them).
 
+### Import totals (D25)
+The import dialog keeps the course (id, title, kind) of the last answer beside `totals`. At an
+answer for another course, when either of the two has no target language, `totals` start at zero
+before the answer is added. The closing message takes its kind and place from the submitted course.
+
 ### Courses hook
 `suitable()` becomes: none for a deactivated student, else `targetLanguage === null` or different
 from the native one (D22, D23). It also returns the courses read, for `pageKind`, D19 and D17.
@@ -83,9 +88,7 @@ Frontend only; no Flyway migration, no new dependency. Rollback is a revert.
 
 ## Open Questions
 
-A partial import followed by a change to another course: which kind, counts and course the
-closing message names when the dialog's answers went to different courses. Asked in the
-spec-writer report; R12 does not cover it yet.
+None.
 
 ## UI design
 
@@ -259,6 +262,8 @@ Routine:
 - The import dialog's title follows the offered courses, as the add dialog's (D14).
 - With no course that takes an entry (also a term course lost) the page texts and the hint are
   the word ones. A deactivated student keeps the texts of their courses.
+- D25: after a partial import and a change of course that involves a term course, the closing
+  message counts only the imports into the last course; the dialog showed the earlier counts.
 - D15 "nothing is sent": a press with an empty choice sends a request with no `courseId`, as
   today, and the backend refuses it.
 - A term shown once keeps "entries found" until the page is left.

@@ -37,6 +37,9 @@ Each decision is "decided by the main agent on the engineer's delegation", or "i
 | D22 | A course whose target language equals the native one is still not offered. | main agent |
 | D23 | The comment of `useVocabularyCourses.ts` is corrected with the rule. | main agent |
 | D24 | `teacherVocabularyReads.test.ts` "a null target throws" is replaced: a null target gives a terms course; a number or a missing key still throws. | main agent |
+| D25 | Import: the closing message takes the kind and the course of the last submit. The totals restart when the submitted course is not that of the last answer and either of the two has no target language; between two language courses the sum stays as today. | main agent |
+| D26 | A press with no course chosen sends a request without `courseId`; the backend refuses it (400 `REQUIRED`), so nothing is saved, and the choice stays empty until the person makes it. | main agent |
+| D27 | "Nothing found" is the announcement and the visible text for a student who is not words-only. The other readings under "Decisions to check" in `design.md` are accepted. | main agent |
 
 Research: one angle, `frontend-researcher` 1 (screens and behaviour). Conclusion: one list with
 `kind=ALL` works without a backend change; headings are per page; two PRs.

@@ -72,8 +72,9 @@ Both dictionary pages SHALL list words and terms (`kind=ALL`) and show, add, edi
 #### Scenario: web-vocabulary/R12-S11 An import never goes into a course the person did not choose
 - **GIVEN** the filled import dialog with a term course chosen, in separate runs: a 404 and a re-read that leaves one other course; a partial result; a partial result followed by a change to another course
 - **WHEN** the person presses "Import" again
-- **THEN** after the 404 the choice is empty, also with one course left, the request of that press has no `courseId` and no request names a course until one is chosen
+- **THEN** after the 404 the choice is empty, also with one course left, the request of that press has no `courseId`, the backend refuses it and nothing is saved, and the choice stays empty and no request names a course until the person chooses one
 - **AND** after a partial result the same course stays chosen and is sent, and after a change the newly chosen one is sent
+- **AND** when the partial result added 2 terms to "Physics" and the last import, into another course, adds 1 and rejects nothing, the page message counts 1 and names the last course's place, in separate runs from "Physics" to the term course "Chemistry" ("1 term added. You can find the new terms under “Chemistry”."), from "Physics" to a course with a target language ("1 word added", under “Other words”) and from that course to "Physics"
 - **AND** the add dialog after a 404 likewise has no course chosen
 
 #### Scenario: web-vocabulary/R12-S12 The teacher's page lists and writes terms
@@ -903,7 +904,7 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 - **WHEN** the student edits the lines and presses "Import", the answer adds 1 and rejects the second of the two lines, and after one more fix the answer adds 1, skips 1 and rejects nothing
 - **THEN** while the text is edited the banner and the list stay, and each submit removes them
 - **AND** each request sends the text of the field, and the second result numbers its rejected line "Line 2", as in the text just sent
-- **AND** then the dialog closes and the page message reads "4 words added, 2 already in your dictionary. You can find the new words under “Other words”."
+- **AND** then the dialog closes and the page message reads "4 words added, 2 already in your dictionary. You can find the new words under “Other words”.", also when the student chose another course with a target language before the last import
 
 #### Scenario: web-vocabulary/R10-S11 Closing after a partial result
 - **GIVEN** a partial result
