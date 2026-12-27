@@ -2,8 +2,10 @@ package com.teachdash.items.domain.sort;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
@@ -17,8 +19,11 @@ import com.teachdash.items.domain.AnswerResult;
 import com.teachdash.items.domain.AnswerValidation;
 import com.teachdash.items.domain.ChoiceAnswerBody;
 import com.teachdash.items.domain.ItemType;
+import com.teachdash.items.domain.Unit;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @Component
 public class SortItemType implements ItemType<SortPayload> {
@@ -171,12 +176,80 @@ public class SortItemType implements ItemType<SortPayload> {
 	}
 
 	@Override
+	public List<String> markedKeys(SortPayload payload, JsonNode answer, int count) {
+		return placedWords(storedColumns(payload), answer).stream()
+				.map(Placed::word)
+				.toList();
+	}
+
+	@Override
 	public List<List<String>> acceptedAnswers(SortPayload payload, JsonNode answer) {
 		List<SortColumn> columns = storedColumns(payload);
 		requireList(answer);
 		return placedWords(columns, answer).stream()
 				.map(placed -> List.of(owningColumn(columns, placed.word()).title()))
 				.toList();
+	}
+
+	/**
+	 * One unit per word, keyed by the word, its value the index of the column it stands in. The order is that of the
+	 * student view, because the stored order would group the words that have no value by their column.
+	 */
+	@Override
+	public List<Unit> units(SortPayload payload, JsonNode answer, AnswerContext context) {
+		List<SortColumn> columns = storedColumns(payload);
+		Map<String, Integer> placed = new HashMap<>();
+		placedWords(columns, answer).forEach(word -> placed.put(word.word(), word.column()));
+		List<String> words = columns.stream().flatMap(column -> column.words().stream()).toList();
+		return shuffledWords(words).stream()
+				.map(word -> unit(columns, word, placed.get(word)))
+				.toList();
+	}
+
+	private Unit unit(List<SortColumn> columns, String word, Integer column) {
+		SortColumn owner = owningColumn(columns, word);
+		boolean correct = column != null && columns.get(column) == owner;
+		return new Unit(
+				word,
+				column == null ? null : JsonNodeFactory.instance.numberNode(column.intValue()),
+				correct ? AnswerResult.CORRECT : AnswerResult.WRONG,
+				List.of(owner.title()),
+				columns.size());
+	}
+
+	/** A word that goes to another column than sent is added at the end of it. */
+	@Override
+	public JsonNode merge(SortPayload payload, JsonNode sent, Map<String, JsonNode> instead) {
+		ArrayNode merged = JsonNodeFactory.instance.arrayNode();
+		Set<String> inPlace = new HashSet<>();
+		for (int i = 0; i < sent.size(); i++) {
+			JsonNode column = ChoiceAnswerBody.element(sent, i);
+			if (column == null) {
+				merged.addNull();
+				continue;
+			}
+			ArrayNode words = merged.addArray();
+			for (JsonNode word : column) {
+				JsonNode target = instead.get(word.asString());
+				if (target == null) {
+					words.add(word);
+				}
+				else if (target.asInt() == i) {
+					words.add(word);
+					inPlace.add(word.asString());
+				}
+			}
+		}
+		instead.forEach((word, target) -> {
+			if (!inPlace.contains(word)) {
+				int column = target.asInt();
+				if (merged.get(column).isNull()) {
+					merged.set(column, JsonNodeFactory.instance.arrayNode());
+				}
+				((ArrayNode) merged.get(column)).add(word);
+			}
+		});
+		return merged;
 	}
 
 	private SortColumn owningColumn(List<SortColumn> columns, String word) {

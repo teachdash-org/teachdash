@@ -209,6 +209,23 @@
   grid-area: 1 / 1;
 }
 
+/* A hidden part's mark is a second line under the name, outside the shared cell. */
+.partLink.marked:not(.reserved) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.reserved > .mark {
+  grid-area: 2 / 1;
+}
+
+/* Muted and regular, also on the current part and on hover. */
+.mark {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
 .reserve {
   visibility: hidden;
   font-weight: var(--weight-strong);

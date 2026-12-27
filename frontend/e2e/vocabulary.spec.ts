@@ -383,3 +383,67 @@ test('[web-vocabulary/R10-S10] Fixing the lines and importing again', async ({
     ),
   ).toBeVisible()
 })
+
+test('[web-vocabulary/R3-S18] An answer that removes the focused row keeps the focus on the page', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a list of one word, and a search whose answer is held
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/student/vocabulary?*', async (route) => {
+    const searching = new URL(route.request().url()).searchParams.has('q')
+    if (searching) {
+      await held
+    }
+    const items = searching
+      ? []
+      : [
+          {
+            id: '1',
+            text: 'apple',
+            translation: 'яблоко',
+            context: null,
+            sourceLanguage: 'ru',
+            translationLanguage: 'en',
+            course: null,
+            lesson: null,
+            addedBy: 'STUDENT',
+            practice: null,
+          },
+        ]
+    await route.fulfill({ json: { items, total: items.length } })
+  })
+  await page.goto('/student/vocabulary')
+  await expect(row(page, 'apple')).toBeVisible()
+
+  // when the student searches, then presses "Edit" and "Cancel" before the answer
+  const requested = page.waitForRequest((request) =>
+    new URL(request.url()).searchParams.has('q'),
+  )
+  await page
+    .getByRole('searchbox', { name: en.vocabulary.search.label })
+    .fill('zzz')
+  await requested
+  const edit = page.getByRole('button', {
+    name: en.vocabulary.edit.actionFor.replace('{{word}}', 'apple'),
+    exact: true,
+  })
+  await edit.click()
+  const dialog = page.getByRole('dialog', { name: en.vocabulary.edit.title })
+  await dialog.getByRole('button', { name: en.vocabulary.cancel }).click()
+  await expect(dialog).toBeHidden()
+  // the dialog focuses its opener itself, also where a click focuses no button (WebKit)
+  await expect(edit).toBeFocused()
+  release()
+
+  // then the row is gone and the search field has the focus
+  await expect(row(page, 'apple')).toHaveCount(0)
+  await expect(
+    page.getByRole('searchbox', { name: en.vocabulary.search.label }),
+  ).toBeFocused()
+})

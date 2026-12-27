@@ -14,6 +14,7 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.util.ClassUtils;
 
+import com.teachdash.common.LlmCheckTitles;
 import com.teachdash.courses.domain.Course;
 import com.teachdash.courses.domain.CourseService;
 import com.teachdash.imports.domain.ImportPage;
@@ -47,7 +48,7 @@ public final class LlmCheckPages {
 		ItemExtractorRegistry extractors = new ItemExtractorRegistry(
 				found(ItemExtractor.class, "com.teachdash.imports.domain.extract"),
 				LlmCheckItems.types(types()));
-		RegionExtractor regions = new RegionExtractor(new ExtractionAnswerParser(), llm,
+		RegionExtractor regions = new RegionExtractor(new ExtractionAnswerParser(LlmCheckTitles.optionalTitle()), llm,
 				LlmCheckItems.types(types()), LlmCheckItems.validator(), properties);
 		PageAnalyser analyser = new PageAnalyser(
 				extractors, imports, LlmCheckCrops.create(imports, 2000, 85), courses, llm, regions, properties);

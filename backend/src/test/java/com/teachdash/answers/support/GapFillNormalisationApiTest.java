@@ -30,11 +30,11 @@ public abstract class GapFillNormalisationApiTest extends AnswersApiTest {
 		assertEquals(List.of(expected), actual);
 	}
 
-	/** Submits each answer (an array of strings, one per gap) to the item, in order. */
-	protected static List<Response> submitAll(TestClient student, Open open, String[]... answers) {
+	/** Submits each answer (an array of strings, one per gap) to the item, in order, each as a first answer. */
+	protected List<Response> submitAll(TestClient student, Open open, String[]... answers) {
 		List<Response> responses = new ArrayList<>();
 		for (String[] answer : answers) {
-			responses.add(submit(student, open.course(), open.lesson(), open.item(), answer));
+			responses.add(submitFirstAnswer(student, open, answer));
 		}
 		return responses;
 	}

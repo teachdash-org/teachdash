@@ -61,7 +61,7 @@ public class GroupResultsRepository {
 				       count(a.item_id) filter (where a.result = 'unchecked') as unchecked
 				from g cross join l cross join tot
 				left join it on true
-				left join answers a on a.item_id = it.id and a.course_id = l.course_id
+				left join answers a on a.item_id = it.id and a.course_id = l.course_id and a.complete
 				     and a.student_id in (select student_id from m where open)
 				group by tot.total, tot.with_open, it.id, it.part_id, it.type, it.title,
 				         it.part_position, it.item_position
@@ -100,7 +100,7 @@ public class GroupResultsRepository {
 				                  and i.type in (:codes) and not i.teacher_only and not p.hidden)
 				     on p.lesson_id = l.id and la.student_id is not null
 				left join answers a on a.student_id = m.student_id and a.item_id = i.id
-				     and a.course_id = l.course_id
+				     and a.course_id = l.course_id and a.complete
 				where g.id = :groupId and g.teacher_id = :teacherId
 				group by m.student_id, u.name, la.student_id
 				order by u.name collate "und-x-icu", m.student_id

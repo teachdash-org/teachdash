@@ -152,9 +152,12 @@ class LiveEventClosingApiTest extends LiveEventApiTest {
 		// then within one heartbeat the stream of "Борис" is closed with no further event
 		borisStream.awaitEvent("state");
 		assertClosedWithNoEvent(borisStream, heartbeats(2));
-		// and the streams of "Anna" and teacher A stay open and still receive ping
+		// and teacher A's stream receives exactly one participant-removed, for "Борис"
+		teacherStream.awaitEvent("state");
+		assertEquals(boris, studentOf(teacherStream.awaitEvent(heartbeats(2)), "participant-removed"));
+		// and the streams of "Anna" and teacher A stay open and still receive ping, with no other event
+		annaStream.awaitEvent("state");
 		for (SseStream open : List.of(annaStream, teacherStream)) {
-			open.awaitEvent("state");
 			List<Item> items = open.awaitComments(2, heartbeats(3));
 			assertTrue(items.stream().noneMatch(Event.class::isInstance), items.toString());
 			assertTrue(items.stream().noneMatch(SseStream.Closed.class::isInstance), items.toString());

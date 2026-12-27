@@ -92,25 +92,26 @@ public class HomeworkRepository {
 				.list());
 	}
 
-	/** True when the current homework of the item (as in {@link #findLockedItems}) is returned with the item redo. */
-	public boolean isRedoItem(UUID studentId, UUID itemId) {
-		return jdbc.sql("""
-				select exists (
-				    select 1
-				    from (
-				        select h.status, i.state
-				        from homework_items i
-				        join homework h on h.id = i.homework_id
-				        where h.student_id = :studentId and i.item_id = :itemId
-				        order by h.created_at desc, h.id asc
-				        limit 1
-				    ) current
-				    where status = 'returned' and state = 'redo')
+	/** The items among the given ones whose current homework (as in {@link #findLockedItems}) is returned, item redo. */
+	public Set<UUID> findRedoItems(UUID studentId, Collection<UUID> itemIds) {
+		if (itemIds.isEmpty()) {
+			return Set.of();
+		}
+		return Set.copyOf(jdbc.sql("""
+				select item_id
+				from (
+					select distinct on (i.item_id) i.item_id, h.status, i.state
+					from homework_items i
+					join homework h on h.id = i.homework_id
+					where h.student_id = :studentId and i.item_id in (:itemIds)
+					order by i.item_id, h.created_at desc, h.id asc
+				) current
+				where status = 'returned' and state = 'redo'
 				""")
 				.param("studentId", studentId)
-				.param("itemId", itemId)
-				.query(Boolean.class)
-				.single();
+				.param("itemIds", itemIds)
+				.query(UUID.class)
+				.list());
 	}
 
 	/** True when the student is assigned to the course; the assignment row stays locked FOR UPDATE until the commit. */
@@ -513,7 +514,7 @@ public class HomeworkRepository {
 				       (select count(*) from homework_items hi
 				         join items i on i.id = hi.item_id and not i.teacher_only
 				         join parts p on p.id = i.part_id and not p.hidden
-				         join answers an on an.item_id = hi.item_id and an.student_id = h.student_id
+				         join answers an on an.item_id = hi.item_id and an.student_id = h.student_id and an.complete
 				         where hi.homework_id = h.id) as answered_count
 				from homework h
 				join courses c on c.id = h.course_id

@@ -203,7 +203,7 @@ public class PageAnalyser {
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
 			return new PageAnalysis.Block(index, found.rect(), found.continues(), found.type(),
-					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null);
+					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null, draft.title());
 		}
 		catch (ApiException e) {
 			if (STOP_CODES.contains(e.code()) || PROVIDER_FAILURES.contains(e.code())
@@ -280,6 +280,29 @@ public class PageAnalyser {
 				"continues" is optional and says where a block goes on: use it only for one exercise or text that goes on \
 				in another column of the same page, and never list the continuation as a block of its own.
 				"x", "y", "width" and "height" are fractions from 0 to 1 of the page, not pixels.
+				A reading passage, also a short one printed under the task line, that the statements or questions are \
+				about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The \
+				rectangle of an exercise includes the task line printed above it and all of its questions or statements, \
+				with "continues" where they go on in another column, but never any part of a reading passage; the \
+				rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot \
+				include the task line without covering the passage, leave the task line out of it: put the task line \
+				into the block of the passage when that block then covers no part of the exercise, and make it a block \
+				of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. \
+				The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not \
+				a passage.
+				The types "free-text" and "voice-recording" are only for a task that fits no other exercise type: a task with \
+				blanks to fill, choices, pairs or statements to mark keeps the type of that exercise, also when it asks to \
+				speak or write about it afterwards. Answer lines and the empty cells of a table to fill in own words are not \
+				blanks, and choosing a topic, a question or a title to write or speak about is not such a choice and does not \
+				make a "test". A task to both speak and write is "free-text". The rectangle of a "free-text" or \
+				"voice-recording" task also includes its notes, tables, word list or box of phrases, example answer and model \
+				text. A passage that is only to be read aloud is not a reading passage in the sense above: it is part of the \
+				task and no "theory" block; when questions are also about it, it is a reading passage. Whatever type a writing \
+				or speaking task gets, its rectangle includes the pictures printed for it when it then covers no part of \
+				another block. A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph \
+				has the type "unknown"; when its rectangle cannot include that picture, the picture is a block of type \
+				"unknown" of its own, listed once, also when two tasks need it, unless it lies behind the text of other \
+				blocks.
 				""".formatted(types);
 	}
 }

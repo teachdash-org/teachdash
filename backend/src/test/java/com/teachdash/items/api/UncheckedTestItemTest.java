@@ -258,8 +258,8 @@ class UncheckedTestItemTest extends ChoiceAnswersApiTest {
 				() -> assertInvalid("[[0, 0], [0]]", refused.get(1), "answer[0]", "INVALID_FORMAT"),
 				() -> assertInvalid("[[0], [0, 1]]", refused.get(2), "answer[1]", "INVALID_FORMAT"),
 				() -> assertInvalid("[[0]]", refused.get(3), "answer", "TOO_SHORT"),
-				() -> assertSubmitted(accepted.get(0), open.item(), "unchecked"),
-				() -> assertSubmitted(accepted.get(1), open.item(), "unchecked"));
+				() -> assertSubmitted(accepted.get(0), open.item(), "unchecked", NOT_CHECKED),
+				() -> assertSubmitted(accepted.get(1), open.item(), "unchecked", NOT_CHECKED));
 	}
 
 	/** Questions "Q" of ten options, none correct. */

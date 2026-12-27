@@ -39,7 +39,7 @@ function StartupError({ layout }: { layout: Layout }) {
   )
 }
 
-// Rendered after a page: focuses its h1 when a startup retry opened it.
+// Rendered after a page: focuses its h1 when a startup retry or a sign-in opened it.
 function StartupFocus() {
   const { takeStartupFocus } = useAuth()
   useEffect(() => {
@@ -50,7 +50,8 @@ function StartupFocus() {
   return null
 }
 
-function withStartupFocus(children: ReactNode) {
+// Used by the gates, and by the not-found route, which has none.
+export function withStartupFocus(children: ReactNode) {
   return (
     <>
       {children}

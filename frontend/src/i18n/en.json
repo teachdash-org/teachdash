@@ -875,7 +875,7 @@
       "dialogTitle": "Add pages to a lesson",
       "submit": "Add pages",
       "submitting": "Starting…",
-      "notice": "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers.",
+      "notice": "Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers.",
       "lessonFull": "This lesson already has 20 parts. Choose another lesson.",
       "room_one": "This lesson has room for {{count, number}} more part. Later pages will not be added.",
       "room_other": "This lesson has room for {{count, number}} more parts. Later pages will not be added.",
@@ -898,7 +898,7 @@
       "stopped": "Stopped. Added pages stay in the lesson.",
       "stillReading": "Page {{n}} is still being read and may still be added.",
       "summary": "Pages added: {{done}} of {{total}}.",
-      "checkItems": "Check the new items and their answers before students use them.",
+      "checkItems": "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.",
       "images": "Page {{n}}: images: {{images}}",
       "convert": "Convert by region",
       "convertName": "Convert by region: page {{n}}",
@@ -1002,7 +1002,8 @@
     "action": "Preview",
     "actionFor": "Preview: {{title}}",
     "back": "Back: {{lesson}}",
-    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent."
+    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent.",
+    "hiddenParts": "Hidden parts are not shown here."
   },
   "studentLesson": {
     "back": "Back: {{course}}",
@@ -1159,6 +1160,21 @@
       "upFor": "Up: {{title}}",
       "down": "Down",
       "downFor": "Down: {{title}}"
+    },
+    "hidden": {
+      "mark": "Hidden from students"
+    },
+    "visibility": {
+      "show": "Show to students",
+      "showFor": "Show to students: {{title}}",
+      "hide": "Hide from students",
+      "hideFor": "Hide from students: {{title}}",
+      "shown": "Part “{{title}}” is shown to students.",
+      "hiddenDone": "Part “{{title}}” is hidden from students.",
+      "inHomework": "An item of this part is in a homework that is not finished.",
+      "showAll": "Show all hidden parts",
+      "showingAll": "Showing…",
+      "allShown": "All parts are shown to students."
     },
     "delete": {
       "action": "Delete",
@@ -1389,6 +1405,7 @@
       "impact_one": "The lesson is open for {{count, number}} student. Their answers to this item will be deleted.",
       "impact_other": "The lesson is open for {{count, number}} students. Their answers to this item will be deleted.",
       "limit": "“{{part}}” has reached the item limit. Choose another part or delete an item there.",
+      "inHomework": "An item in a homework that is not finished cannot be moved into a hidden part.",
       "gone": "This item is no longer in this part. It may have been moved or deleted.",
       "targetGone": "That choice no longer exists. The list has been updated.",
       "loadFailed": "Lessons and parts could not be loaded.",
@@ -2085,6 +2102,8 @@
     "gapFill": {
       "label": "Text with gaps",
       "hint": "Write each gap in square brackets and separate its accepted answers with a slash, for example: I have a [kitty/cat]. To use [ ] / or \\ as plain text, put a backslash before it.",
+      "ignorePunctuation": "Ignore punctuation",
+      "ignorePunctuationHint": "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.",
       "gapLabel": "Gap {{number}}",
       "unitErrors": {
         "TOO_LONG": "Gap {{number}}: the answer is too long: at most {{max}} characters.",
@@ -2585,6 +2604,7 @@
       "homeworkLimit": "This student already has 100 homework assignments that are not completed.",
       "itemLimit": "A homework can hold no more than 50 items.",
       "locked": "This homework can no longer be changed. Choose another one.",
+      "hidden": "The item is hidden from students. Show it, or the part it is in, to students first.",
       "other": "This item cannot be added ({{code}}).",
       "gone": "The student, the homework or an item is no longer available. Check your choice."
     },
@@ -2789,7 +2809,8 @@
       "moved": "Your teacher moved to: {{place}}",
       "sent": "Students were brought to: {{place}}",
       "changed": "That part or item has changed. Reload the page.",
-      "failed": "The change could not be sent. Try again."
+      "failed": "The change could not be sent. Try again.",
+      "partHidden": "This part is hidden from students."
     },
     "answers": {
       "item": "Item {{n, number}}",

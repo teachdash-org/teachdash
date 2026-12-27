@@ -132,6 +132,14 @@ public class LabelPicturesItemType implements ItemType<LabelPicturesPayload> {
 				.toList();
 	}
 
+	@Override
+	public int unitOptions(LabelPicturesPayload payload, int unit) {
+		if (LabelPicturesPayload.MODE_TYPE.equals(payload.mode())) {
+			return 0;
+		}
+		return payload.pictures().size() + (payload.extraLabels() == null ? 0 : payload.extraLabels().size());
+	}
+
 	private void requireStored(LabelPicturesPayload payload, JsonNode answer) {
 		requireComplete(payload);
 		int count = payload.pictures().size();

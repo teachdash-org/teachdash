@@ -160,6 +160,15 @@ public class WordBoxItemType implements ItemType<WordBoxPayload> {
 				.toList();
 	}
 
+	@Override
+	public int unitOptions(WordBoxPayload payload, int unit) {
+		Set<String> words = new HashSet<>(gaps(payload));
+		if (payload.extraWords() != null) {
+			words.addAll(payload.extraWords());
+		}
+		return words.size();
+	}
+
 	/** The gap words of a stored payload in order; a payload without gaps is corrupt. */
 	private static List<String> gaps(WordBoxPayload payload) {
 		if (payload == null || payload.segments() == null) {

@@ -1,8 +1,6 @@
 package com.teachdash.answers.api;
 
 import static com.teachdash.items.support.DropdownPayloads.text;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.support.DropdownPayloads;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -48,13 +47,13 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 		Response submitted = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
 
-		// then the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no accepted answer in the body
-		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("goes"))).body(not(containsString("every day")));
+		// then the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no accepted answer outside the units
+		assertSubmitted(submitted, open.item(), "correct", completeUnits(2));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "goes", "every day");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[1, 0]", false,
-				"[[\"goes\"], [\"every day\"]]", "[\"correct\", \"correct\"]");
+				"[[\"goes\"], [\"every day\"]]", "[\"correct\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test
@@ -67,25 +66,24 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 						dd(1, "уж", "ёж", "лис"), dd(0, "ёлка", "сосна"), dd(1, "тихо", "шумно")));
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when she submits [0, 0, 1], then [1, null, 1] and reads, then [1, 0, 1] and reads again
-		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[0, 0, 1]"));
-		testClock().advance(Duration.ofMinutes(1));
-		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, null, 1]"));
+		// when she submits [0, null, 1] and reads, then [1, 0, 1] and reads again
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[0, null, 1]"));
 		Response firstRead = studentReads(anna, open.course(), open.lesson());
 		testClock().advance(Duration.ofMinutes(1));
-		Response third = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0, 1]"));
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0, 1]"));
 		Response secondRead = studentReads(anna, open.course(), open.lesson());
 
-		// then the three submits are 200 with the results wrong, wrong and correct
-		assertResults(List.of(first, second, third), open.item(), "wrong", "wrong", "correct");
+		// then the two submits are 200 with the results wrong and correct
+		assertResults(List.of(first, second), open.item(), List.of(partialUnits(3), completeUnits(3)), "wrong",
+				"correct");
 		// and the first read has the result wrong with its answer, marks and accepted answers
 		JsonNode firstEntries = okEntries(firstRead, 1);
-		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[1, null, 1]", false,
-				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"correct\", \"wrong\", \"correct\"]");
+		assertStudentChoiceEntry(firstEntries.get(0), open.item(), "wrong", "[0, null, 1]", false,
+				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"wrong\", \"wrong\", \"correct\"]", partialUnits(3));
 		// and the second read has the result correct, its marks and a later submittedAt
 		JsonNode secondEntries = okEntries(secondRead, 1);
 		assertStudentChoiceEntry(secondEntries.get(0), open.item(), "correct", "[1, 0, 1]", false,
-				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"correct\", \"correct\", \"correct\"]");
+				"[[\"ёж\"], [\"ёлка\"], [\"шумно\"]]", "[\"correct\", \"correct\", \"correct\"]", completeUnits(3));
 		assertTrue(submittedAt(secondEntries.get(0)).isAfter(submittedAt(firstEntries.get(0))));
 	}
 
@@ -117,7 +115,7 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer[0]", "INVALID_FORMAT", "answer[1]", "INVALID_TYPE"),
 				errors("answer", "TOO_LONG", "answer[1]", "INVALID_TYPE")), "2147483648", "1.5");
 		// and the last is 200 and answers has only the row of the last submit
-		assertSubmitted(responses.get(13), open.item(), "wrong");
+		assertSubmitted(responses.get(13), open.item(), "wrong", completeUnits(2));
 		assertEquals(1, countAnswers());
 		assertEquals(json("[2, 1]"), answerOf(readAnswer(open.student(), open.item())));
 	}
@@ -145,9 +143,9 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED"),
 				errors("answer", "REQUIRED")));
-		// and the last response is 200 with the result wrong and the stored answer [null, null]
-		assertSubmitted(responses.get(9), open.item(), "wrong");
-		assertEquals(json("[null, null]"), answerOf(readAnswer(open.student(), open.item())));
+		// and the last response is 200 with the result null and answers has no row
+		assertNothingStored(responses.get(9));
+		assertEquals(0, countAnswers());
 	}
 
 	@Test
@@ -171,11 +169,12 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 		// then the teacher's entry has the exact properties and the item as answered
 		JsonNode teacherEntries = okEntries(teacherRead, 1);
 		assertTeacherChoiceEntry(teacherEntries.get(0), open.item(), "wrong", "[0, 0]", true,
-				"[[\"goes\"], [\"every day\"]]", "[\"wrong\", \"correct\"]", "dropdown", "Verbs", json(answered));
+				"[[\"goes\"], [\"every day\"]]", "[\"wrong\", \"correct\"]", "dropdown", "Verbs", json(answered),
+				completeUnits(2));
 		// and Anna's entry has the same marks and accepted answers from the snapshot
 		JsonNode studentEntries = okEntries(studentRead, 1);
 		assertStudentChoiceEntry(studentEntries.get(0), open.item(), "wrong", "[0, 0]", true,
-				"[[\"goes\"], [\"every day\"]]", "[\"wrong\", \"correct\"]");
+				"[[\"goes\"], [\"every day\"]]", "[\"wrong\", \"correct\"]", completeUnits(2));
 	}
 
 	@Test

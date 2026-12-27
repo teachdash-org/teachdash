@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { StrictMode, useLayoutEffect } from 'react'
-import { useNavigate, MemoryRouter } from 'react-router'
+import { useNavigate, BrowserRouter, MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { setUiLanguage } from './i18n'
@@ -26,6 +26,20 @@ vi.mock('./ui/overlayPosition', async (importActual) => ({
   watchOverlayPosition: () => () => {},
 }))
 
+// The setup file answers the student's live read with "no session" and no request. A run of
+// R36-S20 needs the request itself, for its 401.
+const liveRead = vi.hoisted(() => ({ sent: false }))
+vi.mock('./api/liveSessions', async (importActual) => {
+  const actual = await importActual<typeof import('./api/liveSessions')>()
+  return {
+    ...actual,
+    getStudentLiveSession: (signal?: AbortSignal) =>
+      liveRead.sent
+        ? actual.getStudentLiveSession(signal)
+        : Promise.resolve(null),
+  }
+})
+
 const fetchMock = vi.fn()
 const router: { navigate?: (to: string | number) => void } = {}
 const navigateTo = (to: string | number) => router.navigate!(to)
@@ -37,6 +51,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup()
   fetchMock.mockReset()
+  liveRead.sent = false
   vi.unstubAllGlobals()
   await setUiLanguage('en')
 })
@@ -1117,36 +1132,219 @@ test('[web-client/R36-S19] The Add teacher action stays in the admin page', asyn
   }
 })
 
-test('[web-client/R36-S20] Signing in does not move focus to the cabinet h1', async () => {
+// A sign-in of R36-S20 and the page it opens. The page's `data` request answers 401 while
+// the person who opened `from` is still the old session, and is held after the sign-in.
+type SignInRun = {
+  name: string
+  from: string
+  before?: string
+  account: string
+  data: string
+  answer: () => Response
+  shows: () => unknown
+  title: string
+  lands: string
+  strict?: boolean
+}
+
+const coursesPage = {
+  account: 'TEACHER',
+  data: 'teacher/courses',
+  answer: () => Response.json({ items: [], total: 0 }),
+  shows: () => screen.getByText(en.courses.empty),
+  title: en.rail.courses,
+  lands: '/teacher',
+}
+
+const signInRuns: SignInRun[] = [
+  {
+    ...coursesPage,
+    name: 'a login to the cabinet',
+    from: '/login',
+    strict: true,
+  },
+  {
+    ...coursesPage,
+    name: 'a login to a cabinet whose data fails to load',
+    from: '/login',
+    answer: () => problem(500, 'INTERNAL_ERROR'),
+    shows: () => screen.getByText(en.courses.loadFailed),
+  },
+  {
+    name: 'a login after a session end on a page of the cabinet',
+    from: '/teacher/students',
+    before: 'TEACHER',
+    account: 'TEACHER',
+    data: 'teacher/students',
+    answer: () => Response.json({ items: [], total: 0 }),
+    shows: () => screen.getByText(en.students.empty),
+    title: en.rail.students,
+    lands: '/teacher/students',
+  },
+  {
+    name: 'a login after a session end on a signed-in not-found page',
+    from: '/student/nowhere',
+    before: 'STUDENT',
+    account: 'STUDENT',
+    data: 'student/live-session',
+    answer: () => new Response(null, { status: 204 }),
+    shows: () => screen.getByText(en.notFound.message),
+    title: en.notFound.title,
+    lands: '/student/nowhere',
+  },
+  {
+    ...coursesPage,
+    name: 'a set-password submit by an anonymous person',
+    from: '/set-password#token=abc',
+  },
+  {
+    ...coursesPage,
+    name: 'a set-password submit by a signed-in person',
+    from: '/set-password#token=abc',
+    before: 'ADMIN',
+  },
+  {
+    name: 'a login after a session end on /profile',
+    from: '/profile',
+    before: 'TEACHER',
+    account: 'TEACHER',
+    data: 'languages',
+    answer: () =>
+      Response.json([
+        { code: 'en', content: false },
+        { code: 'de', content: false },
+      ]),
+    shows: () => screen.getByRole('option', { name: /German|Deutsch/ }),
+    title: en.profile.title,
+    lands: '/profile',
+  },
+]
+
+// The app on the browser's own history entry, so a second call is a reload of it.
+function openOnHistory(strict = false) {
+  const app = (
+    <BrowserRouter>
+      <Probe />
+      <App />
+    </BrowserRouter>
+  )
+  return render(strict ? <StrictMode>{app}</StrictMode> : app)
+}
+
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label, { exact: true }), {
+    target: { value },
+  })
+}
+
+async function logIn() {
+  await screen.findByLabelText(en.login.email)
+  fill(en.login.email, 'anna@example.com')
+  fill(en.login.password, 'secret-pass-1')
+  fireEvent.click(screen.getByRole('button', { name: en.login.submit }))
+}
+
+async function submitNewPassword() {
+  await screen.findByLabelText(en.setPassword.password, { exact: true })
+  fill(en.setPassword.password, 'secret-pass-123')
+  fill(en.setPassword.confirm, 'secret-pass-123')
+  fireEvent.click(screen.getByRole('button', { name: en.setPassword.submit }))
+}
+
+test("[web-client/R36-S20] Signing in moves focus to the new page's h1", async () => {
+  for (const wide of [true, false]) {
+    for (const run of signInRuns) {
+      const at = `${run.name}, wide=${wide}`
+      // given
+      fetchMock.mockClear()
+      liveRead.sent = run.data === 'student/live-session'
+      let session = run.before
+      let signedIn = false
+      const data = pending()
+      const signIn = () => {
+        signedIn = true
+        session = run.account
+        return userResponse(run.account)
+      }
+      backend(run.account, {
+        me: () =>
+          session ? userResponse(session) : problem(401, 'UNAUTHENTICATED'),
+        'auth/login': signIn,
+        'password-links/check': () => new Response(null, { status: 204 }),
+        'password-links': signIn,
+        'teacher/homework/waiting': () =>
+          Response.json({ total: 0, students: [] }),
+        [run.data]: () => {
+          if (signedIn) return data.promise.then((answer) => answer.clone())
+          session = undefined
+          return problem(401, 'UNAUTHENTICATED')
+        },
+      })
+      window.history.replaceState(null, '', run.from)
+      setWide(wide)
+      const view = openOnHistory(run.strict)
+
+      // when
+      if (run.from.startsWith('/set-password')) {
+        await submitNewPassword()
+      } else {
+        await logIn()
+      }
+
+      // then: focus is on the h1 while the page's data is held
+      const title = await heading(run.title)
+      await waitFor(() => expect(document.activeElement, at).toBe(title))
+      expect(window.location.pathname, at).toBe(run.lands)
+
+      // and after it is answered
+      await act(async () => data.finish(run.answer()))
+      await waitFor(run.shows)
+      expect(document.activeElement, at).toBe(title)
+
+      // and a reload of the entry the sign-in left moves no focus
+      view.unmount()
+      const reloaded = openOnHistory(run.strict)
+      await heading(run.title)
+      await waitFor(run.shows)
+      expect(document.activeElement, at).toBe(document.body)
+      reloaded.unmount()
+    }
+  }
+})
+
+test('[web-client/R36-S20] Signing in from /join leaves no focus for a later page', async () => {
   for (const wide of [true, false]) {
     // given
-    let signedIn = false
-    backend('TEACHER', {
+    let session: string | undefined
+    backend('STUDENT', {
       me: () =>
-        signedIn ? userResponse('TEACHER') : problem(401, 'UNAUTHENTICATED'),
+        session ? userResponse(session) : problem(401, 'UNAUTHENTICATED'),
       'auth/login': () => {
-        signedIn = true
-        return userResponse('TEACHER')
+        session = 'STUDENT'
+        return userResponse(session)
       },
+      'join-links/preview': () => Response.json({ teacherName: 'Мария' }),
     })
-    const view = open('/login', wide)
-    fireEvent.change(await screen.findByLabelText(en.login.email), {
-      target: { value: 'anna@example.com' },
-    })
-    fireEvent.change(
-      screen.getByLabelText(en.login.password, { exact: true }),
-      {
-        target: { value: 'secret-pass-1' },
-      },
-    )
+    window.history.replaceState(null, '', '/join#token=abc')
+    setWide(wide)
+    const view = openOnHistory()
+    fireEvent.click(await screen.findByRole('link', { name: en.join.signIn }))
+    await logIn()
+    await waitFor(() => expect(window.location.pathname).toBe('/join'))
+    await waitForFocus(await heading(en.join.title))
 
     // when
-    fireEvent.click(screen.getByRole('button', { name: en.login.submit }))
+    act(() => void navigateTo('/admin'))
 
     // then
-    const title = await heading(en.rail.courses)
+    await waitFor(() => expect(window.location.pathname).toBe('/student'))
+    await screen.findByRole('navigation', { name: en.rail.label })
+    const title = within(screen.getByRole('main')).getByRole('heading', {
+      level: 1,
+    })
     expect(document.activeElement).not.toBe(title)
     view.unmount()
+    sessionStorage.clear()
   }
 })
 

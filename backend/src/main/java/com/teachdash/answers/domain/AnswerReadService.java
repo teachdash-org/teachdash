@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -23,6 +24,7 @@ import com.teachdash.items.domain.AnswerContext;
 import com.teachdash.items.domain.AnswerResult;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
+import com.teachdash.items.domain.Unit;
 import com.teachdash.items.domain.normalise.AnswerNormaliser;
 import com.teachdash.items.domain.normalise.CourseNormalisation;
 
@@ -152,10 +154,8 @@ public class AnswerReadService {
 			throw new IllegalStateException();
 		}
 		JsonNode answer = mapper.readTree(row.answer());
-		Projection projection = projection(row, payload, answer, context);
-		// While attempts are left the student gets no accepted answer and no mark.
-		boolean hidden = row.maxAttempts() != null && !AnswerResult.CORRECT.code().equals(row.result())
-				&& row.attempts() < row.maxAttempts();
+		Projection projection = projection(row, payload, answer, context, false);
+		boolean hidden = hidden(row, projection, context.redo().contains(row.itemId()));
 		return new StudentAnswer(
 				row.itemId(),
 				row.result(),
@@ -170,7 +170,21 @@ public class AnswerReadService {
 				previous(row),
 				locked.contains(row.itemId()),
 				row.attempts(),
-				row.maxAttempts());
+				row.maxAttempts(),
+				row.complete(),
+				projection.units());
+	}
+
+	/** Whether the student gets no entry-level accepted answer and no mark: a unit can still be answered. */
+	private boolean hidden(AnswerRow row, Projection projection, boolean redo) {
+		if (row.maxAttempts() == null) {
+			return false;
+		}
+		if (row.unitAttempts() != null && projection.units() != null) {
+			return !projection.units().stream().allMatch(AnswerUnit::finished);
+		}
+		// A row without unit state keeps the rule of the whole answer; an item to redo can be submitted at any count.
+		return !AnswerResult.CORRECT.code().equals(row.result()) && (redo || row.attempts() < row.maxAttempts());
 	}
 
 	private PreviousReview previous(AnswerRow row) {
@@ -185,19 +199,44 @@ public class AnswerReadService {
 				row.previousSubmittedAt());
 	}
 
-	private <P> Projection projection(AnswerRow row, JsonNode payload, JsonNode answer, ReadContext context) {
+	private <P> Projection projection(AnswerRow row, JsonNode payload, JsonNode answer, ReadContext context,
+			boolean teacher) {
 		@SuppressWarnings("unchecked")
 		ItemType<P> type = (ItemType<P>) registry.find(row.itemType()).orElseThrow();
 		P typed = mapper.convertValue(payload, type.payloadClass());
 		AnswerContext answerContext = new AnswerContext(
 				context.studentId(), context.courseId(), row.itemId(), null, context.normalisation());
 		List<AnswerResult> marks = type.marks(typed, answer, answerContext);
-		return new Projection(
-				type.acceptedAnswers(typed, answer),
-				marks == null ? null : marks.stream().map(AnswerResult::code).toList());
+		List<String> codes = marks == null ? null : marks.stream().map(AnswerResult::code).toList();
+		List<Unit> units = type.units(typed, answer, answerContext);
+		Map<String, UnitState> state = UnitState.read(mapper, row.unitAttempts());
+		List<AnswerUnit> views = null;
+		if (units != null) {
+			views = AnswerUnit.of(units, state, AnswerResult.CORRECT.code().equals(row.result()), row.maxAttempts(),
+					context.redo().contains(row.itemId()), teacher);
+		}
+		if (codes != null && state != null && views != null) {
+			codes = marksOfState(type.markedKeys(typed, answer, codes.size()), views);
+		}
+		return new Projection(type.acceptedAnswers(typed, answer), codes, views);
 	}
 
-	/** The course normalisation is loaded only when an answered item compares text. */
+	/** A unit with unit state stays right when the check rules change; an empty one is wrong here. */
+	private List<String> marksOfState(List<String> keys, List<AnswerUnit> units) {
+		String correct = AnswerResult.CORRECT.code();
+		Set<String> right = units.stream()
+				.filter(unit -> correct.equals(unit.mark()))
+				.map(AnswerUnit::key)
+				.collect(Collectors.toSet());
+		return keys.stream()
+				.map(key -> right.contains(key) ? correct : AnswerResult.WRONG.code())
+				.toList();
+	}
+
+	/**
+	 * What the entries of the rows need besides them. The course normalisation is loaded only when an answered item
+	 * compares text.
+	 */
 	private ReadContext readContext(List<AnswerRow> rows, UUID studentId, UUID courseId) {
 		boolean comparesText = rows.stream()
 				.filter(row -> row.itemId() != null && row.itemType() != null)
@@ -207,7 +246,11 @@ public class AnswerReadService {
 			CourseLanguages languages = submitted.findCourseLanguages(courseId);
 			normalisation = normaliser.forLanguages(languages.instructionLanguage(), languages.targetLanguage());
 		}
-		return new ReadContext(studentId, courseId, normalisation);
+		Set<UUID> redo = locks.redoItems(studentId, rows.stream()
+				.map(AnswerRow::itemId)
+				.filter(Objects::nonNull)
+				.toList());
+		return new ReadContext(studentId, courseId, normalisation, redo);
 	}
 
 	private TeacherAnswer teacherEntry(AnswerRow row, ReadContext context) {
@@ -222,7 +265,7 @@ public class AnswerReadService {
 			throw new IllegalStateException();
 		}
 		JsonNode answer = mapper.readTree(row.answer());
-		Projection projection = projection(row, payload, answer, context);
+		Projection projection = projection(row, payload, answer, context, true);
 		return new TeacherAnswer(
 				row.itemId(),
 				row.result(),
@@ -238,7 +281,9 @@ public class AnswerReadService {
 				previous(row),
 				new TeacherAnswer.Item(type.asString(), title.isNull() ? null : title.asString(), payload),
 				row.attempts(),
-				row.maxAttempts());
+				row.maxAttempts(),
+				row.complete(),
+				projection.units());
 	}
 
 	private JsonNode snapshot(AnswerRow row) {
@@ -252,12 +297,14 @@ public class AnswerReadService {
 	private record ReadContext(
 			UUID studentId,
 			UUID courseId,
-			CourseNormalisation normalisation) {
+			CourseNormalisation normalisation,
+			Set<UUID> redo) {
 	}
 
 	private record Projection(
 			List<List<String>> acceptedAnswers,
-			List<String> marks) {
+			List<String> marks,
+			List<AnswerUnit> units) {
 	}
 
 	public record StudentAnswer(
@@ -274,7 +321,9 @@ public class AnswerReadService {
 			PreviousReview previous,
 			boolean locked,
 			int attempts,
-			Integer maxAttempts) {
+			Integer maxAttempts,
+			boolean complete,
+			List<AnswerUnit> units) {
 	}
 
 	public record UncheckedAnswer(
@@ -301,7 +350,9 @@ public class AnswerReadService {
 			PreviousReview previous,
 			Item item,
 			int attempts,
-			Integer maxAttempts) {
+			Integer maxAttempts,
+			boolean complete,
+			List<AnswerUnit> units) {
 
 		/** The item as it was when the answer was submitted. */
 		public record Item(

@@ -28,6 +28,8 @@ export type DraftRow = {
 export type RowSelection = {
   checked: ReadonlySet<string>
   onToggle: (itemId: string, checked: boolean) => void
+  // The part is hidden from students: its items are treated as teacher-only.
+  partHidden?: boolean
 }
 
 // What a ready part holds below its head: the rows, or the empty text, then `children`
@@ -160,8 +162,8 @@ export function ItemRows({
 }
 
 // A row of select mode: the whole row is the label of its checkbox. An item hidden from
-// students, or of a display-only type (the catalogue group "material"), cannot be ticked, and
-// the row says why; hidden wins.
+// students (itself or its part), or of a display-only type (the catalogue group "material"),
+// cannot be ticked, and the row says why; hidden wins.
 function SelectItemRow({
   item,
   types,
@@ -174,8 +176,8 @@ function SelectItemRow({
   const { t } = useTranslation()
   const reasonId = useId()
   const { name, text, Icon } = rowParts(item, types, t)
-  const disabled =
-    item.teacherOnly || catalogueRow(item.type)?.group === 'material'
+  const hidden = item.teacherOnly || select.partHidden === true
+  const disabled = hidden || catalogueRow(item.type)?.group === 'material'
   const checked = !disabled && select.checked.has(item.id)
   const state = disabled ? styles.disabled : checked ? styles.checked : ''
   return (
@@ -200,11 +202,7 @@ function SelectItemRow({
       <span className={styles.text}>{text}</span>
       {disabled ? (
         <span id={reasonId} className={styles.reason}>
-          {t(
-            item.teacherOnly
-              ? 'homeworkSelect.hidden'
-              : 'homeworkSelect.notAnswerable',
-          )}
+          {t(hidden ? 'homeworkSelect.hidden' : 'homeworkSelect.notAnswerable')}
         </span>
       ) : null}
     </label>

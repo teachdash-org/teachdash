@@ -3,6 +3,7 @@ package com.teachdash.answers.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -15,7 +16,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -98,17 +98,15 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		return () -> assertEquals(List.of(), raced.notWaiting());
 	}
 
-	/** One response is 200 and the other 409, and the row holds the answer of the accepted one. */
-	private Executable oneAccepted(Raced raced, String firstAnswer, String secondAnswer, UUID student, UUID item,
+	/** Both responses are 200 with one time, and the row holds one of the two values. */
+	private Executable oneStored(Raced raced, String firstAnswer, String secondAnswer, UUID student, UUID item,
 			int attempts) {
 		return () -> {
 			String seen = raced.first().asString() + " / " + raced.second().asString();
-			assertEquals(List.of(200, 409),
-					Stream.of(raced.first(), raced.second()).map(Response::statusCode).sorted().toList(), seen);
-			Response refused = raced.first().statusCode() == 409 ? raced.first() : raced.second();
-			assertEquals("NO_ATTEMPTS_LEFT", refused.jsonPath().getString("code"), seen);
-			String accepted = raced.first().statusCode() == 200 ? firstAnswer : secondAnswer;
-			assertEquals(json("[\"" + accepted + "\"]"), answerOf(readAnswer(student, item)));
+			assertEquals(List.of(200, 200), List.of(raced.first().statusCode(), raced.second().statusCode()), seen);
+			assertEquals(timeOf(raced.first()), timeOf(raced.second()), seen);
+			assertTrue(List.of(json("[\"" + firstAnswer + "\"]"), json("[\"" + secondAnswer + "\"]"))
+					.contains(answerOf(readAnswer(student, item))), readAnswer(student, item).answer());
 			assertEquals(attempts, storedAttempts(student, item));
 		};
 	}
@@ -121,7 +119,7 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		UUID fresh = createGapFillItem(open.teacher(), open.part(), "Fresh", 2, 1, gap("cat"));
 		setMaxAttempts(open.item(), 3);
 		setMaxAttempts(fresh, 1);
-		used(open.student(), open.item(), 2);
+		usedUnit(open.student(), open.item(), 2);
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
 		used(boris, open.item(), 2);
 		TestClient student = loggedInAs("anna@example.com");
@@ -141,10 +139,10 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 					"the second submit", () -> submit(other, open.course(), open.lesson(), fresh, "two"));
 		}
 
-		// then in each run one is accepted and one refused
+		// then in each run both are 200, one value is stored and no attempt is taken beyond the limit
 		assertAll(
-				oneAccepted(last, "one", "two", open.student(), open.item(), 3),
-				oneAccepted(first, "one", "two", open.student(), fresh, 1),
+				oneStored(last, "one", "two", open.student(), open.item(), 3),
+				oneStored(first, "one", "two", open.student(), fresh, 1),
 				waited(last),
 				waited(first),
 				() -> assertEquals(2, storedAttempts(boris, open.item())));
@@ -159,7 +157,7 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		for (int i = 2; i <= 4; i++) {
 			items.add(createGapFillItem(open.teacher(), open.part(), "Item " + i, i, 1, gap("cat")));
 		}
-		items.forEach(item -> used(open.student(), item, 1));
+		items.forEach(item -> usedUnit(open.student(), item, 1));
 		UUID putAfter = items.get(0);
 		UUID deleteAfter = items.get(1);
 		UUID putBefore = items.get(2);
@@ -169,6 +167,7 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
 		String limit = "{\"maxAttempts\": 1}";
+		AnswerRow putBeforeRow = readAnswer(open.student(), putBefore);
 		Raced submitThenPut;
 		Raced submitThenDelete;
 		Raced putThenSubmit;
@@ -208,8 +207,11 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 				status(submitThenDelete.first(), 200),
 				status(submitThenDelete.second(), 200),
 				status(putThenSubmit.first(), 200),
-				status(putThenSubmit.second(), 409),
-				() -> assertEquals("NO_ATTEMPTS_LEFT", putThenSubmit.second().jsonPath().getString("code")),
+				status(putThenSubmit.second(), 200),
+				() -> assertEquals(putBeforeRow, readAnswer(open.student(), putBefore)),
+				() -> assertEquals(json("[\"cow\"]"), answerOf(readAnswer(open.student(), putAfter))),
+				() -> assertEquals(json("[\"cow\"]"), answerOf(readAnswer(open.student(), deleteAfter))),
+				() -> assertEquals(json("[\"cow\"]"), answerOf(readAnswer(open.student(), deleteBefore))),
 				status(deleteThenSubmit.first(), 200),
 				status(deleteThenSubmit.second(), 200),
 				waited(submitThenPut),
@@ -269,7 +271,7 @@ class AnswerAttemptsRaceTest extends HomeworkReviewApiTest {
 		// given an on review homework with an item to do, its limit of 1 used up
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		setMaxAttempts(open.item(), 1);
-		used(open.student(), open.item(), 1);
+		usedUnit(open.student(), open.item(), 1);
 		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "on review", open.item());
 		TestClient student = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");

@@ -3,15 +3,21 @@ package com.teachdash.answers.support;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 
 import io.restassured.response.Response;
@@ -43,6 +49,12 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 			long itemVersion,
 			String snapshot,
 			Instant submittedAt) {
+	}
+
+	/** The columns of per-unit checking; unitAttempts is null on a row without unit state. */
+	public record UnitState(
+			JsonNode unitAttempts,
+			boolean complete) {
 	}
 
 	/** Teacher A with a course, a lesson, a part, a gap-fill item and a student with the lesson open. */
@@ -91,8 +103,95 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 		return client.put(answerPath(courseId, lessonId, itemId), contentType, body);
 	}
 
+	/** Submits the strings as a first answer: the stored answer of the fixture's student is removed before. */
+	protected Response submitFirstAnswer(TestClient student, Open open, String... answers) {
+		removeAnswer(open.student(), open.item());
+		return submit(student, open.course(), open.lesson(), open.item(), answers);
+	}
+
+	/** A 200 for a submit that had nothing to store and no stored answer to show (answers R32). */
+	public static void assertNothingStored(Response response) {
+		response.then().statusCode(200)
+				.body("$", hasKey("result"))
+				.body("result", nullValue())
+				.body("$", hasKey("submittedAt"))
+				.body("submittedAt", nullValue())
+				.body("$", hasKey("units"))
+				.body("units", nullValue())
+				.body("complete", equalTo(false));
+	}
+
 	protected static Instant timeOf(Response response) {
 		return OffsetDateTime.parse(response.jsonPath().getString("submittedAt")).toInstant();
+	}
+
+	/** The exact properties of a submit response. */
+	protected static final Set<String> SUBMIT_PROPERTIES = Set.of("itemId", "result", "submittedAt", "complete",
+			"units");
+
+	private static final Set<String> UNIT_PROPERTIES = Set.of("key", "mark", "attempts", "attemptsMax", "finished",
+			"acceptedAnswers");
+
+	/** What a submit response or an answer entry says of its units; null keys: not checked automatically. */
+	protected record Completion(
+			boolean complete,
+			List<String> unitKeys) {
+	}
+
+	protected static final Completion NOT_CHECKED = new Completion(true, null);
+
+	/** Complete, with the units "0" to count - 1. */
+	protected static Completion completeUnits(int count) {
+		return new Completion(true, indexKeys(count));
+	}
+
+	/** Not complete, with the units "0" to count - 1. */
+	protected static Completion partialUnits(int count) {
+		return new Completion(false, indexKeys(count));
+	}
+
+	protected static Completion completeUnits(List<String> keys) {
+		return new Completion(true, keys);
+	}
+
+	protected static Completion partialUnits(List<String> keys) {
+		return new Completion(false, keys);
+	}
+
+	private static List<String> indexKeys(int count) {
+		return IntStream.range(0, count).mapToObj(Integer::toString).toList();
+	}
+
+	/** complete and units of a submit response or an answer entry: the keys in order, six properties a unit. */
+	protected static void assertCompleteAndUnits(JsonNode responseOrEntry, Completion expected) {
+		JsonNode units = responseOrEntry.get("units");
+		assertEquals(json(Boolean.toString(expected.complete())), responseOrEntry.get("complete"),
+				"complete of " + responseOrEntry);
+		if (expected.unitKeys() == null) {
+			assertEquals(json("null"), units, "units of " + responseOrEntry);
+			return;
+		}
+		assertTrue(units != null && units.isArray(), "units of " + responseOrEntry);
+		List<String> keys = new ArrayList<>();
+		for (JsonNode unit : units) {
+			assertEquals(UNIT_PROPERTIES, new HashSet<>(unit.propertyNames()), "unit of " + responseOrEntry);
+			keys.add(unit.path("key").asString(null));
+		}
+		assertEquals(expected.unitKeys(), keys, "unit keys of " + responseOrEntry);
+	}
+
+	/** The body text without the named properties of the units, the only place that may hold an accepted text. */
+	protected static String bodyOutsideUnits(Response response, String... unitProperties) {
+		JsonNode body = tree(response);
+		JsonNode units = body.get("units");
+		if (units != null) {
+			units.forEach(unit -> {
+				for (String property : unitProperties) {
+					((ObjectNode) unit).remove(property);
+				}
+			});
+		}
+		return body.toString();
 	}
 
 	/** A 404 NOT_FOUND with no errors property. */
@@ -387,6 +486,93 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 	protected void used(UUID student, UUID item, int attempts) {
 		createAnswer(student, item, "wrong", "[\"dog\"]");
 		setAttempts(student, item, attempts);
+	}
+
+	/** As {@link #used}, with the count also on the one gap, as a submit stores it. */
+	protected void usedUnit(UUID student, UUID item, int attempts) {
+		createUnitAnswer(student, item, "wrong", "[\"dog\"]", "{\"0\": {\"n\": " + attempts + ", \"ok\": false}}", true,
+				attempts);
+	}
+
+	/** Stores an answer with its unit state, as {"<key>": {"n": 1, "ok": false}}. */
+	protected void createUnitAnswer(
+			UUID student,
+			UUID item,
+			String result,
+			String answerJson,
+			String unitAttemptsJson,
+			boolean complete,
+			int attempts) {
+		createAnswer(student, item, result, answerJson);
+		jdbc.sql("""
+				update answers set unit_attempts = cast(:units as jsonb), complete = :complete, attempts = :attempts
+				where student_id = :student and item_id = :item
+				""")
+				.param("units", unitAttemptsJson)
+				.param("complete", complete)
+				.param("attempts", attempts)
+				.param("student", student)
+				.param("item", item)
+				.update();
+	}
+
+	/** Stores an answer as written before per-unit checking: no unit state, complete by the column default. */
+	protected void createOldAnswer(UUID student, UUID item, String result, String answerJson, int attempts) {
+		createAnswer(student, item, result, answerJson);
+		setAttempts(student, item, attempts);
+	}
+
+	/** The unit columns of the answer, or null when there is no answer. */
+	protected UnitState readUnitState(UUID student, UUID item) {
+		return jdbc.sql("""
+				select unit_attempts::text as units, complete
+				from answers where student_id = :student and item_id = :item
+				""")
+				.param("student", student)
+				.param("item", item)
+				.query((rs, i) -> new UnitState(
+						rs.getString("units") == null ? null : json(rs.getString("units")),
+						rs.getBoolean("complete")))
+				.optional()
+				.orElse(null);
+	}
+
+	/** Removes the answer, so that the next submit of the item is a first answer. */
+	protected void removeAnswer(UUID student, UUID item) {
+		jdbc.sql("delete from answers where student_id = :student and item_id = :item")
+				.param("student", student)
+				.param("item", item)
+				.update();
+	}
+
+	/**
+	 * The unit with the key in the units of a submit response or an answer entry has exactly these six properties.
+	 * A null mark, attemptsMax or acceptedAnswers is expected as JSON null.
+	 */
+	public static void assertUnit(
+			JsonNode responseOrEntry,
+			String key,
+			String mark,
+			int attempts,
+			Integer attemptsMax,
+			boolean finished,
+			List<String> acceptedAnswers) {
+		JsonNode units = responseOrEntry.get("units");
+		assertTrue(units != null && units.isArray(), "units of " + responseOrEntry);
+		Map<String, Object> expected = new LinkedHashMap<>();
+		expected.put("key", key);
+		expected.put("mark", mark);
+		expected.put("attempts", attempts);
+		expected.put("attemptsMax", attemptsMax);
+		expected.put("finished", finished);
+		expected.put("acceptedAnswers", acceptedAnswers);
+		JsonNode unit = null;
+		for (JsonNode candidate : units) {
+			if (key.equals(candidate.path("key").asString(null))) {
+				unit = candidate;
+			}
+		}
+		assertEquals(json(MAPPER.writeValueAsString(expected)), unit, "unit " + key + " of " + units);
 	}
 
 	/** Every answer row as the database gives it, all columns. */

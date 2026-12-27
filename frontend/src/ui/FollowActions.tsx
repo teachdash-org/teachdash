@@ -66,6 +66,28 @@ export function FollowActions<Write>({
   )
 }
 
+// A hidden part's row: its mark where the follow button would stand, and the alert of a
+// press that found the part hidden.
+export function FollowHidden({
+  id,
+  mark,
+  error,
+}: {
+  // What describes the part's heading.
+  id: string
+  mark: string
+  error: string | null
+}) {
+  return (
+    <div className={styles.part}>
+      <div id={id} className={styles.row}>
+        <StatusBadge tone="neutral">{mark}</StatusBadge>
+      </div>
+      <FollowError message={error} />
+    </div>
+  )
+}
+
 // The head's buttons, "Clear" before the given ones while it has something to clear.
 export function FollowHead<Write>({
   clear,

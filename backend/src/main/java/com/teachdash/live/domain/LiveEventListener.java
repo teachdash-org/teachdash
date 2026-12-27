@@ -45,6 +45,16 @@ class LiveEventListener {
 		hub.sessionEnded(event.sessionId(), event.endedAt());
 	}
 
+	/** A student added again starts without the drafts held from before; the drafts are in memory only. */
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onParticipantsAdded(LiveParticipantsAdded event) {
+		for (LiveDraftStore.Held dropped : drafts.removeIf(event.sessionId(),
+				draft -> event.studentIds().contains(draft.studentId()))) {
+			hub.draftDropped(event.sessionId(), dropped.studentId(), dropped.itemId());
+		}
+		hub.participantsAdded(event.sessionId(), event.studentIds());
+	}
+
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onStateChanged(LiveStateChanged event) {
 		hub.stateChanged(event.sessionId());

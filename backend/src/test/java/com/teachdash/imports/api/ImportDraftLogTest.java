@@ -1,5 +1,6 @@
 package com.teachdash.imports.api;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 
 import com.teachdash.common.ApiException;
+import com.teachdash.imports.domain.CropRect;
+import com.teachdash.imports.domain.extract.PageAnalysis;
 import com.teachdash.imports.support.ImportDraftSaveTestBase;
 import com.teachdash.jobs.domain.JobContext;
 import com.teachdash.jobs.domain.JobHandler;
@@ -43,6 +48,8 @@ import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tag;
 import tools.jackson.databind.json.JsonMapper;
 
 /** content-import R15: logs, exceptions and job rows hold no content. */
@@ -58,7 +65,16 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 
 	private static final String EXCEPTION = "MARK-EXCEPTION-q7x";
 
+	private static final String TASK_ONE = "MARK-TASK-ONE-q7x";
+
+	private static final String TASK_TWO = "MARK-TASK-TWO-q7x";
+
+	private static final String TASK_THREE = "MARK-TASK-THREE-q7x";
+
 	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	@Autowired
+	private MeterRegistry meters;
 
 	@Autowired
 	private List<JobHandler> handlers;
@@ -159,6 +175,91 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 				assertFalse(text.contains(content), content + " found in: " + text);
 			}
 		}
+	}
+
+	@Test
+	@DisplayName("[content-import/R23-S9] No log, job row or string form holds a drafted title")
+	void noLogJobRowOrStringFormHoldsADraftedTitle() {
+		// given marked task lines in the block answers, an exception while page 1 is saved and a stop code
+		Desk a = desk("a@example.com", 3);
+		// page 1 twice, for its failed run and the retry
+		for (int i = 0; i < 2; i++) {
+			willLayOut(block("gap-fill", "0,0,1,0.5"));
+			willExtract(BAKERY_GAPS, "page", TASK_ONE);
+		}
+		willLayOut(block("gap-fill", "0,0,1,0.5"), block("true-false", "0,0.5,1,0.5"));
+		willExtract(BAKERY_GAPS, "page", TASK_TWO);
+		willExtract(BAKERY_STATEMENTS, "page", TASK_THREE);
+		llm.willFail(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LLM_LIMIT_REACHED"));
+
+		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		root.addAppender(appender);
+		List<ILoggingEvent> events;
+		String draft;
+		AtomicBoolean thrown;
+		String rowsAfterFailure;
+		PageAnalysis analysis;
+		try {
+			// when the draft runs
+			draft = draftPages(a, a.lesson(), 1, 2, 3);
+			thrown = failNextDraftEnqueue(EXCEPTION);
+			runJobs();
+			rowsAfterFailure = jobTexts();
+			advance(RETRY_DELAY);
+			runJobs();
+			// and a page with the same answers is analysed
+			willLayOut(block("gap-fill", "0,0,1,0.5"), block("true-false", "0,0.5,1,0.5"));
+			willExtract(BAKERY_GAPS, "page", TASK_TWO);
+			willExtract(BAKERY_STATEMENTS, "page", TASK_THREE);
+			analysis = analyser.analyse(a.teacher(), a.importId(), 1, a.course(), () -> {
+			});
+			events = List.copyOf(appender.list);
+		}
+		finally {
+			root.detachAppender(appender);
+			appender.stop();
+		}
+		List<String> tags = meters.getMeters()
+				.stream()
+				.flatMap(meter -> meter.getId().getTags().stream())
+				.map(Tag::getValue)
+				.toList();
+		// records that really hold a marked title
+		PageAnalysis.Block titled = new PageAnalysis.Block(0, new CropRect(0, 0, 1, 0.5), null, "gap-fill",
+				PageAnalysis.Status.EXTRACTED, BAKERY_GAPS_STORED, "page", null, TASK_ONE);
+
+		// then the run went through the failure, its retry and a stop code
+		assertTrue(thrown.get(), "the exception was raised");
+		assertTrue(rowsAfterFailure.contains("IllegalStateException"), rowsAfterFailure);
+		assertFalse(events.isEmpty(), "no log lines were captured");
+		UUID first = partTitled(a.lesson(), "Page 1");
+		UUID second = partTitled(a.lesson(), "Page 2");
+		assertEquals(draftView("failed", donePage(1, first, 1), donePage(2, second, 2),
+				failedPage(3, "LLM_LIMIT_REACHED")), read(a, draft));
+		assertEquals(2, analysis.blocks().size(), analysis.toString());
+
+		// and nothing holds a marked task line, while the items and the blocks hold them as titles
+		List<String> places = new ArrayList<>(events.stream().map(ImportDraftLogTest::textOf).toList());
+		places.add(rowsAfterFailure);
+		places.add(jobTexts());
+		places.addAll(tags);
+		places.add(analysis.toString());
+		analysis.blocks().forEach(block -> places.add(block.toString()));
+		places.add(titled.toString());
+		places.add(new PageAnalysis(List.of(titled), null, null, null).toString());
+		List<String> leaks = places.stream()
+				.filter(place -> Stream.of(TASK_ONE, TASK_TWO, TASK_THREE).anyMatch(place::contains))
+				.toList();
+		assertAll(
+				() -> assertEquals(List.of(), leaks, "places that hold a marked task line"),
+				() -> assertEquals(Arrays.asList(TASK_ONE), itemsOf(first).stream().map(ItemRow::title).toList(),
+						"titles of page 1"),
+				() -> assertEquals(Arrays.asList(TASK_TWO, TASK_THREE),
+						itemsOf(second).stream().map(ItemRow::title).toList(), "titles of page 2"),
+				() -> assertEquals(Arrays.asList(TASK_TWO, TASK_THREE),
+						analysis.blocks().stream().map(PageAnalysis.Block::title).toList(), "titles of the blocks"));
 	}
 
 	@Test

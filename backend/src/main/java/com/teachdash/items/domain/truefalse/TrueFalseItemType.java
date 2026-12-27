@@ -128,6 +128,11 @@ public class TrueFalseItemType implements ItemType<TrueFalsePayload> {
 				.toList();
 	}
 
+	@Override
+	public int unitOptions(TrueFalsePayload payload, int unit) {
+		return Boolean.TRUE.equals(payload.allowNotStated()) ? 3 : 2;
+	}
+
 	/** The statements of a stored payload; a payload that the validation would have refused is corrupt. */
 	private List<TrueFalseStatement> storedStatements(TrueFalsePayload payload) {
 		if (payload == null || payload.statements() == null || payload.statements().isEmpty()) {

@@ -151,7 +151,7 @@ test('[web-content-structure/R9-S15] The lesson page works by keyboard in Russia
     page.getByRole('list', { name: ru.parts.listLabel }),
   ).toBeVisible()
 
-  // the order: skip link, rail, the tree, then each head as Delete, Rename, Up, Down and its "Add item", "Add part"
+  // the order: skip link, rail, the tree, then each head as Delete, Rename, Up, Down, hide and its "Add item", "Add part"
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
   const order: string[] = []
   for (let step = 0; step < 40; step++) {
@@ -177,10 +177,12 @@ test('[web-content-structure/R9-S15] The lesson page works by keyboard in Russia
     `${ru.parts.delete.action}: Лексика`,
     `${ru.parts.rename.action}: Лексика`,
     `${ru.parts.move.down}: Лексика`,
+    ru.parts.visibility.hideFor.replace('{{title}}', 'Лексика'),
     ru.items.add,
     `${ru.parts.delete.action}: Диалоги`,
     `${ru.parts.rename.action}: Диалоги`,
     `${ru.parts.move.up}: Диалоги`,
+    ru.parts.visibility.hideFor.replace('{{title}}', 'Диалоги'),
     ru.items.add,
     ru.parts.add,
   ])
@@ -293,7 +295,7 @@ for (const code of ['en', 'ru'] as const) {
       name: `${copy.parts.rename.action}: ${longTitle}`,
     })
 
-    // Delete, Rename, Up, Down inside the head of the middle part
+    // Delete, Rename, Up, Down, hide inside the head of the middle part
     const key = tabKey(browserName)
     await page
       .getByRole('button', {
@@ -301,7 +303,7 @@ for (const code of ['en', 'ru'] as const) {
       })
       .focus()
     const order: string[] = []
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 4; step++) {
       await page.keyboard.press(key)
       order.push(await focusedName(page))
     }
@@ -309,6 +311,7 @@ for (const code of ['en', 'ru'] as const) {
       `${copy.parts.rename.action}: ${longTitle}`,
       `${copy.parts.move.up}: ${longTitle}`,
       `${copy.parts.move.down}: ${longTitle}`,
+      copy.parts.visibility.hideFor.replace('{{title}}', longTitle),
     ])
 
     // the dialog fits, stacked buttons, Tab trapped, Escape returns to "Rename"
@@ -520,3 +523,148 @@ for (const code of ['en', 'ru'] as const) {
     expect(deletes).toBe(0)
   })
 }
+
+// Hidden parts (web-content-structure R30).
+
+const hiddenLong = 'Я'.repeat(200)
+
+for (const code of ['en', 'ru'] as const) {
+  const copy = code === 'ru' ? ru : en
+
+  test(`[web-content-structure/R30-S2] A hidden part with a long title wraps on a phone screen (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    await mockLesson(page, [
+      { id: 'p1', title: hiddenLong, position: 1, hidden: true },
+      { id: 'p2', title: 'Разминка', position: 2, hidden: false },
+    ])
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/teacher/courses/c1/lessons/l1')
+    const list = page.getByRole('list', { name: copy.parts.listLabel })
+    const heading = list.getByRole('heading', { level: 2, name: hiddenLong })
+    await expect(heading).toBeVisible()
+    const mark = list.getByText(copy.parts.hidden.mark, { exact: true })
+    await expect(mark).toBeVisible()
+    // both item lists answered, so nothing moves below the heads any more
+    await expect(
+      list.getByRole('button', { name: copy.items.add, exact: true }),
+    ).toHaveCount(2)
+
+    // the title, the mark and every action stand inside the screen, none of them cut
+    const actions = (title: string, show: string) =>
+      [
+        copy.parts.delete.actionFor,
+        copy.parts.rename.actionFor,
+        copy.parts.move.upFor,
+        copy.parts.move.downFor,
+        show,
+      ].map((name) =>
+        list.getByRole('button', {
+          name: name.replace('{{title}}', title),
+          exact: true,
+        }),
+      )
+    const showAll = page.getByRole('button', {
+      name: copy.parts.visibility.showAll,
+      exact: true,
+    })
+    for (const target of [
+      heading,
+      mark,
+      showAll,
+      ...actions(hiddenLong, copy.parts.visibility.showFor),
+      ...actions('Разминка', copy.parts.visibility.hideFor),
+    ]) {
+      await expect(target).toBeVisible()
+      const box = (await target.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+      expect(
+        await target.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth + 1,
+        ),
+      ).toBe(true)
+    }
+    // the long title takes several lines
+    expect((await heading.boundingBox())!.height).toBeGreaterThan(60)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+}
+
+test.describe('hidden parts on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  test('[web-content-structure/R30-S4] At 1024 a hidden part shows its actions without a selection and the drawer marks it', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+    await chooseLanguage(page, 'ru')
+    await mockLesson(page, [
+      { id: 'p1', title: 'Страница 1', position: 1, hidden: true },
+      { id: 'p2', title: 'Разминка', position: 2, hidden: false },
+    ])
+    await page.route(
+      '**/api/teacher/courses/c1/lessons/l1/parts/*/items',
+      (route) => {
+        const part = route.request().url().split('/').slice(-2)[0]
+        return route.fulfill({
+          json: [
+            {
+              id: `${part}-i1`,
+              type: 'theory',
+              title: null,
+              payload: { text: 'Привет' },
+              position: 1,
+              version: 1,
+              createdAt: '2026-01-01T00:00:00Z',
+              updatedAt: '2026-01-01T00:00:00Z',
+            },
+          ],
+        })
+      },
+    )
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await page.goto('/teacher/courses/c1/lessons/l1')
+    for (const title of ['Страница 1', 'Разминка']) {
+      await expect(
+        page
+          .getByRole('list', {
+            name: ru.items.listLabel.replace('{{title}}', title),
+          })
+          .getByRole('button'),
+      ).toHaveCount(1)
+    }
+
+    // nothing is selected, and only the hidden part's head shows its actions
+    const head = (action: string, title: string) =>
+      page.getByRole('button', {
+        name: action.replace('{{title}}', title),
+        exact: true,
+      })
+    for (const action of [
+      ru.parts.delete.actionFor,
+      ru.parts.rename.actionFor,
+      ru.parts.visibility.showFor,
+    ]) {
+      await expect(head(action, 'Страница 1')).toBeVisible()
+    }
+    await expect(head(ru.parts.rename.actionFor, 'Разминка')).toHaveCount(0)
+
+    // the drawer's link of the hidden part has the mark, the visible one has none
+    await page.getByRole('button', { name: ru.tree.show }).tap()
+    const drawer = page.getByRole('dialog', { name: ru.tree.label })
+    await expect(
+      drawer.getByRole('link', { name: /Страница 1/ }),
+    ).toContainText(ru.parts.hidden.mark)
+    await expect(drawer.getByRole('link', { name: /Разминка/ })).toBeVisible()
+    await expect(
+      drawer.getByRole('link', { name: /Разминка/ }),
+    ).not.toContainText(ru.parts.hidden.mark)
+  })
+})

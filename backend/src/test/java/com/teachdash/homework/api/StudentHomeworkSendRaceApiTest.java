@@ -77,7 +77,7 @@ class StudentHomeworkSendRaceApiTest extends StudentHomeworkApiTest {
 		UUID four = createGapFillItem(teacher, part, "Four", 3, 1, gap("cat"));
 		UUID three = createGapFillItem(teacher, createPart(teacher, lessonThree, "Part", 1), "Three", 1, 1,
 				gap("cat"));
-		createAnswer(fixture.student(), one, "correct", "[\"cat\"]");
+		createAnswer(fixture.student(), one, "wrong", "[\"cow\"]");
 		createAnswer(fixture.student(), two, "correct", "[\"cat\"]");
 		createAnswer(fixture.student(), three, "correct", "[\"cat\"]");
 		Instant now = Instant.now(clock);
