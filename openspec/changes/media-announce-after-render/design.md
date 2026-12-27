@@ -24,12 +24,12 @@ const say = useCallback((next: string) => setRegion({ text: '', next }), [])
 useEffect(() => {
   const { next } = region
   if (next === undefined) return
-  const timer = setTimeout(() => setRegion({ text: next }), 0)
+  const timer = setTimeout(() => setRegion((one) => (one === region ? { text: next } : one)), 0)
   return () => clearTimeout(timer)
 }, [region])
 ```
 
-A new `say` while a clear waits for its render replaces the object and the cleanup drops the old timer: "the last text wins" as today. No scenario forbids it: each text that R2 and R3 require describes a state that holds.
+A new `say` replaces the object. The cleanup drops the old timer only after that object is rendered; a timer that fires before that render changes nothing, because the updater writes only when the object is still its own: "the last text wins" as today. No scenario forbids it: each text that R2 and R3 require describes a state that holds.
 
 Photo (`usePhotoList.ts`). It replaces `announcement`, `sayTimer`, `queue`, `speaking`, `next()` and their two unmount lines; the hook returns `announcement: region.text`:
 
@@ -65,8 +65,9 @@ Recipe: `vi.useFakeTimers()`; do the action and `vi.advanceTimersByTime(100)` in
 
 - Photo (R3-S10): `maxPhotos` 2, pick two files. Today the log is `['Photo limit reached.']`; expected `['2 photos added.', '', 'Photo limit reached.']`.
 - Voice (R2-S7): a pending `getUserMedia`, Record, Cancel, then Record inside the held `act`. Today the log is `[asking]`; expected `[asking, '', asking]`.
+- Voice (R2-S7), a newer text over a due write: a `getUserMedia` the test holds, Record (the write of the asking text is scheduled, not run), then in one `act` resolve it, let the microtasks run (the recorder's `start` says the start text) and advance the timers. With a write that does not check its object the log is `[asking]`; expected `['Recording started. You can record up to 1 minute.']`.
 
-The Vitest test of R2-S7 covers the clear-then-write order only; the Playwright test keeps the timer ticks of the scenario. A slowed `performance.now`, as in the issue, was not taken: a variant of it passed once on today's code.
+The Vitest tests of R2-S7 cover the clear-then-write order and the due write only; the Playwright test keeps the timer ticks of the scenario. A slowed `performance.now`, as in the issue, was not taken: a variant of it passed once on today's code.
 
 `flush` in `Upload.test.tsx` does not change; only the stale reason in its comment does (D11).
 
@@ -77,7 +78,7 @@ UI design: none, only the timing of the text in a visually hidden live region ch
 Shot list:
 
 - Photo answer announcements: no shot: not visible; `Upload.test.tsx` R3-S10 covers it.
-- Voice recording announcements: no shot: not visible; the R2-S7 component test and `itemVoiceRecording.spec.ts` R2-S7 cover it.
+- Voice recording announcements: no shot: not visible; the R2-S7 component tests and `itemVoiceRecording.spec.ts` R2-S7 cover it.
 
 Live-check items:
 

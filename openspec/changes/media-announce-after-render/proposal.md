@@ -25,6 +25,7 @@ Unattended run. The sources are `.agents/reports/media-announce-after-render/cla
 - **D15** (critique F1) Each of the two scenarios gets one more AND, which names the held-render component run (actions and expected log of design.md). D12 therefore holds for the rest of each requirement: the wording F23 and F24 stays, and one AND is added per scenario.
 - **D16** (critique F2) The first risk of design.md is corrected: the new risk is that the voice timer is registered only after React renders, so one `runFor` that spans a `say` may end before the timer exists. The old sentence already held before this change.
 - **D17** (critique F3) Fixed in this PR, no issue: the GIVEN of R3-S10 loses the claim "Playwright for the log", because no such test exists. The scenario names the tests that exist, the component tests. No check is removed and no e2e test is added. Goes under "Engineer must look".
+- **D18** (code gate F1) The voice write timer writes only when the region object is still its own, so a due timer cannot overwrite a newer text before that text is rendered; one more held-render test of R2-S7; no spec delta. Decided by the main agent on the engineer's delegation.
 
 ## Research
 
