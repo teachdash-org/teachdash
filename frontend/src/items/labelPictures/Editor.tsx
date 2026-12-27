@@ -12,10 +12,10 @@ import { jsonEqual } from '../../pages/useItemDraft'
 import { Button } from '../../ui/Button'
 import { Choice } from '../../ui/Choice'
 import { FieldErrors } from '../../ui/FieldErrors'
-import { IconButton } from '../../ui/IconButton'
 import { InfoIcon } from '../../ui/icons'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { MediaUpload } from '../../ui/MediaUpload'
+import { TextArea } from '../../ui/TextArea'
 import { TextInput } from '../../ui/TextInput'
 import { isBlank } from '../isBlank'
 import type { EditorProps } from '../registry'
@@ -23,7 +23,12 @@ import { nextStatus } from '../reorder/status'
 import { RowList } from '../rowList/RowList'
 import { focusKey, newId, type Removing } from '../rowList/rows'
 import { useRowFocus } from '../rowList/useRowFocus'
-import { MAX_EXTRA_LABELS, MAX_PICTURES, MIN_PICTURES } from './limits'
+import {
+  MAX_EXTRA_LABELS,
+  MAX_OTHER_ANSWERS,
+  MAX_PICTURES,
+  MIN_PICTURES,
+} from './limits'
 import {
   labelPicturesErrors,
   labelPicturesMessages,
@@ -31,6 +36,7 @@ import {
   type Snapshot,
 } from './messages'
 import { PictureFrame } from './PictureFrame'
+import { TextList, type TextEntry } from './TextList'
 import {
   mediaUrl,
   modeOf,
@@ -43,10 +49,19 @@ import styles from './Editor.module.css'
 
 const MODES: readonly LabelPicturesMode[] = ['type', 'pick', 'drag']
 
-// A picture as the rows hold it: an empty `mediaId` is a row with no file.
-type Picture = { mediaId: string; label: string; alt: string }
-type Row = Picture & { id: number }
-type Extra = { id: number; text: string }
+// A picture as the rows hold it: an empty `mediaId` is a row with no file. The other accepted
+// answers belong to the typing mode; a row keeps them in the other modes, unsent.
+type Picture = {
+  mediaId: string
+  label: string
+  alt: string
+  caption: string
+  otherAnswers: string[]
+}
+type Row = Omit<Picture, 'otherAnswers'> & {
+  id: number
+  otherAnswers: TextEntry[]
+}
 type Fields = {
   mode: LabelPicturesMode
   pictures: Picture[]
@@ -55,13 +70,26 @@ type Fields = {
 type Form = {
   mode: LabelPicturesMode
   rows: Row[]
-  extraLabels: Extra[]
+  extraLabels: TextEntry[]
 }
 
-const blank = (): Picture => ({ mediaId: '', label: '', alt: '' })
+const blank = (): Picture => ({
+  mediaId: '',
+  label: '',
+  alt: '',
+  caption: '',
+  otherAnswers: [],
+})
 
-// A payload as the Editor reads it: a missing text is "", a blank alt too, an empty list of
-// pictures is two blank rows, and the typing mode has no extra labels.
+// What a picture loses with its row beside its label and alt text; blank fields do not count.
+const hasTexts = ({ caption, otherAnswers }: Row) =>
+  !isBlank(caption) || otherAnswers.some((answer) => !isBlank(answer.text))
+
+const entry = (text: string): TextEntry => ({ id: newId(), text })
+
+// A payload as the Editor reads it: a missing text is "", a blank alt or caption too, an empty
+// list of pictures is two blank rows, only the typing mode has other accepted answers, and it
+// has no extra labels.
 function fieldsFrom(payload: LabelPicturesPayload | null): Fields {
   const { mode, pictures, extraLabels } = objectOf(payload)
   const list = Array.isArray(pictures) ? pictures : []
@@ -71,11 +99,17 @@ function fieldsFrom(payload: LabelPicturesPayload | null): Fields {
       list.length === 0
         ? [blank(), blank()]
         : list.map((picture) => {
-            const { mediaId, label, alt } = objectOf(picture)
+            const { mediaId, label, alt, caption, otherAnswers } =
+              objectOf(picture)
             return {
               mediaId: textOf(mediaId),
               label: textOf(label),
               alt: isBlank(textOf(alt)) ? '' : textOf(alt),
+              caption: isBlank(textOf(caption)) ? '' : textOf(caption),
+              otherAnswers:
+                modeOf(mode) === 'type' && Array.isArray(otherAnswers)
+                  ? otherAnswers.map(textOf)
+                  : [],
             }
           }),
     extraLabels:
@@ -86,19 +120,27 @@ function fieldsFrom(payload: LabelPicturesPayload | null): Fields {
 }
 
 function formFrom({ mode, pictures, extraLabels }: Fields): Form {
-  const rows = pictures.map((picture) => ({ id: newId(), ...picture }))
-  const extras = extraLabels.map((text) => ({ id: newId(), text }))
-  return { mode, rows, extraLabels: extras }
+  const rows = pictures.map((picture) => ({
+    ...picture,
+    id: newId(),
+    otherAnswers: picture.otherAnswers.map(entry),
+  }))
+  return { mode, rows, extraLabels: extraLabels.map(entry) }
 }
 
 // What the Editor emits: the texts as typed, no `mediaId` for a row without a file, no blank
-// alt, and no `extraLabels` when there is none or in the typing mode (design.md decision 10).
+// alt or caption, no `otherAnswers` when there is none or outside the typing mode, and no
+// `extraLabels` when there is none or in the typing mode (design.md decision 10).
 function emit({ mode, rows, extraLabels }: Form): LabelPicturesPayload {
   return {
     mode,
-    pictures: rows.map(({ mediaId, label, alt }) => ({
+    pictures: rows.map(({ mediaId, label, alt, caption, otherAnswers }) => ({
       ...(mediaId === '' ? {} : { mediaId }),
       label,
+      ...(mode !== 'type' || otherAnswers.length === 0
+        ? {}
+        : { otherAnswers: otherAnswers.map((answer) => answer.text) }),
+      ...(isBlank(caption) ? {} : { caption }),
       ...(isBlank(alt) ? {} : { alt }),
     })),
     ...(mode === 'type' || extraLabels.length === 0
@@ -107,11 +149,13 @@ function emit({ mode, rows, extraLabels }: Form): LabelPicturesPayload {
   }
 }
 
-// The picture labels Editor (web-item-label-pictures R1, R2): the mode, 2 to 12 picture rows of
-// a thumbnail, "Label", "Alt text" and an upload control, or "Replace picture" for a row with a
-// file, and in the pick and drag modes up to 5 extra labels. It holds the rows itself, each with a local id, and emits the payload on each change,
-// never on mount. The pane mounts it anew after a Discard or "Load saved version"; otherwise the
-// rows are re-derived only when the payload no longer matches them (design.md decision 2).
+// The picture labels Editor (web-item-label-pictures R1, R2, R8): the mode, 2 to 12 picture rows
+// of a thumbnail, "Label", in the typing mode up to 4 other accepted answers, "Caption", "Alt
+// text" and an upload control, or "Replace picture" for a row with a file, and in the pick and
+// drag modes up to 5 extra labels. It holds the rows itself, each with a local id, and emits the
+// payload on each change, never on mount. The pane mounts it anew after a Discard or "Load saved
+// version"; otherwise the rows are re-derived only when the payload no longer matches them
+// (design.md decision 2).
 export function LabelPicturesEditor({
   payload,
   onChange,
@@ -174,10 +218,12 @@ export function LabelPicturesEditor({
     const { mode, rows, extraLabels } = latest.current
     return {
       mode,
-      pictures: rows.map(({ id, mediaId, label }) => ({
+      pictures: rows.map(({ id, mediaId, label, caption, otherAnswers }) => ({
         id,
         mediaId,
         label,
+        caption,
+        ...(mode === 'type' ? { otherAnswers } : {}),
         notReplaced: failed.current.has(id),
       })),
       extraLabels,
@@ -241,6 +287,11 @@ export function LabelPicturesEditor({
       media: each(placed.media),
       label: each(placed.label),
       alt: each(placed.alt),
+      caption: each(placed.caption),
+      answer: each(placed.answer),
+      answerList: new Map(
+        [...placed.answerList].map(([id, messages]) => [id, list(messages)]),
+      ),
       list: list(placed.list),
       extra: each(placed.extra),
       extraList: list(placed.extraList),
@@ -261,7 +312,7 @@ export function LabelPicturesEditor({
     onChange(emit(next))
   }
 
-  function editRow(id: number, patch: Partial<Picture>) {
+  function editRow(id: number, patch: Partial<Row>) {
     const form = latest.current
     change({
       ...form,
@@ -302,7 +353,7 @@ export function LabelPicturesEditor({
   }
 
   function add() {
-    const row = { id: newId(), ...blank() }
+    const row = { ...blank(), id: newId(), otherAnswers: [] }
     focus.focusAdded(focusKey('area', row.id))
     change({ ...current, rows: [...rows, row] })
   }
@@ -318,37 +369,16 @@ export function LabelPicturesEditor({
     change({ ...current, rows: next })
   }
 
-  function editExtra(id: number, text: string) {
-    change({
-      ...current,
-      extraLabels: extraLabels.map((extra) =>
-        extra.id === id ? { id, text } : extra,
-      ),
-    })
-  }
-
-  function addExtra() {
-    const extra = { id: newId(), text: '' }
-    focus.focusAdded(focusKey('extra', extra.id))
-    change({ ...current, extraLabels: [...extraLabels, extra] })
-  }
-
-  function removeExtra(id: number) {
-    const at = extraLabels.findIndex((extra) => extra.id === id)
-    const next = extraLabels.filter((extra) => extra.id !== id)
-    // the input that took its place, else the one before, else "Add extra label"
-    const target = next[at] ?? next[at - 1]
-    focus.focusAfter(
-      target === undefined ? 'add-extra' : focusKey('extra', target.id),
-    )
-    change({ ...current, extraLabels: next })
-  }
-
   const contentLang = lang || undefined
   const hasExtras = extraLabels.length > 0
-  const warned = mode !== 'type' && hasExtras
-  const cleared =
-    mode === 'type' && hasExtras ? t('items.labelPictures.extra.cleared') : ''
+  const hasAnswers = rows.some((row) => row.otherAnswers.length > 0)
+  // Each kind of kept text has its own warning and note (design.md "Both kinds of kept text"):
+  // the warning while its inputs are on the screen, the note while the mode hides them.
+  const typing = mode === 'type'
+  const warned = typing ? hasAnswers : hasExtras
+  const cleared = (typing ? hasExtras : hasAnswers)
+    ? t(`items.labelPictures.${typing ? 'extra' : 'answers'}.cleared`)
+    : ''
 
   return (
     <>
@@ -385,7 +415,9 @@ export function LabelPicturesEditor({
         </p>
         {warned ? (
           <p id={warningId} className={styles.note}>
-            {t('items.labelPictures.extra.willRemove')}
+            {t(
+              `items.labelPictures.${typing ? 'answers' : 'extra'}.willRemove`,
+            )}
           </p>
         ) : null}
         {cleared === '' ? null : (
@@ -411,7 +443,12 @@ export function LabelPicturesEditor({
         setRemoving={setRemoving}
         copy={{
           label: t('items.labelPictures.label'),
-          hint: t('items.labelPictures.hint'),
+          // the typing mode lets two pictures share a label
+          hint: t(
+            mode === 'type'
+              ? 'items.labelPictures.hintType'
+              : 'items.labelPictures.hint',
+          ),
           add: t('items.labelPictures.add'),
           remove: t('items.labelPictures.remove'),
           removeFor: (index) =>
@@ -426,7 +463,12 @@ export function LabelPicturesEditor({
             const number = format.format(index + 1)
             return {
               title: t('items.labelPictures.removeDialog.title', { number }),
-              body: t('items.labelPictures.removeDialog.body', { number }),
+              body: t(
+                hasTexts(rows[index])
+                  ? 'items.labelPictures.removeDialog.bodyTexts'
+                  : 'items.labelPictures.removeDialog.body',
+                { number },
+              ),
               cancel: t('items.labelPictures.removeDialog.cancel'),
               confirm: t('items.labelPictures.removeDialog.confirm'),
             }
@@ -480,6 +522,56 @@ export function LabelPicturesEditor({
                     inputRef={register(focusKey('label', row.id))}
                     error={shown.label.get(row.id)}
                     onChange={(label) => editRow(row.id, { label })}
+                  />
+                  {typing ? (
+                    <TextList
+                      entries={row.otherAnswers}
+                      max={MAX_OTHER_ANSWERS}
+                      focus={focus}
+                      part="answer"
+                      addName={focusKey('add-answer', row.id)}
+                      lang={contentLang}
+                      errors={shown.answer}
+                      listId={`${base}-answers-${row.id}`}
+                      listMessages={shown.answerList.get(row.id) ?? []}
+                      itemName={(at) =>
+                        t('items.labelPictures.answers.item', {
+                          number: format.format(at + 1),
+                        })
+                      }
+                      removeKey="items.labelPictures.answers.remove"
+                      removeContext={(answer) =>
+                        t('items.labelPictures.answers.removeContext', {
+                          answer,
+                          number: format.format(index + 1),
+                        })
+                      }
+                      addText={t('items.labelPictures.answers.add')}
+                      addLabel={t('items.labelPictures.answers.addFor', {
+                        number: format.format(index + 1),
+                      })}
+                      counter={
+                        row.otherAnswers.length === 0
+                          ? undefined
+                          : t('items.labelPictures.answers.counter', {
+                              count: format.format(row.otherAnswers.length),
+                              max: format.format(MAX_OTHER_ANSWERS),
+                            })
+                      }
+                      onChange={(otherAnswers) =>
+                        editRow(row.id, { otherAnswers })
+                      }
+                    />
+                  ) : null}
+                  <TextArea
+                    flush
+                    label={t('items.labelPictures.caption')}
+                    hint={t('items.labelPictures.captionHint')}
+                    rows={2}
+                    value={row.caption}
+                    error={shown.caption.get(row.id)}
+                    lang={contentLang}
+                    onChange={(caption) => editRow(row.id, { caption })}
                   />
                   <TextInput
                     flush
@@ -565,59 +657,30 @@ export function LabelPicturesEditor({
           <legend className={styles.legend}>
             {t('items.labelPictures.extra.label')}
           </legend>
-          <div className={styles.extraBody}>
-            {hasExtras ? (
-              <ol className={styles.extraRows}>
-                {extraLabels.map((extra, index) => {
-                  const name = t('items.labelPictures.extra.item', {
-                    number: format.format(index + 1),
-                  })
-                  return (
-                    <li key={extra.id} className={styles.extraRow}>
-                      <div className={styles.extraInput}>
-                        <TextInput
-                          flush
-                          label={name}
-                          value={extra.text}
-                          lang={contentLang}
-                          autoComplete="off"
-                          error={shown.extra.get(extra.id)}
-                          inputRef={register(focusKey('extra', extra.id))}
-                          onChange={(text) => editExtra(extra.id, text)}
-                        />
-                      </div>
-                      <IconButton
-                        icon="close"
-                        compact
-                        className={styles.extraRemove}
-                        labelKey="items.labelPictures.extra.remove"
-                        labelContext={isBlank(extra.text) ? name : extra.text}
-                        onClick={() => removeExtra(extra.id)}
-                      />
-                    </li>
-                  )
-                })}
-              </ol>
-            ) : null}
-            <div className={styles.addRow}>
-              <Button
-                variant="quiet"
-                icon="plus"
-                ref={register('add-extra')}
-                disabled={extraLabels.length >= MAX_EXTRA_LABELS}
-                onClick={addExtra}
-              >
-                {t('items.labelPictures.extra.add')}
-              </Button>
-              <span className={styles.counter}>
-                {t('items.labelPictures.extra.counter', {
-                  count: format.format(extraLabels.length),
-                  max: format.format(MAX_EXTRA_LABELS),
-                })}
-              </span>
-            </div>
-            <FieldErrors id={extraListId} messages={shown.extraList} />
-          </div>
+          <TextList
+            entries={extraLabels}
+            max={MAX_EXTRA_LABELS}
+            focus={focus}
+            part="extra"
+            addName="add-extra"
+            lang={contentLang}
+            errors={shown.extra}
+            listId={extraListId}
+            listMessages={shown.extraList}
+            itemName={(index) =>
+              t('items.labelPictures.extra.item', {
+                number: format.format(index + 1),
+              })
+            }
+            removeKey="items.labelPictures.extra.remove"
+            removeContext={(subject) => subject}
+            addText={t('items.labelPictures.extra.add')}
+            counter={t('items.labelPictures.extra.counter', {
+              count: format.format(extraLabels.length),
+              max: format.format(MAX_EXTRA_LABELS),
+            })}
+            onChange={(next) => change({ ...current, extraLabels: next })}
+          />
         </fieldset>
       )}
     </>

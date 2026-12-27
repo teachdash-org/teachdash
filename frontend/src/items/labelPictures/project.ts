@@ -14,7 +14,7 @@ export type LabelPicturesPayload = {
 // of labels (web-item-label-pictures R3).
 export type LabelPicturesContent = {
   mode: LabelPicturesMode
-  pictures: { url: string; alt?: string }[]
+  pictures: { url: string; alt?: string; caption?: string }[]
   labels?: string[]
 }
 
@@ -53,10 +53,16 @@ export function project(
   const content = {
     mode,
     pictures: list.flatMap((picture) => {
-      const { mediaId, alt } = objectOf(picture)
+      // only the named fields go on: the accepted answers never reach a student
+      const { mediaId, alt, caption } = objectOf(picture)
       if (textOf(mediaId) === '') return []
-      const url = mediaUrl(textOf(mediaId))
-      return isBlank(textOf(alt)) ? [{ url }] : [{ url, alt: textOf(alt) }]
+      return [
+        {
+          url: mediaUrl(textOf(mediaId)),
+          ...(isBlank(textOf(alt)) ? {} : { alt: textOf(alt) }),
+          ...(isBlank(textOf(caption)) ? {} : { caption: textOf(caption) }),
+        },
+      ]
     }),
   }
   if (mode === 'type') return content

@@ -59,6 +59,17 @@ export function unitMarks(
   )
 }
 
+// Joins the right answers with the format of the content language; a malformed language
+// (a RangeError) falls back to the UI language (web-student-content R5-S8).
+export function listOf(words: string[], lang: string, ui: string): string {
+  try {
+    return new Intl.ListFormat(lang, { type: 'disjunction' }).format(words)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return new Intl.ListFormat(ui, { type: 'disjunction' }).format(words)
+  }
+}
+
 // A character no text holds: pass it as the interpolated value, then `withSlot` puts a node
 // in its place.
 export const SLOT = '\u0000'

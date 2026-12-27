@@ -14,6 +14,7 @@ import { catalogueRowOf } from '../catalogue'
 import {
   isAcceptedList,
   isMarkList,
+  listOf,
   SLOT,
   unitMarks,
   withSlot,
@@ -228,17 +229,6 @@ function GapFillView({
       <UnitMessages messages={messages.flat()} />
     </>
   )
-}
-
-// Joins the right answers with the format of the content language; a malformed language
-// (a RangeError) falls back to the UI language (web-student-content R5-S8).
-function listOf(words: string[], lang: string, ui: string): string {
-  try {
-    return new Intl.ListFormat(lang, { type: 'disjunction' }).format(words)
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error
-    return new Intl.ListFormat(ui, { type: 'disjunction' }).format(words)
-  }
 }
 
 // The per-gap result of a gap-fill answer (web-student-content R5-S2 to R5-S4, R5-S8): a row

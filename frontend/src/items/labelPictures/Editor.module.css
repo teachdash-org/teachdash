@@ -1,7 +1,8 @@
-/* The mode group of the picture labels Editor, the content of a picture row and the extra
-   labels; the rows group is `RowList`'s. */
+/* The mode group of the picture labels Editor, the content of a picture row and the fieldset and
+   legend of the extra labels; their list is in `TextList.module.css`, the rows group is
+   `RowList`'s. */
 
-/* The radios, the hint of the checked mode and the line about the extra labels. */
+/* The radios, the hint of the checked mode and the lines about the texts a mode removes. */
 .modeGroup {
   display: flex;
   flex-direction: column;
@@ -115,53 +116,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-.extraBody,
-.extraRows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-group);
-}
-
-.extraRows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The remove button stands beside the input, below the input's own label. */
-.extraRow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-button-gap);
-}
-
-.extraInput {
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.extraRemove {
-  flex: none;
-  margin-block-start: calc(
-    var(--text-base) * var(--line-height) + var(--space-adjacent) +
-      (var(--control-height) - var(--row-action-size)) / 2
-  );
-}
-
-.addRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-inline) var(--space-group);
-}
-
-.counter {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-  text-wrap: pretty;
 }
 
 @container (min-width: 24rem) {

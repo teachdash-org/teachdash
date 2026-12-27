@@ -81,6 +81,7 @@ export function LabelPicturesView({
   const [status, setStatus] = useState('')
   const bankId = useId()
   const messageIds = useId()
+  const captionIds = useId()
   const nodes = useRef(new Map<string, HTMLButtonElement>())
   const target = useRef<Target | null>(null)
 
@@ -329,6 +330,12 @@ export function LabelPicturesView({
     return t(message.key, message.values)
   }
 
+  // The id of a picture's caption, which describes the control under it (R8).
+  const captionOf = (index: number): string | undefined =>
+    content.pictures[index].caption === undefined
+      ? undefined
+      : `${captionIds}-${index}`
+
   const dropButton = (index: number) => {
     const number = format.format(index + 1)
     const at = slotOf(index)
@@ -361,6 +368,7 @@ export function LabelPicturesView({
                     number,
                   })
             }
+            aria-describedby={captionOf(index)}
             disabled={
               (at === undefined && selected === null) ||
               (controlled && disabled === true)
@@ -419,6 +427,7 @@ export function LabelPicturesView({
             lang={lang || undefined}
             disabled={controlled && disabled}
             error={error}
+            describedBy={captionOf(index)}
             inputRef={register}
             flush
           />
@@ -432,6 +441,7 @@ export function LabelPicturesView({
             optionLang={optionLangs}
             disabled={controlled && disabled}
             error={error}
+            describedBy={captionOf(index)}
             inputRef={register}
             flush
           />
@@ -497,15 +507,8 @@ export function LabelPicturesView({
         </>
       ) : null}
       <ul className={styles.pictures} ref={pictureList}>
-        {content.pictures.map((picture, index) => (
-          <li
-            key={index}
-            className={styles.cell}
-            onFocus={() => (focused.current = index)}
-            onBlur={(event) => {
-              if (event.currentTarget.isConnected) focused.current = null
-            }}
-          >
+        {content.pictures.map((picture, index) => {
+          const frame = (
             <PictureFrame
               url={picture.url}
               alt={
@@ -519,9 +522,38 @@ export function LabelPicturesView({
               textLang={ui}
               lazy
             />
-            {control(index)}
-          </li>
-        ))}
+          )
+          return (
+            <li
+              key={index}
+              className={
+                picture.caption === undefined ? styles.cell : styles.captioned
+              }
+              onFocus={() => (focused.current = index)}
+              onBlur={(event) => {
+                if (event.currentTarget.isConnected) focused.current = null
+              }}
+            >
+              {picture.caption === undefined ? (
+                frame
+              ) : (
+                <figure className={styles.figure}>
+                  {frame}
+                  <figcaption
+                    id={captionOf(index)}
+                    className={styles.pictureCaption}
+                  >
+                    <PlainText
+                      text={picture.caption}
+                      lang={lang || undefined}
+                    />
+                  </figcaption>
+                </figure>
+              )}
+              {control(index)}
+            </li>
+          )
+        })}
       </ul>
       {drag ? (
         // no box of its own: it only carries the UI language

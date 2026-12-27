@@ -3,7 +3,13 @@ import { ResultRow, ResultRows } from '../../ui/ResultRows'
 import { Translatable } from '../../ui/Translatable'
 import { PlainText } from '../PlainText'
 import type { AnswerResultProps } from '../registry'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
+import {
+  isAcceptedList,
+  isMarkList,
+  listOf,
+  SLOT,
+  withSlot,
+} from '../resultUnits'
 import { isUnlabelled, type Answer } from './answer'
 import styles from './AnswerResult.module.css'
 import { PictureFrame } from './PictureFrame'
@@ -11,7 +17,7 @@ import type { LabelPicturesContent } from './project'
 
 // The per-picture result under the item's result line (web-item-label-pictures R7): for each
 // picture its mark, "Picture n", a thumbnail, the label sent ("No label" if none) and, for a
-// wrong one, the right label. It draws nothing unless `answer`, `marks` and `acceptedAnswers`
+// wrong one, every accepted answer. It draws nothing unless `answer`, `marks` and `acceptedAnswers`
 // all line up with the pictures. It reads its props only, so the lesson page and the teacher's
 // results page mount it alike.
 export function LabelPicturesAnswerResult({
@@ -58,7 +64,7 @@ export function LabelPicturesAnswerResult({
         const sent: unknown = answer[at]
         const text =
           typeof sent === 'string' && !isUnlabelled(sent) ? sent : null
-        const accepted = acceptedAnswers[at][0]
+        const accepted = acceptedAnswers[at]
         return (
           <ResultRow
             key={at}
@@ -87,13 +93,13 @@ export function LabelPicturesAnswerResult({
               )
             }
             rightAnswer={
-              mark === 'correct' || accepted === undefined ? undefined : (
+              mark === 'correct' || accepted.length === 0 ? undefined : (
                 <p>
                   {withSlot(
                     t('items.labelPictures.result.rightAnswer', {
                       answer: SLOT,
                     }),
-                    stored(accepted),
+                    stored(listOf(accepted, own ?? ui, ui)),
                   )}
                 </p>
               )

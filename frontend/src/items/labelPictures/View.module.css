@@ -25,11 +25,34 @@
 }
 
 /* A picture and its answer control are one thing. */
-.cell {
+.cell,
+.captioned {
   display: flex;
   flex-direction: column;
   gap: var(--space-adjacent);
   min-inline-size: 0;
+}
+
+/* The picture and its caption are one thing, the control stands a step apart from the two. */
+.captioned {
+  gap: var(--space-inline);
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+/* The teacher's text as typed, its line breaks kept. */
+.pictureCaption {
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .empty {

@@ -2,14 +2,16 @@ import { isBlank } from '../isBlank'
 import { addOnce, firstCode, generic } from '../rowList/messageHelpers'
 import {
   MAX_ALT_LENGTH,
+  MAX_CAPTION_LENGTH,
   MAX_EXTRA_LABELS,
+  MAX_OTHER_ANSWERS,
   MAX_PICTURES,
   MAX_TEXT_LENGTH,
   MIN_PICTURES,
 } from './limits'
 import type { LabelPicturesMode } from './project'
 
-// The check and the messages of the picture labels Editor (web-item-label-pictures R2): one
+// The check and the messages of the picture labels Editor (web-item-label-pictures R2, R8): one
 // mapper for the errors of the registered check and for a backend 400, built once, when the
 // errors arrive, from the snapshot the Editor took when the Save was pressed (design.md
 // decisions 6 and 7).
@@ -21,6 +23,9 @@ export type Snapshot = {
     id: number
     mediaId: string
     label: string
+    caption?: string
+    // only in the typing mode: the other modes send none
+    otherAnswers?: readonly { id: number; text: string }[]
     // an open replacement that ended without a new file
     notReplaced: boolean
   }[]
@@ -40,6 +45,10 @@ export type Placed = {
   media: Map<number, Message>
   label: Map<number, Message>
   alt: Map<number, Message>
+  caption: Map<number, Message>
+  // by the id of an other accepted answer, and its picture's list messages by the picture's id
+  answer: Map<number, Message>
+  answerList: Map<number, Message[]>
   list: Message[]
   // by the id of an extra label row
   extra: Map<number, Message>
@@ -48,8 +57,10 @@ export type Placed = {
 
 // The codes the check finds in the payload Save would send, under the backend's paths. Fewer
 // than 2 pictures: the list alone. Otherwise a row without a file or with a failed open
-// replacement, a blank label or extra label, and an exact repeat (no trim, no case fold) of
-// an earlier one, at the later one. A text over 100 UTF-16 units has the server's error and is
+// replacement, a blank label, other accepted answer or extra label, and an exact repeat (no
+// trim, no case fold) of an earlier one, at the later one: in the typing mode within one
+// picture (its label, then its answers), so two pictures may share a label; in the other modes
+// among all labels and extra labels. A text over 100 UTF-16 units has the server's error and is
 // neither compared nor kept for later.
 export function labelPicturesErrors({
   mode,
@@ -63,17 +74,22 @@ export function labelPicturesErrors({
   }
   const found: Record<string, string[]> = {}
   const seen = new Set<string>()
-  function text(path: string, value: string) {
+  function text(path: string, value: string, seenIn = seen) {
     if (isBlank(value)) found[path] = ['REQUIRED']
     else if (value.length > MAX_TEXT_LENGTH) return
-    else if (seen.has(value)) found[path] = ['INVALID_FORMAT']
-    else seen.add(value)
+    else if (seenIn.has(value)) found[path] = ['INVALID_FORMAT']
+    else seenIn.add(value)
   }
-  pictures.forEach(({ mediaId, label, notReplaced }, index) => {
+  pictures.forEach(({ mediaId, label, otherAnswers, notReplaced }, index) => {
     const path = `payload.pictures[${index}]`
     if (mediaId === '') found[`${path}.mediaId`] = ['REQUIRED']
     else if (notReplaced) found[`${path}.mediaId`] = [NOT_REPLACED]
-    text(`${path}.label`, label)
+    // the typing mode compares within one picture only
+    const inPicture = mode === 'type' ? new Set<string>() : seen
+    text(`${path}.label`, label, inPicture)
+    otherAnswers?.forEach((answer, at) =>
+      text(`${path}.otherAnswers[${at}]`, answer.text, inPicture),
+    )
   })
   // the typing mode sends no extra labels
   if (mode !== 'type') {
@@ -85,7 +101,7 @@ export function labelPicturesErrors({
 }
 
 const PATH =
-  /^payload\.(?:(mode)|pictures(?:\[(\d+)\](?:\.(mediaId|label|alt))?)?|extraLabels(?:\[(\d+)\])?)$/
+  /^payload\.(?:(mode)|pictures(?:\[(\d+)\](?:\.(?:(mediaId|label|alt|caption)|(otherAnswers)(?:\[(\d+)\])?))?)?|extraLabels(?:\[(\d+)\])?)$/
 
 const KEY = 'items.labelPictures.errors.'
 const TEXT_CODES = ['REQUIRED', 'TOO_LONG', 'INVALID_FORMAT']
@@ -123,6 +139,11 @@ function listMessage(code: string): Message {
   return generic(code)
 }
 
+const answerListMessage = (code: string): Message =>
+  code === 'TOO_LONG'
+    ? own('answers.tooMany', { max: String(MAX_OTHER_ANSWERS) })
+    : generic(code)
+
 const extraListMessage = (code: string): Message =>
   code === 'TOO_LONG'
     ? own('extra.tooMany', { max: String(MAX_EXTRA_LABELS) })
@@ -139,6 +160,9 @@ export function labelPicturesMessages(
     media: new Map(),
     label: new Map(),
     alt: new Map(),
+    caption: new Map(),
+    answer: new Map(),
+    answerList: new Map(),
     list: [],
     extra: new Map(),
     extraList: [],
@@ -148,7 +172,7 @@ export function labelPicturesMessages(
     const match = PATH.exec(path)
     const code = firstCode(codes, TEXT_CODES)
     if (!match || code === undefined) continue
-    const [, mode, pictureAt, field, extraAt] = match
+    const [, mode, pictureAt, field, answers, answerAt, extraAt] = match
     if (mode !== undefined) {
       placed.mode = controlMessage('mode', ['REQUIRED', 'INVALID_FORMAT'], code)
     } else if (pictureAt !== undefined) {
@@ -162,13 +186,27 @@ export function labelPicturesMessages(
       ) {
         continue
       }
-      if (field === 'mediaId') placed.media.set(row.id, mediaMessage(code))
-      else if (field === 'label') {
+      if (answers !== undefined && answerAt === undefined) {
+        const messages: Message[] = []
+        codes.forEach((each) => addOnce(messages, answerListMessage(each)))
+        placed.answerList.set(row.id, messages)
+      } else if (answers !== undefined) {
+        const answer = row.otherAnswers?.[Number(answerAt)]
+        if (answer === undefined) continue
+        placed.answer.set(answer.id, controlMessage('answer', TEXT_CODES, code))
+      } else if (field === 'mediaId') {
+        placed.media.set(row.id, mediaMessage(code))
+      } else if (field === 'label') {
         placed.label.set(row.id, controlMessage('label', TEXT_CODES, code))
       } else if (field === 'alt') {
         placed.alt.set(
           row.id,
           controlMessage('alt', ['TOO_LONG'], code, MAX_ALT_LENGTH),
+        )
+      } else if (field === 'caption') {
+        placed.caption.set(
+          row.id,
+          controlMessage('caption', ['TOO_LONG'], code, MAX_CAPTION_LENGTH),
         )
       } else pictureLevel.set(row.id, generic(code))
     } else if (extraAt !== undefined) {
