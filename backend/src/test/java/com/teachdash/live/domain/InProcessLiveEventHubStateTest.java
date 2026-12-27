@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -465,7 +466,7 @@ class InProcessLiveEventHubStateTest {
 				}
 			};
 
-			// when the older stream is closed after its registration
+			// when the older open goes on; its generation is stopped, so its stream is closed without being registered
 			ownMvc.perform(get(path)).andExpect(request().asyncStarted());
 
 			// then the teacher still reads as connected after the grace, with the new stream open
@@ -474,6 +475,212 @@ class InProcessLiveEventHubStateTest {
 			assertTrue(own.teacherConnected(sessionId), "the older stream took the count of the new stream");
 		}
 		finally {
+			own.stop();
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/hub] A stream whose hub stopped and started between the count and the registration is never registered, so an event published then gets it no first state (FR3, #1056)")
+	void aStreamOfAStoppedGenerationIsNeverRegistered() throws Exception {
+		// given a hub that is stopped and started again after the presence of a new stream is counted, and a hook that,
+		// right after a registration, publishes an event and gives a first state time to read the presence
+		CountDownLatch participantsRead = new CountDownLatch(1);
+		InProcessLiveEventHub own = hubWithParticipantLatch(participantsRead);
+		try {
+			own.afterPresenceCounted = () -> {
+				own.afterPresenceCounted = () -> {
+				};
+				own.stop();
+				own.start();
+			};
+			own.afterRegistration = () -> {
+				own.publish(sessionId, LiveEventHub.Audience.TEACHERS, "marker", Map.of("k", 1));
+				try {
+					participantsRead.await(1, TimeUnit.SECONDS);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new IllegalStateException(e);
+				}
+			};
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own)).build();
+
+			// when the teacher's open goes on
+			MvcResult result = openOn(ownMvc);
+
+			// then no first state is ever read for the stream, and it gets neither a state nor the event
+			assertFalse(participantsRead.await(500, TimeUnit.MILLISECONDS),
+					"the first state of a stream of a stopped generation read the presence");
+			assertTrue(events(result).isEmpty(), names(events(result)));
+			assertEquals(0, own.openStreams(teacherId));
+		}
+		finally {
+			own.stop();
+		}
+	}
+
+	private MvcResult openOn(MockMvc target) throws Exception {
+		return target.perform(get("/stream/" + sessionId + "/" + lessonId + "/" + teacherId))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+	}
+
+	/** While armed, holds the next read of the stored state until released, far longer than a publishing loop takes. */
+	private static final class HeldRead implements Runnable {
+
+		final AtomicBoolean armed = new AtomicBoolean();
+
+		final CountDownLatch entered = new CountDownLatch(1);
+
+		final CountDownLatch release = new CountDownLatch(1);
+
+		final AtomicBoolean returned = new AtomicBoolean();
+
+		@Override
+		public void run() {
+			if (!armed.getAndSet(false)) {
+				return;
+			}
+			entered.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException(e);
+			}
+			returned.set(true);
+		}
+	}
+
+	private void publishNumbered(InProcessLiveEventHub own, String type, int number) {
+		own.publish(sessionId, LiveEventHub.Audience.TEACHERS, type, Map.of("n", number));
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R20-S1] One event too many closes that stream alone")
+	void oneEventTooManyClosesThatStreamAlone() throws Exception {
+		// given two streams of one user on one session: one that receives, and one whose first state is still being
+		// read, with 64 events published to the session and waiting on it
+		HeldRead heldRead = new HeldRead();
+		InProcessLiveEventHub own = hubWithStateRead(heldRead);
+		try {
+			assertTrue(await(() -> own.presenceChecksCompleted() >= 1), "the tick at start did not run");
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own)).build();
+			MvcResult receiving = openOn(ownMvc);
+			assertTrue(await(() -> !eventsOf(receiving).isEmpty()), "no state on the receiving stream");
+			heldRead.armed.set(true);
+			MvcResult held = openOn(ownMvc);
+			assertTrue(heldRead.entered.await(BOUND.toMillis(), TimeUnit.MILLISECONDS), "the read was not begun");
+			for (int i = 1; i <= 64; i++) {
+				publishNumbered(own, "marker", i);
+				int expected = i + 1;
+				assertTrue(await(() -> eventsOf(receiving).size() >= expected), "event " + i + " not received");
+			}
+			assertEquals(2, own.openStreams(teacherId), "the held stream closed before the 65th event");
+
+			// when one more event is published
+			publishNumbered(own, "marker", 65);
+
+			// then, with the read still held, that stream alone is closed, with nothing sent to it
+			assertEquals(1, own.openStreams(teacherId));
+			held.getAsyncResult(BOUND.toMillis());
+			assertTrue(events(held).isEmpty(), names(events(held)));
+			assertFalse(heldRead.returned.get(), "the held read has returned");
+			// and the other stream has all 65 events and stays open
+			assertTrue(await(() -> eventsOf(receiving).size() >= 66), names(eventsOf(receiving)));
+			assertEquals(IntStream.rangeClosed(1, 65).boxed().toList(),
+					events(receiving).stream().skip(1).map(event -> event.data().path("n").asInt()).toList());
+			publishNumbered(own, "after", 66);
+			assertTrue(await(() -> eventsOf(receiving).stream().anyMatch(event -> "after".equals(event.name()))),
+					"the other stream was closed");
+		}
+		finally {
+			heldRead.release.countDown();
+			own.stop();
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R20-S2] A new stream starts from the current state")
+	void aNewStreamStartsFromTheCurrentState() throws Exception {
+		// given a stream closed because it fell too far behind, and a follow state set after that stream was opened
+		HeldRead heldRead = new HeldRead();
+		InProcessLiveEventHub own = hubWithStateRead(heldRead);
+		try {
+			assertTrue(await(() -> own.presenceChecksCompleted() >= 1), "the tick at start did not run");
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own)).build();
+			heldRead.armed.set(true);
+			openOn(ownMvc);
+			assertTrue(heldRead.entered.await(BOUND.toMillis(), TimeUnit.MILLISECONDS), "the read was not begun");
+			for (int i = 1; i <= 65; i++) {
+				publishNumbered(own, "dropped", i);
+			}
+			assertEquals(0, own.openStreams(teacherId), "the stream was not closed");
+			heldRead.release.countDown();
+			UUID part = UUID.randomUUID();
+			UUID item = UUID.randomUUID();
+			stored.set(new StateRow(part, item, Instant.now()));
+
+			// when the same user opens a new stream and another event is published
+			MvcResult next = openOn(ownMvc);
+			publishNumbered(own, "after", 66);
+
+			// then the new stream gets the current state and then the new event, and no dropped one
+			assertTrue(await(() -> eventsOf(next).stream().anyMatch(event -> "after".equals(event.name()))),
+					names(eventsOf(next)));
+			List<Sent> sent = events(next);
+			assertEquals(List.of("state", "after"), sent.stream().map(Sent::name).toList(), names(sent));
+			assertTrue(carries(sent.get(0), part, item), sent.get(0).data().toString());
+		}
+		finally {
+			heldRead.release.countDown();
+			own.stop();
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R20-S3] A blocked write does not hold the publisher back")
+	void aBlockedWriteDoesNotHoldThePublisherBack() throws Exception {
+		// given an open stream on which the write of an event is blocked, and 64 events waiting on it
+		CountDownLatch writing = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		InProcessLiveEventHub own = hubWithStateRead(() -> {
+		});
+		Thread publisher = null;
+		try {
+			assertTrue(await(() -> own.presenceChecksCompleted() >= 1), "the tick at start did not run");
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own))
+					.addFilters(holdingContentWrite(writing, release))
+					.build();
+			MvcResult stream = openOn(ownMvc);
+			own.contentChanged(sessionId);
+			assertTrue(writing.await(BOUND.toMillis(), TimeUnit.MILLISECONDS), "no write is blocked");
+			for (int i = 1; i <= 64; i++) {
+				publishNumbered(own, "marker", i);
+			}
+			assertEquals(1, own.openStreams(teacherId), "the stream closed before the 65th event");
+
+			// when one more event is published
+			publisher = Thread.ofPlatform().start(() -> publishNumbered(own, "marker", 65));
+
+			// then, with the write still blocked, the publish has returned and the stream is no longer counted; the
+			// wait is shorter than the BOUND after which the blocked write goes on by itself
+			assertTrue(publisher.join(Duration.ofSeconds(2)), "the publisher waits for the blocked write");
+			assertEquals(0, own.openStreams(teacherId));
+			assertFalse(stream.getResponse().getContentAsString().contains("content-changed"),
+					"the write is no longer blocked");
+			// and once the write finishes, the response is complete, with no ended and none of the 65 events
+			release.countDown();
+			stream.getAsyncResult(BOUND.toMillis());
+			assertEquals(List.of("state", "content-changed"), events(stream).stream().map(Sent::name).toList(),
+					names(events(stream)));
+		}
+		finally {
+			release.countDown();
+			if (publisher != null) {
+				publisher.join(BOUND);
+			}
 			own.stop();
 		}
 	}
@@ -597,7 +804,7 @@ class InProcessLiveEventHubStateTest {
 				Optional.of(new SessionRow(sessionId, UUID.randomUUID(), lessonId, clock.instant(), null)));
 		when(repository.findState(sessionId)).thenAnswer(call -> {
 			beforeRead.run();
-			return Optional.of(new StateRow(null, null, null));
+			return Optional.of(stored.get());
 		});
 		InProcessLiveEventHub own = new InProcessLiveEventHub(properties, users, httpSessions, repository, clock);
 		own.start();
