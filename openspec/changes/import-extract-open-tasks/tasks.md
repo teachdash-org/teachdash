@@ -18,7 +18,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 4. Layout prompt (backend)
 
-- [ ] 4.1 The paragraph of design.md "Layout prompt" in `PageAnalyser.userText`. Verify: R26-S7, R11-S2, R11-S12 and R21-S11 pass
+- [x] 4.1 The paragraph of design.md "Layout prompt" in `PageAnalyser.userText`. Verify: R26-S7, R11-S2, R11-S12 and R21-S11 pass
 
 ## 5. `llmCheck` cases (backend)
 
