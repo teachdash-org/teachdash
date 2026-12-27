@@ -78,10 +78,12 @@ valid for this change only; on a conflict `design-code.md` wins
 - "UI copy is neutral, sentence case, second person, no apologies" (`design-code.md#Copy and languages`)
 - "A flex row: the title and the count (muted) on the left [...]. A page whose count or action arrives after loading keeps its line below `64rem`, so its arrival moves nothing." (`design-code.md#Components/Page header`)
 - "Spare width is shared name 2 : status 1 : time zone 1" and content "stops at `--list-width`" (`design-code.md#Components/Data table`)
-- "A button says exactly what happens [...]. Use active voice by default." (`frontend-design-copy.md#Writing in the interface`; here a passive is kept, the system acts)
+- "Use active voice by default." (`frontend-design-copy.md#Writing in the interface`; here a passive is kept, the system acts)
 - "UI copy goes through i18n (`frontend/src/i18n/`): sentence case, neutral tone." (`project-rules.md#Base rules`)
 
 ### Shot list
+
+The rows, their three statuses and the long date come from import responses mocked with `page.route`: the running stack cannot give an import with a chosen expiry date or hold one in `processing`.
 
 Two full screens, fewer than 3, because the string is rendered in only these two places.
 
