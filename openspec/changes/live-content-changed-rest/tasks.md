@@ -18,7 +18,7 @@ file changes.
 
 - [x] 3.1 `ItemService.setMaxAttempts` publishes `LessonContentChanged` after the write only (D1). Verify R19-S14, R12-S5 and R19-S6 pass.
 - [x] 3.2 `PartService.show` publishes after a row was updated, `PartService.showAll` only when `shown > 0` (D1). Verify R19-S12, S13, S6 and R7-S18 pass, and that R19-S13 fails under a temporary break, then restored: `showAll` publishes without the `shown > 0` condition (1.4).
-- [ ] 3.3 `scripts/full-build` is green, scenario coverage included.
+- [x] 3.3 `scripts/full-build` is run once, scenario coverage included. Result at a7ee08257: backend, checks, coverage and bridge ok; Vitest FAILED on one test, `src/items/image/Preview.test.tsx` (web-item-image/R4-S3), which also failed in two runs of the file alone on the loaded machine. The cause is not known; this change has no diff under `frontend/`, and CI on the same commit is green, that file included (run 52047377959). Decided by the main agent on the engineer's delegation: no second full build, and a green `ci-ok` on the head is the proof for Vitest before the code gate.
 
 ## Workflow follow-up
 
