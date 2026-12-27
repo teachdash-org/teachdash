@@ -12,7 +12,6 @@ import { jsonEqual } from '../../pages/useItemDraft'
 import { Button } from '../../ui/Button'
 import { Choice } from '../../ui/Choice'
 import { FieldErrors } from '../../ui/FieldErrors'
-import { IconButton } from '../../ui/IconButton'
 import { InfoIcon } from '../../ui/icons'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { MediaUpload } from '../../ui/MediaUpload'
@@ -32,6 +31,7 @@ import {
   type Snapshot,
 } from './messages'
 import { PictureFrame } from './PictureFrame'
+import { TextList } from './TextList'
 import {
   mediaUrl,
   modeOf,
@@ -349,32 +349,6 @@ export function LabelPicturesEditor({
     change({ ...current, rows: next })
   }
 
-  function editExtra(id: number, text: string) {
-    change({
-      ...current,
-      extraLabels: extraLabels.map((extra) =>
-        extra.id === id ? { id, text } : extra,
-      ),
-    })
-  }
-
-  function addExtra() {
-    const extra = { id: newId(), text: '' }
-    focus.focusAdded(focusKey('extra', extra.id))
-    change({ ...current, extraLabels: [...extraLabels, extra] })
-  }
-
-  function removeExtra(id: number) {
-    const at = extraLabels.findIndex((extra) => extra.id === id)
-    const next = extraLabels.filter((extra) => extra.id !== id)
-    // the input that took its place, else the one before, else "Add extra label"
-    const target = next[at] ?? next[at - 1]
-    focus.focusAfter(
-      target === undefined ? 'add-extra' : focusKey('extra', target.id),
-    )
-    change({ ...current, extraLabels: next })
-  }
-
   const contentLang = lang || undefined
   const hasExtras = extraLabels.length > 0
   const warned = mode !== 'type' && hasExtras
@@ -616,59 +590,30 @@ export function LabelPicturesEditor({
           <legend className={styles.legend}>
             {t('items.labelPictures.extra.label')}
           </legend>
-          <div className={styles.extraBody}>
-            {hasExtras ? (
-              <ol className={styles.extraRows}>
-                {extraLabels.map((extra, index) => {
-                  const name = t('items.labelPictures.extra.item', {
-                    number: format.format(index + 1),
-                  })
-                  return (
-                    <li key={extra.id} className={styles.extraRow}>
-                      <div className={styles.extraInput}>
-                        <TextInput
-                          flush
-                          label={name}
-                          value={extra.text}
-                          lang={contentLang}
-                          autoComplete="off"
-                          error={shown.extra.get(extra.id)}
-                          inputRef={register(focusKey('extra', extra.id))}
-                          onChange={(text) => editExtra(extra.id, text)}
-                        />
-                      </div>
-                      <IconButton
-                        icon="close"
-                        compact
-                        className={styles.extraRemove}
-                        labelKey="items.labelPictures.extra.remove"
-                        labelContext={isBlank(extra.text) ? name : extra.text}
-                        onClick={() => removeExtra(extra.id)}
-                      />
-                    </li>
-                  )
-                })}
-              </ol>
-            ) : null}
-            <div className={styles.addRow}>
-              <Button
-                variant="quiet"
-                icon="plus"
-                ref={register('add-extra')}
-                disabled={extraLabels.length >= MAX_EXTRA_LABELS}
-                onClick={addExtra}
-              >
-                {t('items.labelPictures.extra.add')}
-              </Button>
-              <span className={styles.counter}>
-                {t('items.labelPictures.extra.counter', {
-                  count: format.format(extraLabels.length),
-                  max: format.format(MAX_EXTRA_LABELS),
-                })}
-              </span>
-            </div>
-            <FieldErrors id={extraListId} messages={shown.extraList} />
-          </div>
+          <TextList
+            entries={extraLabels}
+            max={MAX_EXTRA_LABELS}
+            focus={focus}
+            part="extra"
+            addName="add-extra"
+            lang={contentLang}
+            errors={shown.extra}
+            listId={extraListId}
+            listMessages={shown.extraList}
+            itemName={(index) =>
+              t('items.labelPictures.extra.item', {
+                number: format.format(index + 1),
+              })
+            }
+            removeKey="items.labelPictures.extra.remove"
+            removeContext={(subject) => subject}
+            addText={t('items.labelPictures.extra.add')}
+            counter={t('items.labelPictures.extra.counter', {
+              count: format.format(extraLabels.length),
+              max: format.format(MAX_EXTRA_LABELS),
+            })}
+            onChange={(next) => change({ ...current, extraLabels: next })}
+          />
         </fieldset>
       )}
     </>

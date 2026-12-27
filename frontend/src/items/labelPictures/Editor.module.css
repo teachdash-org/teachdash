@@ -117,53 +117,6 @@
   border: 0;
 }
 
-.extraBody,
-.extraRows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-group);
-}
-
-.extraRows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The remove button stands beside the input, below the input's own label. */
-.extraRow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-button-gap);
-}
-
-.extraInput {
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.extraRemove {
-  flex: none;
-  margin-block-start: calc(
-    var(--text-base) * var(--line-height) + var(--space-adjacent) +
-      (var(--control-height) - var(--row-action-size)) / 2
-  );
-}
-
-.addRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-inline) var(--space-group);
-}
-
-.counter {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-  text-wrap: pretty;
-}
-
 @container (min-width: 24rem) {
   .picture {
     flex-direction: row;
