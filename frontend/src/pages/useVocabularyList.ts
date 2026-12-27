@@ -66,8 +66,8 @@ export function useVocabularyList<Item extends { id: string }>(
   const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
   const optionsRef = useRef(options)
-  // The element of the list area that had focus when a read's answer replaced the rows; if the
-  // answer removes it, the search field (or `focusTarget`) takes the focus.
+  // The element of the list area that had focus when a read answered or failed; if the rows or
+  // the load error then remove it, the search field (or `focusTarget`) takes the focus.
   const heldRow = useRef<Element | null>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
@@ -232,7 +232,7 @@ export function useVocabularyList<Item extends { id: string }>(
     if (!held.isConnected) {
       focusHome()
     }
-  }, [loaded, focusHome])
+  }, [loaded, loadError, focusHome])
 
   useEffect(() => {
     mounted.current = true

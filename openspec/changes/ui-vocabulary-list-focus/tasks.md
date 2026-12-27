@@ -8,6 +8,7 @@
 - [x] 1.4 In `frontend/src/pages/TeacherVocabularyPage.test.tsx` add one test "[web-vocabulary/R3-S18]" (the issue's steps). Verify by restoring the old condition: it fails.
 - [x] 1.5 In `frontend/e2e/vocabulary.spec.ts` add one test "[web-vocabulary/R3-S18]" for the issue's steps, with a held `q=` request: it waits for the request, for the dialog to be hidden and for "Edit" to be focused before it releases the answer, then for the row to be gone and the search field focused. All 3 projects. Written and not run; verify by reading it again and by the type check and lint of `scripts/frontend-files check`.
 - [x] 1.6 Search `frontend/e2e` and `frontend/src` for tests and texts that expect the old behaviour (focus on `<body>` or unmoved after a row goes) and update them. Verify: `scripts/frontend-files test`, `check` and `format` on the changed files and the two page test files are green. The report names the break and the failure of each new test.
+- [x] 1.7 (D16) Add `loadError` to the dependencies of the held-row layout effect in `useVocabularyList.ts`, with a test "[web-vocabulary/R3-S18]" for a failed re-read of the same view under a no-match text. Verify: the test is red before the fix and with the dependency removed (focus on `<body>`); the two page test files and the import list tests are green.
 
 ## Workflow follow-up
 

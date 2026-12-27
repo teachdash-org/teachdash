@@ -220,7 +220,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **AND** after a later write only that write's message is shown
 
 #### Scenario: web-vocabulary/R3-S18 An answer that removes the focused row keeps the focus on the page
-- **GIVEN** the list is shown and the next list request is held, in separate runs: after a search, the student pressed a row's "Edit" and then "Cancel"; with no dialog, the focus is on a row button and the student goes Back; the focus is on a row button and the view change will fail; after a delete, the focus is on the next row's "Edit"; the focus is on "Clear search" under a no-match text and the student goes Back; after the second of these, the student moved the focus to a link outside the list
-- **WHEN** the answer arrives without that row, or with rows in place of the no-match text, or the view change fails and the rows are dropped
+- **GIVEN** the list is shown and the next list request is held, in separate runs: after a search, the student pressed a row's "Edit" and then "Cancel"; with no dialog, the focus is on a row button and the student goes Back; the focus is on a row button and the view change will fail; after a delete, the focus is on the next row's "Edit"; the focus is on "Clear search" under a no-match text and the student goes Back; the focus is on "Clear search" under a no-match text and a re-read of the same view will fail; after the second of these, the student moved the focus to a link outside the list
+- **WHEN** the answer arrives without that row, or with rows in place of the no-match text, or the view change fails and the rows are dropped, or the re-read fails and the alert takes the place of the no-match text
 - **THEN** focus is on the search field and not on `<body>`, also when the failed load shows "Try again"
 - **AND** in the last run the focus stays on the link

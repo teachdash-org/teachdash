@@ -17,6 +17,7 @@ See proposal.md "Why". `pages/useVocabularyList.ts` already has the rescue: `hol
 In `holdRowFocus` drop the `optionsRef.current &&` part, so it holds `listArea.current?.contains(active) ? active : null`, and correct the two comments of the hook that speak of the held row. If #1324 is already on the base, do not drop it: write the form of "Overlap with PR #1324" below. `focusHome()` then targets the search field for the dictionary and `options.focusTarget()` for the import list, as before.
 
 - It runs wherever rows are replaced: an answered load, the past-the-end replace and a failed view change. So a failed view change goes to the search field, not to "Try again" (D2; a gone pager still prefers "Try again").
+- A failed re-read of the same view keeps the rows but removes "Clear search", so the layout effect also depends on `loadError` (D16).
 - `listArea` holds the rows, "Clear search" and the empty texts, not the search field, the pagers, the header or the dialogs. A focus moved anywhere else is not held, so it is never taken away (D4).
 - A row that stays keeps its DOM node, so nothing moves.
 - Plain `focus()`, without `preventScroll`: the focused field is scrolled into view (D3).

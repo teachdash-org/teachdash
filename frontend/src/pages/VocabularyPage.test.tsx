@@ -2727,6 +2727,34 @@ test('[web-vocabulary/R3-S18] Rows that replace the no-match text keep the focus
   await waitForFocus(searchBox())
 })
 
+test('[web-vocabulary/R3-S18] A failed re-read that takes "Clear search" away keeps the focus on the page', async () => {
+  // given a search with no match, then Back and Forward before an answer: its view is
+  // read again, held, to fail, the focus on "Clear search"
+  const next = heldList(searchable(entries(3)))
+  backend(next.list)
+  open()
+  await screen.findByText('word-01')
+  await go('/student/vocabulary?q=zzz')
+  await screen.findByText('No words match “zzz”.')
+  next.hold()
+  next.fail()
+  await go(-1)
+  await go(1)
+  const clear = screen.getByRole('button', { name: en.vocabulary.search.clear })
+  clear.focus()
+  expect(document.activeElement).toBe(clear)
+
+  // when
+  await next.release()
+
+  // then the alert has taken the place of the no-match text
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.vocabulary.loadFailed,
+  )
+  expect(clear.isConnected).toBe(false)
+  await waitForFocus(searchBox())
+})
+
 test('[web-vocabulary/R3-S18] A focus moved off the row before the answer stays', async () => {
   // given Back, held, sent while a row button has the focus
   const next = heldList(searchable(entries(3)))
