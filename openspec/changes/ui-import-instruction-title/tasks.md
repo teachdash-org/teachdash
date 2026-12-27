@@ -13,7 +13,7 @@ Frontend only: no "Failing tests" section and no test review, and one slice, so 
 ## 2. Before the code gate
 
 - [x] 2.1 Take the shots of the shot list of design.md "UI design". Verify: the shots are delivered for the visual review.
-- [ ] 2.2 Run `scripts/full-build` once. Verify: it succeeds.
+- [x] 2.2 Run `scripts/full-build` once. Verify: it succeeds.
 
 ## Workflow follow-up
 
