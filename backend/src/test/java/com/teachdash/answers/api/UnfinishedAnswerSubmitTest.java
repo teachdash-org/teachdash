@@ -405,6 +405,9 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		// given a two-gap item with no answer and an unfinished row ["a", "b"] saved before a payload edit
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"), gap("dog"));
 		unfinished().insert(open.student(), open.item(), "[\"a\", \"b\"]");
+		// and another student's row for that item, saved before the edit too
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		Row borisRow = otherStudentsRow(open, boris, open.item(), "[\"m\", \"n\"]");
 		editPayload(open.item(), gapFill(gap("cow"), gap("hen")));
 		// and a used-up redo item of a returned homework with a stored answer for its present payload and a row ["a", "b"], not equal to it, saved before that payload
 		UUID redo = createGapFillItem(open.teacher(), open.part(), "Redo", 2, 1, gap("cat"), gap("dog"));
@@ -434,6 +437,7 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 		// then every submit is 200 and writes the answer
 		// and before the save both rows hold their values with no item payload and the read returns them with itemChanged true
 		// and after the save the first row holds ["", "c"] with the present payload
+		// and the other student's row is unchanged, with the payload it was saved for
 		assertAll(
 				status(first, 200),
 				() -> assertEquals(json("[\"x\", \"\"]"), answerOf(afterFirst)),
@@ -447,7 +451,8 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 				status(saved, 204),
 				rowHolds(open.student(), open.item(), "[\"\", \"c\"]"),
 				() -> assertEquals(storedPayload(open.item()),
-						json(unfinished().row(open.student(), open.item()).itemPayload())));
+						json(unfinished().row(open.student(), open.item()).itemPayload())),
+				rowUnchanged(borisRow));
 	}
 
 	private static void assertUnknownContent(Row row) {
@@ -489,5 +494,56 @@ class UnfinishedAnswerSubmitTest extends AnswerUnitApiTest {
 				() -> assertNothingStored(submitted),
 				() -> assertEquals(0, countAnswers()),
 				() -> assertEquals(before, unfinished().row(open.student(), open.item())));
+	}
+
+	@Test
+	@DisplayName("[answers/R2-S32] An answer to other content takes no unit out of the row")
+	void anAnswerToOtherContentTakesNoUnitOutOfTheRow() {
+		// given a two-gap item with maxAttempts 1 and a wrong answer ["a", "x"] with both attempts used, its gaps then edited, and an unfinished row ["a", "b"] saved for the present payload
+		Open open = openGapFill("Anna", "anna@example.com", gap("cat"), gap("dog"));
+		setMaxAttempts(open.item(), 1);
+		TestClient anna = loggedInAs("anna@example.com");
+		put(anna, open, open.item(), "[\"a\", \"x\"]").then().statusCode(200);
+		editPayload(open.item(), gapFill(gap("cow"), gap("hen")));
+		unfinished().insert(open.student(), open.item(), "[\"a\", \"b\"]");
+		Row before = unfinished().row(open.student(), open.item());
+		List<String> answers = wholeAnswerRows();
+		testClock().advance(Duration.ofMinutes(1));
+
+		// when the student submits ["", ""]
+		Response submitted = put(anna, open, open.item(), "[\"\", \"\"]");
+
+		// then it is 200, and the stored answer and the unfinished row are unchanged
+		assertAll(
+				status(submitted, 200),
+				() -> assertEquals(1, answers.size()),
+				() -> assertEquals(answers, wholeAnswerRows()),
+				rowUnchanged(before));
+	}
+
+	@Test
+	@DisplayName("[answers/R2-S33] A used-up unit of a redo item is not finished and stays in the row")
+	void aUsedUpUnitOfARedoItemIsNotFinishedAndStaysInTheRow() {
+		// given a two-gap item with maxAttempts 1 and the state redo in a returned homework, a wrong answer ["x", "y"] with both attempts used, and an unfinished row ["a", "b"] of the same content
+		Open open = openGapFill("Anna", "anna@example.com", gap("cat"), gap("dog"));
+		setMaxAttempts(open.item(), 1);
+		TestClient anna = loggedInAs("anna@example.com");
+		put(anna, open, open.item(), "[\"x\", \"y\"]").then().statusCode(200);
+		UUID homework = createHomework(open.teacher(), open.course(), open.student(), null, null, null, "returned",
+				java.time.Instant.now(clock), open.item());
+		setItemState(homework, open.item(), "redo");
+		unfinished().insert(open.student(), open.item(), "[\"a\", \"b\"]");
+		int attempts = storedAttempts(open.student(), open.item());
+		testClock().advance(Duration.ofMinutes(1));
+
+		// when the student submits ["x", "y"] again
+		Response submitted = put(anna, open, open.item(), "[\"x\", \"y\"]");
+
+		// then it is 200, no attempt is counted and the unfinished row still holds ["a", "b"]
+		assertAll(
+				status(submitted, 200),
+				() -> assertEquals(1, attempts),
+				() -> assertEquals(attempts, storedAttempts(open.student(), open.item())),
+				rowHolds(open.student(), open.item(), "[\"a\", \"b\"]"));
 	}
 }

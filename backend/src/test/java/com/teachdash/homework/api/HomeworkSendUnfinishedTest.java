@@ -34,6 +34,7 @@ import com.teachdash.items.support.GapFillPayloads;
 import com.teachdash.items.support.MatchingPayloads;
 import com.teachdash.items.support.NumericPayloads;
 import com.teachdash.items.support.ReorderPayloads;
+import com.teachdash.items.support.SortPayloads;
 import com.teachdash.items.support.UncheckedTestPayloads;
 import com.teachdash.live.support.SseStream;
 import com.teachdash.live.support.SseStream.Event;
@@ -318,7 +319,15 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 						DropdownPayloads.text(" and she "), DropdownPayloads.gap(1, "sit", "sits"))),
 				4);
 		unfinished().insert(open.student(), dropdown, "[1, \"\"]");
-		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", reorder, numeric, dropdown);
+		// and a sort item with one of its three words placed, a blank word beside it and a blank text as its second column
+		UUID sort = createItem(open.teacher(), open.part(), "sort", SortPayloads.json(SortPayloads.payload(
+				SortPayloads.column("Animals", "cat", "dog"), SortPayloads.column("Fruits", "apple"))), 5);
+		unfinished().insert(open.student(), sort, "[[\"cat\", \"  \"], \"  \"]");
+		// and a two-gap gap-fill item with a row [null, "dog"]
+		UUID gaps = createGapFillItem(open.teacher(), open.part(), "Gaps", 6, 1, gap("cat"), gap("dog"));
+		unfinished().insert(open.student(), gaps, "[null, \"dog\"]");
+		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", reorder, numeric, dropdown,
+				sort, gaps);
 		TestClient anna = loggedInAs("anna@example.com");
 
 		// when the student sends the homework
@@ -333,9 +342,15 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 						1),
 				checked(open.student(), dropdown, "[1, null]", "wrong", "{\"0\": {\"n\": 1, \"ok\": false}}", false,
 						1),
+				checked(open.student(), sort, "[[\"cat\"], null]", "wrong", "{\"cat\": {\"n\": 1, \"ok\": true}}",
+						false, 1),
+				checked(open.student(), gaps, "[\"\", \"dog\"]", "wrong", "{\"1\": {\"n\": 1, \"ok\": true}}", false,
+						1),
 				noRow(open.student(), reorder),
 				noRow(open.student(), numeric),
-				noRow(open.student(), dropdown));
+				noRow(open.student(), dropdown),
+				noRow(open.student(), sort),
+				noRow(open.student(), gaps));
 	}
 
 	@Test
@@ -664,11 +679,17 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		editPayload(open.item(), "{\"zzpayload\": \"zqsecretpayload\"}");
 		unfinished().insert(open.student(), open.item(), "[\"zqdraft\"]");
-		// and an item after it with a row
-		UUID after = createGapFillItem(open.teacher(), open.part(), "After", 2, 1, gap("cat"));
+		// and an item whose stored type is not known, with a row
+		UUID unknown = createGapFillItem(open.teacher(), open.part(), "Unknown", 2, 1, gap("cat"));
+		unfinished().insert(open.student(), unknown, "[\"zqunknown\"]");
+		jdbc.sql("update items set type = 'no-such-type' where id = :id").param("id", unknown).update();
+		// and an item after them with a row
+		UUID after = createGapFillItem(open.teacher(), open.part(), "After", 3, 1, gap("cat"));
 		unfinished().insert(open.student(), after, "[\"cat\"]");
-		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", open.item(), after);
+		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", open.item(), unknown,
+				after);
 		Row damagedRow = unfinished().row(open.student(), open.item());
+		Row unknownRow = unfinished().row(open.student(), unknown);
 		TestClient anna = loggedInAs("anna@example.com");
 
 		// when the student sends the homework with the log output being captured
@@ -679,17 +700,51 @@ class HomeworkSendUnfinishedTest extends StudentHomeworkApiTest {
 			log = capture.text();
 		}
 
-		// then it is 204, the damaged item has no answer and keeps its row and the other item is checked
+		// then it is 204, the damaged item and the one of unknown type have no answer and keep their rows, the last item is checked
 		assertNoContentBody(send);
 		assertAll(
 				() -> assertNull(readAnswer(open.student(), open.item())),
 				rowUnchanged(open.student(), open.item(), damagedRow),
+				() -> assertNull(readAnswer(open.student(), unknown)),
+				rowUnchanged(open.student(), unknown, unknownRow),
 				checked(open.student(), after, "[\"cat\"]", "correct", "{\"0\": {\"n\": 1, \"ok\": true}}", true, 1),
 				noRow(open.student(), after),
 				() -> assertLogged(log, open.student(), open.item()),
+				() -> assertLogged(log, open.student(), unknown),
 				// and no exception message, cause, answer or payload text
-				() -> assertAbsent(log, "zqdraft", "zqsecretpayload", "segments", "Cannot invoke", "Corrupt stored",
+				() -> assertAbsent(log, "zqdraft", "zqunknown", "zqsecretpayload", "segments", "Cannot invoke",
+						"Corrupt stored",
 						"Caused by", "\tat "));
+	}
+
+	@Test
+	@DisplayName("[homework/R10-S19] A value typed after a stored answer is submitted")
+	void aValueTypedAfterAStoredAnswerIsSubmitted() {
+		// given a new homework with a free-text item with a stored answer "old text" and a row "new text"
+		Open open = openGapFill("Anna", "anna@example.com", gap("B"));
+		setMaxAttempts(open.item(), 1);
+		UUID text = createItem(open.teacher(), open.part(), "free-text", FREE_TEXT_PAYLOAD, 2);
+		TestClient anna = loggedInAs("anna@example.com");
+		submitRaw(anna, open.course(), open.lesson(), text, "{\"answer\": \"old text\"}").then().statusCode(200);
+		unfinished().insert(open.student(), text, "\"new text\"");
+		// and a one-gap item with maxAttempts 1 and a used-up wrong answer ["A"], corrected so that "A" is accepted, with a row saved after that
+		submit(anna, open.course(), open.lesson(), open.item(), "A").then().statusCode(200);
+		editPayload(open.item(), gapFill(gap("A")));
+		unfinished().insert(open.student(), open.item(), "[\"A\"]");
+		UUID homework = homeworkOf(open.teacher(), open.course(), open.student(), "new", text, open.item());
+		testClock().advance(Duration.ofMinutes(1));
+
+		// when the student sends the homework
+		Response send = sendHomework(anna, homework);
+
+		// then it is 204, the first answer is "new text" and unchecked, the second correct with one attempt of the present payload, and both rows are gone
+		assertNoContentBody(send);
+		assertAll(
+				stored(open.student(), text, "unchecked", "\"new text\""),
+				checked(open.student(), open.item(), "[\"A\"]", "correct", "{\"0\": {\"n\": 1, \"ok\": true}}", true,
+						1),
+				noRow(open.student(), text),
+				noRow(open.student(), open.item()));
 	}
 
 	private UnfinishedAnswers unfinished() {

@@ -186,7 +186,7 @@ class LiveUnfinishedEventApiTest extends LiveAnswerChangeApiTest {
 	@Test
 	@DisplayName("[live-lesson/R5-S11] A submit that writes no answer but changes the unfinished one tells the teacher")
 	void aSubmitThatWritesNoAnswerButChangesTheUnfinishedOneTellsTheTeacher() {
-		// given a participant with a stored answer to an item and an unfinished row, and another item with a row
+		// given a participant with a teacher stream and a student stream, a stored answer to an item and an unfinished row, and another item with a row
 		UUID teacherA = teacher("Teacher A", "a@example.com");
 		Teaching english = teaching(teacherA, "English B1", "Past simple");
 		UUID anna = openStudent(english, "Anna", "anna@example.com");
@@ -205,23 +205,28 @@ class LiveUnfinishedEventApiTest extends LiveAnswerChangeApiTest {
 		Instant submittedBefore = submittedAtOf(anna, stored);
 		UUID session = activeSession(english, anna);
 		TestClient annaClient = loggedInAs("anna@example.com");
+		SseStream studentStream = opened(annaClient, STUDENT_EVENTS);
 		SseStream teacherStream = opened(loggedInAs("a@example.com"), teacherEvents(session));
 		testClock().advance(Duration.ofMinutes(1));
 
 		// when the student submits the stored value to the first and a new value to the second
 		Response same = submitAnswer(annaClient, english.course(), english.lesson(), stored, gapAnswer("go"));
 		List<Event> onSame = received(teacherStream);
+		List<Event> studentOnSame = received(studentStream);
 		Response changed = submitAnswer(annaClient, english.course(), english.lesson(), fresh, gapAnswer("went"));
 		List<Event> onChanged = received(teacherStream);
+		List<Event> studentOnChanged = received(studentStream);
 
-		// then for the first the teacher gets unfinished-changed only, for the second answer-saved only
+		// then for the first the teacher gets unfinished-changed only, for the second answer-saved only; the student nothing for the first and one answer-updated for the second
 		assertAll(
 				status(same, 200),
 				status(changed, 200),
 				() -> assertEquals(submittedBefore, submittedAtOf(anna, stored), "no answer write"),
 				() -> assertEquals(List.of(), unfinished().all()),
 				() -> assertEquals(List.of("unfinished-changed " + anna + " " + stored), sortedEvents(onSame)),
-				() -> assertEquals(List.of("answer-saved " + anna + " " + fresh), sortedEvents(onChanged)));
+				() -> assertEquals(List.of("answer-saved " + anna + " " + fresh), sortedEvents(onChanged)),
+				() -> assertEquals(List.of(), sortedEvents(studentOnSame)),
+				() -> assertEquals(List.of("answer-updated " + fresh), sortedEvents(studentOnChanged)));
 	}
 
 	@Test
@@ -380,6 +385,110 @@ class LiveUnfinishedEventApiTest extends LiveAnswerChangeApiTest {
 					seen.toString()));
 		}
 		assertAll(checks);
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R5-S15] A lesson restart or reset that removes an answer sends today's events only")
+	void aLessonRestartOrResetThatRemovesAnAnswerSendsTodaysEventsOnly() {
+		// given a participant with a teacher stream and a student stream and an item that has an answer and a row
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID item = gapFillItem(teacherA, english.lesson(), 1);
+		storeGapAnswer(anna, item);
+		unfinished().insert(anna, item, "[\"wen\"]");
+		UUID session = activeSession(english, anna);
+		TestClient annaClient = loggedInAs("anna@example.com");
+		TestClient teacher = loggedInAs("a@example.com");
+		SseStream studentStream = opened(annaClient, STUDENT_EVENTS);
+		SseStream teacherStream = opened(teacher, teacherEvents(session));
+
+		// when teacher A resets the lesson
+		Response reset = teacher.delete(teacherLessonPath(english.course(), anna, english.lesson()));
+		List<Event> teacherOnReset = received(teacherStream);
+		List<Event> studentOnReset = received(studentStream);
+		long answersAfterReset = countAnswers(anna, item);
+		List<Row> rowsAfterReset = unfinished().all();
+		// and with an answer and a row there again the student restarts the lesson
+		storeGapAnswer(anna, item);
+		unfinished().insert(anna, item, "[\"wen\"]");
+		Response restart = annaClient.delete(studentLessonPath(english.course(), english.lesson()));
+		List<Event> teacherOnRestart = received(teacherStream);
+		List<Event> studentOnRestart = received(studentStream);
+
+		// then each time the answer and the row are gone, the teacher gets one answer-saved and no unfinished-changed, and the student one answer-updated
+		List<String> saved = List.of("answer-saved " + anna + " " + item);
+		List<String> updated = List.of("answer-updated " + item);
+		assertAll(
+				status(reset, 204),
+				status(restart, 204),
+				() -> assertEquals(0, answersAfterReset, "answers after the reset"),
+				() -> assertEquals(List.of(), rowsAfterReset, "rows after the reset"),
+				() -> assertEquals(0, countAnswers(anna, item)),
+				() -> assertEquals(List.of(), unfinished().all(), "rows after the restart"),
+				() -> assertEquals(saved, sortedEvents(teacherOnReset)),
+				() -> assertEquals(updated, sortedEvents(studentOnReset)),
+				() -> assertEquals(saved, sortedEvents(teacherOnRestart)),
+				() -> assertEquals(updated, sortedEvents(studentOnRestart)));
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R5-S16] A send that writes no answer but removes the unfinished one tells the teacher only")
+	void aSendThatWritesNoAnswerButRemovesTheUnfinishedOneTellsTheTeacherOnly() {
+		// given a participant with a teacher stream and a student stream and a new homework with one item with no attempt limit, a stored wrong answer ["x"] and an unfinished row ["x"]
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID item = gapFillItem(teacherA, english.lesson(), 1);
+		setMaxAttempts(item, null);
+		TestClient annaClient = loggedInAs("anna@example.com");
+		submitAnswer(annaClient, english.course(), english.lesson(), item, gapAnswer("x")).then().statusCode(200);
+		unfinished().insert(anna, item, "[\"x\"]");
+		UUID homework = newHomework(teacherA, english.course(), anna, item);
+		List<String> answers = wholeAnswerRows();
+		UUID session = activeSession(english, anna);
+		SseStream studentStream = opened(annaClient, STUDENT_EVENTS);
+		SseStream teacherStream = opened(loggedInAs("a@example.com"), teacherEvents(session));
+		testClock().advance(Duration.ofMinutes(1));
+
+		// when the student sends the homework
+		Response send = annaClient.post("/api/student/homework/" + homework + "/send");
+		List<Event> teacherOnSend = received(teacherStream);
+		List<Event> studentOnSend = received(studentStream);
+
+		// then it is 204, the answer is unchanged and the row is gone, the teacher gets one unfinished-changed and no answer-saved, and the student no answer-updated
+		assertAll(
+				status(send, 204),
+				() -> assertEquals(1, answers.size()),
+				() -> assertEquals(answers, wholeAnswerRows()),
+				() -> assertEquals(List.of(), unfinished().all()),
+				() -> assertEquals(List.of("unfinished-changed " + anna + " " + item),
+						sortedEvents(teacherOnSend.stream()
+								.filter(event -> event.name().startsWith("answer-")
+										|| event.name().startsWith("unfinished-"))
+								.toList())),
+				() -> assertTrue(studentOnSend.stream().noneMatch(event -> "answer-updated".equals(event.name())),
+						studentOnSend.toString()));
+	}
+
+	/** A homework that the student has not sent, holding the item. */
+	private UUID newHomework(UUID teacher, UUID course, UUID student, UUID item) {
+		UUID homework = UUID.randomUUID();
+		jdbc.sql("""
+				insert into homework (id, teacher_id, course_id, student_id, status, created_at, updated_at)
+				values (:id, :teacher, :course, :student, 'new', :now, :now)
+				""")
+				.param("id", homework)
+				.param("teacher", teacher)
+				.param("course", course)
+				.param("student", student)
+				.param("now", java.sql.Timestamp.from(Instant.now(clock)))
+				.update();
+		jdbc.sql("insert into homework_items (homework_id, item_id, position, state) values (:h, :item, 1, 'todo')")
+				.param("h", homework)
+				.param("item", item)
+				.update();
+		return homework;
 	}
 
 	/** Saves a value and deletes it, keeping for later the checks that both acted. */

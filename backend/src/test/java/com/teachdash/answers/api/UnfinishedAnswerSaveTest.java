@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,12 +17,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 import io.restassured.response.Response;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import com.teachdash.answers.support.AnswerUnitApiTest;
 import com.teachdash.answers.support.UnfinishedAnswers;
 import com.teachdash.answers.support.UnfinishedAnswers.Row;
 import com.teachdash.items.support.ChoicePayloads;
+import com.teachdash.items.support.SortPayloads;
 import com.teachdash.items.support.UncheckedTestPayloads;
 import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
@@ -712,5 +716,110 @@ class UnfinishedAnswerSaveTest extends AnswerUnitApiTest {
 		assertSaved(response);
 		assertRow(open.student(), open.item(), "[\"A\"]");
 		assertEquals(answers, wholeAnswerRows());
+	}
+
+	@Test
+	@DisplayName("[answers/R25-S29] A number or a depth that could not be read back is refused, a long fraction is kept")
+	void aNumberOrADepthThatCouldNotBeReadBackIsRefusedALongFractionIsKept() {
+		// given a student with an open lesson holding a gap-fill item, and the log output being captured
+		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
+		TestClient anna = loggedInAs("anna@example.com");
+		TestClient teacher = loggedInAs("a@example.com");
+		String studentRead = UnfinishedAnswers.studentReadPath(open.course(), open.lesson());
+		String teacherRead = UnfinishedAnswers.teacherReadPath(open.course(), open.student(), open.lesson());
+		String digits = "1234567890".repeat(50);
+		String fraction = "0." + digits;
+		String deepest = "[".repeat(32) + "\"a\"" + "]".repeat(32);
+		String tooDeep = "[" + deepest + "]";
+
+		try (LogCapture capture = new LogCapture()) {
+			// when the student saves [1e-1000000], [1e-99999999999] and a text nested in 33 lists, then a text nested in 32 lists, and then the long fraction, the unfinished answers being read after each of the last two
+			List<Response> refused = new ArrayList<>();
+			for (String value : List.of("[1e-1000000]", "[1e-99999999999]", tooDeep)) {
+				refused.add(save(anna, open, open.item(), value));
+			}
+			List<Row> rowsAfterRefused = unfinished().all();
+			Response deep = save(anna, open, open.item(), deepest);
+			Response deepOfStudent = anna.get(studentRead);
+			Response deepOfTeacher = teacher.get(teacherRead);
+			Response longFraction = save(anna, open, open.item(), "[" + fraction + "]");
+			Response fractionOfStudent = anna.get(studentRead);
+			Response fractionOfTeacher = teacher.get(teacherRead);
+
+			// then the first three are 400 INVALID_FORMAT and leave no row, the last two are 204 and both reads give the equal value
+			String log = capture.text();
+			List<Executable> checks = new ArrayList<>();
+			for (Response response : refused) {
+				checks.add(() -> assertErrors(response, List.of(error("answer", "INVALID_FORMAT"))));
+			}
+			checks.add(() -> assertEquals(List.of(), rowsAfterRefused, "rows after the refused saves"));
+			checks.add(() -> assertSaved(deep));
+			checks.add(() -> assertSaved(longFraction));
+			for (Response read : List.of(deepOfStudent, deepOfTeacher)) {
+				checks.add(() -> {
+					assertEquals(200, read.statusCode(), read.asString());
+					assertEquals(json(deepest), tree(read).get(0).get("answer"));
+				});
+			}
+			for (Response read : List.of(fractionOfStudent, fractionOfTeacher)) {
+				checks.add(() -> {
+					assertEquals(200, read.statusCode(), read.asString());
+					JsonNode answer = exact(read.asString()).get(0).get("answer");
+					assertEquals(1, answer.size(), read.asString());
+					assertEquals(0, new BigDecimal(fraction).compareTo(answer.get(0).decimalValue()), read.asString());
+				});
+			}
+			// and the log holds none of the numbers and no database error
+			for (String text : List.of("1e-1000000", "1E-1000000", "1e-99999999999", "1E-99999999999", "-99999999999",
+					digits.substring(0, 40), "PSQLException", "SQLException", "DataIntegrityViolation",
+					"BadSqlGrammar")) {
+				checks.add(() -> assertEquals(false, log.contains(text), "the log holds " + text));
+			}
+			assertAll(checks);
+		}
+	}
+
+	/** The body read with its fractions as exact decimals, not as doubles. */
+	private static JsonNode exact(String body) {
+		return JsonMapper.builder()
+				.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+				.build()
+				.readTree(body);
+	}
+
+	@Test
+	@DisplayName("[answers/R25-S30] A value that only in part equals the stored answer is kept")
+	void aValueThatOnlyInPartEqualsTheStoredAnswerIsKept() {
+		// given an unchecked test with a stored answer [[0], [1]], a two-gap item with a stored answer ["кот", ""] and a sort item with "apple" in its first column, each with an unfinished row
+		Open open = openGapFill("Anna", "anna@example.com", gap("кот"), gap("дом"));
+		UUID test = item(open, "test", ChoicePayloads.json(UncheckedTestPayloads.unchecked(ChoicePayloads.payload(
+				ChoicePayloads.question("One?", ChoicePayloads.optionsOf("a", "b")),
+				ChoicePayloads.question("Two?", ChoicePayloads.optionsOf("c", "d"))))), 2);
+		UUID sort = item(open, "sort", SortPayloads.json(SortPayloads.payload(
+				SortPayloads.column("Fruit", "apple", "pear"), SortPayloads.column("Colour", "red", "blue"))), 3);
+		TestClient anna = loggedInAs("anna@example.com");
+		put(anna, open, open.item(), "[\"кот\", \"\"]").then().statusCode(200);
+		put(anna, open, test, "[[0], [1]]").then().statusCode(200);
+		put(anna, open, sort, "[[\"apple\"], []]").then().statusCode(200);
+		unfinished().insert(open.student(), open.item(), "[\"ко\", \"\"]");
+		unfinished().insert(open.student(), test, "[[1], null]");
+		unfinished().insert(open.student(), sort, "[[\"pear\"], []]");
+		List<String> answers = wholeAnswerRows();
+
+		// when the student saves [[0], null] to the test, ["кот"] to the gap-fill item and [["apple"], "pear"] to the sort item
+		Response toTest = save(anna, open, test, "[[0], null]");
+		Response toGaps = save(anna, open, open.item(), "[\"кот\"]");
+		Response toSort = save(anna, open, sort, "[[\"apple\"], \"pear\"]");
+
+		// then all are 204, each row holds the sent value and the stored answers are unchanged
+		assertAll(
+				() -> assertSaved(toTest),
+				() -> assertSaved(toGaps),
+				() -> assertSaved(toSort),
+				() -> assertRow(open.student(), test, "[[0], null]"),
+				() -> assertRow(open.student(), open.item(), "[\"кот\"]"),
+				() -> assertRow(open.student(), sort, "[[\"apple\"], \"pear\"]"),
+				() -> assertEquals(3, answers.size()),
+				() -> assertEquals(answers, wholeAnswerRows()));
 	}
 }

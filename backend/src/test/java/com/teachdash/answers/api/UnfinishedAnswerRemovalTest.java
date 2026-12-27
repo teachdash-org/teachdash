@@ -102,7 +102,7 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 	@Test
 	@DisplayName("[answers/R15-S16] A lesson restart removes the unfinished answers it may")
 	void aLessonRestartRemovesTheUnfinishedAnswersItMay() {
-		// given unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item and an item of a hidden part
+		// given unfinished rows of a student for: a plain item with no answer, a limited item with no answer, a limited item with an answer, a locked item, a teacher-only item, an item of a hidden part, and a plain item of another open lesson
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID limited = gapItem(open, open.part(), 2);
 		UUID answered = gapItem(open, open.part(), 3);
@@ -117,7 +117,10 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 				Instant.now(clock), locked);
 		hideItem(teacherOnly);
 		hidePart(hiddenPart);
-		seed(open.student(), open.item(), limited, answered, locked, teacherOnly, hidden);
+		UUID otherLesson = createLesson(open.teacher(), open.course(), "Other", 2);
+		createAccess(open.course(), open.student(), otherLesson);
+		UUID elsewhere = gapItem(open, createPart(open.teacher(), otherLesson, "Other part", 1), 1);
+		seed(open.student(), open.item(), limited, answered, locked, teacherOnly, hidden, elsewhere);
 		// and another student with other values in unfinished rows of the two items whose row goes
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
 		unfinished().insert(boris, open.item(), "[\"co\"]");
@@ -125,10 +128,10 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 		List<Row> borisRows = rowsOf(boris);
 		TestClient anna = loggedInAs("anna@example.com");
 
-		// when the student sends the lesson DELETE
+		// when the student sends the lesson DELETE of the lesson that holds the first six
 		Response restarted = anna.delete(lessonAnswersPath(open.course(), open.lesson()));
 
-		// then it is 204, the first two rows are gone, the other four stay and the other student's rows are unchanged
+		// then it is 204, the first two rows are gone, the other five stay and the other student's rows are unchanged
 		assertAll(
 				status(restarted, 204),
 				() -> assertEquals(Set.of(
@@ -136,6 +139,7 @@ class UnfinishedAnswerRemovalTest extends AnswerUnitApiTest {
 						answerKey(open.student(), locked),
 						answerKey(open.student(), teacherOnly),
 						answerKey(open.student(), hidden),
+						answerKey(open.student(), elsewhere),
 						answerKey(boris, open.item()),
 						answerKey(boris, limited)), unfinishedKeys()),
 				() -> assertEquals(borisRows, rowsOf(boris)));

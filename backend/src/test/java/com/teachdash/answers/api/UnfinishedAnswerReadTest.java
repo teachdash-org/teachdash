@@ -223,21 +223,39 @@ class UnfinishedAnswerReadTest extends AnswerUnitApiTest {
 	@Test
 	@DisplayName("[answers/R26-S4] Nothing to show is an empty list")
 	void nothingToShowIsAnEmptyList() {
-		// given a student with an open lesson and no unfinished row, while another student has one for the item
+		// given a student with three open lessons and no unfinished row: one with a visible item, while another student has a row for it, one with no part, and one with only a teacher-only item and an item of a hidden part
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
+		UUID empty = createLesson(open.teacher(), open.course(), "Empty", 2);
+		createAccess(open.course(), open.student(), empty);
+		UUID hiddenOnly = createLesson(open.teacher(), open.course(), "Hidden only", 3);
+		createAccess(open.course(), open.student(), hiddenOnly);
+		UUID teacherOnly = createGapFillItem(open.teacher(), createPart(open.teacher(), hiddenOnly, "Shown", 1),
+				"Teacher only", 1, 1, gap("cat"));
+		hideItem(teacherOnly);
+		UUID hiddenPart = createPart(open.teacher(), hiddenOnly, "Hidden", 2);
+		createGapFillItem(open.teacher(), hiddenPart, "Hidden item", 1, 1, gap("cat"));
+		hidePart(hiddenPart);
 		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
 		unfinished().insert(boris, open.item(), "[\"boris\"]");
 		TestClient anna = loggedInAs("anna@example.com");
 		TestClient teacher = loggedInAs("a@example.com");
 
-		// when the student and teacher A read the lesson
+		// when the student and teacher A read each lesson
 		Response asStudent = studentRead(anna, open.course(), open.lesson());
 		Response asTeacher = teacherRead(teacher, open.course(), open.student(), open.lesson());
+		Response emptyAsStudent = studentRead(anna, open.course(), empty);
+		Response emptyAsTeacher = teacherRead(teacher, open.course(), open.student(), empty);
+		Response hiddenAsStudent = studentRead(anna, open.course(), hiddenOnly);
+		Response hiddenAsTeacher = teacherRead(teacher, open.course(), open.student(), hiddenOnly);
 
-		// then both are 200 []
+		// then all six are 200 []
 		assertAll(
 				() -> okEntries(asStudent, 0),
-				() -> okEntries(asTeacher, 0));
+				() -> okEntries(asTeacher, 0),
+				() -> okEntries(emptyAsStudent, 0),
+				() -> okEntries(emptyAsTeacher, 0),
+				() -> okEntries(hiddenAsStudent, 0),
+				() -> okEntries(hiddenAsTeacher, 0));
 	}
 
 	/** A lesson with one item and the student's unfinished row on it, open for the student. */
