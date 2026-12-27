@@ -121,78 +121,81 @@ function Preview({
 
   const courseTypes = useCourseItemTypes(preview.targetLanguage === null)
 
+  const page = (
+    <Page layout="lesson">
+      {wide ? (
+        <BackLink to={lessonHref}>
+          {t('lessonPreview.back', { lesson: lessonName })}
+        </BackLink>
+      ) : null}
+      <TitleBar
+        title={heading}
+        reading
+        titleRef={title}
+        back={
+          wide
+            ? undefined
+            : {
+                label: courseName,
+                target: lessonName,
+                onClick: () => void navigate(lessonHref),
+                avoidBelow: intro,
+              }
+        }
+      />
+      <PageIntro ref={intro}>
+        <FrameBanner />
+        {notFound ? (
+          <>
+            <StatusMessage tone="danger">
+              {t('parts.lessonNotFound')}
+            </StatusMessage>
+            <Text>
+              <TextLink to={courseHref}>{t('parts.toCourse')}</TextLink>
+            </Text>
+          </>
+        ) : (
+          <>
+            <StatusMessage tone="neutral">
+              {t('lessonPreview.notice')}
+            </StatusMessage>
+            {preview.page === 'ready' &&
+            shownParts.length < preview.parts.length ? (
+              <Text>{t('lessonPreview.hiddenParts')}</Text>
+            ) : null}
+            {preview.page === 'loading' ? (
+              <Text>{t('ui.loading')}</Text>
+            ) : preview.page === 'failed' ? (
+              <ErrorWithRetry
+                message={t('parts.loadFailed')}
+                retryVariant="secondary"
+                busy={preview.retrying}
+                onRetry={() => void preview.retry()}
+              />
+            ) : shownParts.length === 0 ? (
+              <Text>{t('studentLesson.empty')}</Text>
+            ) : null}
+          </>
+        )}
+      </PageIntro>
+      <TranslateProvider translation={translation}>
+        {preview.page === 'ready' ? (
+          <LessonParts
+            parts={shownParts}
+            lang={lang}
+            headingRef={(partId, element) => {
+              if (element) headings.current.set(partId, element)
+              else headings.current.delete(partId)
+            }}
+            onRetryPart={(partId) => void preview.retryPart(partId)}
+          />
+        ) : null}
+      </TranslateProvider>
+    </Page>
+  )
   return (
     <CourseItemTypesProvider value={courseTypes}>
-      <Page layout="lesson">
-        {wide ? (
-          <BackLink to={lessonHref}>
-            {t('lessonPreview.back', { lesson: lessonName })}
-          </BackLink>
-        ) : null}
-        <TitleBar
-          title={heading}
-          reading
-          titleRef={title}
-          back={
-            wide
-              ? undefined
-              : {
-                  label: courseName,
-                  target: lessonName,
-                  onClick: () => void navigate(lessonHref),
-                  avoidBelow: intro,
-                }
-          }
-        />
-        <PageIntro ref={intro}>
-          <FrameBanner />
-          {notFound ? (
-            <>
-              <StatusMessage tone="danger">
-                {t('parts.lessonNotFound')}
-              </StatusMessage>
-              <Text>
-                <TextLink to={courseHref}>{t('parts.toCourse')}</TextLink>
-              </Text>
-            </>
-          ) : (
-            <>
-              <StatusMessage tone="neutral">
-                {t('lessonPreview.notice')}
-              </StatusMessage>
-              {preview.page === 'ready' &&
-              shownParts.length < preview.parts.length ? (
-                <Text>{t('lessonPreview.hiddenParts')}</Text>
-              ) : null}
-              {preview.page === 'loading' ? (
-                <Text>{t('ui.loading')}</Text>
-              ) : preview.page === 'failed' ? (
-                <ErrorWithRetry
-                  message={t('parts.loadFailed')}
-                  retryVariant="secondary"
-                  busy={preview.retrying}
-                  onRetry={() => void preview.retry()}
-                />
-              ) : shownParts.length === 0 ? (
-                <Text>{t('studentLesson.empty')}</Text>
-              ) : null}
-            </>
-          )}
-        </PageIntro>
-        <TranslateProvider translation={translation}>
-          {preview.page === 'ready' ? (
-            <LessonParts
-              parts={shownParts}
-              lang={lang}
-              headingRef={(partId, element) => {
-                if (element) headings.current.set(partId, element)
-                else headings.current.delete(partId)
-              }}
-              onRetryPart={(partId) => void preview.retryPart(partId)}
-            />
-          ) : null}
-        </TranslateProvider>
-      </Page>
+      {page}
     </CourseItemTypesProvider>
   )
 }
