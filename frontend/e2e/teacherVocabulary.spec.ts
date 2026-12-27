@@ -120,6 +120,7 @@ test('[web-vocabulary/R4-S19] The page fits a phone screen', async ({
       json: {
         items: rows.map(({ texts, addedBy, practice }, index) => ({
           id: String(index + 1),
+          kind: 'WORD',
           text: texts[0],
           translation: texts[1],
           context: texts[2],
@@ -224,7 +225,7 @@ test('[web-vocabulary/R4-S7] The language line does not move the search field', 
     answer = resolve
   })
   await page.route(
-    '**/api/teacher/students/*/vocabulary/courses',
+    '**/api/teacher/students/*/vocabulary/courses?kind=ALL',
     async (route) => {
       await held
       await route.continue()

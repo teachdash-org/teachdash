@@ -1,7 +1,17 @@
-import { expect, test, type Page } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage } from './accounts'
+import {
+  chooseLanguage,
+  createStudent,
+  createTeacherAndLoginInUi,
+  loginInUi,
+} from './accounts'
 import { settle } from './layout'
 import { expectNoSideScroll, seedStudent } from './studentSetup'
 
@@ -20,14 +30,31 @@ async function loadAnswered(page: Page, path: string, read: RegExp) {
 }
 
 const coursesRead = /\/api\/student\/courses$/
-const dictionaryRead = /\/api\/student\/vocabulary\?page=0&size=1$/
+const dictionaryRead = /\/api\/student\/vocabulary\?kind=ALL&page=0&size=1$/
+
+// seedStudent always gives a course, and any course shows the entry: this student has none.
+async function asStudentWithoutCourse(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+) {
+  const teacher = await createTeacherAndLoginInUi(
+    page,
+    playwright,
+    baseURL,
+    'Anna',
+  )
+  const student = await createStudent(playwright, baseURL, teacher)
+  await page.context().clearCookies()
+  await loginInUi(page, student, /\/student$/)
+}
 
 test('[web-client/R36-S35] A student without a language course or words has no Dictionary entry', async ({
   page,
   playwright,
   baseURL,
 }) => {
-  await seedStudent(page, playwright, baseURL, [], { targetLanguage: null })
+  await asStudentWithoutCourse(page, playwright, baseURL)
 
   for (const [language, copy] of COPIES) {
     await page.setViewportSize({ width: 1280, height: 800 })
