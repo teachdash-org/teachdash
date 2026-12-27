@@ -42,7 +42,7 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 
 - [x] 3.6 After the code gate review: payloads compared in content (T7, answers/R31-S43, one case per optional field, with and without unit state), a stored row that cannot be read is a 500 with ids only (T8, a guard in `AnswersLogTest`), items/R15-S13 with five properties in `ItemAnswersSuggestedTest` (T6). Verify: the tests are red without the change, each case of S43 with the raw comparison
 
-- [ ] 3.7 After the merge of #1320: the options of a matching pair count the extra rights (T9, answers/R31-S44), `extraRights` in answers/R31-S43, item-matching/R4-S9 in its new order (T10). Verify: R31-S44 is red while only the pairs are counted; the new case of S43 is red with the raw comparison; the matching tests of #1320 pass
+- [ ] 3.7 After the merge of #1320: the options of a matching pair count the extra rights (T9, answers/R31-S44), `extraRights` in answers/R31-S43, item-matching/R4-S9 in its new order (T10), the test of answers/R31-S6 renamed after its scenario ("the number of rights gives the limit"). Verify: R31-S44 is red while only the pairs are counted; the new case of S43 is red with the raw comparison; the matching tests of #1320 pass
 
 ## 4. E2E specs (frontend/)
 

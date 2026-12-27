@@ -167,7 +167,7 @@ Counts and `ok` are read only when the stored payload equals the current one in 
 A unit's `acceptedAnswers` is given only when it is finished, and the entry-level lists only when all units are; `result` says only right or wrong; `attemptsMax` comes from data the student view already has. Test options and sort words cannot be derived from order (see "Units per type"). The 400 of matching names a value held by a right pair, which the student knows. Known cases that show an answer the student can still use:
 
 - A used-up matching pair shows its right, which narrows the other pairs; with two pairs and no extra right it gives the other one away. This follows from per-unit accepted answers (issue #1289) and n-1.
-- Extra rights of matching: `attemptsMax` is the length of the `right` list of the student view less one, so it says no more than the view. A wrong extra gives the same response as the right of another pair (R31-S44). Which rights are extra shows only when every pair is finished, or without a limit, as #1320 accepts.
+- Extra rights of matching: `attemptsMax` is min(`maxAttempts`, length of the `right` list of the student view less one), so it says no more than the item limit and the view. A wrong extra gives the same response as the right of another pair (R31-S44). Which rights are extra shows only when every pair is finished, or without a limit, as #1320 accepts.
 - An old used-up row keeps showing what it shows today, while E6 gives its wrong units new attempts (D7).
 - After a payload edit a unit finished under the old version still shows its accepted answer, and the next submit starts the counts again (E5).
 
