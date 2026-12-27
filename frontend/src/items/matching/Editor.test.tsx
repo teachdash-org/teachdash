@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
+import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../../i18n'
@@ -307,7 +308,7 @@ test.each([
     ui: 'en',
     target: null,
     pairs: three,
-    hint: 'Each row is one pair. Students see the left items in this order and the right items shuffled. Use 2 to 25 pairs, each side up to 100 characters.',
+    hint: 'Each row is one pair. Students see the left items in this order and the right items shuffled. Use 2 to 25 pairs. Left items can have up to 100 characters, right items up to 500.',
     names: [
       ['Pair 1, left item', 'Pair 1, right item'],
       ['Pair 2, left item', 'Pair 2, right item'],
@@ -326,7 +327,7 @@ test.each([
     ui: 'ru',
     target: 'ru',
     pairs: threeRu,
-    hint: `Каждая строка задаёт одну пару. Ученики видят левые элементы в этом порядке, а правые перемешанными. Нужно от 2 до 25${NBSP}пар, в каждой части не больше 100${NBSP}символов.`,
+    hint: `Каждая строка задаёт одну пару. Ученики видят левые элементы в этом порядке, а правые перемешанными. Нужно от 2 до 25${NBSP}пар. В левом элементе не больше 100${NBSP}символов, в правом не больше 500.`,
     names: [
       ['Пара 1, левый элемент', 'Пара 1, правый элемент'],
       ['Пара 2, левый элемент', 'Пара 2, правый элемент'],
@@ -769,7 +770,7 @@ const m = {
     tooFew: 'Add at least 2 pairs.',
     tooMany: 'Use at most 25 pairs.',
     leftLong: 'The left item is longer than 100 characters. Shorten it.',
-    rightLong: 'The right item is longer than 100 characters. Shorten it.',
+    rightLong: 'The right item is longer than 500 characters. Shorten it.',
   },
   ru: {
     left: 'Введите левый элемент.',
@@ -781,7 +782,7 @@ const m = {
     tooFew: `Добавьте не меньше 2${NBSP}пар.`,
     tooMany: `Допускается не больше 25${NBSP}пар.`,
     leftLong: `Левый элемент длиннее 100${NBSP}символов. Сократите его.`,
-    rightLong: `Правый элемент длиннее 100${NBSP}символов. Сократите его.`,
+    rightLong: `Правый элемент длиннее 500${NBSP}символов. Сократите его.`,
   },
 }
 
@@ -1452,4 +1453,143 @@ test('[web-item-matching/R2-S11] A 400 that arrives after a row was moved or rem
   ])
   expect(addButton().disabled).toBe(false)
   expect(writes()).toEqual([patch])
+})
+
+// The Editor over its own emissions, as the item pane holds them.
+function Echoed({
+  initial,
+  onEmit,
+}: {
+  initial: MatchingPayload
+  onEmit: (payload: MatchingPayload) => void
+}) {
+  const [payload, setPayload] = useState(initial)
+  return (
+    <MatchingEditor
+      payload={payload}
+      onChange={(next) => {
+        onEmit(next)
+        setPayload(next)
+      }}
+      errors={{}}
+      lang="en"
+      onBusy={() => {}}
+      registerCheck={() => {}}
+    />
+  )
+}
+
+test.each([
+  { run: 'stored extras', extraRights: ['cycling', 'cooking'] },
+  { run: 'no extras', extraRights: undefined },
+  { run: 'an empty list', extraRights: [] as string[] },
+])(
+  '[web-item-matching/R7-S3] A change of the pairs keeps the extras and leaves out an empty list the item did not have ($run)',
+  ({ extraRights }) => {
+    // given the Editor over two saved pairs
+    const sent: MatchingPayload[] = []
+    const pairs = [pair('a', 'b'), pair('c', 'd')]
+    const initial = extraRights ? { pairs, extraRights } : { pairs }
+    render(<Echoed initial={initial} onEmit={(next) => sent.push(next)} />)
+
+    // when the teacher types, moves a pair, adds one and removes one
+    type('left', 1, 'apple')
+    fireEvent.click(screen.getByRole('button', { name: 'Down: Pair 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add pair' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove pair: apple' }))
+
+    // then every payload holds the stored list, or no key where there was none
+    expect(sent).toHaveLength(4)
+    for (const payload of sent) {
+      expect(Object.keys(payload)).toEqual(
+        extraRights ? ['pairs', 'extraRights'] : ['pairs'],
+      )
+      expect(payload.extraRights).toEqual(extraRights)
+    }
+  },
+)
+
+const given = (payload: MatchingPayload, onChange: () => void) => (
+  <MatchingEditor
+    payload={payload}
+    onChange={onChange}
+    errors={{}}
+    lang="en"
+    onBusy={() => {}}
+    registerCheck={() => {}}
+  />
+)
+const twoPairs = [pair('a', 'b'), pair('c', 'd')]
+
+test.each([
+  {
+    run: 'no key, then an empty list',
+    first: { pairs: twoPairs },
+    then: { pairs: twoPairs, extraRights: [] },
+  },
+  {
+    run: 'an empty list, then no key',
+    first: { pairs: twoPairs, extraRights: [] },
+    then: { pairs: twoPairs },
+  },
+])(
+  '[web-item-matching/R7-S4] A reload that only adds or drops the empty list changes what the next edit leaves out ($run)',
+  ({ first, then }) => {
+    // given the Editor over a saved item
+    const onChange = vi.fn()
+    const view = render(given(first, onChange))
+
+    // when a list reload brings the other form of no extras and the teacher edits
+    view.rerender(given(then, onChange))
+    type('left', 1, 'x')
+
+    // then the payload has the key exactly when the reloaded one has it
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0][0]).toStrictEqual({
+      ...then,
+      pairs: [pair('x', 'b'), pair('c', 'd')],
+    })
+  },
+)
+
+test('[web-item-matching/R7-S5] The next edit saves the extras of the payload from outside, not the older ones', () => {
+  // given the Editor over one stored extra
+  const onChange = vi.fn()
+  const view = render(
+    given({ pairs: twoPairs, extraRights: ['cycling'] }, onChange),
+  )
+
+  // when the draft is reset to a longer list, then to a shorter one, with an edit after each
+  view.rerender(given({ pairs: twoPairs, extraRights: ['x', 'y'] }, onChange))
+  type('left', 1, 'x')
+  view.rerender(given({ pairs: twoPairs, extraRights: ['z'] }, onChange))
+  type('left', 1, 'z')
+
+  // then each edit emits the list it was reset to
+  expect(onChange.mock.calls.map(([payload]) => payload.extraRights)).toEqual([
+    ['x', 'y'],
+    ['z'],
+  ])
+})
+
+test('[web-item-matching/R7-S7] The check the Editor registers reads the extras', () => {
+  // given the Editor over an item with a blank extra and one equal to a right
+  let check: (() => unknown) | null = null
+  render(
+    <MatchingEditor
+      payload={{ pairs: twoPairs, extraRights: ['', 'd'] }}
+      onChange={() => {}}
+      errors={{}}
+      lang="en"
+      onBusy={() => {}}
+      registerCheck={(registered) => (check = registered)}
+    />,
+  )
+
+  // when Save runs the check
+  // then it finds both at their paths
+  expect(check!()).toEqual({
+    'payload.extraRights[0]': ['REQUIRED'],
+    'payload.extraRights[1]': ['INVALID_FORMAT'],
+  })
 })

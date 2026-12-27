@@ -4,9 +4,9 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 
 ## 1. Payload, limits, check, mapper and `project`
 
-- [ ] 1.1 `limits.ts` (the two length limits and the count of 10), the hint of R1-S2 and the new `items.matching.hint` and `errors.extra.*` keys in `en.json` and `ru.json`, the right message with 500. Update the existing tests of R1-S2 and R2-S5 in `Editor.test.tsx` (task 4.1). Verify: `Editor.test.tsx` passes.
-- [ ] 1.2 `messages.ts`: the check and the mapper for the extras (design.md), the Editor's state, snapshot, resync and payload rule for `extraRights` (the "loaded `[]`" flag follows each payload the editor did not emit, D13) with no block yet. Add unit cases for both in `messages.test.ts` without editing its existing ones; among them the repeat rule of web-item-matching/R2-S2 at the limit of each side. Verify: `messages.test.ts` and `Editor.test.tsx` pass.
-- [ ] 1.3 `entry.tsx` `project`: extras and the rotation. Tests: web-item-matching/R7-S10 in `entry.test.tsx`, R7-S11 (student page, editor preview, lesson preview) and R7-S12 in `StudentPage.test.tsx` or `Preview.test.tsx`. Verify: these files pass.
+- [x] 1.1 `limits.ts` (the two length limits and the count of 10), the hint of R1-S2 and the new `items.matching.hint` and `errors.extra.*` keys in `en.json` and `ru.json`, the right message with 500. Update the existing tests of R1-S2 and R2-S5 in `Editor.test.tsx` (task 4.1). Verify: `Editor.test.tsx` passes.
+- [x] 1.2 `messages.ts`: the check and the mapper for the extras (design.md), the Editor's state, snapshot, resync and payload rule for `extraRights` (the "loaded `[]`" flag follows each payload the editor did not emit, D13) with no block yet. Add unit cases for both in `messages.test.ts` without editing its existing ones; among them the repeat rule of web-item-matching/R2-S2 at the limit of each side. Verify: `messages.test.ts` and `Editor.test.tsx` pass.
+- [x] 1.3 `entry.tsx` `project`: extras and the rotation. Tests: web-item-matching/R7-S10 in `entry.test.tsx`, R7-S11 (student page, editor preview, lesson preview) and R7-S12 in `StudentPage.test.tsx` or `Preview.test.tsx`. Verify: these files pass.
 
 ## 2. The editor block, CSS and i18n
 

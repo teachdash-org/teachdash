@@ -508,3 +508,66 @@ test.each([
     ).toEqual(pairs.map((p) => p.left))
   },
 )
+
+// Three pairs and two extras, as the editor box and the lesson preview page get them.
+const itemWithExtras = {
+  ...itemOf('m1', three),
+  payload: { pairs: three, extraRights: ['cycling', 'cooking'] },
+}
+const offered = ['cooking', 'cycling', 'дом', 'собака', 'яблоко']
+
+// The two lists of the view in `root` hold three items and the five matches, none told apart.
+function expectUnmarkedExtras(root: HTMLElement) {
+  const list = (name: string) =>
+    Array.from(
+      within(root).getByRole('list', { name }).querySelectorAll('button'),
+    )
+  expect(list('Items')).toHaveLength(3)
+  const matches = list('Matches')
+  expect(labels(matches).sort()).toEqual(offered)
+  const markup = matches.map((b) =>
+    b.parentElement!.outerHTML.replaceAll(b.textContent!, ''),
+  )
+  expect(new Set(markup).size).toBe(1)
+  // nothing else is written: the hint, the headings and the texts
+  const words = en.items.matching.view
+  expect(root.textContent).toBe(
+    [
+      words.hint,
+      words.itemsHeading,
+      ...labels(list('Items')),
+      words.matchesHeading,
+      ...labels(matches),
+    ].join(''),
+  )
+}
+
+test('[web-item-matching/R7-S11] The "How students see it" box offers the extras with nothing that marks them', async () => {
+  // given an item with three pairs and two extras
+  // when the editor is shown
+  await open([itemWithExtras], 'm1')
+  const heading = within(pane()).getByRole('heading', { name: 'Items' })
+
+  // then the box holds three items and five unmarked matches
+  expectUnmarkedExtras(heading.parentElement!.parentElement!.parentElement!)
+})
+
+test('[web-item-matching/R7-S11] The lesson preview page offers the extras with nothing that marks them', async () => {
+  // given the lesson preview page over the same item
+  backend([itemWithExtras], {
+    'GET languages': () => json([{ code: 'en', content: false }]),
+  })
+  render(
+    <ItemTypesContext value={registry}>
+      <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1/preview']}>
+        <App />
+      </MemoryRouter>
+    </ItemTypesContext>,
+  )
+
+  // when the page is shown
+  const heading = await screen.findByRole('heading', { name: 'Items' })
+
+  // then it holds three items and five unmarked matches
+  expectUnmarkedExtras(heading.parentElement!.parentElement!.parentElement!)
+})

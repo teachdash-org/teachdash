@@ -14,16 +14,22 @@ import { IconButton } from '../../ui/IconButton'
 import { TextInput } from '../../ui/TextInput'
 import type { EditorProps } from '../registry'
 import { isBlank } from '../isBlank'
-import { MAX_PAIRS, MAX_TEXT_LENGTH, MIN_PAIRS } from './limits'
+import {
+  MAX_LEFT_LENGTH,
+  MAX_PAIRS,
+  MAX_RIGHT_LENGTH,
+  MIN_PAIRS,
+} from './limits'
 import {
   matchingErrors,
   matchingMessages,
+  type ExtraRow,
   type Message,
   type Row,
 } from './messages'
 import styles from './Editor.module.css'
 
-export type MatchingPayload = { pairs: unknown }
+export type MatchingPayload = { pairs: unknown; extraRights?: unknown }
 
 type Part = 'left' | 'up' | 'down'
 
@@ -58,11 +64,34 @@ const withIds = (pairs: Pair[], before: readonly Row[] = []): Row[] =>
 const pairsOf = (rows: readonly Row[]): Pair[] =>
   rows.map(({ left, right }) => ({ left, right }))
 
+// The extra right items of a payload, read as the pairs are: a non-array gives none, a
+// non-string element an empty text.
+function extrasFrom(payload: MatchingPayload | null | undefined): string[] {
+  const extras = payload?.extraRights
+  if (!Array.isArray(extras)) return []
+  return extras.map((extra) => (typeof extra === 'string' ? extra : ''))
+}
+
+const extrasWithIds = (
+  texts: string[],
+  before: readonly ExtraRow[] = [],
+): ExtraRow[] =>
+  texts.map((text, at) => ({ id: before[at]?.id ?? newId(), text }))
+
+const textsOfExtras = (extras: readonly ExtraRow[]) =>
+  extras.map((extra) => extra.text)
+
+// Whether the payload holds `extraRights: []`.
+const hasEmptyExtras = (payload: MatchingPayload | null | undefined) =>
+  Array.isArray(payload?.extraRights) && payload.extraRights.length === 0
+
 // The matching Editor: a list of 2 to 25 rows of a left and a right text with "Up", "Down" and
-// "Remove pair", and "Add pair" under it (web-item-matching R1). It holds the rows itself, each
-// with a local id, and emits the pairs on each change, never on mount; the rows are re-derived
-// from the payload only when the payload no longer matches them (Discard, "Load saved
-// version"), so the caret and the focus stay (R1-S9). The registered check validates the
+// "Remove pair", and "Add pair" under it (web-item-matching R1). It holds the rows and the extra
+// right items itself, each with a local id, and emits the payload on each change, never on
+// mount; both are re-derived from the payload only when the payload no longer matches them
+// (Discard, "Load saved version"), so the caret and the focus stay (R1-S9). An empty list of
+// extras is left out of the payload, unless the last payload from outside held `[]`, so that
+// an edit and its undo are not dirty. The registered check validates the
 // payload Save would send; the messages are built once, when the errors arrive, from the
 // snapshot of the Save press and kept by row id (R2).
 export function MatchingEditor({
@@ -81,16 +110,30 @@ export function MatchingEditor({
   // (a null pair) settles on its own rows and does not loop.
   const derived = pairsFrom(payload)
   if (!jsonEqual(derived, pairsOf(rows))) setRows(withIds(derived, rows))
+  const [extras, setExtras] = useState(() => extrasWithIds(extrasFrom(payload)))
+  const derivedExtras = extrasFrom(payload)
+  if (!jsonEqual(derivedExtras, textsOfExtras(extras))) {
+    setExtras(extrasWithIds(derivedExtras, extras))
+  }
+  // Read again from each payload that is not the Editor's own emission, a list reload that
+  // changes no row included.
+  const [keepEmpty, setKeepEmpty] = useState(() => hasEmptyExtras(payload))
+  const [seen, setSeen] = useState(payload)
+  const [sent, setSent] = useState<MatchingPayload>()
+  if (payload !== seen) {
+    setSeen(payload)
+    if (!jsonEqual(payload, sent)) setKeepEmpty(hasEmptyExtras(payload))
+  }
 
-  const latest = useRef(rows)
-  const snapshot = useRef<readonly Row[] | undefined>(undefined)
+  const latest = useRef({ rows, extras })
+  const snapshot = useRef<typeof latest.current | undefined>(undefined)
   useEffect(() => {
-    latest.current = rows
+    latest.current = { rows, extras }
   })
   useEffect(() => {
     registerCheck(() => {
       snapshot.current = latest.current
-      return matchingErrors(latest.current)
+      return matchingErrors(latest.current.rows, latest.current.extras)
     })
     return () => registerCheck(null)
   }, [registerCheck])
@@ -138,7 +181,9 @@ export function MatchingEditor({
       }
     }
     // eslint-disable-next-line react-hooks/refs -- the Save press's snapshot, read when the errors arrive
-    const placed = matchingMessages(errors, snapshot.current ?? latest.current)
+    const pressed = snapshot.current ?? latest.current
+    // eslint-disable-next-line react-hooks/refs -- the same snapshot
+    const placed = matchingMessages(errors, pressed.rows, pressed.extras)
     const each = (messages: Map<number, Message>) =>
       new Map(
         [...messages].flatMap(([id, message]) => {
@@ -162,7 +207,11 @@ export function MatchingEditor({
   function change(next: Row[], focus?: { id: number; part: Part }) {
     focusNext.current = focus ?? null
     setRows(next)
-    onChange({ pairs: pairsOf(next) })
+    const emitted: MatchingPayload = { pairs: pairsOf(next) }
+    if (extras.length > 0) emitted.extraRights = textsOfExtras(extras)
+    else if (keepEmpty) emitted.extraRights = []
+    setSent(emitted)
+    onChange(emitted)
   }
 
   function edit(id: number, side: 'left' | 'right', value: string) {
@@ -211,7 +260,8 @@ export function MatchingEditor({
           {t('items.matching.hint', {
             min: format.format(MIN_PAIRS),
             max: format.format(MAX_PAIRS),
-            length: format.format(MAX_TEXT_LENGTH),
+            left: format.format(MAX_LEFT_LENGTH),
+            right: format.format(MAX_RIGHT_LENGTH),
           })}
         </p>
         <div className={styles.list}>
