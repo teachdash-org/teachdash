@@ -12,7 +12,7 @@ Backend only, one PR. Read design.md first. Each new or changed test is proven a
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Entries of both kinds (backend)
 
