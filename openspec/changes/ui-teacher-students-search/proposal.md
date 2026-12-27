@@ -147,6 +147,9 @@ agent. No tests gate (frontend change).
     assertion) are taken in the same round.
   - F9 (the same loss on the dictionaries and the import list) is older and outside this page: filed
     as #1348.
+  - F12 of round 3 (low: after the F8 fix a "Try again" whose answer is past the end skips the h1) is
+    a regression of that fix against D4 and R11-S20, with a class of its own: fixed here, and the
+    diff is read at the gate check in place of another review round.
 - **T3** Merge of `main` with #1081: the held focus of the hook is on for the dictionaries and the
   import list and off for this page only. Engineer must look.
 
