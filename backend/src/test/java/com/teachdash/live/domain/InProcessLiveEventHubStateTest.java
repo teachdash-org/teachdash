@@ -508,9 +508,11 @@ class InProcessLiveEventHubStateTest {
 			// when the teacher's open goes on
 			MvcResult result = openOn(ownMvc);
 
-			// then no first state is ever read for the stream, and it gets neither a state nor the event
+			// then no first state is ever read for the stream, its response is complete, and it gets neither a state nor
+			// the event
 			assertFalse(participantsRead.await(500, TimeUnit.MILLISECONDS),
 					"the first state of a stream of a stopped generation read the presence");
+			result.getAsyncResult(BOUND.toMillis());
 			assertTrue(events(result).isEmpty(), names(events(result)));
 			assertEquals(0, own.openStreams(teacherId));
 		}

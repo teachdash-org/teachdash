@@ -15,7 +15,7 @@ Backend only. No migration and no stubs: every test compiles against the present
 
 ## 3. Race fixes (backend)
 
-- [ ] 3.1 Race (2) in `InProcessLiveEventHub`: register in `open()` under `presenceLock` only when the generation is not stopped, set `stopped` in `stop()` under the same lock, close an unregistered stream with `HUB_STOPPED`, remove the `stopped` check after the registration. Verify: the test of 1.2 passes.
+- [ ] 3.1 Race (2) in `InProcessLiveEventHub`: register in `open()` under `presenceLock` only when the generation is not stopped, set `stopped` in `stop()` under the same lock, close an unregistered stream with `HUB_STOPPED`, remove the `stopped` check after the registration. Verify: the test of 1.2 passes. Named break, made and restored in pass 2: `release(opened, HUB_STOPPED)` in place of `close(opened, HUB_STOPPED)`; the test of 1.2 fails at its completed-response step.
 - [ ] 3.2 Race (1) in `LiveDraftService.send`: announce the dropped held draft also when the old session is still running (design.md decision 3); update the comment there to match. Verify: the test of 1.3 passes and those of 1.4 stay green.
 - [ ] 3.3 Run `InProcessLiveEventHubStateTest`, `InProcessLiveEventHubParticipantTest`, `InProcessLiveEventHubPresenceTickTest`, `InProcessLiveEventHubReconnectStateTest`, `LiveEventListenerShutdownTest` (R6-S11), `LivePresenceEventApiTest` (R10-S8), `LiveEventShutdownApiTest` (R6-S10), `LiveDraftServiceRaceTest` and any new class of 1.1; make and restore the named breaks of 1.1 and 1.4. Verify: all pass; the report names each break and its failure.
 - [ ] 3.4 Slice review.
