@@ -19,7 +19,7 @@ Frontend only: no "Failing tests" section, no test review and no slice review. E
 
 ## 4. The result list, Russian, phones and keyboard
 
-- [ ] 4.1 Move `listOf` to `items/resultUnits.ts` (used by gap fill and `LP/AnswerResult.tsx`); the right answer of a wrong row lists all accepted answers. Tests: R8-S16 (its markup run shows the editor too) in `LP/AcceptedAnswers.test.tsx`; the gap fill result tests stay green unchanged.
+- [x] 4.1 Move `listOf` to `items/resultUnits.ts` (used by gap fill and `LP/AnswerResult.tsx`); the right answer of a wrong row lists all accepted answers. Tests: R8-S16 (its markup run shows the editor too) in `LP/AcceptedAnswers.test.tsx`; the gap fill result tests stay green unchanged.
 - [ ] 4.2 Layout fixes for 360 px and the keyboard path of the new controls. Write (do not run) the Playwright tests R9-S2 and R9-S4 in `frontend/e2e/itemLabelPictures.spec.ts`, R8-S17 and R9-S3 in `frontend/e2e/itemLabelPicturesAnswer.spec.ts`.
 - [ ] 4.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (the hint, the right-answer line, the repeated-label refusal) and update them; report any existing test changed with its reason.
 - [ ] 4.4 `scripts/frontend-files check` and `format` on the changed files, and `scripts/check-scenario-coverage.sh --strict`.
