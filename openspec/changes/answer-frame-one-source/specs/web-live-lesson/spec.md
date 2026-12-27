@@ -240,3 +240,9 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **WHEN** in this order: "Send" of `i1` is pressed with the `PUT` held; the teacher marks the answer correct, `answer-updated` arrives and its re-read is sent and held, holding the entry of `i1` checked `correct`; the `PUT` answers 200 `unchecked` with the same `submittedAt`; the item's own read fails with a server error; then the held re-read answers, and the re-read that follows it answers with the same entry
 - **THEN** after the held re-read `i1` still shows "Waiting for the teacher", the page's status region has no "Your teacher reviewed an answer.", and the answers are read again
 - **AND** after the following re-read `i1` shows "Correct", and "Your teacher reviewed an answer." stands once in the page's status region
+
+#### Scenario: web-live-lesson/R6-S36 A reset seen while a send is pending is not undone by its end
+- **GIVEN** a running page with an unanswered free-text item `i1`, and `i2` showing "Reload" after a `PUT` answering 400 at `answer`
+- **WHEN** in this order: "Send" of `i1` is pressed with typed text and the `PUT` answers 200; the item's own read is held, its body holding the sent entry; the teacher resets `i1`; `answer-updated` arrives and its re-read answers with no entry of `i1`; "Reload" of `i2` is pressed, and the reads of the lesson and the answers answer with no entry of `i1`; then the own read answers
+- **THEN** `i1` holds the typed text and shows no result and no "Answer again", and when the live lesson ends the notice holds "Some answers were not sent."
+- **AND** the same holds in a second run where "Reload" is not pressed

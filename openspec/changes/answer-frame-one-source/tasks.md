@@ -56,11 +56,24 @@ minimal because of #1349.
 
 - [ ] 4.1 Add `sending` and `ended` to `pages/answerStore.ts` (design "A send and its end"); verify
   in `pages/answerStore.test.ts`: a send ends on every path, a second send is refused while one is
-  pending, and an end or a 200 of a cleared store writes nothing
+  pending, an end or a 200 of a cleared store writes nothing, and `sending` holds `dropped` and the
+  earlier `sent` of its start (the earlier one cleared by a read that clears `sent`)
 - [ ] 4.2 Take the busy state and the start value from the record in `ui/AnswerFrame.tsx` and show the
   end from `ended`; add `[web-live-lesson/R6-S34]` to `StudentLivePage.test.tsx` and
   `[web-student-content/R4-S31]` to `StudentLessonPage.test.tsx`; verify both files and
   `ui/AnswerFrame.test.tsx`
+- [ ] 4.3 Keep a reset or later save at the end of a send (A26): add `[web-live-lesson/R6-S36]` to
+  `StudentLivePage.test.tsx` and verify R6-S27, R6-S28 and R6-S31 still pass
+- [ ] 4.4 Reset the field after a failed send on a homework that no longer takes answers (A25), with
+  its own prop from `StudentHomeworkDoPage.tsx`; add `[web-homework/R14-S16]` to
+  `StudentHomeworkDoPage.test.tsx`; verify it, R13-S10, R13-S11 and R6-S6 unchanged
+- [ ] 4.5 Keep the earlier details block during a resend and run the unit-error fallback in a
+  remounted frame with no focus move (A26); add one `ui/AnswerFrame.test.tsx` case for each and verify
+  the file
+- [ ] 4.6 Pass `unstored` to the voice `View` (A27, `items/registry.ts`,
+  `items/voice-recording/View.tsx`); add an `ui/AnswerFrame.test.tsx` case: no recorder note while the
+  take is pending or after a failed `PUT`, the note after a 200; verify it and
+  `items/voice-recording/Review.test.tsx`
 
 ## 5. Answers from another device, deleted files, a blank send
 

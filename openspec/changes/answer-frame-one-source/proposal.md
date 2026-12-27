@@ -18,6 +18,7 @@ first.
   - a removed or reset answer does not come back, and after a reset what is left counts as unsent;
   - an item remounted by "Reload" during its send stays busy with the sent value, takes no second
     send and shows how the send ended;
+  - a save that fails after the homework turned read-only leaves the stored answer in the field;
   - a press on an untouched empty field sends nothing over an answer of another device;
   - a homework reset that removes the focused control leaves focus on the question heading;
   - the student's own removal is not announced as the teacher's;
@@ -37,8 +38,8 @@ None.
 ### Modified Capabilities
 
 - `web-student-content`: R4, new scenarios R4-S29 to R4-S32.
-- `web-homework`: R13, new scenarios R13-S35 to R13-S39; R14, new scenario R14-S15.
-- `web-live-lesson`: R6, new scenarios R6-S25 to R6-S35, one sentence of R6-S11 changed.
+- `web-homework`: R13, new scenarios R13-S35 to R13-S39; R14, new scenarios R14-S15 and R14-S16.
+- `web-live-lesson`: R6, new scenarios R6-S25 to R6-S36, one sentence of R6-S11 changed.
 
 No requirement text changes and no requirement is added.
 
@@ -47,7 +48,7 @@ No requirement text changes and no requirement is added.
 `frontend/src` only: `ui/AnswerFrame.tsx`, new `pages/readOrder.ts` and `pages/answerStore.ts`,
 `pages/useStudentLesson.ts`, `StudentLivePage.tsx`, `StudentHomeworkDoPage.tsx`,
 `StudentLessonPage.tsx`, `StudentLessonParts.tsx`, `items/photo-answer/usePhotoList.ts`,
-`items/voice-recording/View.tsx`, `items/registry.ts` and their tests. About 810 changed production
+`items/voice-recording/View.tsx`, `items/registry.ts` and their tests. About 860 changed production
 lines, one PR. The open PR #1349
 also edits `StudentLivePage.tsx` and `StudentLessonPage.tsx`.
 
@@ -97,8 +98,8 @@ Where the issue's text and a decision differ, the decision holds.
 - **A14** A request queue per item now? No, #1263 builds it on the store. The frame's handling of
   `NO_ATTEMPTS_LEFT` stays as it is, as #596 owns it.
 - **A15** One PR of about 650 lines, below the split size; edits in `StudentLivePage.tsx` and
-  `StudentLessonPage.tsx` stay small because of #1349. The estimate after spec critique is about 810
-  lines (A23).
+  `StudentLessonPage.tsx` stay small because of #1349. The estimate was about 810 lines after the
+  first spec critique (A23) and is about 860 after the second.
 - **A16** O1 to O5 are accepted. If OpenSpec refuses a changed title of R13-S27, the title stays word
   for word and the narrower meaning goes into its steps or a new scenario (LOOK).
 - **O1** (corrected by A18) A `PUT` 200 adds no `sent` when a read that started after this send holds
@@ -120,7 +121,8 @@ Where the issue's text and a decision differ, the decision holds.
   says today. No read is removed.
 - **A17** A remount during a pending send ("Reload" of another item)? The record holds
   `sending: {value}` from the start of a send to its end; a mount starts from it, busy and refusing a
-  second send; if the `PUT` fails, the typed value is in the field and unsent. Reason: without it a
+  second send; if the `PUT` fails, the typed value is in the field and unsent (A25: not in a homework
+  that turned read-only, which shows the stored answer). Reason: without it a
   second send goes out beside the first and typed text can be lost. #1263's queue takes this over.
 - **A18** When does a `PUT` 200 count as covered? Only when a read that started after the send holds
   that save; an own read that fails then announces the record's result. Reason: an unchanged answer
@@ -138,14 +140,31 @@ Where the issue's text and a decision differ, the decision holds.
 - **A23** O6 to O8 are accepted. One PR also a little above 800 lines, as the limit is a guideline;
   the first slice is split off only above about 1000.
 - **O6** The end of a send is not silent after a remount (A17): the mounted frame shows the outcome
-  the sending frame would have shown (result, "could not be sent" banner, refusal, unit errors), with
-  no new text.
+  the sending frame would have shown (result, "could not be sent" banner, refusal (none at the item of
+  a read-only homework), unit errors), with no new text.
 - **O7** `sending` ends in every case: `PUT` failed, `PUT` 200 with its own read answered, failed,
   timed out or refused. After a new session or another lesson a late outcome writes nothing. It is
   one entry per item with the value and what O6 needs: no list, waiting send, order or retry of its
   own (the queue is #1263).
 - **O8** The announcement of A18 speaks only for an answer that this frame's send stored. A later one
   of another device (O2) or a reset announces nothing as the result of this send.
+- **A24** (LOOK, exception to A17) The homework turned read-only while a save was pending and the save
+  is refused with 409: what does the field show? The stored answer, the state of R14-S6, not the
+  unstored value: a disabled field with a value the teacher does not have would mislead. `ended`
+  beside `sending` is accepted. A25 corrects this decision.
+- **A25** (LOOK, corrects A24) Any failed `PUT` on a homework that no longer takes answers resets the
+  field to the stored answer, as a 500 or a timeout leaves the same misleading field. The homework
+  page passes this state as its own prop; on the ended live page typed text stays (R6-S6). A24's claim
+  that the refusal is still said is false: such an item has no lock line and no banner. The student
+  learns it from the stored answer and the "Sent for review" line; no new text in this change.
+- **A26** What do a remount and a resend keep? The end of a send does not move the baseline when a
+  reset or a later save was seen since the send started, or the reset text would count as saved.
+  During a resend the "details could not be loaded" block of the earlier send stays, as on main.
+  After a remount a 400 whose units are not drawn shows the "could not be sent" banner, with no focus
+  move, or the failure would show nothing.
+- **A27** The recorder note after a remount? "You already sent a recording" is not shown for a take
+  that is not stored: the `View` is told that the value is pending. About 10 lines, so it is built,
+  not left to Risks.
 
 Requirement numbers were compared with `main` at 4afd1b496 and with the open PRs: the last scenarios
 are `web-student-content` R4-S28, `web-homework` R13-S34 and R14-S14, `web-live-lesson` R6-S24, and no

@@ -324,3 +324,10 @@ A `new` or `returned` homework with items SHALL offer "Send to <teacher>" in the
 - **WHEN** in this order: "Send" is confirmed and gets 204, and the read after it fails, so the load error of R13-S19 is shown; the held `PUT` answers 200 and the read of the homework that it starts is held; "Try again" is pressed and its read is held; the read of the save answers with the homework `on review`; then the read of "Try again" fails with a server error
 - **THEN** the read-only page of R14-S6 stays, with no "The homework could not be loaded.", and focus stays on the status line, not on `<body>`
 - **AND** in a second run where the read of "Try again" answers 404, the page of R13-S20 is shown with focus on its h1
+
+#### Scenario: web-homework/R14-S16 A save refused after the homework turned read-only
+- **GIVEN** a `new` homework with a free-text item whose stored answer is "cat" and an unanswered photo item
+- **WHEN** in this order: "dog" is typed into item 1 and its "Save" is pressed with the `PUT` held; "Send to Anna" is confirmed, gets 204 and the homework is read `on review`; then the `PUT` answers 409 `HOMEWORK_LOCKED`
+- **THEN** before the 409 the disabled field of item 1 holds "dog" with no "Save" button
+- **AND** after it the disabled field holds "cat", there is no "Not saved" and no error banner, "Sent for review. You cannot change your answers now." stands, and focus does not move
+- **AND** in a second run where the `PUT` answers 500 the same holds

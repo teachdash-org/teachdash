@@ -33,15 +33,19 @@ type ItemRecord = {
   sent?: { submittedAt, result, value }  // a PUT 200 that no applied read covers
   at: number                  // number of what is held (read start or write answer)
   external: number            // grows when a read brings a save that is not this frame's
-  dropped: number             // grows when files or an entry are found gone
+  dropped: number             // grows on a reset, or another save that lost files
   droppedAnswers: unknown[]
   told?: { submittedAt, checkedAt, commentedAt }  // live announcement only
   removing?: boolean          // own DELETE not answered
-  sending?: { value }         // from the start of a send to its end (A17)
+  sending?: {                 // from the start of a send to its end (A17)
+    value, dropped            // what is sent; `dropped` as the send started (A26)
+    earlier?                  // `sent` as the send started (A26)
+  }
   ended?: SendEnd             // how the last send ended; set as `sending` goes
 }
 type SendEnd = {
   value, at                   // what was sent and the number of its start
+  dropped                     // `dropped` as the send started
   sent?: SentAnswer           // the PUT answered 200
   failure?: unknown           // the PUT failed
 }
@@ -58,7 +62,8 @@ Order rules:
 - A `PUT` 200 that stored something always moves `at`, also when it adds no `sent` (below), so a read
   sent before it cannot bring the previous answer back.
 - `sent` is added unless a read that started after this send did holds the same or a later
-  `submittedAt` (O1, O2, A18). A held answer from an earlier read does not cover the save: an
+  `submittedAt` (O1, O2, A18). A read that clears `sent` or finds the entry gone clears
+  `sending.earlier` in the same write. A held answer from an earlier read does not cover the save: an
   unchanged answer sent again keeps its `submittedAt`, and its failed own read still shows "details
   could not be loaded". Any applied read with a later number clears `sent`.
 - A `PUT` with `submittedAt: null` stored nothing: no `sent`, no `told` (A13).
@@ -81,8 +86,21 @@ session writes nothing and cannot end a newer send.
 The mounted frame, the one that started the send or a later one, shows the end once, when `ended`
 changes (an `ended` already there at its mount is not replayed):
 
-- `failure`: the one failure handling of today (banner, unit errors, lock line, "too large");
-- `sent`: the baseline becomes `ended.value`, unless the record holds a later save (O2);
+- `failure`: the one failure handling of today (banner, unit errors, lock line, "too large"). A frame
+  that did not start the send runs the same unit-error fallback: when no `[aria-invalid="true"]` is
+  drawn (a "Reload" brought fewer gaps) it shows the "could not be sent" banner (A26). It arms no
+  focus move;
+- a homework that no longer takes answers is the exception (A25): after any failed send its frame
+  sets field and baseline back to the stored answer (empty with none), as a mount does, and remounts
+  the `View`, so photos and recordings follow, as R14-S6. Nothing is said at the item: the page's
+  status line stands, as at the end of R13-S10. The homework page passes this state as its own prop:
+  `readOnly` with `hideLockLine` is also the ended live page and a `done` item, and only the homework
+  status decides. The ended live page keeps the typed text (R6-S6), and an item locked alone
+  (R13-S11) keeps its rule;
+- `sent`: the baseline becomes `ended.value`, unless the record holds a later save (O2) or
+  `record.dropped` is greater than `ended.dropped`: a reset or a later save seen since the send
+  started stays, also in a remounted frame (A26). `dropped` never grows for files the frame's own save
+  left out. A `submittedAt: null` still takes the value;
 - announcement: if the record has `sent`, the "details could not be loaded" block speaks; else the
   result word of the held answer goes to the frame's live region, only when its `submittedAt` is the
   one the `PUT` returned (A18, O8). A later save of another device, a reset or a `submittedAt: null`
@@ -91,14 +109,14 @@ changes (an `ended` already there at its mount is not replayed):
   focus is on the h1.
 
 `sending` is not a queue (O7): one entry per item, no list, no waiting send, no order between sends
-and no retry of its own. It is not an answer: no read writes it, and only the busy state and the
-field's start value come from it. #1263's queue replaces it.
+and no retry of its own. It is not an answer: no read writes its value, and only the busy state, the
+field's start value, the end's `dropped` count and the earlier details block come from it. #1263's queue replaces it.
 
 | How the send ends | `sending` | Field and baseline | Result shown | Announced by the item | Remounted by "Reload" in between |
 |---|---|---|---|---|---|
-| `PUT` failed (400, 404 with the lesson there, 409, 413, 5xx, network, timeout) | removed | the typed value; baseline unchanged, so it counts as unsent | the record's stored answer, if any | the banner's alert, unit errors or the lock line; no "could not be sent" banner when a read applied since the send holds the value | starts busy with the typed value, baseline from the record; then the same, with no focus move |
-| 200, own read applied | removed | the sent value; baseline the sent value, then the `external` rule for another save | the record's answer | the held result word, under the O8 condition | the same |
-| 200, own read failed or timed out | removed | the sent value; baseline the sent value (not after O2) | `sent` alone with "details could not be loaded"; else the record's answer, or none after a reset | with `sent`, the block's alert; else the held result word, under the O8 condition | the same; before the `PUT` answers the field starts from `sending.value` |
+| `PUT` failed (400, 404 with the lesson there, 409, 413, 5xx, network, timeout) | removed | the typed value; baseline unchanged, so it counts as unsent; in a homework that no longer takes answers, the stored answer (A25) | the record's stored answer, if any | the banner's alert, unit errors (the banner when none is drawn) or the lock line; no "could not be sent" banner when a read applied since the send holds the value; nothing at the item of a homework that no longer takes answers | starts busy with the typed value (a read-only item: a disabled field, no busy button), baseline from the record; then the same, with no focus move |
+| 200, own read applied | removed | the sent value; baseline the sent value (not after a reset or later save seen since the start, A26), then the `external` rule for another save | the record's answer | the held result word, under the O8 condition | the same |
+| 200, own read failed or timed out | removed | the sent value; baseline the sent value (not after O2 or A26) | `sent` alone with "details could not be loaded"; else the record's answer, or none after a reset | with `sent`, the block's alert; else the held result word, under the O8 condition | the same; before the `PUT` answers the field starts from `sending.value` |
 | 200, own read refused as older | removed | as "applied" | what the newer read or write left | the held result word, under the O8 condition | the same |
 | 200 with `submittedAt: null` | removed | the sent value | no `sent` | nothing | the same |
 | `PUT` answers 404 and `recheck` says the lesson is gone | removed | gone with the page's frames, or read-only on the ended live page | as the page's not-available or ended state | nothing at the item | the same |
@@ -112,7 +130,7 @@ No row leaves an item busy: `sending` goes in a `finally`, and both requests hav
 | Today | Where | Becomes |
 |---|---|---|
 | `shown`, `seenStored`, `storedNow` | AF | `record.answer`; after an await, `store.get(itemId)` |
-| `partial` | AF | derived: `record.sent && !record.sending` |
+| `partial` | AF | derived: `record.sending ? record.sending.earlier : record.sent`, so a resend keeps the earlier "details could not be loaded" block, busy, as today (A26) |
 | `busy`, the submit's `inFlight` | AF | `record.sending`; `inFlight` stays for "Try again" |
 | `detailsRead` | AF | layout effect on the details block going away |
 | `removed` | AF | `record.droppedAnswers` |
@@ -130,7 +148,7 @@ No row leaves an item busy: `sending` goes in a `finally`, and both requests hav
 What stays real state:
 
 - `value`: the typed text. Writers: mount, the `View`'s report, the student's confirmed "Answer
-  again". No read path writes it.
+  again", and a failed send in a homework that no longer takes answers (A25). No read path writes it.
 - `baseline`: in the `View`'s fitted shape, so it cannot be computed from the stored JSON.
 - `conflict {code, at, submittedAt}`: the refusal and its kind (A1). It is overturned when
   `record.at > conflict.at` and either `submittedAt` differs, or the code is `HOMEWORK_LOCKED` and an
@@ -162,6 +180,11 @@ Frame rules on the record:
 - Replaced files (A2): the photo `View` drops every id of a dropped answer, so the kept answer is
   passed too and its ids are subtracted. Without that a kept photo would leave the field and the next
   "Save" would delete it on the server.
+- The voice note (A27): `RemovedProps` gets `unstored?: boolean`. The frame sets it while the value
+  it mounted with from `sending.value` is not the record's stored answer (the A25 reset drops that
+  value), and the voice `View` then shows no "You already sent a recording". So the note is hidden
+  during the pending send and after a failed one, and shown once the record holds the take; with an
+  older stored recording it is hidden too. About 10 lines: `View.tsx` 5, `registry.ts` 1, the frame 4.
 - A mount or remount takes its baseline from `sent.value` when the record has `sent`, else from
   `record.answer.answer`. Its field starts from `sending.value` while a send is pending (A17), else
   from the baseline.
@@ -228,7 +251,7 @@ except that a failed lesson or homework load shows its existing error state.
 | Own "Answer again" (204) | all | emptied, as confirmed | emptied |
 | Load sent before an own "Send" or removal | lesson, live | refused for that item; the remounted frame starts from the newer record | as typed text |
 | Any remount while a send is pending ("Reload", "Try again", lesson restart, homework turning read-only) | all | starts from `sending.value`, busy | the same |
-| A send ends with a failure after such a remount | all | keeps the sent value, counts as unsent | kept |
+| A send ends with a failure after such a remount | all | keeps the sent value, counts as unsent; a homework that no longer takes answers shows the stored answer (A25) | kept; the same exception shows the stored files |
 | "Reload" or "Try again" load applied | lesson, live | every frame remounts and starts from the record; unsent text is dropped, as today (web-student-content R4-S11) | unsent files are dropped, as today |
 | "Reload" of one item | homework | that item remounts from the record; others are kept | as typed text |
 | Read that turns the homework read-only or follows "Send to" | homework | every frame remounts with the stored answer (R14-S6), except one with a pending send (row above) | the same |
@@ -279,6 +302,11 @@ field, while web-live-lesson R6-S14 keeps typed text on a reset.
 
 ## Tests
 
+New frame tests beside the scenarios (`ui/AnswerFrame.test.tsx`): a resend after a failed own read
+keeps the earlier block and "Try again", busy (A26); a remounted frame shows the "could not be sent"
+banner for a 400 whose units are not drawn, with no focus move (A26); a voice item remounted during
+its send shows no recorder note, nor after a failed `PUT`, and shows it after a 200 (A27).
+
 Existing tests that change, none weaker:
 
 - Frame harnesses (`ui/AnswerFrame.test.tsx` `setup`, `items/photo-answer/Upload.test.tsx`,
@@ -317,9 +345,6 @@ build.
   nothing; the save removes the other device's new photo] -> before it the student sees "Result of
   your previous answer" with the stored photos in the result, and on the homework page also "Not
   saved" in the panel; accepted.
-- [A homework that turns read-only while a save is pending remounts that item with the sent value; if
-  the `PUT` then answers 409, a disabled field holds a value that is not stored] -> the result block
-  says "Result of your previous answer"; follows A17 as worded.
 
 ## Size
 
@@ -330,9 +355,9 @@ Changed production lines, without tests, by task group.
 | 1. Order helper, failed retry | 60 |
 | 2. Store, numbered loads | 180 |
 | 3. The frame renders the record (with A18, A20, A21) | 360 |
-| 4. A remount during a send (A17) | 110 |
+| 4. A remount during a send (A17, A25 to A27) | 160 |
 | 5. Another device, deleted files, blank sends (with A19, A22) | 100 |
-| Total | about 810 |
+| Total | about 860 |
 
 A little above 800: it could be split after group 1 (case 7 alone). It is not split (A23: only above
 about 1000).
@@ -351,11 +376,13 @@ No change at 1280 or 360 px.
 ### States per screen
 
 - Empty: the field and recorder after a reset or a dropped file, as an unanswered item. A replaced
-  recording keeps the note "You already sent a recording" (A22).
+  recording keeps the note "You already sent a recording" (A22); a take that is not stored has none
+  (A27).
 - Error: the existing banners and "details could not be loaded"; after a failed read with a newer read
-  applied, none. Homework: no load error after a failed retry with a newer read applied.
+  applied, none. Homework: no load error after a failed retry with a newer read applied, and no banner
+  at an item whose save failed after the homework turned read-only (A25).
 - Loading and disabled: the existing busy button and disabled field, now also on an item remounted
-  during its send (A17).
+  during its send (A17); a read-only item has the disabled field and no button.
 - Success: the existing result block; with a differing field, "Result of your previous answer".
 
 ### Copy
@@ -392,7 +419,9 @@ changes. Density and layout unchanged at 1280 and 360.
   keeps `items.voiceRecording.view.replaces`.
 - All-blank send (A3): no result and no error block, the item as before the press.
 - Item remounted during its send (A17): the sent value in the disabled field, the busy button
-  ("Sending…"); then the outcome as without the remount.
+  ("Sending…"; a read-only item has no button); then the outcome as without the remount.
+- Save refused on a read-only homework (A25): the disabled field with the stored answer; no banner,
+  no "Not saved", the page's status line.
 - Skipped blank send (A19): nothing changes but focus, on the existing result line.
 - Homework item reset under focus (A21): the item without result and "Answer again", focus ring on
   its question heading.
@@ -472,6 +501,7 @@ No shots (A8): no state looks new.
 - Photo or recording replaced elsewhere (A2): no shot: existing state; Vitest.
 - All-blank send (A3): no shot: existing state; Vitest.
 - Item remounted during its send (A17): no shot: existing busy state; Vitest.
+- Save refused on a read-only homework (A25): no shot: the read-only page of R14-S6; Vitest.
 - Skipped blank send (A19): no shot: existing result line with focus; Vitest.
 - Homework item reset under focus (A21): no shot: existing focus ring on the heading; Vitest.
 - Case 6: no shot: existing "Not saved" panel row and bar line, no look change; Vitest and live-check
