@@ -33,7 +33,7 @@ Frontend only: no "Failing tests" section and no test review stop. Run only the 
 | S41 wide "Teachers" stays | the connected check is dropped and Profile is the fallback when there is no "More" |
 | S42 after a shown entry, held reads: hidden (first student again) | the key lacks the epoch |
 | S42 after a shown entry, held or "none": hidden (second student) | the stored value is a bare boolean |
-| S42 late answer, second student's entry stays hidden (held and "none" runs) | compound, no one-line break reaches it: the answer is stored without the abort check AND under the key current when it arrives (epoch and user id both read then, through a ref), a hook with neither guard |
+| S42 late answer, second student's entry stays hidden (held and "none" runs) | compound, no single break reaches it: the answer is stored without the abort check AND the stored value is a bare boolean (`shown = stored`) |
 | S42 late answer, second student's shown entry stays, no further read | only the abort check is dropped (the stale key overwrites the new one) |
 | S43 teacher and admin | the hook ignores the role |
 | S43 public pages | the hook is called in a component inside `AuthProvider`, above both frames, not in `AppFrame` |
