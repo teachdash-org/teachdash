@@ -447,8 +447,8 @@ export function AnswerFrame({
   // The result block and "Answer again" go when a read lacks the answer.
   const lostFocus = useRef(false)
   const answered = useCallback(
-    (node: HTMLElement) => () => {
-      if (node.contains(document.activeElement)) lostFocus.current = true
+    (node: HTMLElement | null) => () => {
+      if (node?.contains(document.activeElement)) lostFocus.current = true
     },
     [],
   )
