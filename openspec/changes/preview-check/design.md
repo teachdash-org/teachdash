@@ -54,7 +54,7 @@ One picture of a `label-pictures` item is one unit and one element of `marks`, w
 
 ### Alternatives
 
-- **Extract a shared "evaluate" method from `AnswerService`.** No repeated orchestration, but it edits the lines PR #1336 rewrites (`submit`, `storeByUnit`). Rejected for now (D1); it stays possible later.
+- **Extract a shared "evaluate" method from `AnswerService`.** No repeated orchestration, but it edits the lines PR #1336, now merged, rewrote (`submit`, `storeByUnit`). Rejected for now (D1); it stays possible later.
 - **Give 409 before the body is read.** Simpler, but it breaks the "413, 400, 409" order of the API, and an oversized body to a photo item would get 409 (D5).
 - **Run the submit in a rolled-back transaction.** It takes the submit's locks, needs a student and publishes events. Rejected.
 
@@ -68,4 +68,4 @@ One picture of a `label-pictures` item is one unit and one element of `marks`, w
 
 - [A rule later added to the submit inside `AnswerService.storeByUnit`, not in `UnitMerge` or an `ItemType`, is missed by the check] → R30-S4 compares a first submit and the check for every automatically checked type, and R30-S17 for all-right answers and a partly placed sort, where `result` does not follow from `marks`; a new type or unit rule belongs in that test.
 - [About 15 lines of orchestration are repeated] → accepted for D1.
-- [PR #1336 changes `ItemType`, `AnswerRepository` and `AnswerService`] → this change edits none of them; it only calls `parse`, `findCourseLanguages` and methods that PR keeps. The only shared file is the `answers` spec, where both add requirements. If #1336 merges first, the build shows a changed signature.
+- [PR #1336 changed `ItemType`, `AnswerRepository` and `AnswerService`, merged as 4afd1b496] → this change edits none of them; it only calls `parse`, `findCourseLanguages` and other methods whose signatures that PR kept. The only shared file is the `answers` spec, where both add requirements. The submit now also trims the unfinished answer (`answers` R2, R25), which the check does not.
