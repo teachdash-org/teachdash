@@ -18,11 +18,11 @@ minimal because of #1349.
 
 ## 2. The answer store, loads numbered
 
-- [ ] 2.1 Add `pages/answerStore.ts` (design "Shape" and "Order rules") with
+- [x] 2.1 Add `pages/answerStore.ts` (design "Shape" and "Order rules") with
   `pages/answerStore.test.ts`; verify the cases: older read refused, read after a write applied, same
   and older `submittedAt` add no `sent` and still move `at`, a `sent` that a later read lacks raises
   `dropped`, and `sent` added when the only read with that `submittedAt` started before the send (A18)
-- [ ] 2.2 Keep the answers of `useStudentLesson.ts` in the store and number its loads; frames still
+- [x] 2.2 Keep the answers of `useStudentLesson.ts` in the store and number its loads; frames still
   get `stored`; verify `StudentLessonPage.test.tsx` and `StudentLivePage.test.tsx` pass unchanged
 
 ## 3. The frame renders the record (cases 1 to 4)

@@ -16,6 +16,7 @@ import {
 } from '../api/studentLessons'
 import type { StoredChange } from '../ui/AnswerFrame'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { createAnswerStore } from './answerStore'
 
 type Loaded =
   | { status: 'loading' }
@@ -91,6 +92,21 @@ export function useStudentLesson(
   useLayoutEffect(() => {
     identityNow.current = identity
   })
+  // Another lesson or identity takes a new store. `loaded.answers` is taken from it only when a
+  // read is applied, so the new store takes nothing off the page.
+  const storeFor = JSON.stringify([identity, courseId, lessonId])
+  const [book, setBook] = useState(() => ({
+    storeFor,
+    store: createAnswerStore(),
+  }))
+  if (book.storeFor !== storeFor) {
+    setBook({ storeFor, store: createAnswerStore() })
+  }
+  const { store } = book
+  const storeNow = useRef(store)
+  useLayoutEffect(() => {
+    storeNow.current = store
+  })
   const [loadedFor, setLoadedFor] = useState(identity)
   if (loadedFor !== identity) {
     setLoadedFor(identity)
@@ -111,6 +127,7 @@ export function useStudentLesson(
         return
       }
       const seq = ++loadSeq.current
+      const start = store.next()
       loading.current = true
       if (isRetry) setRetrying(true)
       const current = () => mounted.current && seq === loadSeq.current
@@ -146,12 +163,17 @@ export function useStudentLesson(
       } else if (lesson.status === 'rejected') {
         setLoaded({ status: 'failed' })
       } else {
-        const read = new Map(
-          answers.status === 'fulfilled'
-            ? answers.value.map((answer) => [answer.itemId, answer])
-            : [],
-        )
-        onLoad?.(read)
+        const list = answers.status === 'fulfilled' ? answers.value : []
+        onLoad?.(new Map(list.map((answer) => [answer.itemId, answer])))
+        // A failed answers read leaves the records, and the held fields get none of them. The
+        // store is written here, not in the updater, which React may run twice.
+        const read = new Map<string, StoredAnswer>()
+        if (answers.status === 'fulfilled') {
+          store.applyRead(list, start)
+          for (const [itemId, answer] of store.answers()) {
+            read.set(itemId, answer)
+          }
+        }
         setLoaded((before) => ({
           status: 'ready',
           lesson: lesson.value,
@@ -168,7 +190,7 @@ export function useStudentLesson(
         isRetry ? { to: failedAgain ? 'retry' : 'title', pressed } : undefined,
       )
     },
-    [courseId, lessonId, identity, onGone, onLoad],
+    [courseId, lessonId, identity, onGone, onLoad, store],
   )
 
   useEffect(() => {
@@ -281,6 +303,7 @@ export function useStudentLesson(
       }
       if (latest.current.status !== 'ready') return
       const seq = loadSeq.current
+      const start = store.next()
       const overtaken = () =>
         !mounted.current || seq !== loadSeq.current || stale()
       let list: StoredAnswer[]
@@ -292,7 +315,8 @@ export function useStudentLesson(
       }
       const kept = latest.current
       if (overtaken() || kept.status !== 'ready') return
-      const answers = new Map(list.map((answer) => [answer.itemId, answer]))
+      store.applyRead(list, start)
+      const answers = store.answers()
       apply(kept.answers, answers)
       setLoaded((before) =>
         before.status === 'ready'
@@ -307,12 +331,17 @@ export function useStudentLesson(
           : before,
       )
     },
-    [courseId, lessonId, notAvailable],
+    [courseId, lessonId, notAvailable, store],
   )
+
+  // The number of a frame's own read, taken before it is sent.
+  const startRead = useCallback(() => store.next(), [store])
 
   // What a frame read for its own item, so that a later read without it is a change.
   const recordAnswer = useCallback(
-    (itemId: string, entry: StoredAnswer | undefined) => {
+    (itemId: string, entry: StoredAnswer | undefined, start: number) => {
+      if (storeNow.current !== store) return
+      if (!store.applyOwn(itemId, entry, start)) return
       setLoaded((before) => {
         if (before.status !== 'ready') return before
         const answers = new Map(before.answers)
@@ -321,13 +350,14 @@ export function useStudentLesson(
         return { ...before, answers }
       })
     },
-    [],
+    [store],
   )
 
   return {
     loaded,
     course,
     refreshAnswers,
+    startRead,
     recordAnswer,
     retrying,
     retry,

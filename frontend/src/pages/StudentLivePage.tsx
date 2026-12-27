@@ -159,6 +159,7 @@ export function StudentLivePage() {
     recheck,
     notAvailable,
     refreshAnswers,
+    startRead,
     recordAnswer,
   } = useStudentLesson(courseId, lessonId, {
     titleRef: title,
@@ -389,6 +390,7 @@ export function StudentLivePage() {
   const readOwn = useCallback(
     async (itemId: string, request: () => Promise<StoredAnswer[]>) => {
       const before = applies.current
+      const start = startRead()
       const all = await request()
       if (!mounted.current || sessionNow.current !== sessionId) return all
       if (applies.current !== before) {
@@ -400,10 +402,10 @@ export function StudentLivePage() {
       }
       const entry = all.find((answer) => answer.itemId === itemId)
       if (entry) removed.current.delete(itemId)
-      recordAnswer(itemId, entry)
+      recordAnswer(itemId, entry, start)
       return all
     },
-    [sessionId, recordAnswer, schedule],
+    [sessionId, startRead, recordAnswer, schedule],
   )
   const onRemove = useCallback(
     (itemId: string, request: Promise<void>) => {
