@@ -26,8 +26,10 @@ first.
     deleted there leave the photo or recording field;
   - an all-blank submit causes no false "Answer removed";
   - on the homework page a failed "Try again" keeps the page when a read was applied meanwhile.
-- No new copy, look, component, token, request, dependency or backend change. The typed text is never
-  replaced by a read.
+- A small extra fix, for a fault that is on `main` too: after a removal that answers when its item was
+  remounted, the item is read again.
+- No new copy, look, component, token, dependency or backend change, and no new request but that read.
+  The typed text is never replaced by a read.
 
 ## Capabilities
 

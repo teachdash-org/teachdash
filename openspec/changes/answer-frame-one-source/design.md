@@ -181,6 +181,8 @@ Frame rules on the record:
   `sameAnswer`. For an `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is
   the one the own `PUT` returned is not external, so a finished unit that kept its old value (#1289)
   does not say "Not saved". After an O2 `PUT` the frame does not set the baseline to the sent value.
+- After its send a frame does not take the focus back when the student has moved it outside the form
+  meanwhile.
 - A10: a blank field whose baseline is blank does not move its baseline.
 - A19: after the entry's `check`, `submit` sends nothing when the value is blank, the baseline is
   blank and the shown stored answer differs from the value. No busy state; focus goes to the result
@@ -349,8 +351,10 @@ build.
 
 - [Merge conflict with #1349 in `LP` and `StudentLessonPage`] -> small edits there, compare again
   before the code.
-- [A frame remounted by "Reload" while its own removal is pending starts with the removed text; after
-  the 204 it keeps it as unsent] -> narrow, buttons of the reloading item are held; accepted.
+- [A frame remounted by "Reload" while its own removal is pending starts with the removed text] ->
+  a 204 whose frame is gone tells the new frame nothing (`web-student-content/R8-S1`); the page reads
+  the item again, and that read decides what is shown: without the entry the text stays as unsent and
+  the result goes. If that read fails, the old answer stays until the next read, as today.
 - [With A2 a photo field that lost a replaced photo can be saved, which before was a 400 that stored
   nothing; the save removes the other device's new photo] -> before it the student sees "Result of
   your previous answer" with the stored photos in the result, and on the homework page also "Not
