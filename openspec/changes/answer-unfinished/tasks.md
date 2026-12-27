@@ -27,8 +27,8 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 5. Backend: removers and events
 
-- [ ] 5.1 Restart, reset and move (design.md "Removers"). Verify: answers/R15-S15 to S17, R16-S11, S12, R25-S19 to S23, S25, S26, items/R11-S10 to S12 pass, and the existing restart, reset and move classes
-- [ ] 5.2 `UnfinishedChanged`, the hub method and the publishers of design.md "Live events". Verify: live-lesson/R5-S9 to S14 pass, and the existing `LiveAnswer*` and `LiveDraftDrop*` classes
+- [x] 5.1 Restart, reset and move (design.md "Removers"). Verify: answers/R15-S15 to S17, R16-S11, S12, R25-S19 to S23, S25, S26, items/R11-S10 to S12 pass, and the existing restart, reset and move classes
+- [x] 5.2 `UnfinishedChanged`, the hub method and the publishers of design.md "Live events". Verify: live-lesson/R5-S9 to S14 pass, and the existing `LiveAnswer*` and `LiveDraftDrop*` classes
 
 ## 6. Backend: send of a homework
 
