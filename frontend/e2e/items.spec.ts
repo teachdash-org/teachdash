@@ -101,7 +101,7 @@ function tabKey(browserName: string) {
 }
 
 async function tabTo(page: Page, key: string, control: Locator) {
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < 60; step++) {
     await page.keyboard.press(key)
     if (await control.evaluate((el) => el === document.activeElement)) break
   }
@@ -9395,8 +9395,8 @@ test('[web-content-items/R14-S6] No skip link without an editor head to go to', 
   const stops = async () => {
     await renameLesson(page).focus()
     const names: string[] = []
-    // as many presses as reach "Add part" past the head's five controls
-    for (let step = 0; step < 16; step++) {
+    // as many presses as reach "Add part" past the selected part's head
+    for (let step = 0; step < 17; step++) {
       await page.keyboard.press('Tab')
       names.push(
         await page.evaluate(() => {
