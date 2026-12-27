@@ -69,7 +69,7 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 - **AND** no log line contains a term, a definition or a context
 
 ### Requirement: R13 A student practises terms by course
-`GET /api/student/vocabulary/practice` with `kind=TERM` SHALL answer `{mode, groups: [{groupId, course, total, learned}], groupId, tasks}`, `no-store`: a group per course the terms were added for, `course` null if deleted or unassigned; `groupId` opaque and stable. The optional `groupId` names one (not a UUID: 400), else the one with most entries. Tasks, size, order and 409 as R7, within the group. R6 checks a term within its group. `kind` other than `WORD`, `TERM` or blank: 400.
+`GET /api/student/vocabulary/practice` with `kind=TERM` SHALL answer `{mode, groups: [{groupId, course, total, learned}], groupId, tasks}`, `no-store`: a group per course the terms were added for (`course` null if deleted or unassigned), by `total`, newest entry (both descending), then `groupId`. An optional `groupId` names one (not a UUID: 400); absent or blank: the first. Tasks, size, order, 409 as R7; they and R6 stay in the group. `kind` other than `WORD`, `TERM` or blank: 400.
 
 #### Scenario: vocabulary/R13-S1 A term batch has the exact shape for each mode
 - **GIVEN** a student with an assigned course "Физика" (instruction `ru`, no target) with four never practised terms "Сила" / "F = m·a", "Масса" / "мера инертности", "Ёж" / "зверь с иглами" and "Путь" / "s = v·t", and an assigned course "Maths" (instruction `en`) with one term "set" / "a collection"
@@ -85,9 +85,11 @@ An entry SHALL have `kind` `WORD` (course with a target language) or `TERM` (wit
 - **AND** the batch and the answer of "Biology" are 200, and no option of the 50 batches is a definition of "Химия"
 
 #### Scenario: vocabulary/R13-S3 The groups of deleted and unassigned courses stay apart and keep their id
-- **GIVEN** a student with the term "set" in two courses with no target language "Maths" and "Sets", and "Сила" in a third, "Физика", each group with its `groupId` read before
-- **WHEN** the teacher deletes "Maths" and "Sets" and unassigns "Физика", the student gets `TYPE` batches with `kind` "TERM" for each `groupId`, and "Физика" is then assigned again
-- **THEN** after the deletion and unassignment there are three groups with `course` null, each with the `groupId` it had and its own task, both "set" apart, and no body contains "Физика"
+- **GIVEN** a student with courses with no target language "Maths" and "Sets" (instruction `en`) and "Физика" (instruction `ru`), each with four terms with four different definitions, no definition in two courses, "set" in both "Maths" and "Sets" and "Сила" in "Физика", each group with its `groupId` read before
+- **WHEN** the teacher deletes "Maths" and "Sets" and unassigns "Физика", the student gets `TYPE` and `CHOOSE` batches with `kind` "TERM" for each `groupId`, answers in each group one term in `CHOOSE` with its right definition and one with another definition of its group, and "Физика" is then assigned again
+- **THEN** after the deletion and unassignment there are three groups with `course` null, each with the `groupId` it had, which is not the id of its course, and no body contains "Физика"
+- **AND** each batch has the four terms of its group only, both "set" apart, and the `options` of every `CHOOSE` task are exactly the four definitions of that group
+- **AND** every `CHOOSE` answer is 200, never 409: correct for the right definition, wrong for the other
 - **AND** after assigning again "Физика" has the same `groupId` and its `course`, and adding "Сила" to it again is 409 `DUPLICATE_ENTRY`
 
 #### Scenario: vocabulary/R13-S4 With no groupId the fullest group is served, and a named group is used
@@ -427,9 +429,10 @@ A teacher SHALL `POST` (201), `PATCH` or `DELETE` (204) entries of an own studen
 
 #### Scenario: vocabulary/R5-S15 A teacher adds, lists, edits and deletes the terms of an own student
 - **GIVEN** teacher A, a student of A with native language `ru` and assigned courses of A "Физика" (instruction `ru`, no target) and "Maths" (instruction `en`, no target), a course of A with no target not assigned to the student, a course of teacher B with no target, a student of B with a term, and teacher B
-- **WHEN** A adds "Сила" / "F = m·a\nньютон" to "Физика" and "function" / "a rule" to "Maths", adds "Сила" again, adds to the unassigned course, to B's course and, for the student of B, to "Физика"; lists with `kind` "TERM" and with none; patches "function" with `translation` "a map"; deletes it; B lists, patches and deletes "Сила"; A then removes the student and adds, patches and deletes "Сила"
+- **WHEN** A adds "Сила" / "F = m·a\nньютон" to "Физика" and "function" / "a rule" to "Maths", adds "Сила" again, adds to the unassigned course, to B's course and, for the student of B, to "Физика"; lists with `kind` "TERM" and with none, and with `kind` "x" for the student and for the student of B; patches "function" with `translation` "a map"; deletes it; B lists, patches and deletes "Сила"; A then removes the student and adds, patches and deletes "Сила"
 - **THEN** the two adds are 201 with exactly the properties of an R1 response, `kind` "TERM", `addedBy` "TEACHER", `translationLanguage` null, `sourceLanguage` "ru" and "en", and `translation` "F = m·a ньютон" for "Сила"; the repeat is 409 `DUPLICATE_ENTRY`
 - **AND** the three other adds are 404, the `TERM` list has both terms and the list with no `kind` is empty, the patch is 200 and the delete 204
+- **AND** the list with `kind` "x" is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "kind", code: "INVALID_FORMAT"}]` for the student and 404 `NOT_FOUND`, not 400, for the student of B
 - **AND** every call of B and every call after the removal is 404 `NOT_FOUND`, and "Сила" is unchanged
 
 ### Requirement: R6 A student checks a trainer answer

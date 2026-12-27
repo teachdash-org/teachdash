@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. Every point below is decided by the main agent on the engineer's delegation; D1 and D3 partly come from the issue (#1290), marked "issue". Sources: `.agents/reports/dictionary-terms/clarify.md`, `researcher-1.md`, `researcher-2.md`.
+Unattended run. Every point below is decided by the main agent on the engineer's delegation; D1 and D3 partly come from the issue (#1290), marked "issue". Sources: `.agents/reports/dictionary-terms/clarify.md`, `researcher-1.md`, `researcher-2.md`, `spec-critic-1.md`.
 
 - **D1** (issue; decided by the main agent on the engineer's delegation). An entry has a kind, `word` or `term`. A course with a target language has words only, a course without one has terms only. The same term may be saved once per course; words keep today's uniqueness.
 - **D2** (decided by the main agent on the engineer's delegation). One migration, next free number, checked again right before the merge. Existing rows get `kind = 'word'` by a column default; no other value of an existing row changes, and today's index for words stays as it is.
@@ -30,6 +30,10 @@ Unattended run. Every point below is decided by the main agent on the engineer's
 - **D24** (decided by the main agent on the engineer's delegation). Scenarios that expect 409 for a course without a target language (`vocabulary` R1-S6, R5-S4, R10-S8, R11-S3, `item-wordlist` R3-S5 case (a)): that case leaves the scenario, a scenario of R12 or R4 holds the new answer; the case "target = native language" stays 409 with every assertion it has. No other assertion is removed. R3-S5: the body-before-language check moves to case (b).
 - **D25** (decided by the main agent on the engineer's delegation). A line of a term import, a skipped duplicate and a rejected line are reported as for words. A term that itself has a spaced dash is split at the dash unless a TAB is used, as for words today.
 - **D26** (decided by the main agent on the engineer's delegation). An edit of a term follows the rules of add: 409 `DUPLICATE_ENTRY` within `term_course_id`, also for a term whose course is deleted. A change of letter case only is allowed.
+- **D27** (decided by the main agent on the engineer's delegation). `CHOOSE`, batch and answer, gets scenarios for the group of a deleted and of an unassigned course; task 4.2 gets the break.
+- **D28** (decided by the main agent on the engineer's delegation). The constitution is not edited in this change. Its §9 says vocabulary applies only to courses with a target language; the owner's decision of 2026-12-26 in issue #1290 ("the dictionary stays, and courses of other subjects need the same for their terms") is newer and more specific, and governs here. A ready sentence for §9 goes to "Engineer must look", for the owner to accept.
+- **D29** (decided by the main agent on the engineer's delegation). The text of `vocabulary` R13 names the order of the groups and the blank `groupId`; the teacher's list with an unknown `kind` and `{}` to a term list get scenarios.
+- **D30** (decided by the main agent on the engineer's delegation). No behaviour change: a list stored with no language can only come from an API client until #1291, whose editor sends no language. The editor of today sends such a list back with a blank language and gets 400 until a language is chosen. Recorded in design and proposal.
 
 ## Research
 
@@ -70,7 +74,8 @@ None.
 - Letter case counts for terms, unlike words: "P" and "p" are two terms, and so are "Function" and "function" (D10). Practice stays as loose as for words.
 - Assertions removed from approved scenarios: the "no target language" case of `vocabulary` R1-S6, R5-S4, R10-S8, R11-S3 and `item-wordlist` R3-S5 (D24); `item-wordlist` R2-S4 (b) now checks a blank language (D23). Some of these scenario titles still say "No target language"; a title cannot change in a MODIFIED block.
 - `courseId` is required only to add or import a term. Edit, delete, list and practice work after the course is unassigned or deleted (D3).
-- Constitution section 9 says that language features ("translation, vocabulary") apply only to courses with a target language. The issue asks for terms in the courses without one. A term involves no translation; the constitution text is not changed here.
+- Until #1291 an API client can store a `wordlist` item with no `translationLanguage`. The editor of today sends it back with a blank language: the teacher gets 400 until a language is chosen (D30).
+- Constitution section 9 says that language features ("translation, vocabulary") apply only to courses with a target language. The owner's later and more specific decision in #1290 governs: the other courses get terms in the dictionary (D28). The constitution is not edited here. Ready sentence for the owner, to replace "Language features (translation, vocabulary) apply only to courses with a target language.": "The dictionary holds words with a translation only in courses with a target language, and terms with definitions in the other courses; translation applies only to courses with a target language."
 
 ## Impact
 

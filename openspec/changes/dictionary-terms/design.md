@@ -2,7 +2,7 @@
 
 ## Context
 
-`vocabulary_entries` (V34) has `translation_language not null` and one unique index on (student, source, translation language, folded lower-case text). Practice state (V38) and kept results (V57) hang on the entry id. Every course has an instruction language; a target language is optional and never changes. See proposal.md for the decisions (D1-D26) and the specs for behaviour.
+`vocabulary_entries` (V34) has `translation_language not null` and one unique index on (student, source, translation language, folded lower-case text). Practice state (V38) and kept results (V57) hang on the entry id. Every course has an instruction language; a target language is optional and never changes. See proposal.md for the decisions (D1-D30) and the specs for behaviour.
 
 ## Goals / Non-Goals
 
@@ -66,7 +66,7 @@ One helper turns line breaks into spaces: `\r\n|[\r\n\u2028\u2029\u0085]`, each 
 |---|---|---|---|
 | `VocabularyPracticeService.normalisation` (answer, CHOOSE batch) | `forLanguages(null, source)` throws NPE, 500 | terms call `forLanguages(source, null)` | R13-S1, R13-S6 |
 | `VocabularyPracticeService.PAIR_ORDER` | NPE on a tie of total, newest and source | the words read filters `kind = 'word'` | R2-S10 |
-| `VocabularyPracticeRepository.pairTranslations` | `= null` matches nothing, every CHOOSE 409 | query by `term_course_id` | R13-S2, R13-S6 |
+| `VocabularyPracticeRepository.pairTranslations` | `= null` matches nothing, every CHOOSE 409 | query by `term_course_id`, for the batch and the answer, also when the course is deleted (`course_id` null) | R13-S2, R13-S3, R13-S6 |
 | `WordlistRepository.keys` | nothing is "existing": repeats count, false `VOCABULARY_LIMIT_REACHED` | term branch | R10-S14, R4-S3 |
 | `WordlistItemType.studentView` | throws | omit the property; blank is corrupt | R2-S4, R2-S5 |
 | `WordlistAddService.payload` and the pair check | "Corrupt wordlist payload", or 409 | term path | R4-S1 |
@@ -96,6 +96,8 @@ Production lines, estimated from the code read: migration 20; entries (kind in r
 ## Invisible until #1291 and #1292
 
 No screen lists, practises or adds terms. The reads of the web carry no `kind`, so it sees words only (D5). "Add to my dictionary" on a `wordlist` item of a course with no target language now saves terms the web does not show (D13).
+
+Until #1291 only an API client can store a `wordlist` item with no `translationLanguage`. The editor of today sends such a list back with a blank language and gets 400 `INVALID_FORMAT` until the teacher chooses one. No rule changes for it (D30); the editor of #1291 sends no language.
 
 ## Risks / Trade-offs
 

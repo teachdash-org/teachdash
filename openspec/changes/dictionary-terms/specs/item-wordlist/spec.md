@@ -22,9 +22,9 @@ In such a course the add of R3 SHALL save terms (vocabulary R12): `text` the row
 - **AND** exactly one of Y's responses is 200 and the other 409 `VOCABULARY_LIMIT_REACHED`, and Y has 3 entries
 
 #### Scenario: item-wordlist/R4-S4 The add of terms keeps the access checks and logs no word
-- **GIVEN** a course with no target language of teacher A, a student not assigned to it, a student assigned with the lesson open, a teacher-only `wordlist` item in that lesson, and the log output captured
-- **WHEN** the first student posts `{"all": true}` and `{}`, the second posts both to the teacher-only item, and then adds all words of a visible item
-- **THEN** the first four are 404 `NOT_FOUND` and add nothing, the last is 200
+- **GIVEN** a course with no target language of teacher A, a student not assigned to it, a student assigned with the lesson open, a teacher-only and a visible `wordlist` item in that lesson, and the log output captured
+- **WHEN** the first student posts `{"all": true}` and `{}`, the second posts both to the teacher-only item, then `{}` and then `{"all": true}` to the visible item
+- **THEN** the first four are 404 `NOT_FOUND`, the fifth is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "words", code: "REQUIRED"}]`, none of the five adds anything, and the last is 200
 - **AND** the log holds no word and no definition
 
 ## MODIFIED Requirements
