@@ -65,7 +65,7 @@ variant SHALL be used only by a submit of the public pages (R43) and "Join {teac
 
 ### Requirement: R29 Busy button
 
-A button awaiting a request SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (not Log out: R36-S30). A busy label ends with "…" (Russian: a noun). Outside forced colours, a quiet row button keeping width for its busy label SHALL ring and fill only its shown icon and label.
+A button whose request runs SHALL be natively disabled and `aria-busy="true"`, with its busy label, no spinner and unchanged width. This covers only form submits, the deactivate dialog's "Deactivate", pressed row buttons, a mailed-link notice's "Send again" and a found student's "Send password link" (not Log out: R36-S30). A busy label ends with "…" (Russian: a noun). Outside forced colours, a quiet row button keeping width for its busy label SHALL ring and fill only its shown icon and label.
 
 #### Scenario: web-client/R29-S1 A busy button is disabled, marked busy and named by its busy label
 - **GIVEN** a `Button` with an idle label and a busy label, rendered idle and then busy (a unit test)
