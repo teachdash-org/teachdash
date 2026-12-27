@@ -1,5 +1,4 @@
 import {
-  use,
   useEffect,
   useId,
   useLayoutEffect,
@@ -41,12 +40,7 @@ import {
   type Part,
 } from '../api/parts'
 import { useAuth } from '../auth/AuthProvider'
-import {
-  entryFor,
-  ItemTypesContext,
-  typeNames,
-  type EditorCheck,
-} from '../items/registry'
+import { entryFor, typeNames, type EditorCheck } from '../items/registry'
 import { catalogueRow } from '../items/catalogue'
 import { FrameBanner, OWN_QUERY_CHANGE } from '../ui/AppFrame'
 import { BuilderHeader, UnseenActions } from '../ui/BuilderHeader'
@@ -70,6 +64,8 @@ import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
 import { rowName, rowParts } from '../ui/rowParts'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { nextSurviving } from './nextSurviving'
 import { StartLiveDialog } from './StartLiveDialog'
 import { usePendingFocus } from './usePendingFocus'
@@ -284,7 +280,6 @@ function LessonView({
   lessonId: string
 }) {
   const { t, i18n } = useTranslation()
-  const itemTypes = use(ItemTypesContext)
   const location = useLocation()
   const navigate = useNavigate()
   // The address as last rendered: an answer that arrives after another choice reads this,
@@ -314,6 +309,8 @@ function LessonView({
     hasTargetLanguage?: boolean
     failed: boolean
   }>()
+  const courseTypes = useCourseItemTypes(course?.hasTargetLanguage === false)
+  const itemTypes = courseTypes.types
   const [lessons, setLessons] = useState<ListedLesson[]>()
   const [parts, setParts] = useState<Part[]>()
   const [lessonsFailed, setLessonsFailed] = useState(false)
@@ -3875,750 +3872,759 @@ function LessonView({
   }
 
   return (
-    <Page
-      layout="builder"
-      editor={
-        wide && !notFound ? (
-          <EditorPane
-            view={editorView}
-            headingRef={editorHeading}
-            titleRef={titleInput}
-            actions={editorActions}
-            notice={headNotice}
-            heldFocusRef={heldFocus}
-          />
-        ) : undefined
-      }
-      aside={
-        treeInPlace ? (
-          <TreePane id={treeId}>{renderTree(false)}</TreePane>
-        ) : null
-      }
-    >
-      <BuilderHeader
-        title={title}
-        titleRef={heading}
-        back={
-          wide
-            ? undefined
-            : editorShown
-              ? {
-                  label: courseName,
-                  target: title,
-                  // With unsaved changes it asks first (R8-S26).
-                  onClick: (event) =>
-                    leaveItem(
-                      () => latestActions.current?.backToOutline(),
-                      event.currentTarget,
-                    ),
-                  avoidBelow: body,
-                }
-              : {
-                  label: courseName,
-                  onClick: () => void navigate(courseHref),
-                  avoidBelow: body,
-                }
-        }
-        course={wide && !treeInPlace && !notFound ? courseName : undefined}
-        treeButton={
-          showButtonShown ? (
-            <Button
-              ref={showButton}
-              variant="quiet"
-              icon="sidebar"
-              ariaExpanded={drawerShown}
-              ariaControls={treeId}
-              onClick={() => {
-                if (inPlace) {
-                  setHidden(false)
-                  // The current link is absent while the lessons load or after they failed.
-                  pendingFocus.set(() =>
-                    (currentLink.current ?? hideButton.current)?.focus(),
-                  )
-                } else {
-                  setDrawerAnnouncement('')
-                  setDrawerOpen(true)
-                }
-              }}
-            >
-              {t('tree.show')}
-            </Button>
+    <CourseItemTypesProvider value={courseTypes}>
+      <Page
+        layout="builder"
+        editor={
+          wide && !notFound ? (
+            <EditorPane
+              view={editorView}
+              headingRef={editorHeading}
+              titleRef={titleInput}
+              actions={editorActions}
+              notice={headNotice}
+              heldFocusRef={heldFocus}
+            />
           ) : undefined
         }
-        actions={
-          !headActions ? undefined : !selecting && pageReady && lesson ? (
-            <>
+        aside={
+          treeInPlace ? (
+            <TreePane id={treeId}>{renderTree(false)}</TreePane>
+          ) : null
+        }
+      >
+        <BuilderHeader
+          title={title}
+          titleRef={heading}
+          back={
+            wide
+              ? undefined
+              : editorShown
+                ? {
+                    label: courseName,
+                    target: title,
+                    // With unsaved changes it asks first (R8-S26).
+                    onClick: (event) =>
+                      leaveItem(
+                        () => latestActions.current?.backToOutline(),
+                        event.currentTarget,
+                      ),
+                    avoidBelow: body,
+                  }
+                : {
+                    label: courseName,
+                    onClick: () => void navigate(courseHref),
+                    avoidBelow: body,
+                  }
+          }
+          course={wide && !treeInPlace && !notFound ? courseName : undefined}
+          treeButton={
+            showButtonShown ? (
               <Button
+                ref={showButton}
                 variant="quiet"
-                icon="pencil"
-                ariaLabel={t('lessons.rename.actionFor', {
-                  title: lesson.title,
-                })}
-                onClick={(event) => {
-                  // As the part buttons do, so the same status text after the rename is new.
-                  setStatus(undefined)
-                  // The region is in the page before a rename answered in the phone editor
-                  // view fills it (R20-S27).
-                  setAnnouncement('')
-                  const dialog = { lesson, opener: event.currentTarget }
-                  lessonDialog.current = dialog
-                  setRenamingLesson(dialog)
+                icon="sidebar"
+                ariaExpanded={drawerShown}
+                ariaControls={treeId}
+                onClick={() => {
+                  if (inPlace) {
+                    setHidden(false)
+                    // The current link is absent while the lessons load or after they failed.
+                    pendingFocus.set(() =>
+                      (currentLink.current ?? hideButton.current)?.focus(),
+                    )
+                  } else {
+                    setDrawerAnnouncement('')
+                    setDrawerOpen(true)
+                  }
                 }}
               >
-                {t('lessons.rename.action')}
+                {t('tree.show')}
               </Button>
-              <ButtonLink
-                to={previewHref}
-                state={{
-                  title: lesson.title,
-                  courseTitle: loadedCourseTitle,
-                  userId,
-                }}
-                icon="eye"
-                ariaLabel={t('lessonPreview.actionFor', {
-                  title: lesson.title,
-                })}
-                onClick={(event) => {
-                  // A modified or middle click is the browser's (a new tab): no dialog, no
-                  // `preventDefault`. A plain one leaves through the guard (R21-S5, R21-S6).
-                  if (!isPlainClick(event)) return
-                  event.preventDefault()
-                  const state = {
+            ) : undefined
+          }
+          actions={
+            !headActions ? undefined : !selecting && pageReady && lesson ? (
+              <>
+                <Button
+                  variant="quiet"
+                  icon="pencil"
+                  ariaLabel={t('lessons.rename.actionFor', {
+                    title: lesson.title,
+                  })}
+                  onClick={(event) => {
+                    // As the part buttons do, so the same status text after the rename is new.
+                    setStatus(undefined)
+                    // The region is in the page before a rename answered in the phone editor
+                    // view fills it (R20-S27).
+                    setAnnouncement('')
+                    const dialog = { lesson, opener: event.currentTarget }
+                    lessonDialog.current = dialog
+                    setRenamingLesson(dialog)
+                  }}
+                >
+                  {t('lessons.rename.action')}
+                </Button>
+                <ButtonLink
+                  to={previewHref}
+                  state={{
                     title: lesson.title,
                     courseTitle: loadedCourseTitle,
                     userId,
-                  }
-                  leaveItem(
-                    () => void navigate(previewHref, { state }),
-                    event.currentTarget,
-                  )
-                }}
-              >
-                {t('lessonPreview.action')}
-              </ButtonLink>
-              <Button
-                ref={selectButton}
-                variant="quiet"
-                onClick={(event) => onSelect(event.currentTarget)}
-              >
-                {t('homeworkSelect.start')}
-              </Button>
-              <ButtonLink
-                to={importsPathFrom(courseId, lessonId)}
-                icon="plus"
-                onClick={(event) => {
-                  // As "Preview": only a plain click leaves through the guard.
-                  if (!isPlainClick(event)) return
-                  event.preventDefault()
-                  leaveItem(
-                    () => void navigate(importsPathFrom(courseId, lessonId)),
-                    event.currentTarget,
-                  )
-                }}
-              >
-                {t('imports.entry')}
-              </ButtonLink>
-              <Button
-                variant="quiet"
-                icon="play"
-                onClick={(event) => onStartLive(event.currentTarget)}
-              >
-                {t('live.start.action')}
-              </Button>
-            </>
-          ) : (
-            <UnseenActions
-              actions={[
-                { label: t('lessons.rename.action'), icon: 'pencil' },
-                { label: t('lessonPreview.action'), icon: 'eye' },
-                { label: t('homeworkSelect.start') },
-                { label: t('imports.entry'), icon: 'plus' },
-                { label: t('live.start.action'), icon: 'play' },
-              ]}
-            />
-          )
-        }
-      />
-      <BuilderBody ref={body}>
-        <FrameBanner />
-        {announcement === undefined ? null : (
-          <LiveStatus message={announcement} />
-        )}
-        {editorShown ? (
-          <EditorPane
-            phone
-            view={editorView}
-            headingRef={editorHeading}
-            titleRef={titleInput}
-            actions={editorActions}
-            notice={headNotice}
-            heldFocusRef={heldFocus}
-          />
-        ) : notFound ? (
-          <>
-            <StatusMessage tone="danger">
-              {t('parts.lessonNotFound')}
-            </StatusMessage>
-            <Text>
-              <TextLink to={courseHref}>{t('parts.toCourse')}</TextLink>
-            </Text>
-          </>
-        ) : loadError ? (
-          <ErrorWithRetry
-            message={t('parts.loadFailed')}
-            retryVariant="secondary"
-            busy={retrying}
-            retryRef={retryButton}
-            onRetry={() => void retry()}
-          />
-        ) : parts === undefined ? (
-          <Text>{t('ui.loading')}</Text>
-        ) : (
-          <>
-            {/* The list alert hides the part statuses, not the lesson's own rename. */}
-            <StatusMessage
-              id={status?.kind === 'itemMoved' ? movedStatusId : undefined}
-              tone={
-                status?.kind === 'gone' || status?.kind === 'error'
-                  ? 'danger'
-                  : 'success'
-              }
-            >
-              {status &&
-              !(
-                listError &&
-                status.kind !== 'gone' &&
-                status.kind !== 'error' &&
-                status.kind !== 'lessonRenamed' &&
-                status.kind !== 'itemMoved' &&
-                status.kind !== 'homework' &&
-                status.kind !== 'allShown'
-              )
-                ? status.kind === 'gone'
-                  ? t('parts.errors.gone')
-                  : status.kind === 'error'
-                    ? t('errors.generic')
-                    : status.kind === 'itemMoved'
-                      ? status.to === undefined
-                        ? t('items.movedTo', { part: status.title })
-                        : t('items.movedToLesson', { lesson: status.title })
-                      : status.kind === 'allShown'
-                        ? t('parts.visibility.allShown')
-                        : status.kind === 'homework'
-                          ? t('homeworkDialog.success', status)
-                          : status.kind === 'moved'
-                            ? t('parts.moved', status)
-                            : status.kind === 'lessonRenamed'
-                              ? t('lessons.renamed', { title: status.title })
-                              : t(`parts.${status.kind}`, {
-                                  title: status.title,
-                                })
-                : undefined}
-            </StatusMessage>
-            {status?.kind === 'itemMoved' && status.to !== undefined ? (
-              <Text>
-                <TextLink
-                  ref={movedLink}
-                  to={status.to}
-                  state={{ title: status.title, userId }}
+                  }}
+                  icon="eye"
+                  ariaLabel={t('lessonPreview.actionFor', {
+                    title: lesson.title,
+                  })}
                   onClick={(event) => {
-                    // As the head's "Preview": only a plain click with unsaved changes is
-                    // taken, to ask first (R17-S13).
-                    if (!leaveGuarded || !isPlainClick(event)) return
+                    // A modified or middle click is the browser's (a new tab): no dialog, no
+                    // `preventDefault`. A plain one leaves through the guard (R21-S5, R21-S6).
+                    if (!isPlainClick(event)) return
                     event.preventDefault()
-                    const { to, title: name } = status
+                    const state = {
+                      title: lesson.title,
+                      courseTitle: loadedCourseTitle,
+                      userId,
+                    }
                     leaveItem(
-                      () =>
-                        void navigate(to!, { state: { title: name, userId } }),
+                      () => void navigate(previewHref, { state }),
                       event.currentTarget,
                     )
                   }}
                 >
-                  {t('items.moveTo.openLesson', { lesson: status.title })}
-                </TextLink>
-              </Text>
-            ) : null}
-            {listError ? (
-              <ErrorWithRetry
-                message={t('parts.loadFailed')}
-                retryVariant="secondary"
-                busy={listRetrying}
-                retryRef={listRetry}
-                onRetry={() => void retryList()}
-              />
-            ) : null}
-            {!selecting && parts.some((part) => part.hidden) ? (
-              <ButtonRow flush>
+                  {t('lessonPreview.action')}
+                </ButtonLink>
                 <Button
-                  variant="secondary"
-                  ariaDisabled={showingAll}
-                  reserveLabel={t(
-                    showingAll
-                      ? 'parts.visibility.showAll'
-                      : 'parts.visibility.showingAll',
-                  )}
-                  onClick={(event) => void onShowAll(event.currentTarget)}
+                  ref={selectButton}
+                  variant="quiet"
+                  onClick={(event) => onSelect(event.currentTarget)}
                 >
-                  {t(
-                    showingAll
-                      ? 'parts.visibility.showingAll'
-                      : 'parts.visibility.showAll',
-                  )}
+                  {t('homeworkSelect.start')}
                 </Button>
-              </ButtonRow>
-            ) : null}
-            {parts.length === 0 ? (
-              // Under the load alert the list is not known to be empty (R12-S10).
-              listError ? null : (
-                <Text>
-                  {t(selecting ? 'homeworkSelect.noParts' : 'parts.empty')}
-                </Text>
-              )
+                <ButtonLink
+                  to={importsPathFrom(courseId, lessonId)}
+                  icon="plus"
+                  onClick={(event) => {
+                    // As "Preview": only a plain click leaves through the guard.
+                    if (!isPlainClick(event)) return
+                    event.preventDefault()
+                    leaveItem(
+                      () => void navigate(importsPathFrom(courseId, lessonId)),
+                      event.currentTarget,
+                    )
+                  }}
+                >
+                  {t('imports.entry')}
+                </ButtonLink>
+                <Button
+                  variant="quiet"
+                  icon="play"
+                  onClick={(event) => onStartLive(event.currentTarget)}
+                >
+                  {t('live.start.action')}
+                </Button>
+              </>
             ) : (
-              <PartList
-                label={t('parts.listLabel')}
-                before={skipLinkFirst}
-                {...reveal.listProps}
+              <UnseenActions
+                actions={[
+                  { label: t('lessons.rename.action'), icon: 'pencil' },
+                  { label: t('lessonPreview.action'), icon: 'eye' },
+                  { label: t('homeworkSelect.start') },
+                  { label: t('imports.entry'), icon: 'plus' },
+                  { label: t('live.start.action'), icon: 'play' },
+                ]}
+              />
+            )
+          }
+        />
+        <BuilderBody ref={body}>
+          <FrameBanner />
+          {announcement === undefined ? null : (
+            <LiveStatus message={announcement} />
+          )}
+          {editorShown ? (
+            <EditorPane
+              phone
+              view={editorView}
+              headingRef={editorHeading}
+              titleRef={titleInput}
+              actions={editorActions}
+              notice={headNotice}
+              heldFocusRef={heldFocus}
+            />
+          ) : notFound ? (
+            <>
+              <StatusMessage tone="danger">
+                {t('parts.lessonNotFound')}
+              </StatusMessage>
+              <Text>
+                <TextLink to={courseHref}>{t('parts.toCourse')}</TextLink>
+              </Text>
+            </>
+          ) : loadError ? (
+            <ErrorWithRetry
+              message={t('parts.loadFailed')}
+              retryVariant="secondary"
+              busy={retrying}
+              retryRef={retryButton}
+              onRetry={() => void retry()}
+            />
+          ) : parts === undefined ? (
+            <Text>{t('ui.loading')}</Text>
+          ) : (
+            <>
+              {/* The list alert hides the part statuses, not the lesson's own rename. */}
+              <StatusMessage
+                id={status?.kind === 'itemMoved' ? movedStatusId : undefined}
+                tone={
+                  status?.kind === 'gone' || status?.kind === 'error'
+                    ? 'danger'
+                    : 'success'
+                }
               >
-                {parts.map((part, index) => {
-                  const button =
-                    (kind: PartButton) =>
-                    (element: HTMLButtonElement | null) => {
-                      if (element) {
-                        partButtons.set(`${kind}:${part.id}`, element)
-                      } else {
-                        partButtons.delete(`${kind}:${part.id}`)
+                {status &&
+                !(
+                  listError &&
+                  status.kind !== 'gone' &&
+                  status.kind !== 'error' &&
+                  status.kind !== 'lessonRenamed' &&
+                  status.kind !== 'itemMoved' &&
+                  status.kind !== 'homework' &&
+                  status.kind !== 'allShown'
+                )
+                  ? status.kind === 'gone'
+                    ? t('parts.errors.gone')
+                    : status.kind === 'error'
+                      ? t('errors.generic')
+                      : status.kind === 'itemMoved'
+                        ? status.to === undefined
+                          ? t('items.movedTo', { part: status.title })
+                          : t('items.movedToLesson', { lesson: status.title })
+                        : status.kind === 'allShown'
+                          ? t('parts.visibility.allShown')
+                          : status.kind === 'homework'
+                            ? t('homeworkDialog.success', status)
+                            : status.kind === 'moved'
+                              ? t('parts.moved', status)
+                              : status.kind === 'lessonRenamed'
+                                ? t('lessons.renamed', { title: status.title })
+                                : t(`parts.${status.kind}`, {
+                                    title: status.title,
+                                  })
+                  : undefined}
+              </StatusMessage>
+              {status?.kind === 'itemMoved' && status.to !== undefined ? (
+                <Text>
+                  <TextLink
+                    ref={movedLink}
+                    to={status.to}
+                    state={{ title: status.title, userId }}
+                    onClick={(event) => {
+                      // As the head's "Preview": only a plain click with unsaved changes is
+                      // taken, to ask first (R17-S13).
+                      if (!leaveGuarded || !isPlainClick(event)) return
+                      event.preventDefault()
+                      const { to, title: name } = status
+                      leaveItem(
+                        () =>
+                          void navigate(to!, {
+                            state: { title: name, userId },
+                          }),
+                        event.currentTarget,
+                      )
+                    }}
+                  >
+                    {t('items.moveTo.openLesson', { lesson: status.title })}
+                  </TextLink>
+                </Text>
+              ) : null}
+              {listError ? (
+                <ErrorWithRetry
+                  message={t('parts.loadFailed')}
+                  retryVariant="secondary"
+                  busy={listRetrying}
+                  retryRef={listRetry}
+                  onRetry={() => void retryList()}
+                />
+              ) : null}
+              {!selecting && parts.some((part) => part.hidden) ? (
+                <ButtonRow flush>
+                  <Button
+                    variant="secondary"
+                    ariaDisabled={showingAll}
+                    reserveLabel={t(
+                      showingAll
+                        ? 'parts.visibility.showAll'
+                        : 'parts.visibility.showingAll',
+                    )}
+                    onClick={(event) => void onShowAll(event.currentTarget)}
+                  >
+                    {t(
+                      showingAll
+                        ? 'parts.visibility.showingAll'
+                        : 'parts.visibility.showAll',
+                    )}
+                  </Button>
+                </ButtonRow>
+              ) : null}
+              {parts.length === 0 ? (
+                // Under the load alert the list is not known to be empty (R12-S10).
+                listError ? null : (
+                  <Text>
+                    {t(selecting ? 'homeworkSelect.noParts' : 'parts.empty')}
+                  </Text>
+                )
+              ) : (
+                <PartList
+                  label={t('parts.listLabel')}
+                  before={skipLinkFirst}
+                  {...reveal.listProps}
+                >
+                  {parts.map((part, index) => {
+                    const button =
+                      (kind: PartButton) =>
+                      (element: HTMLButtonElement | null) => {
+                        if (element) {
+                          partButtons.set(`${kind}:${part.id}`, element)
+                        } else {
+                          partButtons.delete(`${kind}:${part.id}`)
+                        }
                       }
+                    // A part the hook has not started on yet (its first commit) is loading too.
+                    const partItems: PartItems = items.of(part.id) ?? {
+                      status: 'loading',
                     }
-                  // A part the hook has not started on yet (its first commit) is loading too.
-                  const partItems: PartItems = items.of(part.id) ?? {
-                    status: 'loading',
-                  }
-                  return (
-                    <PartHead
-                      key={part.id}
-                      partId={part.id}
-                      // A part with no items, whose items are loading or failed, or that is
-                      // hidden from students always shows its actions (R9-S18 to R9-S20,
-                      // R28-S1).
-                      revealed={reveal.isRevealed(
-                        part.id,
-                        partItems.status !== 'ready' ||
-                          partItems.items.length === 0 ||
-                          part.hidden === true,
-                      )}
-                      mark={part.hidden ? t('parts.hidden.mark') : undefined}
-                      busy={partItems.status === 'loading'}
-                      body={
-                        partItems.status === 'loading' ? (
-                          <Text>{t('ui.loading')}</Text>
-                        ) : partItems.status === 'failed' ? (
-                          <ErrorWithRetry
-                            message={t('items.loadFailed')}
-                            retryVariant="secondary"
-                            busy={partItems.retrying}
-                            retryRef={(element) => {
-                              if (element) {
-                                itemRetries.set(part.id, element)
-                              } else {
-                                itemRetries.delete(part.id)
+                    return (
+                      <PartHead
+                        key={part.id}
+                        partId={part.id}
+                        // A part with no items, whose items are loading or failed, or that is
+                        // hidden from students always shows its actions (R9-S18 to R9-S20,
+                        // R28-S1).
+                        revealed={reveal.isRevealed(
+                          part.id,
+                          partItems.status !== 'ready' ||
+                            partItems.items.length === 0 ||
+                            part.hidden === true,
+                        )}
+                        mark={part.hidden ? t('parts.hidden.mark') : undefined}
+                        busy={partItems.status === 'loading'}
+                        body={
+                          partItems.status === 'loading' ? (
+                            <Text>{t('ui.loading')}</Text>
+                          ) : partItems.status === 'failed' ? (
+                            <ErrorWithRetry
+                              message={t('items.loadFailed')}
+                              retryVariant="secondary"
+                              busy={partItems.retrying}
+                              retryRef={(element) => {
+                                if (element) {
+                                  itemRetries.set(part.id, element)
+                                } else {
+                                  itemRetries.delete(part.id)
+                                }
+                              }}
+                              onRetry={() => void retryItems(part.id)}
+                            />
+                          ) : (
+                            <ItemsBody
+                              title={part.title}
+                              items={partItems.items}
+                              selectedId={selectedItemId}
+                              onChoose={chooseItem}
+                              afterSelected={skipLinkSecond}
+                              select={
+                                selecting
+                                  ? {
+                                      checked: ticked,
+                                      onToggle: toggleTicked,
+                                      partHidden: part.hidden,
+                                    }
+                                  : undefined
                               }
-                            }}
-                            onRetry={() => void retryItems(part.id)}
-                          />
-                        ) : (
-                          <ItemsBody
-                            title={part.title}
-                            items={partItems.items}
-                            selectedId={selectedItemId}
-                            onChoose={chooseItem}
-                            afterSelected={skipLinkSecond}
-                            select={
-                              selecting
-                                ? {
-                                    checked: ticked,
-                                    onToggle: toggleTicked,
-                                    partHidden: part.hidden,
-                                  }
-                                : undefined
-                            }
-                            draft={
-                              !selecting &&
-                              pageDraft?.partId === part.id &&
-                              pageDraft.created === undefined
-                                ? {
-                                    type: pageDraft.type,
-                                    selected: draftSelected,
-                                    onChoose: (row) => {
-                                      if (wide)
-                                        row.focus({ preventScroll: true })
-                                    },
-                                  }
-                                : undefined
-                            }
-                            notice={
-                              partItems.notice === 'reloadFailed' ? (
-                                <ErrorWithRetry
-                                  message={t('items.loadFailed')}
-                                  retryVariant="secondary"
-                                  busy={partItems.retrying}
-                                  retryRef={(element) => {
+                              draft={
+                                !selecting &&
+                                pageDraft?.partId === part.id &&
+                                pageDraft.created === undefined
+                                  ? {
+                                      type: pageDraft.type,
+                                      selected: draftSelected,
+                                      onChoose: (row) => {
+                                        if (wide)
+                                          row.focus({ preventScroll: true })
+                                      },
+                                    }
+                                  : undefined
+                              }
+                              notice={
+                                partItems.notice === 'reloadFailed' ? (
+                                  <ErrorWithRetry
+                                    message={t('items.loadFailed')}
+                                    retryVariant="secondary"
+                                    busy={partItems.retrying}
+                                    retryRef={(element) => {
+                                      if (element) {
+                                        itemRetries.set(part.id, element)
+                                      } else {
+                                        itemRetries.delete(part.id)
+                                      }
+                                    }}
+                                    onRetry={() => void retryItems(part.id)}
+                                  />
+                                ) : partItems.notice === 'gone' ? (
+                                  <StatusMessage tone="danger">
+                                    {t('items.errors.gone')}
+                                  </StatusMessage>
+                                ) : undefined
+                              }
+                            >
+                              {selecting ? null : (
+                                <ItemPicker
+                                  triggerRef={(element) => {
                                     if (element) {
-                                      itemRetries.set(part.id, element)
+                                      addItems.set(part.id, element)
                                     } else {
-                                      itemRetries.delete(part.id)
+                                      addItems.delete(part.id)
                                     }
                                   }}
-                                  onRetry={() => void retryItems(part.id)}
+                                  {...pickers.propsFor(part.id)}
+                                  hasTargetLanguage={course?.hasTargetLanguage}
+                                  onOpenChange={(open) => {
+                                    // A running item request or part move holds the page: a
+                                    // picker does not open meanwhile (R3-S10, R3-S26).
+                                    if (open && moveLocked()) return
+                                    // With unsaved changes it asks before the picker opens, and
+                                    // "Keep editing" returns to this "Add item" (M24, R8-S23).
+                                    if (open && openItemChanged) {
+                                      ask(
+                                        () =>
+                                          latestActions.current?.openPickerDiscarding(
+                                            part.id,
+                                          ),
+                                        addItems.get(part.id) ?? null,
+                                      )
+                                      return
+                                    }
+                                    pickers.propsFor(part.id).onOpenChange(open)
+                                  }}
+                                  onPick={(type, entry) =>
+                                    pickType(part.id, type, entry)
+                                  }
                                 />
-                              ) : partItems.notice === 'gone' ? (
-                                <StatusMessage tone="danger">
-                                  {t('items.errors.gone')}
-                                </StatusMessage>
-                              ) : undefined
-                            }
-                          >
-                            {selecting ? null : (
-                              <ItemPicker
-                                triggerRef={(element) => {
-                                  if (element) {
-                                    addItems.set(part.id, element)
-                                  } else {
-                                    addItems.delete(part.id)
-                                  }
-                                }}
-                                {...pickers.propsFor(part.id)}
-                                hasTargetLanguage={course?.hasTargetLanguage}
-                                onOpenChange={(open) => {
-                                  // A running item request or part move holds the page: a
-                                  // picker does not open meanwhile (R3-S10, R3-S26).
-                                  if (open && moveLocked()) return
-                                  // With unsaved changes it asks before the picker opens, and
-                                  // "Keep editing" returns to this "Add item" (M24, R8-S23).
-                                  if (open && openItemChanged) {
-                                    ask(
-                                      () =>
-                                        latestActions.current?.openPickerDiscarding(
-                                          part.id,
-                                        ),
-                                      addItems.get(part.id) ?? null,
-                                    )
-                                    return
-                                  }
-                                  pickers.propsFor(part.id).onOpenChange(open)
-                                }}
-                                onPick={(type, entry) =>
-                                  pickType(part.id, type, entry)
-                                }
-                              />
-                            )}
-                          </ItemsBody>
-                        )
-                      }
-                      count={
-                        partItems.status === 'ready'
-                          ? t('items.count', { count: partItems.items.length })
-                          : undefined
-                      }
-                      title={part.title}
-                      headingRef={(element) => {
-                        if (element) {
-                          heads.set(part.id, element)
-                        } else {
-                          heads.delete(part.id)
+                              )}
+                            </ItemsBody>
+                          )
                         }
-                      }}
-                      deleteAction={
-                        selecting ? undefined : (
-                          <Button
-                            ref={button('delete')}
-                            variant="muted"
-                            ariaLabel={t('parts.delete.actionFor', {
-                              title: part.title,
-                            })}
-                            onClick={(event) => {
-                              if (moveLocked()) return
-                              // A dialog takes focus off the part: the head stays (R9-S35).
-                              reveal.markAction(part.id)
-                              setStatus(undefined)
-                              setVisibilityAlert(undefined)
-                              setDeleting({ part, opener: event.currentTarget })
-                            }}
-                          >
-                            {t('parts.delete.action')}
-                          </Button>
-                        )
-                      }
-                      notice={
-                        !selecting && visibilityAlert?.partId === part.id ? (
-                          <StatusMessage tone="danger" id={visibilityAlertId}>
-                            {t(visibilityAlert.message)}
-                          </StatusMessage>
-                        ) : undefined
-                      }
-                      actions={
-                        selecting ? undefined : (
-                          <>
+                        count={
+                          partItems.status === 'ready'
+                            ? t('items.count', {
+                                count: partItems.items.length,
+                              })
+                            : undefined
+                        }
+                        title={part.title}
+                        headingRef={(element) => {
+                          if (element) {
+                            heads.set(part.id, element)
+                          } else {
+                            heads.delete(part.id)
+                          }
+                        }}
+                        deleteAction={
+                          selecting ? undefined : (
                             <Button
-                              ref={button('rename')}
+                              ref={button('delete')}
                               variant="muted"
-                              compact
-                              ariaLabel={t('parts.rename.actionFor', {
+                              ariaLabel={t('parts.delete.actionFor', {
                                 title: part.title,
                               })}
                               onClick={(event) => {
                                 if (moveLocked()) return
+                                // A dialog takes focus off the part: the head stays (R9-S35).
                                 reveal.markAction(part.id)
                                 setStatus(undefined)
                                 setVisibilityAlert(undefined)
-                                setRenaming({
+                                setDeleting({
                                   part,
                                   opener: event.currentTarget,
                                 })
                               }}
                             >
-                              {t('parts.rename.action')}
+                              {t('parts.delete.action')}
                             </Button>
-                            <Button
-                              ref={button('up')}
-                              variant="muted"
-                              compact
-                              disabled={index === 0}
-                              ariaLabel={t('parts.move.upFor', {
-                                title: part.title,
-                              })}
-                              onClick={() => void onMove(part, 'up')}
-                            >
-                              {t('parts.move.up')}
-                            </Button>
-                            <Button
-                              ref={button('down')}
-                              variant="muted"
-                              compact
-                              disabled={index === parts.length - 1}
-                              ariaLabel={t('parts.move.downFor', {
-                                title: part.title,
-                              })}
-                              onClick={() => void onMove(part, 'down')}
-                            >
-                              {t('parts.move.down')}
-                            </Button>
-                            <Button
-                              ref={button('visibility')}
-                              variant="muted"
-                              compact
-                              ariaDisabled={visibilityBusy === part.id}
-                              ariaDescribedBy={
-                                visibilityAlert?.partId === part.id
-                                  ? visibilityAlertId
-                                  : undefined
-                              }
-                              ariaLabel={t(
-                                part.hidden
-                                  ? 'parts.visibility.showFor'
-                                  : 'parts.visibility.hideFor',
-                                { title: part.title },
-                              )}
-                              onClick={() => void onVisibility(part)}
-                            >
-                              {t(
-                                part.hidden
-                                  ? 'parts.visibility.show'
-                                  : 'parts.visibility.hide',
-                              )}
-                            </Button>
-                          </>
-                        )
-                      }
-                    />
-                  )
-                })}
-              </PartList>
-            )}
-            {selecting ? (
-              <SelectBar
-                count={selectedIds.length}
-                message={barMessage?.kind}
-                nothing={nothingSelectable}
-                onAdd={onAddToHomework}
-                onCancel={cancelSelection}
-                cancelRef={cancelSelect}
-              />
-            ) : (
-              <AddPartRow>
-                <Button
-                  ref={addButton}
-                  variant="quiet"
-                  icon="plus"
-                  onClick={(event) => {
-                    if (moveLocked()) return
-                    setStatus(undefined)
-                    setCreating({ opener: event.currentTarget })
-                  }}
-                >
-                  {t('parts.add')}
-                </Button>
-              </AddPartRow>
-            )}
-          </>
-        )}
-        {selecting && homeworkDialog ? (
-          <HomeworkDialog
-            courseId={courseId}
-            items={selectedItems()}
-            lang={contentLang}
-            draft={homeworkDraft}
-            setDraft={setHomeworkDraft}
-            opener={homeworkDialog.opener}
-            onCancel={() => setHomeworkDialog(undefined)}
-            onAdded={onHomeworkAdded}
-            onGone={reloadAllItems}
-            onRefusedHidden={() => void rereadVisibility()}
-          />
-        ) : null}
-        {startingLive ? (
-          <StartLiveDialog
-            courseId={courseId}
-            lessonId={lessonId}
-            courseHref={courseHref}
-            opener={startingLive.opener}
-            fallbackFocus={heading}
-            onCancel={() => setStartingLive(undefined)}
-            onGone={showGone}
-          />
-        ) : null}
-        {creating ? (
-          <CreatePartDialog
-            courseId={courseId}
-            lessonId={lessonId}
-            opener={creating.opener}
-            onCancel={() => setCreating(undefined)}
-            onCreated={onCreated}
-            onNotFound={showGone}
-          />
-        ) : null}
-        {renaming ? (
-          <RenamePartDialog
-            courseId={courseId}
-            lessonId={lessonId}
-            part={renaming.part}
-            opener={renaming.opener}
-            onCancel={() => setRenaming(undefined)}
-            onRenamed={onRenamed}
-            onGone={() =>
-              onPartGone(renaming.part.id, () => setRenaming(undefined), true)
-            }
-          />
-        ) : null}
-        {deleting ? (
-          <DeletePartDialog
-            courseId={courseId}
-            lessonId={lessonId}
-            part={deleting.part}
-            opener={deleting.opener}
-            onCancel={() => setDeleting(undefined)}
-            onDeleted={() => onDeleted(deleting.part)}
-            onGone={() =>
-              onPartGone(deleting.part.id, () => setDeleting(undefined))
-            }
-          />
-        ) : null}
-        {deletingItem ? (
-          <DeleteItemDialog
-            heading={deletingItem.heading}
-            position={deletingItem.index + 1}
-            total={deletingItem.total}
-            partTitle={deletingItem.partTitle}
-            opener={deletingItem.opener}
-            fallbackFocus={deleteHead}
-            read={(signal) =>
-              itemDeleteImpact(
-                courseId,
-                lessonId,
-                deletingItem.partId,
-                deletingItem.itemId,
-                signal,
-              )
-            }
-            send={() => deleteOpenItem(deletingItem)}
-            onCancel={() => setDeletingItem(undefined)}
-            onGone={() => openItemGone(deletingItem)}
-          />
-        ) : null}
-        {movingItem ? (
-          <MoveItemDialog
-            source={{ courseId, lessonId, partId: movingItem.partId }}
-            heading={movingItem.heading}
-            opener={movingItem.opener}
-            fallbackFocus={moveHead}
-            onCancel={() => {
-              // No head is left after the browser's Back on a phone: the item's row.
-              if (!moveHead.current) {
-                deleteFocus.current = {
-                  partId: movingItem.partId,
-                  neighbour: movingItem.itemId,
-                }
+                          )
+                        }
+                        notice={
+                          !selecting && visibilityAlert?.partId === part.id ? (
+                            <StatusMessage tone="danger" id={visibilityAlertId}>
+                              {t(visibilityAlert.message)}
+                            </StatusMessage>
+                          ) : undefined
+                        }
+                        actions={
+                          selecting ? undefined : (
+                            <>
+                              <Button
+                                ref={button('rename')}
+                                variant="muted"
+                                compact
+                                ariaLabel={t('parts.rename.actionFor', {
+                                  title: part.title,
+                                })}
+                                onClick={(event) => {
+                                  if (moveLocked()) return
+                                  reveal.markAction(part.id)
+                                  setStatus(undefined)
+                                  setVisibilityAlert(undefined)
+                                  setRenaming({
+                                    part,
+                                    opener: event.currentTarget,
+                                  })
+                                }}
+                              >
+                                {t('parts.rename.action')}
+                              </Button>
+                              <Button
+                                ref={button('up')}
+                                variant="muted"
+                                compact
+                                disabled={index === 0}
+                                ariaLabel={t('parts.move.upFor', {
+                                  title: part.title,
+                                })}
+                                onClick={() => void onMove(part, 'up')}
+                              >
+                                {t('parts.move.up')}
+                              </Button>
+                              <Button
+                                ref={button('down')}
+                                variant="muted"
+                                compact
+                                disabled={index === parts.length - 1}
+                                ariaLabel={t('parts.move.downFor', {
+                                  title: part.title,
+                                })}
+                                onClick={() => void onMove(part, 'down')}
+                              >
+                                {t('parts.move.down')}
+                              </Button>
+                              <Button
+                                ref={button('visibility')}
+                                variant="muted"
+                                compact
+                                ariaDisabled={visibilityBusy === part.id}
+                                ariaDescribedBy={
+                                  visibilityAlert?.partId === part.id
+                                    ? visibilityAlertId
+                                    : undefined
+                                }
+                                ariaLabel={t(
+                                  part.hidden
+                                    ? 'parts.visibility.showFor'
+                                    : 'parts.visibility.hideFor',
+                                  { title: part.title },
+                                )}
+                                onClick={() => void onVisibility(part)}
+                              >
+                                {t(
+                                  part.hidden
+                                    ? 'parts.visibility.show'
+                                    : 'parts.visibility.hide',
+                                )}
+                              </Button>
+                            </>
+                          )
+                        }
+                      />
+                    )
+                  })}
+                </PartList>
+              )}
+              {selecting ? (
+                <SelectBar
+                  count={selectedIds.length}
+                  message={barMessage?.kind}
+                  nothing={nothingSelectable}
+                  onAdd={onAddToHomework}
+                  onCancel={cancelSelection}
+                  cancelRef={cancelSelect}
+                />
+              ) : (
+                <AddPartRow>
+                  <Button
+                    ref={addButton}
+                    variant="quiet"
+                    icon="plus"
+                    onClick={(event) => {
+                      if (moveLocked()) return
+                      setStatus(undefined)
+                      setCreating({ opener: event.currentTarget })
+                    }}
+                  >
+                    {t('parts.add')}
+                  </Button>
+                </AddPartRow>
+              )}
+            </>
+          )}
+          {selecting && homeworkDialog ? (
+            <HomeworkDialog
+              courseId={courseId}
+              items={selectedItems()}
+              lang={contentLang}
+              draft={homeworkDraft}
+              setDraft={setHomeworkDraft}
+              opener={homeworkDialog.opener}
+              onCancel={() => setHomeworkDialog(undefined)}
+              onAdded={onHomeworkAdded}
+              onGone={reloadAllItems}
+              onRefusedHidden={() => void rereadVisibility()}
+            />
+          ) : null}
+          {startingLive ? (
+            <StartLiveDialog
+              courseId={courseId}
+              lessonId={lessonId}
+              courseHref={courseHref}
+              opener={startingLive.opener}
+              fallbackFocus={heading}
+              onCancel={() => setStartingLive(undefined)}
+              onGone={showGone}
+            />
+          ) : null}
+          {creating ? (
+            <CreatePartDialog
+              courseId={courseId}
+              lessonId={lessonId}
+              opener={creating.opener}
+              onCancel={() => setCreating(undefined)}
+              onCreated={onCreated}
+              onNotFound={showGone}
+            />
+          ) : null}
+          {renaming ? (
+            <RenamePartDialog
+              courseId={courseId}
+              lessonId={lessonId}
+              part={renaming.part}
+              opener={renaming.opener}
+              onCancel={() => setRenaming(undefined)}
+              onRenamed={onRenamed}
+              onGone={() =>
+                onPartGone(renaming.part.id, () => setRenaming(undefined), true)
               }
-              setMovingItem(undefined)
-            }}
-            onPageGone={showGone}
-            onItemGone={() => moveItemGone(movingItem)}
-            readImpact={(signal) =>
-              itemDeleteImpact(
-                courseId,
-                lessonId,
-                movingItem.partId,
-                movingItem.itemId,
-                signal,
-              )
-            }
-            onMove={(place) => moveOpenItem(movingItem, place)}
-            onInHomework={() => void rereadVisibility()}
-          />
-        ) : null}
-        {discarding ? (
-          <DiscardChangesDialog
-            opener={discarding.opener}
-            fallbackFocus={editorFallback}
-            onCancel={() => setDiscarding(undefined)}
-            onConfirm={() => {
-              confirmed.current = discarding.proceed
-              setDiscarding(undefined)
-            }}
-          />
-        ) : null}
-        {creatingLesson ? (
-          // Rendered outside the drawer: a dialog's cancel and close would reach the
-          // drawer's own handlers through the React tree.
-          <CreateLessonDialog
-            courseId={courseId}
-            opener={creatingLesson.opener}
-            onCancel={() => closeLessonCreate(creatingLesson.opener)}
-            onCreated={(created) => onLessonCreated(created, creatingLesson)}
-            onNotFound={showGone}
-          />
-        ) : null}
-        {renamingLesson ? (
-          <RenameLessonDialog
-            courseId={courseId}
-            lesson={renamingLesson.lesson}
-            opener={renamingLesson.opener}
-            onCancel={() => closeLessonRename(renamingLesson.opener)}
-            onRenamed={(renamed) => onLessonRenamed(renamed, renamingLesson)}
-            onGone={showGone}
-          />
-        ) : null}
-        {drawerShown ? (
-          <TreeDrawer
-            id={treeId}
-            onClose={() => closeDrawer()}
-            initialFocus={currentLink}
-            status={drawerAnnouncement}
-          >
-            {renderTree(true)}
-          </TreeDrawer>
-        ) : null}
-      </BuilderBody>
-    </Page>
+            />
+          ) : null}
+          {deleting ? (
+            <DeletePartDialog
+              courseId={courseId}
+              lessonId={lessonId}
+              part={deleting.part}
+              opener={deleting.opener}
+              onCancel={() => setDeleting(undefined)}
+              onDeleted={() => onDeleted(deleting.part)}
+              onGone={() =>
+                onPartGone(deleting.part.id, () => setDeleting(undefined))
+              }
+            />
+          ) : null}
+          {deletingItem ? (
+            <DeleteItemDialog
+              heading={deletingItem.heading}
+              position={deletingItem.index + 1}
+              total={deletingItem.total}
+              partTitle={deletingItem.partTitle}
+              opener={deletingItem.opener}
+              fallbackFocus={deleteHead}
+              read={(signal) =>
+                itemDeleteImpact(
+                  courseId,
+                  lessonId,
+                  deletingItem.partId,
+                  deletingItem.itemId,
+                  signal,
+                )
+              }
+              send={() => deleteOpenItem(deletingItem)}
+              onCancel={() => setDeletingItem(undefined)}
+              onGone={() => openItemGone(deletingItem)}
+            />
+          ) : null}
+          {movingItem ? (
+            <MoveItemDialog
+              source={{ courseId, lessonId, partId: movingItem.partId }}
+              heading={movingItem.heading}
+              opener={movingItem.opener}
+              fallbackFocus={moveHead}
+              onCancel={() => {
+                // No head is left after the browser's Back on a phone: the item's row.
+                if (!moveHead.current) {
+                  deleteFocus.current = {
+                    partId: movingItem.partId,
+                    neighbour: movingItem.itemId,
+                  }
+                }
+                setMovingItem(undefined)
+              }}
+              onPageGone={showGone}
+              onItemGone={() => moveItemGone(movingItem)}
+              readImpact={(signal) =>
+                itemDeleteImpact(
+                  courseId,
+                  lessonId,
+                  movingItem.partId,
+                  movingItem.itemId,
+                  signal,
+                )
+              }
+              onMove={(place) => moveOpenItem(movingItem, place)}
+              onInHomework={() => void rereadVisibility()}
+            />
+          ) : null}
+          {discarding ? (
+            <DiscardChangesDialog
+              opener={discarding.opener}
+              fallbackFocus={editorFallback}
+              onCancel={() => setDiscarding(undefined)}
+              onConfirm={() => {
+                confirmed.current = discarding.proceed
+                setDiscarding(undefined)
+              }}
+            />
+          ) : null}
+          {creatingLesson ? (
+            // Rendered outside the drawer: a dialog's cancel and close would reach the
+            // drawer's own handlers through the React tree.
+            <CreateLessonDialog
+              courseId={courseId}
+              opener={creatingLesson.opener}
+              onCancel={() => closeLessonCreate(creatingLesson.opener)}
+              onCreated={(created) => onLessonCreated(created, creatingLesson)}
+              onNotFound={showGone}
+            />
+          ) : null}
+          {renamingLesson ? (
+            <RenameLessonDialog
+              courseId={courseId}
+              lesson={renamingLesson.lesson}
+              opener={renamingLesson.opener}
+              onCancel={() => closeLessonRename(renamingLesson.opener)}
+              onRenamed={(renamed) => onLessonRenamed(renamed, renamingLesson)}
+              onGone={showGone}
+            />
+          ) : null}
+          {drawerShown ? (
+            <TreeDrawer
+              id={treeId}
+              onClose={() => closeDrawer()}
+              initialFocus={currentLink}
+              status={drawerAnnouncement}
+            >
+              {renderTree(true)}
+            </TreeDrawer>
+          ) : null}
+        </BuilderBody>
+      </Page>
+    </CourseItemTypesProvider>
   )
 }

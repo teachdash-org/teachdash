@@ -1,5 +1,4 @@
 import {
-  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,7 +15,6 @@ import {
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
-import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -31,6 +29,8 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { countAnswers, nothingCounted, numberItems } from './liveAnswerCounts'
@@ -197,8 +197,8 @@ function Live({ sessionId }: { sessionId: string }) {
     [sessionId],
   )
 
-  const types = use(ItemTypesContext)
-  const numbered = numberItems(preview.parts, types)
+  const courseTypes = useCourseItemTypes(preview.targetLanguage === null)
+  const numbered = numberItems(preview.parts, courseTypes.types)
   const studentIds = participants.map(({ studentId }) => studentId)
   const answers = useLiveAnswers({
     courseId: lesson?.courseId ?? '',
@@ -447,126 +447,128 @@ function Live({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <HomeworkLayout
-      head={
-        <>
-          {running && wide ? (
-            <BackLink
+    <CourseItemTypesProvider value={courseTypes}>
+      <HomeworkLayout
+        head={
+          <>
+            {running && wide ? (
+              <BackLink
+                to={lessonHref}
+                onClick={(event) => void guard.guardClick(event, toLesson)}
+              >
+                {t('lessonPreview.back', { lesson: lessonName })}
+              </BackLink>
+            ) : null}
+            <TitleBar
+              title={heading}
+              reading
+              titleRef={title}
+              back={
+                running && !wide
+                  ? {
+                      label: preview.courseTitle ?? t('tree.course'),
+                      target: lessonName,
+                      onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                        guard.leave(toLesson, event.currentTarget),
+                      avoidBelow: head,
+                    }
+                  : undefined
+              }
+            />
+            <LiveHead
+              ref={head}
+              error={notFound ? t('live.notFound') : undefined}
+              notice={ended ? t('live.ended') : lost ? announcement : null}
+              // Each text stands in one region only.
+              announcement={ended || lost ? '' : announcement}
+              answerAnnouncement={ended ? '' : answerNews}
+              started={
+                session &&
+                t('live.started', {
+                  time: new Intl.DateTimeFormat(i18n.language, {
+                    dateStyle: 'long',
+                    timeStyle: 'short',
+                  }).format(new Date(session.startedAt)),
+                })
+              }
+              // null keeps the line's room until the first `state`.
+              connected={
+                !running
+                  ? undefined
+                  : marks === null
+                    ? null
+                    : t('live.connectedCount', {
+                        connected: participants.filter((each) => each.connected)
+                          .length,
+                        count: participants.length,
+                      })
+              }
+              action={
+                running ? (
+                  <FollowHead
+                    {...follow.head}
+                    clearElement={follow.clearElement}
+                    onPress={follow.press}
+                  >
+                    <Button
+                      variant="secondary"
+                      onClick={(event) => setEnding(event.currentTarget)}
+                    >
+                      {t('live.end.action')}
+                    </Button>
+                  </FollowHead>
+                ) : undefined
+              }
+            />
+            <LiveStatus message={running ? follow.announcement : ''} />
+          </>
+        }
+        panel={read.status === 'ready' ? sidePanel() : undefined}
+      >
+        {read.status === 'loading' ? (
+          <Text>{t('ui.loading')}</Text>
+        ) : read.status === 'failed' ? (
+          <ErrorWithRetry
+            message={t('live.loadFailed')}
+            retryVariant="secondary"
+            busy={read.retrying}
+            onRetry={() => {
+              setRead({ status: 'failed', retrying: true })
+              void load('retry')
+            }}
+          />
+        ) : read.status === 'notFound' ? (
+          <Text>
+            <TextLink to="/teacher">{t('lessons.toCourses')}</TextLink>
+          </Text>
+        ) : ended ? (
+          <Text>
+            <TextLink
               to={lessonHref}
               onClick={(event) => void guard.guardClick(event, toLesson)}
             >
-              {t('lessonPreview.back', { lesson: lessonName })}
-            </BackLink>
-          ) : null}
-          <TitleBar
-            title={heading}
-            reading
-            titleRef={title}
-            back={
-              running && !wide
-                ? {
-                    label: preview.courseTitle ?? t('tree.course'),
-                    target: lessonName,
-                    onClick: (event: MouseEvent<HTMLButtonElement>) =>
-                      guard.leave(toLesson, event.currentTarget),
-                    avoidBelow: head,
-                  }
-                : undefined
-            }
+              {t('live.toLesson')}
+            </TextLink>
+          </Text>
+        ) : (
+          lessonArea()
+        )}
+        {dialog}
+        {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
+        {ending && running ? (
+          <ConfirmCloseDialog
+            title={t('live.end.title')}
+            body={t('live.end.body')}
+            keepLabel={t('live.end.keep')}
+            confirmLabel={t('live.end.confirm')}
+            confirmingLabel={t('live.end.confirming')}
+            opener={ending}
+            fallbackFocus={title}
+            onCancel={() => setEnding(null)}
+            onConfirm={end}
           />
-          <LiveHead
-            ref={head}
-            error={notFound ? t('live.notFound') : undefined}
-            notice={ended ? t('live.ended') : lost ? announcement : null}
-            // Each text stands in one region only.
-            announcement={ended || lost ? '' : announcement}
-            answerAnnouncement={ended ? '' : answerNews}
-            started={
-              session &&
-              t('live.started', {
-                time: new Intl.DateTimeFormat(i18n.language, {
-                  dateStyle: 'long',
-                  timeStyle: 'short',
-                }).format(new Date(session.startedAt)),
-              })
-            }
-            // null keeps the line's room until the first `state`.
-            connected={
-              !running
-                ? undefined
-                : marks === null
-                  ? null
-                  : t('live.connectedCount', {
-                      connected: participants.filter((each) => each.connected)
-                        .length,
-                      count: participants.length,
-                    })
-            }
-            action={
-              running ? (
-                <FollowHead
-                  {...follow.head}
-                  clearElement={follow.clearElement}
-                  onPress={follow.press}
-                >
-                  <Button
-                    variant="secondary"
-                    onClick={(event) => setEnding(event.currentTarget)}
-                  >
-                    {t('live.end.action')}
-                  </Button>
-                </FollowHead>
-              ) : undefined
-            }
-          />
-          <LiveStatus message={running ? follow.announcement : ''} />
-        </>
-      }
-      panel={read.status === 'ready' ? sidePanel() : undefined}
-    >
-      {read.status === 'loading' ? (
-        <Text>{t('ui.loading')}</Text>
-      ) : read.status === 'failed' ? (
-        <ErrorWithRetry
-          message={t('live.loadFailed')}
-          retryVariant="secondary"
-          busy={read.retrying}
-          onRetry={() => {
-            setRead({ status: 'failed', retrying: true })
-            void load('retry')
-          }}
-        />
-      ) : read.status === 'notFound' ? (
-        <Text>
-          <TextLink to="/teacher">{t('lessons.toCourses')}</TextLink>
-        </Text>
-      ) : ended ? (
-        <Text>
-          <TextLink
-            to={lessonHref}
-            onClick={(event) => void guard.guardClick(event, toLesson)}
-          >
-            {t('live.toLesson')}
-          </TextLink>
-        </Text>
-      ) : (
-        lessonArea()
-      )}
-      {dialog}
-      {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
-      {ending && running ? (
-        <ConfirmCloseDialog
-          title={t('live.end.title')}
-          body={t('live.end.body')}
-          keepLabel={t('live.end.keep')}
-          confirmLabel={t('live.end.confirm')}
-          confirmingLabel={t('live.end.confirming')}
-          opener={ending}
-          fallbackFocus={title}
-          onCancel={() => setEnding(null)}
-          onConfirm={end}
-        />
-      ) : null}
-    </HomeworkLayout>
+        ) : null}
+      </HomeworkLayout>
+    </CourseItemTypesProvider>
   )
 }

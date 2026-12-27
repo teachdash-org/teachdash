@@ -1314,6 +1314,11 @@
         "full": "Word list",
         "description": "Words with translations the student can add to the dictionary."
       },
+      "termList": {
+        "short": "Terms",
+        "full": "Term list",
+        "description": "Terms with definitions the student can add to the dictionary."
+      },
       "other": {
         "short": "Other",
         "full": "Other item"

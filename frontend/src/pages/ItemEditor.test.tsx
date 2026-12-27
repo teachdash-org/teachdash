@@ -333,7 +333,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   })
   expect(writes()).toEqual([`POST ${itemsPath}`])
 
-  // and in a second run the application's registry gives the nineteen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer"
+  // and in a second run the application's registry as a course with no target language gives it the twenty entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Term list", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer"
   cleanup()
   backend([])
   open('')
@@ -375,7 +375,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.gaps })
+      .getByRole('list', { name: en.items.groups.material })
       .contains(registered[6]),
   ).toBe(true)
   expect(
@@ -390,7 +390,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.questions })
+      .getByRole('list', { name: en.items.groups.gaps })
       .contains(registered[9]),
   ).toBe(true)
   expect(
@@ -410,7 +410,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.orderMatch })
+      .getByRole('list', { name: en.items.groups.questions })
       .contains(registered[13]),
   ).toBe(true)
   expect(
@@ -430,13 +430,18 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.recorded })
+      .getByRole('list', { name: en.items.groups.orderMatch })
       .contains(registered[17]),
   ).toBe(true)
   expect(
     within(picker)
       .getByRole('list', { name: en.items.groups.recorded })
       .contains(registered[18]),
+  ).toBe(true)
+  expect(
+    within(picker)
+      .getByRole('list', { name: en.items.groups.recorded })
+      .contains(registered[19]),
   ).toBe(true)
   expect(registered.map((entry) => entry.textContent)).toEqual([
     `${en.items.types.theory.full}${en.items.types.theory.description}`,
@@ -445,6 +450,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
     `${en.items.types.video.full}${en.items.types.video.description}`,
     `${en.items.types.link.full}${en.items.types.link.description}`,
     `${en.items.types.embed.full}${en.items.types.embed.description}`,
+    `${en.items.types.termList.full}${en.items.types.termList.description}`,
     `${en.items.types.gapFill.full}${en.items.types.gapFill.description}`,
     `${en.items.types.dropdown.full}${en.items.types.dropdown.description}`,
     `${en.items.types.gapFillWordBox.full}${en.items.types.gapFillWordBox.description}`,

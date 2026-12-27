@@ -183,6 +183,7 @@ test('[web-item-embed/R1-S1] The embed entry', async () => {
     expect.stringMatching(/^Video/),
     expect.stringMatching(/^Link/),
     expect.stringMatching(/^Embed/),
+    expect.stringMatching(/^Term list/),
   ])
 })
 

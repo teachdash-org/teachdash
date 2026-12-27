@@ -14,6 +14,7 @@ import { App } from '../../App'
 import en from '../../i18n/en.json'
 import ru from '../../i18n/ru.json'
 import { setWide } from '../../test-viewport'
+import { icons } from '../../ui/icons'
 
 // A word list on the teacher's lesson page (web-item-wordlist R1), with the application's
 // registry and the backend answered by `fetch` stubs.
@@ -180,15 +181,15 @@ test.each<{
   run: string
   ui: string
   target: string | null | undefined
-  offered: boolean
+  last: 'wordlist' | 'termList' | undefined
 }>([
-  { run: 'a target language', ui: 'en', target: 'en', offered: true },
-  { run: 'no target language', ui: 'en', target: null, offered: false },
-  { run: 'a failed course', ui: 'en', target: undefined, offered: false },
-  { run: 'a target language', ui: 'ru', target: 'en', offered: true },
+  { run: 'a target language', ui: 'en', target: 'en', last: 'wordlist' },
+  { run: 'no target language', ui: 'en', target: null, last: 'termList' },
+  { run: 'a failed course', ui: 'en', target: undefined, last: undefined },
+  { run: 'a target language', ui: 'ru', target: 'en', last: 'wordlist' },
 ])(
   '[web-item-wordlist/R1-S2] The picker offers "Word list" only for a course with a target language: $run, $ui',
-  async ({ ui, target, offered }) => {
+  async ({ ui, target, last }) => {
     await i18next.changeLanguage(ui)
     backend([], target)
     open()
@@ -206,14 +207,14 @@ test.each<{
       types.embed,
     ].map(textOf)
     expect(entryNames(material)).toEqual(
-      offered ? [...always, textOf(types.wordlist)] : always,
+      last ? [...always, textOf(types[last])] : always,
     )
     // every other entry is there
-    expect(within(list).getAllByRole('button')).toHaveLength(offered ? 20 : 19)
-    if (!offered) return
+    expect(within(list).getAllByRole('button')).toHaveLength(last ? 20 : 19)
+    if (!last) return
     const entry = within(material).getAllByRole('button').at(-1)!
     expect(entry.querySelector('svg')).not.toBeNull()
-    expect(entry.textContent).toBe(textOf(types.wordlist))
+    expect(entry.textContent).toBe(textOf(types[last]))
   },
 )
 
@@ -443,6 +444,94 @@ test('[web-item-wordlist/R1-S8] A version conflict and "Load saved version" show
   expect(select().value).toBe('en')
 })
 
+test.each([
+  {
+    ui: 'en',
+    short: 'Terms',
+    full: 'Term list',
+    description:
+      'Terms with definitions the student can add to the dictionary.',
+  },
+  {
+    ui: 'ru',
+    short: 'Термины',
+    full: 'Список терминов',
+    description:
+      'Термины с определениями, которые ученик может добавить в словарь.',
+  },
+])(
+  '[web-item-wordlist/R4-S1] The picker offers "Term list", and the item is named a term list, $ui',
+  async ({ ui, short, full, description }) => {
+    await i18next.changeLanguage(ui)
+    const items = texts().items
+    backend([itemOf({ words: [word('Force', 'A push or a pull ')] })], null, {
+      [`GET ${itemsPath}/w1/delete-impact`]: () =>
+        json({ affectedStudents: 0 }),
+    })
+    open()
+    const row = () =>
+      within(screen.getByRole('list', { name: /Vocabulary/ })).getByRole(
+        'button',
+      )
+    await screen.findByRole('list', { name: /Vocabulary/ })
+    // the row, by the short name
+    await waitFor(() =>
+      expect(row().getAttribute('aria-label') ?? row().textContent).toBe(
+        `${short}, Force - A push or a pull`,
+      ),
+    )
+
+    // the entry is last in "Material", with the book icon, and there is no "Word list"
+    fireEvent.click(screen.getByRole('button', { name: items.add }))
+    const list = screen.getByRole('list', { name: items.picker.label })
+    const entry = within(
+      within(list).getByRole('list', { name: items.groups.material }),
+    )
+      .getAllByRole('button')
+      .at(-1)!
+    expect(entry.textContent).toBe(`${full}${description}`)
+    const book = render(<icons.book />)
+    expect(entry.querySelector('svg')!.innerHTML).toBe(
+      book.container.querySelector('svg')!.innerHTML,
+    )
+    book.unmount()
+    expect(
+      within(list).queryByRole('button', {
+        name: new RegExp(items.types.wordlist.full),
+      }),
+    ).toBeNull()
+    fireEvent.keyDown(entry, { key: 'Escape' })
+
+    // the editor heading, and the move and delete dialogs
+    fireEvent.click(row())
+    await waitFor(() =>
+      expect(
+        within(pane()).getByRole('heading', { level: 2 }).textContent,
+      ).toBe(full),
+    )
+    for (const { action, title } of [
+      { action: items.moveTo, title: items.moveTo.title },
+      { action: items.delete, title: items.delete.title },
+    ]) {
+      const press =
+        action === items.moveTo ? items.move.action : items.delete.action
+      fireEvent.click(screen.getByRole('button', { name: `${press}: ${full}` }))
+      const dialog = await screen.findByRole('dialog', {
+        name: title.replace('{{title}}', full),
+      })
+      expect(dialog.textContent).not.toMatch(
+        new RegExp(
+          `${items.types.wordlist.full}|${items.types.wordlist.short}(?!ulary)`,
+        ),
+      )
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: action.cancel }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+  },
+)
+
 test('[web-item-wordlist/R1-S9] A stored word list in a course with no target language is shown and editable', async () => {
   backend([itemOf(stored)], null, {
     [patch]: (init) => json(itemOf(JSON.parse(String(init!.body)).payload, 2)),
@@ -454,14 +543,19 @@ test('[web-item-wordlist/R1-S9] A stored word list in a course with no target la
     screen.getByRole('list', { name: 'Items in “Vocabulary”' }),
   ).getByRole('button')
   expect(row.getAttribute('aria-label') ?? row.textContent).toBe(
-    'Vocab, apple - яблоко',
+    'Terms, apple - яблоко',
   )
   expect(input('Word 3').value).toBe('house')
 
-  // the picker of that course has no "Word list"
+  // the picker of that course has "Term list" and no "Word list"
   fireEvent.click(screen.getByRole('button', { name: en.items.add }))
   const list = screen.getByRole('list', { name: en.items.picker.label })
-  expect(within(list).getAllByRole('button')).toHaveLength(19)
+  expect(within(list).getAllByRole('button')).toHaveLength(20)
+  expect(
+    within(list).getByRole('button', {
+      name: new RegExp(en.items.types.termList.full),
+    }),
+  ).toBeTruthy()
   expect(
     within(list).queryByRole('button', {
       name: new RegExp(en.items.types.wordlist.full),

@@ -23,6 +23,8 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ownLinkState } from './linkState'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
@@ -150,6 +152,7 @@ function Lesson({
         createVocabularyEntry({ courseId, lessonId, ...entry }),
     },
   )
+  const courseTypes = useCourseItemTypes(course?.targetLanguage === null)
   const heading =
     loaded.status === 'notFound'
       ? t('parts.pageTitleFallback')
@@ -161,99 +164,103 @@ function Lesson({
   const ready = loaded.status === 'ready' ? loaded : undefined
 
   return (
-    <Page layout="lesson">
-      {wide ? (
-        <BackLink to={courseLink}>
-          {t('studentLesson.back', { course: courseTitle })}
-        </BackLink>
-      ) : null}
-      <TitleBar
-        title={heading}
-        reading
-        titleRef={title}
-        back={
-          wide
-            ? undefined
-            : {
-                label: courseTitle,
-                onClick: () => void navigate(courseLink),
-                avoidBelow: intro,
-              }
-        }
-      />
-      <PageIntro ref={intro}>
-        <FrameBanner />
-        <LiveStatus message={announcement} />
-        {loaded.status === 'notFound' ? (
-          <>
-            <StatusMessage tone="danger">
-              {t('studentLesson.notFound')}
-            </StatusMessage>
-            <Text>
-              <TextLink to={courseLink}>{t('studentLesson.toCourse')}</TextLink>
-            </Text>
-          </>
-        ) : loaded.status === 'failed' ? (
-          <ErrorWithRetry
-            message={t('studentLesson.loadFailed')}
-            retryVariant="secondary"
-            busy={retrying}
-            retryRef={retryButton}
-            onRetry={retry}
-          />
-        ) : loaded.status === 'loading' ? (
-          <Text>{t('ui.loading')}</Text>
-        ) : loaded.lesson.parts.length === 0 ? (
-          <Text>{t('studentLesson.empty')}</Text>
-        ) : loaded.answersFailed ? (
-          <ErrorWithRetry
-            message={t('studentLesson.answersFailed')}
-            retryVariant="secondary"
-            busy={retrying}
-            retryRef={retryButton}
-            onRetry={retry}
+    <CourseItemTypesProvider value={courseTypes}>
+      <Page layout="lesson">
+        {wide ? (
+          <BackLink to={courseLink}>
+            {t('studentLesson.back', { course: courseTitle })}
+          </BackLink>
+        ) : null}
+        <TitleBar
+          title={heading}
+          reading
+          titleRef={title}
+          back={
+            wide
+              ? undefined
+              : {
+                  label: courseTitle,
+                  onClick: () => void navigate(courseLink),
+                  avoidBelow: intro,
+                }
+          }
+        />
+        <PageIntro ref={intro}>
+          <FrameBanner />
+          <LiveStatus message={announcement} />
+          {loaded.status === 'notFound' ? (
+            <>
+              <StatusMessage tone="danger">
+                {t('studentLesson.notFound')}
+              </StatusMessage>
+              <Text>
+                <TextLink to={courseLink}>
+                  {t('studentLesson.toCourse')}
+                </TextLink>
+              </Text>
+            </>
+          ) : loaded.status === 'failed' ? (
+            <ErrorWithRetry
+              message={t('studentLesson.loadFailed')}
+              retryVariant="secondary"
+              busy={retrying}
+              retryRef={retryButton}
+              onRetry={retry}
+            />
+          ) : loaded.status === 'loading' ? (
+            <Text>{t('ui.loading')}</Text>
+          ) : loaded.lesson.parts.length === 0 ? (
+            <Text>{t('studentLesson.empty')}</Text>
+          ) : loaded.answersFailed ? (
+            <ErrorWithRetry
+              message={t('studentLesson.answersFailed')}
+              retryVariant="secondary"
+              busy={retrying}
+              retryRef={retryButton}
+              onRetry={retry}
+            />
+          ) : null}
+        </PageIntro>
+        <StudentLessonParts
+          courseId={courseId}
+          lessonId={lessonId}
+          parts={ready?.lesson.parts ?? []}
+          answers={ready?.answers ?? noAnswers}
+          held={ready?.answersFailed ?? false}
+          generation={ready?.generation ?? 0}
+          lang={lang}
+          translation={translation}
+          onReload={reload}
+          recheck={recheck}
+          probe={probe}
+          onNotFound={notAvailable}
+          onStoredChange={report}
+        />
+        {loaded.status === 'ready' && hasRemovable(loaded) ? (
+          <LessonFooter>
+            <Button
+              variant="muted"
+              onClick={(event) => {
+                setAnnouncement('')
+                setRestartOpener(event.currentTarget)
+              }}
+            >
+              {t('studentLesson.restart.lesson.action')}
+            </Button>
+          </LessonFooter>
+        ) : null}
+        {restartOpener ? (
+          <RestartDialog
+            kind="lesson"
+            opener={restartOpener}
+            fallbackFocus={title}
+            request={() => deleteLessonAnswers(courseId, lessonId)}
+            onCancel={() => setRestartOpener(null)}
+            onDone={restarted}
+            onMissing={missing}
           />
         ) : null}
-      </PageIntro>
-      <StudentLessonParts
-        courseId={courseId}
-        lessonId={lessonId}
-        parts={ready?.lesson.parts ?? []}
-        answers={ready?.answers ?? noAnswers}
-        held={ready?.answersFailed ?? false}
-        generation={ready?.generation ?? 0}
-        lang={lang}
-        translation={translation}
-        onReload={reload}
-        recheck={recheck}
-        probe={probe}
-        onNotFound={notAvailable}
-        onStoredChange={report}
-      />
-      {loaded.status === 'ready' && hasRemovable(loaded) ? (
-        <LessonFooter>
-          <Button
-            variant="muted"
-            onClick={(event) => {
-              setAnnouncement('')
-              setRestartOpener(event.currentTarget)
-            }}
-          >
-            {t('studentLesson.restart.lesson.action')}
-          </Button>
-        </LessonFooter>
-      ) : null}
-      {restartOpener ? (
-        <RestartDialog
-          kind="lesson"
-          opener={restartOpener}
-          fallbackFocus={title}
-          request={() => deleteLessonAnswers(courseId, lessonId)}
-          onCancel={() => setRestartOpener(null)}
-          onDone={restarted}
-          onMissing={missing}
-        />
-      ) : null}
-    </Page>
+      </Page>
+    </CourseItemTypesProvider>
   )
 }

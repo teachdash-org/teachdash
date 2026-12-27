@@ -6,9 +6,9 @@ Frontend only: no "Failing tests" section and no test review stop. Each group la
 
 ## 1. The term entry and where the case is known
 
-- [ ] 1.1 Before any production change: the `before/` shot `picker-before` by `.agents/zshots.md`; verify the file exists
-- [ ] 1.2 The term entry, the one provider with the types and the flag, `items.types.termList`, the five pages (design.md decisions 1-3); verify web-item-wordlist R1-S2, R4-S1 picker and names, and web-content-items R2-S2, R2-S19, R2-S20 and R7-S1 (`pages/ItemEditor.test.tsx`, twenty entries through the lesson page)
-- [ ] 1.3 Run `pages/LessonPage.test.tsx` and the other page tests that open a picker in a course with no target language (its default course has none) and update what counts entries; verify they pass. The `ItemTypesContext` tests of the bare picker (`*/registered.test.tsx`, `*/entry.test.tsx`) get no swap: verify `items/catalogue.test.ts` and `items/registry.test.tsx` still pass with the new keys
+- [x] 1.1 Before any production change: the `before/` shot `picker-before` by `.agents/zshots.md`; verify the file exists
+- [x] 1.2 The term entry, the one provider with the types and the flag, `items.types.termList`, the five pages (design.md decisions 1-3); verify web-item-wordlist R1-S2, R4-S1 picker and names, and web-content-items R2-S2, R2-S19, R2-S20 and R7-S1 (`pages/ItemEditor.test.tsx`, twenty entries through the lesson page)
+- [x] 1.3 Run `pages/LessonPage.test.tsx` and the other page tests that open a picker in a course with no target language (its default course has none) and update what counts entries; verify they pass. The `ItemTypesContext` tests of the bare picker (`*/registered.test.tsx`, `*/entry.test.tsx`) get no swap: verify `items/catalogue.test.ts` and `items/registry.test.tsx` still pass with the new keys
 
 ## 2. The term editor
 

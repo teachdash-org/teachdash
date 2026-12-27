@@ -32,6 +32,8 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { useDebouncedCallback } from '../ui/useDebouncedCallback'
+import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvider'
+import { useCourseItemTypes } from '../items/wordlist/termList'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
 import { anchorOf, useFollowTeacher } from './useFollowTeacher'
@@ -513,6 +515,7 @@ export function StudentLivePage() {
         }),
     },
   )
+  const courseTypes = useCourseItemTypes(course?.targetLanguage === null)
   const heading = session?.lessonTitle || t('live.title')
   const ready = loaded.status === 'ready' ? loaded : undefined
   const again = read.status === 'ready' && !ended ? read.again : undefined
@@ -561,154 +564,160 @@ export function StudentLivePage() {
   }
 
   return (
-    <Page
-      layout="lesson"
-      ref={main}
-      onFocus={fieldClear.onFocus}
-      onPointerDown={fieldClear.onPointerDown}
-    >
-      {running && wide ? (
-        <BackLink to={courseLink}>
-          {t('studentLesson.back', { course: courseTitle })}
-        </BackLink>
-      ) : null}
-      <TitleBar
-        title={heading}
-        reading
-        titleRef={title}
-        back={
-          running && !wide
-            ? {
-                label: courseTitle,
-                onClick: () => void navigate(courseLink),
-                avoidBelow: intro,
-              }
-            : undefined
-        }
-      />
-      <PageIntro ref={intro}>
-        <LiveHead
-          notice={
-            ended
-              ? [t('live.ended'), unsent.size > 0 ? t('live.unsent') : '']
-                  .join(' ')
-                  .trim()
-              : lost
-                ? t('liveStream.lost')
-                : null
-          }
-          // The lost and the ended text stand in the notice only.
-          announcement={ended || lost ? '' : said.text}
-          action={
-            ended && ready ? (
-              <TextLink
-                to={`${courseLink}/lessons/${encodeURIComponent(lessonId ?? '')}`}
-              >
-                {t('live.toLesson')}
-              </TextLink>
-            ) : undefined
-          }
-          started={
-            session &&
-            t('live.started', {
-              time: new Intl.DateTimeFormat(i18n.language, {
-                dateStyle: 'long',
-                timeStyle: 'short',
-              }).format(new Date(session.startedAt)),
-            })
-          }
-          // null keeps the line's room until the first `state`.
-          connected={
-            !running || again
-              ? undefined
-              : teacherConnected === null
-                ? null
-                : t(
-                    teacherConnected
-                      ? 'live.teacherConnected'
-                      : 'live.teacherNotConnected',
-                  )
+    <CourseItemTypesProvider value={courseTypes}>
+      <Page
+        layout="lesson"
+        ref={main}
+        onFocus={fieldClear.onFocus}
+        onPointerDown={fieldClear.onPointerDown}
+      >
+        {running && wide ? (
+          <BackLink to={courseLink}>
+            {t('studentLesson.back', { course: courseTitle })}
+          </BackLink>
+        ) : null}
+        <TitleBar
+          title={heading}
+          reading
+          titleRef={title}
+          back={
+            running && !wide
+              ? {
+                  label: courseTitle,
+                  onClick: () => void navigate(courseLink),
+                  avoidBelow: intro,
+                }
+              : undefined
           }
         />
-        {read.status === 'loading' ? (
-          <Text>{t('ui.loading')}</Text>
-        ) : read.status === 'failed' ? (
-          <ErrorWithRetry
-            message={t('live.loadFailed')}
-            retryVariant="secondary"
-            busy={read.retrying}
-            onRetry={() => {
-              setRead({ status: 'failed', retrying: true })
-              void readSession('first')
-            }}
+        <PageIntro ref={intro}>
+          <LiveHead
+            notice={
+              ended
+                ? [t('live.ended'), unsent.size > 0 ? t('live.unsent') : '']
+                    .join(' ')
+                    .trim()
+                : lost
+                  ? t('liveStream.lost')
+                  : null
+            }
+            // The lost and the ended text stand in the notice only.
+            announcement={ended || lost ? '' : said.text}
+            action={
+              ended && ready ? (
+                <TextLink
+                  to={`${courseLink}/lessons/${encodeURIComponent(lessonId ?? '')}`}
+                >
+                  {t('live.toLesson')}
+                </TextLink>
+              ) : undefined
+            }
+            started={
+              session &&
+              t('live.started', {
+                time: new Intl.DateTimeFormat(i18n.language, {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                }).format(new Date(session.startedAt)),
+              })
+            }
+            // null keeps the line's room until the first `state`.
+            connected={
+              !running || again
+                ? undefined
+                : teacherConnected === null
+                  ? null
+                  : t(
+                      teacherConnected
+                        ? 'live.teacherConnected'
+                        : 'live.teacherNotConnected',
+                    )
+            }
           />
-        ) : read.status === 'none' ? (
-          <>
-            <Text>{t('live.none')}</Text>
-            <Text>
-              <TextLink to="/student">{t('studentLessons.toHome')}</TextLink>
-            </Text>
-          </>
-        ) : (
-          <>
-            {again ? (
-              <ErrorWithRetry
-                message={t('live.loadFailed')}
-                retryVariant="secondary"
-                busy={again === 'retrying'}
-                spaced
-                onRetry={() => {
-                  setRead({ ...read, again: 'retrying' })
-                  void readSession('again')
-                }}
-              />
-            ) : null}
-            {lessonState()}
-          </>
-        )}
-      </PageIntro>
-      <StudentLessonParts
-        courseId={courseId ?? ''}
-        lessonId={lessonId ?? ''}
-        parts={ready?.lesson.parts ?? []}
-        answers={ready?.answers ?? noAnswers}
-        held={ready?.answersFailed ?? false}
-        generation={ready?.generation ?? 0}
-        lang={lang}
-        translation={translation}
-        onReload={reload}
-        recheck={recheck}
-        probe={probe}
-        onNotFound={notAvailable}
-        onStoredChange={onStoredChange}
-        readOnly={ended}
-        onUnsavedChange={onUnsavedChange}
-        onSaved={onSaved}
-        readOwn={readOwn}
-        onRemove={onRemove}
-        removedSaves={removedSaves}
-        anchorOf={anchorOf}
-        current={follow.target}
-        partExtra={(partId) =>
-          follow.target?.kind === 'part' && follow.target.id === partId ? (
-            <FollowMark kind="part">{t('live.follow.teacherHere')}</FollowMark>
-          ) : null
-        }
-        itemBadge={(itemId) =>
-          follow.target?.kind === 'item' && follow.target.id === itemId ? (
-            <FollowMark kind="item">{t('live.follow.teacherHere')}</FollowMark>
-          ) : null
-        }
-      />
-      <LiveStatus message={follow.announcement} />
-      {shownParts && !ended ? (
-        <FollowBar
-          following={follow.following}
-          onFollowing={follow.setFollowing}
-          away={follow.away}
-          onGo={follow.goToTeacher}
+          {read.status === 'loading' ? (
+            <Text>{t('ui.loading')}</Text>
+          ) : read.status === 'failed' ? (
+            <ErrorWithRetry
+              message={t('live.loadFailed')}
+              retryVariant="secondary"
+              busy={read.retrying}
+              onRetry={() => {
+                setRead({ status: 'failed', retrying: true })
+                void readSession('first')
+              }}
+            />
+          ) : read.status === 'none' ? (
+            <>
+              <Text>{t('live.none')}</Text>
+              <Text>
+                <TextLink to="/student">{t('studentLessons.toHome')}</TextLink>
+              </Text>
+            </>
+          ) : (
+            <>
+              {again ? (
+                <ErrorWithRetry
+                  message={t('live.loadFailed')}
+                  retryVariant="secondary"
+                  busy={again === 'retrying'}
+                  spaced
+                  onRetry={() => {
+                    setRead({ ...read, again: 'retrying' })
+                    void readSession('again')
+                  }}
+                />
+              ) : null}
+              {lessonState()}
+            </>
+          )}
+        </PageIntro>
+        <StudentLessonParts
+          courseId={courseId ?? ''}
+          lessonId={lessonId ?? ''}
+          parts={ready?.lesson.parts ?? []}
+          answers={ready?.answers ?? noAnswers}
+          held={ready?.answersFailed ?? false}
+          generation={ready?.generation ?? 0}
+          lang={lang}
+          translation={translation}
+          onReload={reload}
+          recheck={recheck}
+          probe={probe}
+          onNotFound={notAvailable}
+          onStoredChange={onStoredChange}
+          readOnly={ended}
+          onUnsavedChange={onUnsavedChange}
+          onSaved={onSaved}
+          readOwn={readOwn}
+          onRemove={onRemove}
+          removedSaves={removedSaves}
+          anchorOf={anchorOf}
+          current={follow.target}
+          partExtra={(partId) =>
+            follow.target?.kind === 'part' && follow.target.id === partId ? (
+              <FollowMark kind="part">
+                {t('live.follow.teacherHere')}
+              </FollowMark>
+            ) : null
+          }
+          itemBadge={(itemId) =>
+            follow.target?.kind === 'item' && follow.target.id === itemId ? (
+              <FollowMark kind="item">
+                {t('live.follow.teacherHere')}
+              </FollowMark>
+            ) : null
+          }
         />
-      ) : null}
-    </Page>
+        <LiveStatus message={follow.announcement} />
+        {shownParts && !ended ? (
+          <FollowBar
+            following={follow.following}
+            onFollowing={follow.setFollowing}
+            away={follow.away}
+            onGo={follow.goToTeacher}
+          />
+        ) : null}
+      </Page>
+    </CourseItemTypesProvider>
   )
 }
