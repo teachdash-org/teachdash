@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
@@ -419,6 +420,50 @@ class InProcessLiveEventHubStateTest {
 
 			// then the closed stream's first state did not read the presence and none was written to it
 			assertEquals(1, participantsRead.getCount(), "the other stream's first state did not read the presence");
+			assertFalse(participantsRead.await(500, TimeUnit.MILLISECONDS),
+					"the first state of the closed stream read the presence");
+			assertTrue(events(result).stream().noneMatch(event -> "state".equals(event.name())),
+					"the closed stream was sent a state");
+		}
+		finally {
+			own.stop();
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/hub] A stream that a stop and a start close after its registration, while another stream of the session is open, gets no first state (FR3, D36, #1056)")
+	void aStreamClosedAfterItsRegistrationGetsNoFirstState() throws Exception {
+		// given a hub whose participant read counts a latch of 2 down, one for each first state that reads the presence
+		CountDownLatch participantsRead = new CountDownLatch(2);
+		InProcessLiveEventHub own = hubWithParticipantLatch(participantsRead);
+		try {
+			MockMvc ownMvc = MockMvcBuilders.standaloneSetup(new Probe(own)).build();
+			AtomicLong unreadAfterTheOtherStream = new AtomicLong(-1);
+			// and, after a stop and a start right after the registration of the stream, another teacher's stream that is
+			// open in the new generation, so the session has open streams, and whose first state has read the presence
+			own.afterRegistration = () -> {
+				own.afterRegistration = () -> {
+				};
+				own.stop();
+				own.start();
+				try {
+					ownMvc.perform(get("/stream/" + sessionId + "/" + lessonId + "/" + UUID.randomUUID()))
+							.andExpect(request().asyncStarted());
+					await(() -> participantsRead.getCount() <= 1);
+				}
+				catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+				// taken before the closed stream's queue is drained
+				unreadAfterTheOtherStream.set(participantsRead.getCount());
+			};
+
+			// when the teacher's open goes on and drains the queue of its closed stream
+			MvcResult result = openOn(ownMvc);
+
+			// then only the other stream's first state read the presence, and no state was written to the closed stream
+			assertEquals(1, unreadAfterTheOtherStream.get(),
+					"the other stream's first state did not read the presence");
 			assertFalse(participantsRead.await(500, TimeUnit.MILLISECONDS),
 					"the first state of the closed stream read the presence");
 			assertTrue(events(result).stream().noneMatch(event -> "state".equals(event.name())),
