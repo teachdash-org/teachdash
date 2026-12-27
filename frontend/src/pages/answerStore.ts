@@ -46,7 +46,8 @@ export type ItemRecord = {
   }
   // The own `DELETE` is not answered.
   removing?: boolean
-  // A 204 whose frame was gone: the frame that took its place did not see the removal.
+  // A 204 whose frame was gone: the frame that took its place did not see the removal. It
+  // holds no longer than the read that drops the removed answer.
   unseenRemoval?: boolean
   // From the start of a send to its end: no second one starts beside it.
   sending?: {
@@ -84,6 +85,7 @@ function afterRead(
     ...record,
     answer: entry,
     sent: undefined,
+    unseenRemoval: record.unseenRemoval && !!record.answer && !entry,
     sending: record.sending && { ...record.sending, earlier: undefined },
     at: start,
     external: record.external + (external ? 1 : 0),
@@ -187,6 +189,7 @@ export function createAnswerStore(
       change(itemId, {
         at: order.next(),
         sent: covered ? undefined : { submittedAt, result, value },
+        unseenRemoval: false,
         // A covering read has told more than the `PUT` knows.
         told: covered
           ? record.told

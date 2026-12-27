@@ -280,6 +280,31 @@ test('a removal whose frame is gone leaves the record but tells the page nothing
   expect(store.answers().has('i1')).toBe(false)
 })
 
+test('an unseen removal counts for the read that drops the answer, and for no later one', () => {
+  const store = createAnswerStore()
+  store.applyOwn('i1', entry('cat'), store.next())
+  store.removedUnseen('i1')
+
+  store.applyOwn('i1', undefined, store.next())
+  expect(store.get('i1')?.unseenRemoval).toBe(true)
+
+  store.applyOwn('i1', undefined, store.next())
+  expect(store.get('i1')?.unseenRemoval).toBe(false)
+})
+
+test('an unseen removal ends with a new save, and with a read that still holds an answer', () => {
+  const store = createAnswerStore()
+  store.applyOwn('i1', entry('cat'), store.next())
+  store.removedUnseen('i1')
+
+  store.saved('i1', put(LATER), 'dog', store.next())
+  expect(store.get('i1')?.unseenRemoval).toBe(false)
+
+  store.removedUnseen('i1')
+  store.applyOwn('i1', entry('cow'), store.next())
+  expect(store.get('i1')?.unseenRemoval).toBe(false)
+})
+
 const sentAnswer = (submittedAt = LATER) => ({
   itemId: 'i1',
   ...put(submittedAt),

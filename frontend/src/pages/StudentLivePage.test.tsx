@@ -3320,6 +3320,37 @@ test('[web-live-lesson/R6-S15] a removal that answers after a "Reload" remounted
   expect(pageSaid()).toBe('')
 })
 
+test('[web-live-lesson/R6-S24] a reset after a removal no frame saw and a new send still sends focus to the h1', async () => {
+  const del = gate(noContent)
+  const server = answersServer(stored())
+  await offerReloadOfSecond({
+    [ANSWERS]: server.route,
+    [PUT]: inTurn(del.route, accepted),
+  })
+  fireEvent.click(restartButton()!)
+  press('Мой вечер', en.studentLesson.reload)
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  server.entries = []
+  await del.release()
+  await tick()
+  expect(restartButton()).toBeNull()
+
+  type('Мой день', 'Я читал')
+  server.entries = [stored({ submittedAt: '2026-03-02T09:10:00Z' })]
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  restartButton()!.focus()
+  expect(document.activeElement).toBe(restartButton())
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(document.activeElement).toBe(h1())
+})
+
 test('[web-live-lesson/R6-S35] a refused item says nothing about a reset its own read saw', async () => {
   const page = slowRead([sentEntry()])
   const server = answersServer()
