@@ -31,12 +31,14 @@ Frontend only: no "Failing tests" section and no test review stop. Run only the 
 | S41 focus on "More" | no focus hand-over |
 | S41 other focus stays | focus is handed over without checking where it was |
 | S41 wide "Teachers" stays | the connected check is dropped and Profile is the fallback when there is no "More" |
-| S42 held reads: hidden (first student again) | the key lacks the epoch |
-| S42 held or "none": hidden (second student) | the stored value is a bare boolean |
-| S42 late answer, new entry shown | the answer is stored although the signal is aborted (the fetch stub ignores the signal) |
-| S42 late answer, new entry hidden | the key is taken when the answer arrives |
+| S42 after a shown entry, held reads: hidden (first student again) | the key lacks the epoch |
+| S42 after a shown entry, held or "none": hidden (second student) | the stored value is a bare boolean |
+| S42 late answer, second student's entry stays hidden (held and "none" runs) | compound, no one-line break reaches it: the answer is stored without the abort check AND under the key current when it arrives (epoch and user id both read then, through a ref), a hook with neither guard |
+| S42 late answer, second student's shown entry stays, no further read | only the abort check is dropped (the stale key overwrites the new one) |
 | S43 teacher and admin | the hook ignores the role |
-| S43 public pages | the hook is called in `App`, not in `AppFrame` |
+| S43 public pages | the hook is called in a component inside `AuthProvider`, above both frames, not in `AppFrame` |
+
+In both S42 late-answer runs the fetch stub ignores the abort signal and the first student's courses read is held over Log out. S36 waits for both of the navigation's reads before it asserts "hidden".
 
 The app's own flows always move the epoch with the user, so no page-level test reaches "the key lacks the user id". S42 has one more case on the hook alone: the same epoch, another user id, not shown. Break: the key lacks the user id.
 

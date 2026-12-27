@@ -6,10 +6,10 @@
 
 A signed-in page SHALL show a sticky rail at 64rem and wider, else a fixed bottom tab bar
 and in-flow title bar, with the role's links (R47) and a Profile menu. A user view change
-SHALL focus the new h1; Log out follows R36-S10 and S11. A student's Dictionary link
-SHALL show only with a target-language course or a saved word:
-not until known, yes if a read fails; once shown it stays until a sign-in or reload.
-Scenarios of every capability assume it shown unless they say otherwise.
+SHALL focus the new h1; Log out follows R36-S10, S11 and S30-S33. A student's Dictionary
+link SHALL show only with a target-language course or a saved word: not until known, yes
+if a read fails; once shown it stays until a sign-in or reload. Unless they say otherwise,
+all specs assume it shown and ignore its reads.
 
 #### Scenario: web-client/R36-S1 The rail shows the wordmark, the role's item and the Profile button
 - **GIVEN** a logged-in admin, teacher and student, one at a time, at 64rem and wider
@@ -263,14 +263,14 @@ Scenarios of every capability assume it shown unless they say otherwise.
 
 #### Scenario: web-client/R36-S35 The entry is hidden without a language course and without words
 - **GIVEN** a signed-in student on `/profile` whose dictionary read answers `total` 0, with no course in one run and one course with `targetLanguage` null in another
-- **AND** in R36-S35 to R36-S43 the navigation's courses read is `GET /api/student/courses`, its dictionary read is `GET /api/student/vocabulary?page=0&size=1`, and the pages named send neither themselves
+- **AND** in R36-S35 to R36-S43 the navigation's courses read is `GET /api/student/courses`, its dictionary read is `GET /api/student/vocabulary?page=0&size=1`, these scenarios count them, and the pages named send neither themselves, except that in R36-S36 the page reads the courses itself
 - **WHEN** both reads have been answered, at 64rem and wider, and below 64rem at 360 CSS px in `en` and `ru`
 - **THEN** the rail holds the Home, Homework and Teachers links with Profile directly below Teachers, with no gap or placeholder
 - **AND** the tab bar holds Home, Homework, Teachers and Profile in four columns, with no "More"
 
 #### Scenario: web-client/R36-S36 The dictionary page opens by its address without the entry
 - **GIVEN** a signed-in student with no course and no words
-- **WHEN** the student opens `/student/vocabulary` by its address, at 64rem and wider and at 360 CSS px
+- **WHEN** the student opens `/student/vocabulary` by its address, at 64rem and wider and at 360 CSS px, and both of the navigation's reads are answered
 - **THEN** the dictionary page is shown
 - **AND** no link of the navigation and not the Profile button has `aria-current`, and the Dictionary entry stays hidden
 
@@ -278,7 +278,7 @@ Scenarios of every capability assume it shown unless they say otherwise.
 - **GIVEN** a signed-in student on `/profile` with a course that has a target language
 - **WHEN** the courses read is answered
 - **THEN** the Dictionary link is shown after Teachers, and no dictionary read is sent
-- **AND** it stays shown through page changes, a crossing of 64rem in both directions, and a visit to `/join` and back, also when the reads are held or would answer no course and no word after that
+- **AND** it stays shown through page changes among `/profile`, `/student/homework` and `/student/teachers`, a crossing of 64rem in both directions, and a visit to `/join` and back, also when the reads are held or would answer no course and no word after that
 - **AND** the navigation sends no further read
 
 #### Scenario: web-client/R36-S38 A saved word shows the entry
@@ -307,11 +307,12 @@ Scenarios of every capability assume it shown unless they say otherwise.
 - **AND** at 64rem and wider, focus on "Teachers" stays on it
 
 #### Scenario: web-client/R36-S42 A new sign-in starts anew
-- **GIVEN** a student whose Dictionary entry is shown, who then uses Log out
-- **WHEN** in the same tab, in separate runs, a second student signs in, or the first student signs in again
-- **THEN** while that student's reads are held the Dictionary entry is not shown
-- **AND** when they answer no course with a target language and no word, it stays hidden
-- **AND** an answer to a read of the earlier sign-in that arrives after the new one changes nothing, whether the new sign-in's entry is shown or hidden
+- **GIVEN** a student who uses Log out while the Dictionary entry is shown; in the late-answer runs, instead, while the student's courses read is held and no entry is shown
+- **WHEN** in the same tab, a second student signs in, or, after a shown entry only, the first student signs in again, in separate runs
+- **THEN** after a shown entry, the Dictionary entry is not shown while the new sign-in's reads are held
+- **AND** after a shown entry, when they answer no course with a target language and no word, it stays hidden
+- **AND** in the late-answer runs, when the first student's read is answered after the second one has signed in, with a course that has a target language, the second student's entry stays hidden, both while that student's reads are held and, in another run, after they have answered no course with a target language and no word
+- **AND** in a late-answer run where the second student's entry is shown before that answer arrives, it stays shown and the navigation sends no further read
 
 #### Scenario: web-client/R36-S43 Teachers, admins and public pages send no read
 - **GIVEN** in separate runs: a signed-in teacher and a signed-in admin, each on their cabinet and on `/profile`; a signed-in student whose first page is `/join` or `/verify-email`; an anonymous visitor on `/login`

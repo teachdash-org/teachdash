@@ -18,7 +18,7 @@ Not web storage: it would outlive a reload and need its own clearing. Not a modu
 
 ### 2. Where it is read
 
-A hook called by `AppFrame` (so never on a public page), only for a `STUDENT`. It does nothing when `stored === key`. Its effect passes an `AbortSignal` to the reads, and the cleanup aborts it; an answer is stored only while the signal is not aborted. The catch below turns an abort into "shown", so this check is what drops a late answer. A "hidden" answer is not stored, so a new mount of the frame reads again.
+A hook called by `AppFrame` (so never on a public page), only for a `STUDENT`. It does nothing when `stored === key`. Its effect passes an `AbortSignal` to the reads, and the cleanup aborts it; an answer is stored only while the signal is not aborted. Against an earlier sign-in's late answer, the abort check and the key (taken when the read starts) each alone keep it from showing the new sign-in's entry, and only the abort check keeps it from overwriting the new sign-in's stored key, which would hide a shown entry and read again. A "hidden" answer is not stored, so a new mount of the frame reads again.
 
 ### 3. The rule in one function
 
@@ -101,12 +101,12 @@ Tokens: existing rail tokens only. Density: unchanged.
 
 ### Shot list
 
-Desktop 1280x800. Two states only, so 2 full screens plus crops (below the usual 3-5: the change shows or hides one rail link).
+Desktop 1280x800. Two states only, so 2 full screens plus one crop (below the usual 3-5: the change shows or hides one rail link).
 
 - Hidden (wide): `student-home-no-language.png`, full, `/student`, course without target language and no words, rail of 3. Before shot too (rail of 4).
 - `/student/vocabulary` without entry: `dictionary-by-address.png`, full, same student, no current item.
 - Shown: `rail-language-course.png`, crop of the rail, student with a language course.
-- Shown by a word: `rail-words-only.png`, crop, one saved word, course no longer assigned. If the helpers cannot build it: no shot (Vitest).
+- Shown by a word: no shot: same rail as `rail-language-course.png`; Vitest S38.
 - Hidden or pending (below 64rem): no shot: phone is not shot (Vitest, e2e, live check).
 - Pending, failed reads, 401: no shot: Vitest.
 - Transition and focus move: no shot: Vitest, live check.
@@ -136,7 +136,7 @@ In `.agents/design/design-code.md`, section "Rail and phone tab bar", at the end
 
 Engineer must look:
 
-- **D9, D13.** The delta is smaller than the issue names: only `web-client` R36. R47's text already covers a list of three links; `web-vocabulary` R2 does not name the entry, and R6-S5 is covered by R36's sentence "shown unless a scenario says otherwise".
+- **D9, D13.** The delta is smaller than the issue names: only `web-client` R36. R47's text already covers a list of three links; `web-vocabulary` R2 does not name the entry. R36's sentence ("Unless they say otherwise, all specs assume it shown and ignore its reads.") covers the requirements and scenarios of every capability, so `web-homework` R12, `web-student-content` R1-S1 and R3, and `web-vocabulary` R1-S2 and R6-S5 are not modified.
 
 Routine:
 
