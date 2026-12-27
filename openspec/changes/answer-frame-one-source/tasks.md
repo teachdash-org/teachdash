@@ -54,7 +54,7 @@ minimal because of #1349.
 
 ## 4. A remount during a send
 
-- [ ] 4.1 Add `sending` and `ended` to `pages/answerStore.ts` (design "A send and its end"); verify
+- [x] 4.1 Add `sending` and `ended` to `pages/answerStore.ts` (design "A send and its end"); verify
   in `pages/answerStore.test.ts`: a send ends on every path, a second send is refused while one is
   pending, an end or a 200 of a cleared store writes nothing, and `sending` holds `dropped` and the
   earlier `sent` of its start (the earlier one cleared by a read that clears `sent`)

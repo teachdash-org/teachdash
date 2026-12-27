@@ -1,6 +1,26 @@
 import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
 import { createReadOrder } from './readOrder'
 
+// How the request of a send ended; neither: the lesson is gone.
+export type SendOutcome = {
+  // The `PUT` answered 200.
+  sent?: SentAnswer
+  // The `PUT` failed: why, the number of the refusal and the save known then.
+  failure?: {
+    cause: unknown
+    at: number
+    submittedAt?: string | null
+  }
+}
+
+export type SendEnd = SendOutcome & {
+  value: unknown
+  // The number of the send's start.
+  at: number
+  // `dropped` as the send started.
+  dropped: number
+}
+
 // What a page holds about the stored answer of one item.
 export type ItemRecord = {
   // From the newest applied read.
@@ -28,6 +48,17 @@ export type ItemRecord = {
   removing?: boolean
   // A 204 whose frame was gone: the frame that took its place did not see the removal.
   unseenRemoval?: boolean
+  // From the start of a send to its end: no second one starts beside it.
+  sending?: {
+    value: unknown
+    // The number of the send's start; it names the send.
+    at: number
+    // `dropped` and `sent` as the send started; a read that clears `sent` clears `earlier`.
+    dropped: number
+    earlier?: ItemRecord['sent']
+  }
+  // How the last send ended.
+  ended?: SendEnd
 }
 
 const empty: ItemRecord = {
@@ -53,6 +84,7 @@ function afterRead(
     ...record,
     answer: entry,
     sent: undefined,
+    sending: record.sending && { ...record.sending, earlier: undefined },
     at: start,
     external: record.external + (external ? 1 : 0),
     dropped: record.dropped + (gone ? 1 : 0),
@@ -159,6 +191,37 @@ export function createAnswerStore(
         told: covered
           ? record.told
           : { submittedAt, checkedAt: null, commentedAt: null },
+      })
+    },
+    // The number of the send, or none while another one of the item is pending.
+    startSend(itemId: string, value: unknown) {
+      const record = records.get(itemId)
+      if (record?.sending) return undefined
+      const at = order.next()
+      change(itemId, {
+        sending: {
+          value,
+          at,
+          dropped: record?.dropped ?? 0,
+          earlier: record?.sent,
+        },
+      })
+      return at
+    },
+    // The `PUT` 200 and the end of the send `at`. A store that does not hold that send, as the
+    // one of another session, is not written.
+    sendSaved(itemId: string, at: number, sent: SentAnswer) {
+      const sending = records.get(itemId)?.sending
+      if (sending?.at !== at) return
+      this.saved(itemId, sent, sending.value, at)
+    },
+    endSend(itemId: string, at: number, outcome: SendOutcome) {
+      const sending = records.get(itemId)?.sending
+      if (sending?.at !== at) return
+      const { value, dropped } = sending
+      change(itemId, {
+        sending: undefined,
+        ended: { ...outcome, value, at, dropped },
       })
     },
     // The own `DELETE` starts, then answers 204 or fails.

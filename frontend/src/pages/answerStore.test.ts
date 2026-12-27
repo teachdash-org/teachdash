@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { StoredAnswer } from '../api/studentLessons'
 import { createAnswerStore } from './answerStore'
 
@@ -278,4 +278,120 @@ test('a removal whose frame is gone leaves the record but tells the page nothing
   expect(store.applyOwn('i1', entry('cat'), read)).toBe(false)
   expect(store.applyOwn('i1', undefined, store.next())).toBe(true)
   expect(store.answers().has('i1')).toBe(false)
+})
+
+const sentAnswer = (submittedAt = LATER) => ({
+  itemId: 'i1',
+  ...put(submittedAt),
+  submittedAt,
+})
+
+test('a send holds its value and the start, and a second one is refused until it ends', () => {
+  const writes = vi.fn()
+  const store = createAnswerStore(writes)
+
+  const at = store.startSend('i1', 'dog')!
+
+  expect(store.get('i1')?.sending).toEqual({ value: 'dog', at, dropped: 0 })
+  expect(writes).toHaveBeenCalledTimes(1)
+  expect(store.startSend('i1', 'cow')).toBeUndefined()
+  expect(store.get('i1')?.sending?.value).toBe('dog')
+  expect(store.startSend('i2', 'cow')).toBeGreaterThan(at)
+
+  store.endSend('i1', at, {})
+
+  expect(store.get('i1')?.sending).toBeUndefined()
+  expect(store.startSend('i1', 'cow')).toBeGreaterThan(at)
+})
+
+test.each([
+  ['a 200', { sent: sentAnswer() }],
+  ['a failure', { failure: { cause: new Error('offline'), at: 9 } }],
+  ['a lesson that is gone', {}],
+])('a send that ends with %s leaves how it ended', (_, outcome) => {
+  const store = createAnswerStore()
+  store.applyRead([entry('cat')], store.next())
+  store.applyRead([], store.next())
+  const at = store.startSend('i1', 'dog')!
+
+  store.endSend('i1', at, outcome)
+
+  expect(store.get('i1')?.sending).toBeUndefined()
+  expect(store.get('i1')?.ended).toStrictEqual({
+    ...outcome,
+    value: 'dog',
+    at,
+    dropped: 1,
+  })
+})
+
+test('a send keeps `dropped` and the earlier `sent` of its start', () => {
+  const store = createAnswerStore()
+  store.saved('i1', put(EARLIER), 'cat', store.next())
+  const earlier = store.get('i1')?.sent
+  const at = store.startSend('i1', 'dog')!
+
+  store.sendSaved('i1', at, sentAnswer())
+
+  expect(store.get('i1')?.sending).toEqual({
+    value: 'dog',
+    at,
+    dropped: 0,
+    earlier,
+  })
+  expect(store.get('i1')?.sent).toEqual({
+    submittedAt: LATER,
+    result: 'unchecked',
+    value: 'dog',
+  })
+  store.applyRead([], store.next())
+  expect(store.get('i1')?.sending).toEqual({ value: 'dog', at, dropped: 0 })
+  expect(store.get('i1')?.dropped).toBe(1)
+})
+
+test('a read that clears `sent` clears the earlier one of the pending send', () => {
+  const store = createAnswerStore()
+  store.saved('i1', put(EARLIER), 'cat', store.next())
+  store.startSend('i1', 'dog')
+
+  store.applyOwn('i1', entry('cat'), store.next())
+
+  expect(store.get('i1')?.sent).toBeUndefined()
+  expect(store.get('i1')?.sending?.value).toBe('dog')
+  expect(store.get('i1')?.sending?.earlier).toBeUndefined()
+})
+
+test('a read leaves an item with no send without one', () => {
+  const store = createAnswerStore()
+
+  store.applyRead([entry('cat')], store.next())
+
+  expect(store.get('i1')?.sending).toBeUndefined()
+})
+
+test('the 200 and the end of a send the store does not hold write nothing', () => {
+  const old = createAnswerStore()
+  const at = old.startSend('i1', 'dog')!
+  const writes = vi.fn()
+  // Another session: its own numbers, and no such send.
+  const store = createAnswerStore(writes)
+
+  store.sendSaved('i1', at, sentAnswer())
+  store.endSend('i1', at, { sent: sentAnswer() })
+
+  expect(store.get('i1')).toBeUndefined()
+  expect(writes).not.toHaveBeenCalled()
+})
+
+test('an ended send cannot write into the one after it', () => {
+  const store = createAnswerStore()
+  const first = store.startSend('i1', 'dog')!
+  store.endSend('i1', first, {})
+  store.startSend('i1', 'cow')
+  const held = store.get('i1')
+
+  store.sendSaved('i1', first, sentAnswer())
+  store.endSend('i1', first, { sent: sentAnswer() })
+
+  expect(store.get('i1')).toBe(held)
 })
