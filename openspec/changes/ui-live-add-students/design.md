@@ -24,8 +24,8 @@
 - `api/liveSessions.ts` gets the add (`POST .../participants`, the answer read by the session's shape check) and the presence read (`GET .../presence`, `{participants: [{studentId, name, connected}], teacherConnected}`, with a shape check).
 - 404 of the add: the page's session read (`checkSession`, 404 or `endedAt` sets the ended state), else the list re-read with the "changed" banner. Not `load('again')`, whose 404 gives the not-found state while web-live-lesson R3-S9 shows ended for a deleted lesson. A session read that fails otherwise counts as not ended.
 - A 404 of a list read in this dialog never calls the start dialog's `onGone` behaviour (the lesson page's not-found): it goes through the same session read, and while the session runs the list is read at most once more by itself (A29). On the first read that second read brings no banner; a second 404 gives "could not be loaded" with "Try again". The re-read after the add's 404 is that one re-read. The bound holds for every later list 404. A 404 of "Open the lesson" re-reads the list, as in the start dialog.
-- 400 `TOO_LONG`: the session read, applied to the page as the table under "The page follows the events" says, so its participants become members (A20), then the limit text in the banner, the hint hidden (A27); with none left the dialog is in its no-place state and `live.add.full` stands as the error banner, not as the hint (A31). The number in the limit text (banner or field error) is always the current number of places; the banner stays until the next press of "Add" and the field error goes once the ticks fit (A30). A failed session read leaves the places as the page knows them.
-- No place left with ticks present (A26): every box is disabled, the ticks stay shown, the text is `live.add.full` (the muted hint; the error banner after a refused add, A31), no limit text stands and "Cancel" is alone; the limit banner and field error are dropped for good: neither returns when a place is free again (A30); when a place is free again the boxes are enabled with the kept ticks. The limit text never says 0.
+- 400 `TOO_LONG`: the session read, applied to the page as the table under "The page follows the events" says, so its participants become members (A20), then the limit text in the banner, the hint hidden (A27); with none left the dialog is in its no-place state and `live.add.full` stands as the error banner, not as the hint (A31). The number in the limit text (banner or field error) is always the current number of places; the banner stays until the next press of "Add" and the field error goes once the ticks fit (A30). The `live.add.full` banner is the exception: it stands only while no place is left (A33). A failed session read leaves the places as the page knows them.
+- No place left with ticks present (A26): every box is disabled, the ticks stay shown, the text is `live.add.full` (the muted hint; the error banner after a refused add, A31), no limit text stands and "Cancel" is alone; the limit banner and field error are dropped for good: neither returns when a place is free again (A30); when a place is free again the boxes are enabled with the kept ticks, the `live.add.full` banner goes and the hint with the real number of places returns (A33); that banner does not come back by itself, so places running out again with no new refused add give the muted hint (A33a). The limit text never says 0.
 - The reads inside the pending dialog are aborted after 10 s, as in the start dialog; the `POST` and the `PUT` keep the client's 30 s limit.
 
 ### The page follows the events
@@ -48,7 +48,7 @@
 - So a presence answer cannot undo a later `participant-removed`, `state` or `presence-changed`, and a late 200 cannot restore a removed student: after a newer `state` the stream tells additions and removals itself. After the session ended a presence answer is ignored; a 404 of it runs `checkSession`.
 - After the 200 the later events are no-ops apart from one presence read. Rows are keyed by id, so there is one row per student, in the server's name order.
 - A session read that started before the latest merge of names resolves late and would drop an added student's name (report 2, R-a). Such a read does not take those names away. The slice does it either by dropping the names of a read older than the last merge or by asking for the presence read after applying one; in the second case a presence 404's own session read must not start the next presence read at once. R18-S11 proves it.
-- Answers need no new code: once a row is named, the store of #506 reads that student (four at a time); a removed student's entry is dropped (kept while their panel is open); added again, they are read afresh.
+- Answers need no new code: once a row is named, the store of #506 reads that student (four at a time; while no item is counted, `nothingCounted`, #1230, only once that ends); a removed student's entry is dropped (kept while their panel is open); added again, they are read afresh.
 - `live.add.done` uses the page's answer region (`answerNews`); its count is the number of students sent. The region is emptied when the dialog opens (A25), not in the handler that writes the text: React batches the two, and a second "Students added: 1." would change no DOM.
 
 ### #1223 and #1248
@@ -113,7 +113,7 @@ participants panel                dialog, 1280                        360
 | Everyone in | `live.add.everyone`, "Cancel" only |
 | Course without students | `live.start.noStudents`, "Go to the course", "Cancel" only |
 | Only closed left | list, boxes disabled, "Open the lesson"; "Add" then `choose`, focus on the first "Open the lesson" |
-| No place left | list, every box disabled, ticks kept shown, `live.add.full` as the hint, no limit text, "Open the lesson", "Cancel" only; a freed place enables the boxes and brings back no limit banner or field error |
+| No place left | list, every box disabled, ticks kept shown, `live.add.full` as the hint, no limit text, "Open the lesson", "Cancel" only; a freed place enables the boxes, drops the `full` banner and brings back no limit banner or field error |
 | Nothing ticked | field error `choose`, focus on the first enabled box |
 | More ticks than places | field error `live.add.limit`, the hint hidden, nothing sent |
 | Opening | that button "Opening…", other row buttons, "Cancel", close, "Add" disabled |
@@ -122,7 +122,7 @@ participants panel                dialog, 1280                        360
 | 200 (success) | dialog gone, focus on "Add students", announcement |
 | 409 ended | dialog gone, ended state, focus on the `h1` |
 | 409 `LESSON_NOT_OPEN`, 404 | (404: session read first) list re-read, `live.add.changed`, focus on "Add" ("Cancel" when there is none); re-read fails: "Try again" |
-| 400 `TOO_LONG` | session read, its participants listed, limit text with the current places in the banner, the hint hidden, ticks kept; none left: as No place left, with `live.add.full` as the error banner and no hint |
+| 400 `TOO_LONG` | session read, its participants listed, limit text with the current places in the banner, the hint hidden, ticks kept; none left: as No place left, with `live.add.full` as the error banner and no hint, until a place is free |
 | 403, network, 5xx, timeout | `errorMessage` banner, ticks kept, focus on "Add" ("Cancel" when there is none) |
 | 401 | the app's own session handling |
 | Cancel, close, Escape | no request, focus on "Add students" |
@@ -177,7 +177,7 @@ Valid for both widths. No new token, radius, shadow or icon; reused `plus`, `--s
 - **Dialog, list:** `--dialog-width`, centred; title "Add students" (`--text-large`), close; legend "Students" (600); muted `--text-small` hint when needed; rows as the start dialog (30dvh scroll); foot "Cancel" secondary, "Add" primary. Primary of the screen: "Add".
 - **Dialog, loading / load failed:** muted "Loading…", disabled "Add" / danger banner, "Try again" in its place.
 - **Dialog, everyone in / no students:** muted text (link for the second), "Cancel" only.
-- **Dialog, no places:** list with every box disabled, any ticks still shown, the `full` line as the hint (after a refused add as the danger banner above the foot, with no hint), "Cancel" only.
+- **Dialog, no places:** list with every box disabled, any ticks still shown, the `full` line as the hint (after a refused add, until a place is free, as the danger banner above the foot, with no hint), "Cancel" only.
 - **Dialog, nothing ticked / too many:** `FieldError` under the list; with the limit text there is no hint.
 - **Dialog, opening / adding:** busy label at unchanged width, the rest at `--opacity-disabled`.
 - **Dialog, banners:** danger banner above the foot; with the limit text in it there is no hint.

@@ -8,13 +8,13 @@ Depends on #1243 and #506, both merged.
 
 ## Clarifications
 
-Unattended run. D1-D6 come from the issue and the run's rules; A1-A31 were each decided on the engineer's delegation, as each entry says. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
+Unattended run. D1-D6 come from the issue and the run's rules; A1-A34 were each decided on the engineer's delegation, as each entry says. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
 
 ### Decisions (given)
 
 - **D1.** All of "Scope", "Decisions", "Edge cases" and "Out of scope" of issue #1247, the en and ru strings included.
 - **D2.** `web-live-lesson` R17 (button and dialog) and R18 (list, counters and panel follow the two events) are ADDED, R2 is MODIFIED. Another requirement of `web-live-lesson` is MODIFIED only if research proves its text false after this change. New scenarios of R2 continue after R2-S17.
-- **D3.** Open PRs checked 2026-12-27: none touches `web-live-lesson`, `LiveTeacherPage`, `StartLiveDialog`, `StudentPickList` or `useLiveStream`.
+- **D3.** Open PRs checked 2026-12-27: only #1357 touches `web-live-lesson`, R6 only, so there is no overlap; none touches `LiveTeacherPage`, `StartLiveDialog`, `StudentPickList` or `useLiveStream`.
 - **D4.** Not built here: `content-changed` (#1223), `ping` and reconnect (#1248). This change must not collide with them.
 - **D5.** Undecided design questions: the option closest to the start dialog and easiest to undo, logged here.
 - **D6.** In `en.json` and `ru.json` keys are added next to the own section, no other key is reordered; neutral tone. No new dependency (C16), no deleted or changed token, radius or shadow (C5).
@@ -63,6 +63,11 @@ All findings F1-F11 of the `frontend-spec-critic` are fixed in the spec as each 
 - **A30** (F12). The number in the limit text (banner or field error) is always the current number of places. The banner stays until the next press of "Add"; the field error goes once the ticks fit. The no-place state drops both for good: neither returns when a place is free again.
 - **A31** (F13). A `TOO_LONG` that leaves no place shows `live.add.full` as the error banner, with the hint hidden. The no-place state without a refused add keeps it as the muted hint.
 
+### Later decisions
+
+- **A33.** Decided by the main agent on the engineer's delegation. The `live.add.full` banner is shown only while no place is left; when a place gets free it goes together with the disabled state, and the hint with the real number of places returns. With it, **A33a** (the orchestrator, follows from A33 and A30): the banner is gone for good then, so places running out again without a new refused add show `live.add.full` as the muted hint.
+- **A34.** Decided by the orchestrator in the unattended run, after main was merged in with #1230 (hidden parts). R2's "the lesson as its preview shows it" gets the exception that a part hidden from students keeps its heading and its mark (as `web-live-lesson` R10 and `web-content-structure` R31 say). Source: the comment of antonspl of 2026-12-27 on #1247. No new scenario (`web-content-structure` R31-S4 covers it) and no behaviour of this change differs.
+
 ## Research angles
 
 1. **The button and the dialog** (report 1): a quiet `plus` button under the "Students" heading; a new dialog that shares the start dialog's list logic by extraction and reuses `StudentPickList`.
@@ -72,6 +77,7 @@ All findings F1-F11 of the `frontend-spec-critic` are fixed in the spec as each 
 
 - "Add students" with the participants list, and its dialog (ADDED `web-live-lesson` R17).
 - The list, the counters and the answers panel follow `participant-added` and `participant-removed` (ADDED R18; MODIFIED R2).
+- R2 also says that a part hidden from students keeps its heading and mark (A34; no behaviour change).
 - Frontend only.
 
 ## Out of scope

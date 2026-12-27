@@ -163,6 +163,7 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **WHEN** `participant-removed` then names one of the two that event added
 - **THEN** the two ticked checkboxes are enabled, still ticked, and "Add" is back
 - **AND** in a run where the add request answers 400 `TOO_LONG` and the session read answers 30 participants, neither ticked student among them, the dialog shows the same no-place state with both ticks, and "The live lesson already has 30 students." stands once, as the error banner and not as the hint
+- **AND** when `participant-removed` then frees one place in that run, that banner is gone, "You can choose up to 1 more student." stands as the hint and both ticked checkboxes are enabled; when `participant-added` then names a student who is not ticked, "The live lesson already has 30 students." stands as the hint, not as a banner
 - **AND** in a run where the limit text stood as the field error or the banner before the places ran out, neither returns when a place is free again
 
 #### Scenario: web-live-lesson/R17-S23 A second add of as many students is announced
@@ -269,7 +270,7 @@ On `participant-added` the page SHALL list the student once when named, by a pre
 
 ### Requirement: R2 A teacher follows a running live lesson on its page
 
-For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, the start time, the participants by name with marks from the event stream, and for an added student from the presence read, and the lesson as its preview shows it, sending nothing entered there. An unknown session SHALL show not found, a failed read an error with retry, an ended one the ended state. It SHALL fit 360 px, in English and Russian.
+For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, the start time, the participants by name with marks from the event stream, and for an added student from the presence read, and the lesson as its preview shows it, except that a part hidden from students keeps its heading and mark (R10), sending nothing entered there. An unknown session SHALL show not found, a failed read an error with retry, an ended one the ended state. It SHALL fit 360 px, in English and Russian.
 
 #### Scenario: web-live-lesson/R2-S1 A running live lesson with a mixed list
 - **GIVEN** the setup that every scenario of R2 and R3 has unless it says otherwise: "the page" is `/teacher/live/s1` of a teacher with the UI in English; "the session" is the answer of `GET /api/teacher/live-sessions/s1`, active, started at `2026-03-02T09:00:00Z`, for the lesson «Прошедшее время» of the course "Русский A2", with the participants «Анна Петрова» and «Борис Ёлкин»; "the stream" is the one of `/api/teacher/live-sessions/s1/events`
