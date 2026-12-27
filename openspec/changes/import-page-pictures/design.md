@@ -2,7 +2,7 @@
 
 ## Context
 
-The layout call (`PageAnalyser`) lists only extractor types and `unknown`; `LayoutParser` drops overlaps and orders the blocks; `PageSaver` saves extracted blocks as items and failed ones as images of their crop. A picture that is no failed block is lost. A picture block reuses the crop, storage, transaction, fence and cleanup of a failed block (D21). Behaviour is in the spec delta (R34); the decisions D1-D22 are in the proposal.
+The layout call (`PageAnalyser`) lists only extractor types and `unknown`; `LayoutParser` drops overlaps and orders the blocks; `PageSaver` saves extracted blocks as items and failed ones as images of their crop. A picture that is no failed block is lost. A picture block reuses the crop, storage, transaction, fence and cleanup of a failed block (D21). Behaviour is in the spec delta (R34 the analysis, R35 the saving); the decisions D1-D22 are in the proposal.
 
 ## Goals / Non-Goals
 
@@ -16,13 +16,13 @@ The layout call (`PageAnalyser`) lists only extractor types and `unknown`; `Layo
 
 | Place | Change |
 |---|---|
-| `LayoutParser` | takes picture entries out, runs today's steps on the rest, merges the pictures back (steps below); `Parsed` also says whether there were over 20 pictures and how many pictures got no place |
+| `LayoutParser` | takes picture entries out, runs today's steps on the rest, merges the pictures back (steps below); `Parsed` also says whether the page is over a picture limit and how many pictures it then leaves out |
 | `PageAnalysis.Status` | new value `PICTURE` |
 | `PageAnalyser` | a picture block is added with no call and no callback; on an overflow page it adds the page block first; gives the picture places to the request of an open task; the log line; the layout texts |
 | `RegionExtractor.ask` | takes the picture places of the block (empty for region mode and for a block without) |
 | `ItemExtractor` | `default String promptText(String places)` returns `promptText()`; `FreeTextExtractor` and `VoiceRecordingExtractor` override it; empty places give today's text |
 | `OpenTaskPrompts` | `COPYING` is split around the picture refusal, so one of two sentences stands there |
-| `PageSaver` | `prepare` passes pictures through, drops those on image blocks, cuts their crops; `outage` leaves them and `PICTURE_LIMIT` out; `save` places failed blocks first |
+| `PageSaver` | `prepare` passes pictures through and cuts their crops; `outage` leaves them and `PICTURE_LIMIT` out; `save` places failed blocks first, then drops the pictures a saved image shows, then places the rest |
 
 ### Geometry, in order
 
@@ -30,38 +30,47 @@ Everything is computed on the rounded pixel rectangles in whole numbers, as toda
 
 1. Read the answer as today. Split the entries: `type` exactly the string "picture", and the rest.
 2. Each usable rectangle of a picture entry (`rect` and `continues`, clamped, sides not over 2, not under 32 px) is one picture, in listing order; `continues` of a picture is never stacked (D4). Unusable ones are dropped and not counted in the ignored continuations.
-3. More than 20 pictures: overflow (step 6). The count is taken before step 7.
-4. Of the other entries the first `max-blocks` (on an overflow page at most 49) go through today's steps unchanged (R11, R20, R21): the list B.
-5. The answer is refused and asked again, as today, when there are other entries and none is usable, or there are only picture entries and no picture is usable.
-6. Overflow: the result is a block of the whole page, `failed`, `PICTURE_LIMIT`, followed by B. No picture is kept and steps 7 to 10 are skipped.
-7. Pictures against each other, largest area first, equal areas in listing order: one with at least 90% of its area on a kept picture is dropped.
-8. B empty: the largest kept picture over 90% of the page is the only block; without one there are no blocks, so `LAYOUT_INVALID` as today.
-9. Place each picture at a gap of B. (a) Over half of the picture on the `rect` or continuation of a block, or over half of a block's `rect` on the picture: the gap before the first such block in reading order. (b) Else: the side is left or right by the picture's centre (centre exactly in the middle is right, as R20); its blocks are those of B with their centre on that side and the separators of R20. When the picture is itself over the middle, or no block other than a separator has its centre on its side, the side is all of B. The gap before the first block of the side whose centre is not above the picture's top edge, else the gap after the last block of the side. (c) Pictures of one gap go by the rows of R11.
-10. Only the first `50 - |B|` pictures of the merged order stay; the rest are counted as left out (D16). 50 is the value of `teachdash.items.max-per-part` in the application.
+3. Of the other entries the first `max-blocks` go through today's steps unchanged (R11, R20, R21): the list B, in reading order.
+4. The answer is refused and asked again, as today, when there are other entries and none is usable, or there are only picture entries and no picture is usable.
+5. Pictures against each other, largest area first, equal areas in listing order: one with at least 90% of its area on a kept picture is dropped. The kept ones are K.
+6. Limit: when `|K| > 20` or `|K| > 50 - |B|`, the result is a block of the whole page, `failed`, `PICTURE_LIMIT`, followed by B, and nothing else is done. No picture is kept. With `max-blocks` 50, B is here the result of step 3 on the first 49 other entries. 50 is the value of `teachdash.items.max-per-part` in the application.
+7. B empty: when a picture of K is over 90% of the page, the result is all of K, ordered as in step 9; otherwise there are no blocks, so `LAYOUT_INVALID` as today.
+8. Each picture P of K gets one gap of B (before one of its blocks, or at its end), by the first rule that applies. The centre of P is that of its rectangle; a block "ends below" it when the bottom edge of the block's `rect` is strictly below that centre; the separators are those of R20 among B.
+   1. **On a block.** Over half of P lies on the `rect` or the continuation of a block, or over half of a block's `rect` lies on P: the gap directly before the first such block of B.
+   2. **Band.** S is the first separator of B that ends below the centre of P. The band is the blocks of B between the separator before S and S. With no such separator it is the blocks after the last one.
+   3. **Column.** The list is the blocks of the band whose centre is in the same half as P's (a centre exactly in the middle is in the right half, as R20). When P is itself over the middle (the separator test of R20), or the list is empty, the list is all blocks of the band. S is in no band and in no list.
+   4. **Gap.** Directly before the first block of the list that ends below the centre of P. With none, directly after the last block of the list. With an empty list, before S, or at the end of B when there is no S.
+9. The pictures of one gap are ordered among themselves as R20 orders blocks (the same code on these pictures alone). Then B is walked in order and each gap's pictures are put at it.
+
+A picture is never a separator for B, and B does not change in steps 5 to 9.
 
 ### Cases of overlap (D8)
 
 | Case | Outcome |
 |---|---|
 | inside an exercise that is drafted | both kept, the picture directly before it |
-| half inside or less | both kept, place by 9 (b) |
-| inside a block that is saved as an image (failed, refused or unknown) | at least 90% inside one of its rectangles: only that image; less: both |
+| half inside or less | both kept, place by 8.2 to 8.4 |
+| inside a block that is saved as an image (failed, refused or unknown) | at least 90% inside one of its rectangles and the image is saved: only that image, unless the picture stands before a drafted open task it lies on; else both |
 | behind the text of the whole page, or bigger than its exercise | kept, before the first block on it |
 | shared by two tasks | one item, before the first of them in reading order |
-| two pictures that overlap | step 7 |
+| two pictures that overlap | step 5 |
 | in a `continues` rectangle | directly before that block |
 | in a `theory` passage | directly before the passage |
 | under 32 px | dropped |
 
 ### Saving
 
-- `prepare`, after `accepted`: a picture with at least 90% of its area inside one rectangle (`rect` or continuation) of a `FAILED` block is removed (D10). The `PICTURE_LIMIT` block is not in question: its page has no pictures. Then a crop for each `FAILED` and `PICTURE` block, `afterCrop` after each.
+- `prepare`, after `accepted`: a crop for each `FAILED` and `PICTURE` block, `afterCrop` after each. No picture is removed here.
 - `outage`: pictures and `PICTURE_LIMIT` are not sent blocks, so a page whose every sent block met an outage fails (D9).
-- `save`: free library space goes to the crops of failed blocks in block order, then to pictures in order; what does not fit is `failed` and `LIBRARY_FULL` (D18). Items are created in block order. `asImage` and `imageItemIds` are the failed blocks only; a picture counts in `saved` (D19). No title, not teacher-only, the hidden part "Page N" as today.
+- `save`, in this order:
+  1. free library space goes to the crops of failed blocks, in block order;
+  2. a picture with at least 90% of its area inside one rectangle (`rect` or continuation) of a failed block whose image was taken in 1 is removed, and counts nowhere (D10). Not removed: a picture that stands directly before (only pictures between) an extracted `free-text` or `voice-recording` block and has at least 90% of its area on that block's `rect`;
+  3. the free space left goes to the remaining pictures, in order. One that does not fit counts as `failed`, and the page is `LIBRARY_FULL` (D18); the open task behind it is saved as drafted.
+- Items are created in block order. `asImage` and `imageItemIds` are the failed blocks only; a picture counts in `saved` (D19). No title, not teacher-only, the hidden part "Page N" as today.
 
 ### The log line
 
-`Page analysis: import {} page {} blocks {} extracted {} pictures {} left out {} outcome {} ignored continuations {} dropped by continuations {}`. `blocks` counts pictures too. `pictures` is the number of picture blocks; `left out` the usable picture rectangles that got no block because of the limit of 20 or of 50. The two continuation counts stay last (R21 tests read the end of the line) and are of the other blocks only.
+`Page analysis: import {} page {} blocks {} extracted {} pictures {} left out {} outcome {} ignored continuations {} dropped by continuations {}`. `blocks` counts pictures too. `pictures` is the number of picture blocks; `left out` is `|K|` on a page over a picture limit (step 6), else 0. The two continuation counts stay last (R21 tests read the end of the line) and are of the other blocks only.
 
 ### The layout texts, whole
 
@@ -104,7 +113,7 @@ Against today's text: the system text names pictures; the `picture` line; "excep
 
 ### The picture variant of the open tasks (D12)
 
-A block gets it when all hold: its type is `free-text` or `voice-recording`; it has no `continues`; and at least one picture block that stands directly before it (no other block between) has at least 90% of its area on its `rect`. `<places>` is, for those pictures in item order, joined by ", ": `{"x": 0.25, "y": 0.50, "width": 0.50, "height": 0.25}`, the part of the picture inside the `rect` as fractions of the `rect`, two decimals, `Locale.ROOT`. No picture block exists on an overflow page or in region mode, so neither gets it.
+A block gets it when all hold: its type is `free-text` or `voice-recording`; it has no `continues`; and at least one picture block that stands directly before it (only pictures between) has at least 90% of its area on its `rect`. `<places>` is, for those pictures in item order, joined by ", ": `{"x": 0.25, "y": 0.50, "width": 0.50, "height": 0.25}`, the part of the picture inside the `rect` as fractions of the `rect`, two decimals, `Locale.ROOT`. No picture block exists on an overflow page or in region mode, so neither gets it.
 
 The one replaced sentence, today:
 
@@ -134,17 +143,17 @@ New pages 21 to 26 in `LlmCheckImages`, 1240 by 1754 pixels, rules in `LlmCheckO
 
 | Page, name | Drawn | Right answer |
 |---|---|---|
-| 21 `import drawing beside a gap exercise` | task "Complete the sentences about the house." at the top left; "1. The cat ______ (sit) on the wall.", "2. A girl ______ (water) the flowers.", "3. Two birds ______ (fly) over the roof." under it, left of x 660; a framed house (500 by 360 at 700, 220) beside them | exactly: the house as `picture`, then `gap-fill` with 3 gaps |
-| 22 `import passage with a drawing inside` | "Nils has a dog called Pepper.", "Every morning she waits by the door.", "She likes to run along the river.", "At night she sleeps in the hall.", each on its own line left of x 700; a framed dog (380 by 260 at 760, 150) beside those lines; below, "Mark the statements true or false." with "1. Pepper is a cat." and "2. Pepper sleeps in the hall.", each with "___" | exactly: the dog as `picture`, `theory` holding all four sentences, `true-false` |
+| 21 `import drawing beside a gap exercise` | a wide exercise: the task "Complete the sentences about the house." at y 140; "1. The cat ______ (sit) on the wall.", "2. A girl ______ (water) the flowers.", "3. Two birds ______ (fly) over the roof." at y 240, 420 and 600, left of x 660; a framed house (500 by 180 at 700, 420) beside the lower half of the exercise | exactly: the house as `picture`, then `gap-fill` with 3 gaps |
+| 22 `import passage with a drawing inside` | "Nils has a dog called Pepper.", "Every morning she waits by the door.", "She likes to run along the river.", "At night she sleeps in the hall.", each on its own line left of x 700, at y 180, 280, 380 and 480; a framed dog (380 by 260 at 760, 150) beside those lines; below, "Mark the statements true or false." with "1. Pepper is a cat." and "2. Pepper sleeps in the hall.", each with "___" | exactly: the dog as `picture`, `theory` holding all four sentences, `true-false` |
 | 23 `import page decoration` | a filled band across the top with "Unit 4  Around the town", a round logo "TD" at the top right, a row of small diamonds at the bottom, a small pencil icon left of each task line; "Complete the sentences." with three gap sentences ("1. I ______ (live) near the station.", "2. We ______ (walk) to school.", "3. The bus ______ (stop) here."); "True or false?" with "1. A week has seven days." and "2. Ice is hot." | no `picture`; exactly one `gap-fill` and one `true-false`, both extracted; other blocks are not judged |
-| 24 `import one large drawing` | a frame 1200 by 1714 at 20, 20 holding the house, the boat and the kite, no text | one `picture` over 90% of the page and nothing else, or `LAYOUT_INVALID` with no block |
+| 24 `import one large drawing` | a frame 1200 by 1714 at 20, 20 holding the house, the boat and the kite, no text | a `picture` over 90% of the page and no block other than pictures, or `LAYOUT_INVALID` with no block |
 | 25 `import row of small drawings` | task "Complete the sentences under the drawings."; a row of a boat, a dog, a tree and a kite, small and unframed, at y 260; "1. The boat ______ (sail) away.", "2. The dog ______ (bark) at night.", "3. The tree ______ (lose) its leaves.", "4. The kite ______ (fly) high." | exactly: one `picture` found for the box round all four, then `gap-fill` with 4 gaps |
 | 26 `import pictures in Russian` | "Напишите, как пройти от школы до библиотеки по карте."; a framed map (700 by 450) with roads and the labels "Школа", "Парк", "Библиотека"; below, a framed house (500 by 330) with the caption "Старый дом у реки."; below, "Город Сосновск стоит на реке Тихой.", "Весной река разливается и подходит к домам.", "Летом по ней ходят маленькие лодки." | exactly: the map as `picture`, `free-text` beginning with the task line and holding no map label, the photo with its caption as `picture`, `theory` holding the three sentences (the caption may be in it) |
 
 Changed pages:
 
 - 13 `import picture tasks`: exactly the pictures of the two frames of task 1 (one `picture` or two, together holding both frames, each found by the rule), `voice-recording` beginning "Describe the photos to your partner.", the kite frame as `picture`, `free-text` beginning "Write a story about the picture."; nothing printed beyond the page (`printedOnly`), so a described picture fails.
-- 20 `import picture shared by two tasks`: the market is exactly one `picture`; the only drafted exercise is the `gap-fill` with 3 gaps; each of the two task lines lies in a block that is not drafted or in a drafted open task.
+- 20 `import picture shared by two tasks`: the market is exactly one `picture`; the `gap-fill` with 3 gaps is extracted; each of the two task lines lies in a block that is not drafted, or in a drafted open task directly before which the market `picture` stands, lying at least 90% on that task's `rect`; no other block is drafted.
 
 Pages 1 to 12 and 14 to 19 keep their rules, which list their blocks or demand that all are extracted, so a picture fails them; page 10 has a small decoration. A safe fallback (a task as an image that shows its picture) counts as wrong in the table and is a named finding; a drafted task without its picture is a bug to fix.
 
@@ -154,18 +163,16 @@ Pictures are stored in the teacher's own library and part, scoped by `teacher_id
 
 ## Readings
 
-Points where D1-D22 did not fix a detail; the smallest reading was taken (also in the report of the spec-writer):
+Points where the decisions did not fix a detail; the smallest reading was taken:
 
-- Step 9 (b): separators alone do not make a side, else "three photos in an empty right column" fails under a full-width heading.
-- D12: only pictures that stand directly before the block count, so that the sentence "shown directly before the task" is true.
-- D15 with `max-blocks` 50: the first 49 other entries; the 50th is in the page image.
-- D16: the pictures that stay are the first in the final order; 50 is a constant.
-- Step 5: non-picture entries that are all unusable refuse the answer even beside usable pictures, as D5 asks.
-- Step 8: with a picture over 90%, other pictures beside it get no block.
+- Accepted by the main agent and now in the Clarifications: separators alone make no column (D8); only pictures directly before the task give places (D12); with `max-blocks` 50 an over-limit page takes the first 49 other entries (D15); 50 is a constant (D16); non-picture entries that are all unusable refuse the answer even beside usable pictures (D5).
+- Step 8.2 applies the bottom-edge test of D8 to the separators too, on both sides of them. R20's own band test (top edge below the centre, or beside on the left) would put a photo right of a wide exercise after it, and every wide exercise is a separator of R20.
+- Step 9: pictures of one gap go as R20 orders blocks, not by rows alone, so those of the left column come first (D8 (c)).
+- Step 8.3: a column with no block takes the whole band, on either side.
 
 ## Tests
 
-Backend tests, one per scenario, in `PageAnalysisPicturesTest` and `ImportDraftPicturesTest` (new), a configured-limits class for R34-S11, and `PageSaverTest` for R34-S8 (a refused payload cannot be reached through the API), its title starting with the scenario ID. No stub and no migration: tests compare the block status by `name()` and build a picture block with `Status.valueOf("PICTURE")` inside the captured call, so they compile and fail at their THEN step.
+Backend tests, one per scenario, in `PageAnalysisPicturesTest` and `ImportDraftPicturesTest` (new), a configured-limits class for R34-S8, and `PageSaverTest` for R35-S3 (a refused payload cannot be reached through the API), its title starting with the scenario ID. No stub and no migration: tests compare the block status by `name()` and build a picture block with `Status.valueOf("PICTURE")` inside the captured call, so they compile and fail at their THEN step.
 
 Existing tests that change:
 
@@ -182,11 +189,10 @@ No other test changes.
 - A picture that the model does not list is lost, as today; an open task then keeps the refusal and stays an image.
 - D7: a picture behind the whole page is kept and can repeat the page's text.
 - One more call for each picture task that was `unknown` (within `max-calls-per-page`); the layout answer grows by up to about 1000 tokens, `layout-max-output-tokens` stays 4000 (D17).
-- D16: with a configured `max-blocks` of 50 and 50 blocks the pictures are only counted in the log. A `max-per-part` set under 50 is not read, as it is not for blocks today.
-- A picture on a failed block is not saved apart (D10); when the image of that block does not fit the library, both are missing and the page says `LIBRARY_FULL`.
+- A page with more pictures than the limits gives one image of the whole page instead of them; the teacher cuts pictures with "Convert by region" (D15, D16).
 - A drafted task whose picture does not fit the library stands without it; the page says `LIBRARY_FULL` with its `failed` count (D18).
-- Two pictures in one gap go by rows: one at the foot of the left column and one at the head of the right column share a gap and go top first, so the right one comes before the left one.
-- A picture at the foot of the left column above a separator stands before the separator, so after the right column of that band (R34-S4 g).
+- A picture right of a wide exercise goes before it also when other blocks are printed beside that exercise, above the picture.
+- A picture under a task and outside its rectangle stands after the task; the task then keeps the refusal of a needed picture.
 
 ## Migration Plan
 
