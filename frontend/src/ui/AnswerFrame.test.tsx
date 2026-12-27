@@ -6,9 +6,14 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { StrictMode, type ComponentProps } from 'react'
+import {
+  StrictMode,
+  useLayoutEffect,
+  useState,
+  type ComponentProps,
+} from 'react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
 import { setUiLanguage } from '../i18n'
@@ -18,6 +23,7 @@ import { FakeXhr } from '../items/photo-answer/testKit'
 import type { AnyItemTypeEntry } from '../items/registry'
 import { voiceRecordingEntry } from '../items/voice-recording/entry'
 import { prepareImage } from '../media/prepareImage'
+import { createAnswerStore } from '../pages/answerStore'
 import { AnswerFrame } from './AnswerFrame'
 
 // The optional props of the answer frame the homework page passes (change
@@ -50,7 +56,15 @@ afterEach(() => {
   HTMLDialogElement.prototype.close = close
 })
 
-type Props = ComponentProps<typeof AnswerFrame>
+type FrameProps = ComponentProps<typeof AnswerFrame>
+// The host holds the real store, as a page does. A `stored` entry, or its absence, is a read
+// numbered at `at` (now by default); `reread` answers the list of the frame's own read.
+type Props = Omit<FrameProps, 'record' | 'store' | 'reread'> & {
+  stored?: StoredAnswer
+  at?: number
+  reread?: () => Promise<StoredAnswer[]>
+  onSaved: (itemId: string, answer: SentAnswer) => void
+}
 
 const gaps = (count: number) => ({
   segments: [
@@ -83,15 +97,28 @@ const sent: SentAnswer = {
 function setup(overrides: Partial<Props> = {}) {
   const onUnsavedChange = vi.fn<(itemId: string, unsaved: boolean) => void>()
   const onSaved = vi.fn<(itemId: string, answer: SentAnswer) => void>()
+  let render_: () => void = () => {}
+  const store = createAnswerStore(() => render_())
+  // What the server holds after the last save: the default own read brings it.
+  let saved: StoredAnswer[] = []
+  const real = store.saved
+  store.saved = (itemId, answer, value, start) => {
+    saved = [
+      { ...storedAnswer(value), submittedAt: answer.submittedAt },
+    ] as StoredAnswer[]
+    props.onSaved(itemId, answer)
+    real(itemId, answer, value, start)
+  }
+  const read = (stored: StoredAnswer | undefined, at = store.next()) =>
+    store.applyRead(stored ? [stored] : [], at)
   let props: Props = {
     entry: gapFillEntry as unknown as AnyItemTypeEntry,
     itemId: 'i1',
     content: gaps(1),
     lang: 'en',
-    stored: undefined,
     send: vi.fn(() => Promise.resolve(sent)),
     remove: vi.fn(() => Promise.resolve()),
-    reread: vi.fn(() => Promise.resolve([])),
+    reread: vi.fn(() => Promise.resolve(saved)),
     held: false,
     recheck: () => Promise.resolve('there' as const),
     probe: () => Promise.resolve('there' as const),
@@ -102,21 +129,50 @@ function setup(overrides: Partial<Props> = {}) {
     onSaved,
     ...overrides,
   }
+  if (props.stored) read(props.stored)
+  async function reread() {
+    const start = store.next()
+    const list = await (props.reread ?? (() => Promise.resolve(saved)))()
+    store.applyOwn(
+      'i1',
+      list.find((answer) => answer.itemId === 'i1'),
+      start,
+    )
+    return store.get('i1')
+  }
+  function Host({ frame }: { frame: Props }) {
+    const [, setWrites] = useState(0)
+    useLayoutEffect(() => {
+      render_ = () => setWrites((count) => count + 1)
+    }, [])
+    return (
+      <AnswerFrame
+        {...frame}
+        record={store.get('i1')}
+        store={store}
+        reread={reread}
+      />
+    )
+  }
   const element = () => (
     <StrictMode>
       <MemoryRouter>
-        <AnswerFrame {...props} />
+        <Host frame={props} />
       </MemoryRouter>
     </StrictMode>
   )
   const view = render(element())
   return {
+    store,
     onSaved,
     onUnsavedChange,
     unmount: view.unmount,
     update: (next: Partial<Props>) => {
       props = { ...props, ...next }
-      view.rerender(element())
+      act(() => {
+        if ('stored' in next) read(next.stored, next.at)
+        view.rerender(element())
+      })
     },
     // What the page holds: the last report, saved until the first.
     unsaved: () => onUnsavedChange.mock.lastCall?.[1] ?? false,
@@ -412,6 +468,7 @@ test('a pending take is unsaved beside a stored answer', async () => {
 test('a read with the saved answer ends "the details could not be loaded"', async () => {
   const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
   type('car')
+  const older = frame.store.next()
   await press('Check')
   const retry = () => screen.queryByRole('button', { name: 'Try again' })
   expect(retry()).toBeTruthy()
@@ -419,7 +476,7 @@ test('a read with the saved answer ends "the details could not be loaded"', asyn
 
   // a read older than the save keeps the state
   retry()!.focus()
-  frame.update({ stored: storedAnswer(['bus']), read: 2 })
+  frame.update({ stored: storedAnswer(['bus']), at: older, read: 2 })
   expect(document.activeElement).toBe(retry())
 
   frame.update({
@@ -436,17 +493,34 @@ test('a read with the saved answer ends "the details could not be loaded"', asyn
 
 const notLoaded = () => screen.queryByText(/result could not be loaded/)
 
+test('a read that ends "the details could not be loaded" leaves focus elsewhere where it is', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  const elsewhere = document.body.appendChild(document.createElement('button'))
+  onTestFinished(() => elsewhere.remove())
+  elsewhere.focus()
+
+  frame.update({
+    stored: { ...storedAnswer(['car']), submittedAt: sent.submittedAt },
+  })
+
+  expect(notLoaded()).toBeNull()
+  expect(document.activeElement).toBe(elsewhere)
+})
+
 test('[web-live-lesson/R6-S14] a removed save takes its unloaded result away, and no other one', async () => {
   const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
   type('car')
+  const older = frame.store.next()
   await press('Check')
   type('bus')
   expect(notLoaded()).not.toBeNull()
 
-  frame.update({ removedSave: '2026-02-01T10:00:00Z' })
+  frame.update({ stored: undefined, at: older })
   expect(notLoaded()).not.toBeNull()
 
-  frame.update({ removedSave: sent.submittedAt! })
+  frame.update({ stored: undefined })
   expect(notLoaded()).toBeNull()
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(gap().value).toBe('bus')
@@ -461,7 +535,7 @@ test('[web-live-lesson/R6-S14] a save removed during its re-read shows no result
   type('car')
   await press('Check')
 
-  frame.update({ removedSave: sent.submittedAt! })
+  frame.update({ stored: undefined })
   await act(async () => fail(new Error('offline')))
 
   expect(notLoaded()).toBeNull()
@@ -518,11 +592,21 @@ test.each([
 )
 
 test('[web-live-lesson/R6-S14] a lock that the read still says stays', async () => {
-  const frame = setup({ stored: storedAnswer(['car']), send: refused })
+  const frame = setup({
+    stored: storedAnswer(['car']),
+    send: () => refusal('HOMEWORK_LOCKED'),
+  })
   type('bus')
   await press('Check')
 
-  frame.update({ stored: storedAnswer(['car'], true), read: 2 })
+  // Another save: the refusal alone would open the item, so only `locked` can keep it.
+  frame.update({
+    stored: {
+      ...storedAnswer(['car'], true),
+      submittedAt: '2026-03-03T10:00:00Z',
+    },
+    read: 2,
+  })
 
   expect(locked()).not.toBeNull()
   expect(gap().disabled).toBe(true)
@@ -556,7 +640,7 @@ test('[web-live-lesson/R6-S14] the text of a save removed before any read had it
   await press('Check')
   expect(frame.unsaved()).toBe(false)
 
-  frame.update({ removedSave: sent.submittedAt! })
+  frame.update({ stored: undefined })
 
   expect(frame.unsaved()).toBe(true)
 })
@@ -722,7 +806,7 @@ test('[web-live-lesson/R6-S14] a removed save ends the lock of a refused send', 
   await press('Check')
   expect(gap().disabled).toBe(true)
 
-  frame.update({ removedSave: sent.submittedAt! })
+  frame.update({ stored: undefined })
 
   expect(gap().disabled).toBe(false)
 })

@@ -27,9 +27,9 @@ minimal because of #1349.
 
 ## 3. The frame renders the record (cases 1 to 4)
 
-- [ ] 3.1 `AnswerFrame.tsx` takes `record` (design "What goes, what stays"), and the frame test
+- [x] 3.1 `AnswerFrame.tsx` takes `record` (design "What goes, what stays"), and the frame test
   harnesses (`AnswerFrame.test.tsx`, `items/photo-answer/Upload.test.tsx`,
-  `items/gapFill/Marks.test.tsx`) hold the real store; change the frame tests as design "Tests" says,
+  `items/gapFill/Marks.test.tsx`: not needed: it renders the `View` alone, with no frame) hold the real store; change the frame tests as design "Tests" says,
   including the `HOMEWORK_LOCKED` run (A6) and the new `focusInDetails` run with focus outside the
   frame (A7); verify the three files pass
 - [ ] 3.2 Wire writes, removals and own reads through the store in `StudentLivePage.tsx` and remove

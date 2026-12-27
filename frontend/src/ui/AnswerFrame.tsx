@@ -14,6 +14,7 @@ import {
   type StoredAnswer,
 } from '../api/studentLessons'
 import type { AnyItemTypeEntry, Lang } from '../items/registry'
+import type { AnswerStore, ItemRecord } from '../pages/answerStore'
 import { RestartDialog } from './RestartDialog'
 import styles from './AnswerFrame.module.css'
 import { Button } from './Button'
@@ -41,6 +42,10 @@ const bannerKey = {
 // Save wording of a page that does not speak of the lesson; the default is `studentLesson.*`.
 export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
 
+// The save the frame knows of, whether or not a read has it.
+const savedAt = (record: ItemRecord | undefined) =>
+  record?.sent?.submittedAt ?? record?.answer?.submittedAt
+
 // A field with nothing in it: no value, blank text, or only blank parts.
 function isBlankValue(value: unknown): boolean {
   if (value === undefined || value === null) return true
@@ -58,7 +63,8 @@ export function AnswerFrame({
   content,
   lang,
   title,
-  stored,
+  record,
+  store,
   send,
   remove,
   reread,
@@ -75,8 +81,6 @@ export function AnswerFrame({
   submitVariant,
   onUnsavedChange,
   read,
-  onSaved,
-  removedSave,
   messages,
 }: {
   entry: AnyItemTypeEntry
@@ -85,14 +89,16 @@ export function AnswerFrame({
   lang: Lang
   // The item's title, if it has one: it names the "Answer again" button.
   title?: string | null
-  // The stored entry the page read with the lesson, if the item has one.
-  stored: StoredAnswer | undefined
+  // What the page holds about the stored answer, if it holds anything.
+  record: ItemRecord | undefined
+  // Where the frame writes its sends and removals; after a wait it reads the record there.
+  store: AnswerStore
   // The `PUT` of the answer with its body.
   send: (itemId: string, body: unknown) => Promise<SentAnswer>
   // The `DELETE` of the answer ("Answer again").
   remove: (itemId: string) => Promise<void>
-  // The answers read again after a 200.
-  reread: () => Promise<StoredAnswer[]>
+  // The answers read again after a 200: the item's record once the page has applied them.
+  reread: () => Promise<ItemRecord | undefined>
   // The stored answers of the page could not be read: the frame cannot send (R4-S14).
   held: boolean
   // After a 404 on send: reads the lesson again; "gone" when the page now shows the
@@ -120,10 +126,6 @@ export function AnswerFrame({
   onUnsavedChange?: (itemId: string, unsaved: boolean) => void
   // A number that grows with each read the page applies: new page data.
   read?: number
-  // The `PUT` answered 200, whether or not the re-read after it succeeds.
-  onSaved?: (itemId: string, sent: SentAnswer) => void
-  // The `submittedAt` of a saved answer that a read of the page no longer found.
-  removedSave?: string
   messages?: AnswerMessages
 }) {
   const { t } = useTranslation()
@@ -139,35 +141,38 @@ export function AnswerFrame({
   const mounted = useRef(true)
   // The control that had focus when the send started, if it is inside the form.
   const focusAtSend = useRef<Element | null>(null)
-  const [value, setValue] = useState<unknown>(stored?.answer)
+  // What a mount starts from: the sent value until a read covers it, else the stored one.
+  const [start] = useState<unknown>(() =>
+    record?.sent ? record.sent.value : record?.answer?.answer,
+  )
+  const [value, setValue] = useState(start)
   // The value that counts as saved.
-  const [baseline, setBaseline] = useState<unknown>(stored?.answer)
+  const [baseline, setBaseline] = useState(start)
   // True while the `View` takes in a mount or new page data: what it reports then is its own
   // fit, not the student's change, so it is the baseline too.
   const takingIn = useRef(false)
-  const [shown, setShown] = useState(stored)
-  const [seenStored, setSeenStored] = useState(stored)
   const [busy, setBusy] = useState(false)
-  // A 409 on a send or a restart (R8-S9): the error code, and the `submittedAt` of the saved
-  // answer the frame knew of then.
+  // The details of an earlier send stay, busy, while the next one runs.
+  const [earlier, setEarlier] = useState<ItemRecord['sent']>()
+  // A 409 on a send or a restart (R8-S9): the error code, the number of the refusal, and the
+  // `submittedAt` of the saved answer the frame knew of then.
   const [conflict, setConflict] = useState<{
     code?: string
+    at: number
     submittedAt?: string | null
   } | null>(null)
   const [status, setStatus] = useState('')
   const [restore, setRestore] = useState(0)
-  const [banner, setBanner] = useState<Banner | null>(null)
+  // `at` and `value` are of the send that failed.
+  const [banner, setBanner] = useState<{
+    kind: Banner
+    at: number
+    value: unknown
+  } | null>(null)
   const [unitErrors, setUnitErrors] = useState<
     Readonly<Record<number, readonly string[]>> | undefined
   >()
-  // The `PUT` answered 200 but the re-read failed: its item result stands alone, with the
-  // answer that was sent.
-  const [partial, setPartial] = useState<
-    (SentAnswer & { answer: unknown }) | null
-  >(null)
   const [retrying, setRetrying] = useState(false)
-  // Bumped when a read, not "Try again", ends the "details could not be loaded" state.
-  const [detailsRead, setDetailsRead] = useState(0)
   const focusInDetails = useRef(false)
   const [reloading, setReloading] = useState(false)
   const [sendFocus, setSendFocus] = useState(0)
@@ -177,9 +182,23 @@ export function AnswerFrame({
   const [viewKey, setViewKey] = useState(0)
   // The answers a read found gone: a `View` that holds files drops theirs.
   const [removed, setRemoved] = useState<readonly unknown[]>()
+  // Drops that are older than the mount are not news.
+  const [seenDropped, setSeenDropped] = useState(record?.dropped ?? 0)
   const [lockFocus, setLockFocus] = useState(0)
   // A 400 with unit errors is waiting for its first invalid input to be drawn.
   const unitFocus = useRef(false)
+  // The send that the last failure is about.
+  const lastSend = useRef<{ at: number; value: unknown }>({
+    at: 0,
+    value: undefined,
+  })
+
+  const answer = record?.answer
+  // The `PUT` answered 200 and no read covers it: its item result stands alone, with the
+  // answer that was sent ("details could not be loaded"). While a send runs, only the block
+  // of an earlier one shows.
+  if (earlier && !record?.sent) setEarlier(undefined)
+  const partial = busy ? earlier : record?.sent
 
   // Whether a stored entry is an answer of the current item with this value.
   const holds = (answer: StoredAnswer | undefined, value: unknown) =>
@@ -187,60 +206,50 @@ export function AnswerFrame({
     answer.itemChanged !== true &&
     sameAnswer(entry, value, answer.answer)
 
-  // The server holds no answer of this item any more: nothing counts as saved, so what is
-  // left in the field is unsent.
-  function forget() {
-    setRemoved([seenStored?.answer, shown?.answer, partial?.answer, baseline])
-    setPartial(null)
+  // A read found the answer gone: nothing counts as saved, so what is left in the field is
+  // unsent.
+  if (record && record.dropped !== seenDropped) {
+    setSeenDropped(record.dropped)
+    setRemoved([...record.droppedAnswers, baseline])
     setConflict(null)
     setBaseline(undefined)
+  }
+
+  // A later read ends the lock of a refused request only when it is of another save, or the
+  // homework was said to be sent and the read says the item is not locked: a send refused for
+  // another reason keeps its line.
+  if (
+    conflict &&
+    record &&
+    record.at > conflict.at &&
+    (savedAt(record) !== conflict.submittedAt ||
+      (conflict.code === 'HOMEWORK_LOCKED' &&
+        answer !== undefined &&
+        answer.locked !== true))
+  ) {
+    setConflict(null)
+  }
+  // The send that seemed to fail did store the answer.
+  if (
+    banner?.kind === 'sendFailed' &&
+    record &&
+    record.at > banner.at &&
+    holds(answer, banner.value)
+  ) {
+    setBanner(null)
   }
 
   function lock(code: string | undefined) {
     setConflict({
       code,
-      submittedAt: partial?.submittedAt ?? shown?.submittedAt,
+      at: store.next(),
+      submittedAt: savedAt(store.get(itemId)),
     })
   }
 
-  // A new read of the page decides again what the frame shows; the typed value stays. It ends
-  // the lock of a refused request only when the entry is gone or is of another save, or the
-  // homework was said to be sent and the read says the item is not locked: a send refused for
-  // another reason keeps its line. One that has the saved answer's full result ends the "details could
-  // not be loaded" state.
-  if (stored !== seenStored) {
-    setSeenStored(stored)
-    setShown(stored)
-    if (stored === undefined) {
-      forget()
-    } else {
-      if (
-        conflict &&
-        (stored.submittedAt !== conflict.submittedAt ||
-          (conflict.code === 'HOMEWORK_LOCKED' && stored.locked !== true))
-      ) {
-        setConflict(null)
-      }
-      if (
-        partial?.submittedAt &&
-        stored.submittedAt &&
-        Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
-      ) {
-        setPartial(null)
-        setDetailsRead((count) => count + 1)
-      }
-      // The send that seemed to fail did store the answer.
-      if (banner === 'sendFailed' && holds(stored, value)) setBanner(null)
-    }
+  function fail(kind: Banner) {
+    setBanner({ kind, ...lastSend.current })
   }
-  // The same for a saved answer that the page never held, also when the re-read fails after
-  // this word.
-  if (partial && partial.submittedAt === removedSave) forget()
-  // What `stored` is when a request that started earlier ends.
-  const storedNow = useRef(stored)
-  useLayoutEffect(() => {
-    storedNow.current = stored
-  })
 
   const report = useCallback((next: unknown) => {
     setValue(next)
@@ -248,8 +257,11 @@ export function AnswerFrame({
   }, [])
 
   // The answer the shown result was checked for, unless the item changed since (R4-S21).
-  const checked =
-    partial ?? (shown && shown.itemChanged !== true ? shown : null)
+  const checked = partial
+    ? { result: partial.result, answer: partial.value }
+    : answer && answer.itemChanged !== true
+      ? answer
+      : null
   const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
   // `sameAnswer` equals nothing to a pending take, so it is always unsaved: its body is the
   // empty one, and it would be dropped without a word. A value that equals the shown stored
@@ -345,7 +357,7 @@ export function AnswerFrame({
       // Nothing was drawn (an index past the gap count): the generic banner (R4-S17),
       // whatever has focus; only the focus move below waits for the student.
       setUnitErrors(undefined)
-      setBanner('sendFailed')
+      fail('sendFailed')
     }
     if (elsewhere) return
     focusAfterRequest(focusAtSend.current)
@@ -359,7 +371,12 @@ export function AnswerFrame({
   // A retry that succeeded took its button away. An input the student went to meanwhile
   // keeps focus too, as the `View` was not disabled.
   useLayoutEffect(() => {
-    if (sendFocus > 0 && !focusMovedAway()) focusAfterRequest(null)
+    if (
+      sendFocus > 0 &&
+      (!focusMovedAway() || document.activeElement === resultLine.current)
+    ) {
+      focusAfterRequest(null)
+    }
   }, [sendFocus])
 
   // The cleanup of a ref runs while the node is still in the page.
@@ -369,12 +386,24 @@ export function AnswerFrame({
     },
     [],
   )
-  // "Try again" went with focus on it: the result line takes it.
+  // "Try again" went with focus on it: the result line takes it. Without one (a reset) the
+  // page or the retry places focus.
+  const showsDetails = partial !== undefined
+  const showedDetails = useRef(showsDetails)
   useLayoutEffect(() => {
-    if (detailsRead > 0 && focusInDetails.current) resultLine.current?.focus()
-  }, [detailsRead])
+    // Focus that something else has placed meanwhile stays.
+    if (
+      showedDetails.current &&
+      !showsDetails &&
+      focusInDetails.current &&
+      document.activeElement === document.body
+    ) {
+      resultLine.current?.focus()
+    }
+    showedDetails.current = showsDetails
+  }, [showsDetails])
 
-  const locked = readOnly || conflict !== null || shown?.locked === true
+  const locked = readOnly || conflict !== null || answer?.locked === true
 
   // Nothing is left to check: no button, and Enter sends nothing.
   const answeredRight =
@@ -388,42 +417,42 @@ export function AnswerFrame({
     if (status === 400 && failure instanceof ApiError) {
       const problem = answerProblem(failure)
       if (problem.answer.length > 0) {
-        setBanner('answerInvalid')
+        fail('answerInvalid')
       } else if (Object.keys(problem.units).length > 0) {
         unitFocus.current = true
         setUnitErrors(problem.units)
       } else {
-        setBanner('sendFailed')
+        fail('sendFailed')
       }
     } else if (status === 404) {
       if ((await recheck()) === 'gone') return
-      setBanner('sendFailed')
+      fail('sendFailed')
     } else if (status === 409) {
       lockedByConflict.current = true
       lock(failure instanceof ApiError ? failure.code : undefined)
       onStoredChange?.(itemId, 'locked')
     } else if (status === 413) {
-      setBanner('tooLarge')
-    } else if (
-      // A read that came while the request ran may show the answer stored all the same.
-      storedNow.current === stored ||
-      !holds(storedNow.current, value)
-    ) {
-      setBanner('sendFailed')
+      fail('tooLarge')
+    } else {
+      // Dropped again at render if a read since the send holds the value.
+      fail('sendFailed')
+    }
+  }
+
+  // The result word of a stored answer, said in the frame's live region.
+  function announce(answer: StoredAnswer | undefined) {
+    if (answer && ['correct', 'wrong', 'unchecked'].includes(answer.result)) {
+      setStatus(t(`studentLesson.result.${answer.result}`))
     }
   }
 
   // True when the re-read found the item locked while the frame was not (the homework was sent
   // elsewhere between the answer and the read): it acts like a 409 (R8-S9).
-  function apply(answers: StoredAnswer[]) {
-    const fresh = answers.find((answer) => answer.itemId === itemId)
+  function apply(record: ItemRecord | undefined) {
+    const fresh = record?.answer
     const newlyLocked = fresh?.locked === true && !locked
-    setShown(fresh)
-    setPartial(null)
     if (fresh) onStoredChange?.(itemId, fresh.locked ? 'locked' : 'answered')
-    if (fresh && ['correct', 'wrong', 'unchecked'].includes(fresh.result)) {
-      setStatus(t(`studentLesson.result.${fresh.result}`))
-    }
+    announce(fresh)
     return newlyLocked
   }
 
@@ -448,6 +477,9 @@ export function AnswerFrame({
     setStatus('')
     setBanner(null)
     setUnitErrors(undefined)
+    const at = store.next()
+    lastSend.current = { at, value }
+    setEarlier(record?.sent)
     setBusy(true)
     try {
       let sent: SentAnswer
@@ -460,13 +492,19 @@ export function AnswerFrame({
         if (mounted.current) await handleFailure(failure)
         return
       }
+      store.saved(itemId, sent, value, at)
       if (mounted.current) setBaseline(value)
-      onSaved?.(itemId, sent)
       try {
-        const answers = await reread()
-        if (mounted.current && apply(answers)) lockedByConflict.current = true
+        const record = await reread()
+        if (mounted.current && apply(record)) lockedByConflict.current = true
       } catch {
-        if (mounted.current) setPartial({ ...sent, answer: value })
+        // With no block of its own to speak, the result of this save is said here, also when
+        // another read brought it.
+        const record = store.get(itemId)
+        const held = record?.sent ? undefined : record?.answer
+        if (mounted.current && held?.submittedAt === sent.submittedAt) {
+          announce(held)
+        }
       }
     } finally {
       inFlight.current = false
@@ -484,9 +522,9 @@ export function AnswerFrame({
     inFlight.current = true
     setRetrying(true)
     try {
-      const answers = await reread()
+      const record = await reread()
       if (!mounted.current) return
-      if (apply(answers)) setLockFocus((count) => count + 1)
+      if (apply(record)) setLockFocus((count) => count + 1)
       else setSendFocus((count) => count + 1)
     } catch (failure) {
       if (
@@ -514,8 +552,6 @@ export function AnswerFrame({
   // The delete answered 204: the item is unanswered again, with no re-read of the page.
   function restarted() {
     setRestartOpener(null)
-    setShown(undefined)
-    setPartial(null)
     setBanner(null)
     setUnitErrors(undefined)
     setRemoved(undefined)
@@ -524,6 +560,19 @@ export function AnswerFrame({
     setViewKey((count) => count + 1)
     setStatus(t('studentLesson.restart.item.done'))
     onStoredChange?.(itemId, 'none')
+  }
+
+  // "Answer again": the record says so while the request runs, and is empty after a 204.
+  async function removeAnswer() {
+    store.removeStarted(itemId)
+    try {
+      await remove(itemId)
+    } catch (failure) {
+      store.removeFailed(itemId)
+      throw failure
+    }
+    if (mounted.current) store.removed(itemId)
+    else store.removedUnseen(itemId)
   }
 
   // A 404: the lesson is read again; a lesson that is there is read again as "Reload" does.
@@ -559,8 +608,8 @@ export function AnswerFrame({
         // Only a `View` with files reads it (`RemovedProps`).
         {...{ removed }}
         checked={
-          entry.marksInView && !partial && shown?.itemChanged !== true
-            ? shown
+          entry.marksInView && !partial && answer?.itemChanged !== true
+            ? answer
             : undefined
         }
       />
@@ -574,7 +623,7 @@ export function AnswerFrame({
         )
       ) : answeredRight ? null : (
         <div className={styles.actions}>
-          {banner === 'answerInvalid' ? (
+          {banner?.kind === 'answerInvalid' ? (
             <ErrorWithRetry
               message={messages?.answerInvalid ?? t(bannerKey.answerInvalid)}
               retryLabel={t('studentLesson.reload')}
@@ -584,7 +633,7 @@ export function AnswerFrame({
             />
           ) : banner ? (
             <StatusMessage tone="danger">
-              {messages?.[banner] ?? t(bannerKey[banner])}
+              {messages?.[banner.kind] ?? t(bannerKey[banner.kind])}
             </StatusMessage>
           ) : null}
           <div className={styles.send}>
@@ -630,34 +679,34 @@ export function AnswerFrame({
             onRetry={() => void retryDetails()}
           />
         </div>
-      ) : shown ? (
+      ) : answer ? (
         <div className={styles.result} aria-busy={busy ? true : undefined}>
-          {shown.itemChanged ? (
+          {answer.itemChanged ? (
             <StatusMessage tone="neutral">
               {t('studentLesson.itemChanged')}
             </StatusMessage>
           ) : null}
           {previousResult}
-          {resultOf(shown.result, shown.checkedAt)}
-          {AnswerResult && !entry.marksInView && !shown.itemChanged ? (
-            <ItemBoundary resetKeys={[itemId, content, shown]} fallback={null}>
+          {resultOf(answer.result, answer.checkedAt)}
+          {AnswerResult && !entry.marksInView && !answer.itemChanged ? (
+            <ItemBoundary resetKeys={[itemId, content, answer]} fallback={null}>
               <AnswerResult
                 content={content}
-                answer={shown.answer}
-                marks={shown.marks}
-                acceptedAnswers={shown.acceptedAnswers}
+                answer={answer.answer}
+                marks={answer.marks}
+                acceptedAnswers={answer.acceptedAnswers}
                 lang={lang}
               />
             </ItemBoundary>
           ) : null}
           <TeacherComment
-            comment={shown.comment}
-            commentedAt={shown.commentedAt}
+            comment={answer.comment}
+            commentedAt={answer.commentedAt}
           />
-          <EarlierCheck previous={shown.previous} audience="student" />
+          <EarlierCheck previous={answer.previous} audience="student" />
         </div>
       ) : null}
-      {shown &&
+      {answer &&
       !partial &&
       !locked &&
       !held &&
@@ -686,7 +735,7 @@ export function AnswerFrame({
           kind="item"
           opener={restartOpener}
           fallbackFocus={sendButton}
-          request={() => remove(itemId)}
+          request={removeAnswer}
           onCancel={() => setRestartOpener(null)}
           onDone={restarted}
           onLocked={() => {

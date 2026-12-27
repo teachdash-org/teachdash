@@ -264,3 +264,16 @@ test('a failed removal of an item never seen leaves it as new as the newest whol
 
   expect(store.applyOwn('i1', entry('old'), older)).toBe(false)
 })
+
+test('a removal whose frame is gone leaves the record but tells the page nothing', () => {
+  const store = createAnswerStore()
+  store.applyRead([entry('cat')], store.next())
+  const read = store.next()
+  store.removeStarted('i1')
+
+  store.removedUnseen('i1')
+
+  expect(store.get('i1')).toMatchObject({ removing: false })
+  expect(store.get('i1')?.told).toBeUndefined()
+  expect(store.applyOwn('i1', entry('cat'), read)).toBe(true)
+})

@@ -63,27 +63,37 @@ function afterRead(
   }
 }
 
+export type AnswerStore = ReturnType<typeof createAnswerStore>
+
 // The answers of one page, one record per item. An older read is never applied to an item, and
 // a failed request is not told to the store at all. A new lesson or session takes a new store,
 // so what still runs for the one before writes where nothing reads.
-export function createAnswerStore() {
-  const order = createReadOrder()
+// `onWrite` renders the page after a change of a record. `order` is the page's own, when it
+// numbers its requests itself.
+export function createAnswerStore(
+  onWrite: () => void = () => {},
+  order = createReadOrder(),
+) {
   const records = new Map<string, ItemRecord>()
 
   // An item never seen is as new as the newest whole read.
   const newer = (itemId: string, start: number) =>
     start > (records.get(itemId)?.at ?? order.newestRead())
 
-  const change = (itemId: string, changes: Partial<ItemRecord>) =>
+  const change = (itemId: string, changes: Partial<ItemRecord>) => {
     records.set(itemId, {
       ...(records.get(itemId) ?? { ...empty, at: order.newestRead() }),
       ...changes,
     })
+    onWrite()
+  }
 
   return {
     // The number of a request as it starts.
     next: order.next,
     get: (itemId: string) => records.get(itemId),
+    // The records as they are now; a later write does not change the copy.
+    records: (): ReadonlyMap<string, ItemRecord> => new Map(records),
     // The read's own objects: a frame takes another object for another read.
     answers() {
       const answers = new Map<string, StoredAnswer>()
@@ -92,11 +102,16 @@ export function createAnswerStore() {
       }
       return answers
     },
-    // A load or a page read, which holds every item of the lesson.
+    // A load or a page read, which holds every item of the lesson. `taken`: it is the newest
+    // whole read so far. `refused`: an item holds something newer.
     applyRead(list: readonly StoredAnswer[], start: number) {
       const entries = new Map(list.map((entry) => [entry.itemId, entry]))
+      let refused = false
       for (const itemId of new Set([...records.keys(), ...entries.keys()])) {
-        if (!newer(itemId, start)) continue
+        if (!newer(itemId, start)) {
+          refused = true
+          continue
+        }
         const entry = entries.get(itemId)
         records.set(itemId, {
           ...afterRead(records.get(itemId) ?? empty, entry, start),
@@ -107,12 +122,15 @@ export function createAnswerStore() {
           },
         })
       }
-      order.take(start)
+      const taken = order.take(start)
+      onWrite()
+      return { taken, refused }
     },
     // The read a frame makes for its own item. `false`: the item holds something newer.
     applyOwn(itemId: string, entry: StoredAnswer | undefined, start: number) {
       if (!newer(itemId, start)) return false
       records.set(itemId, afterRead(records.get(itemId) ?? empty, entry, start))
+      onWrite()
       return true
     },
     // A `PUT` 200 of the send that started at `start`.
@@ -156,6 +174,11 @@ export function createAnswerStore() {
     },
     removeFailed(itemId: string) {
       change(itemId, { removing: false })
+    },
+    // A 204 whose frame is gone: the frame that took its place is told nothing (web-student-
+    // content R8-S1), and the read that lacks the answer is not the teacher's reset.
+    removedUnseen(itemId: string) {
+      change(itemId, { removing: false, told: undefined })
     },
   }
 }

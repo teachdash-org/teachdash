@@ -7,13 +7,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { useState, type ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../api/client'
-import type { SentAnswer } from '../../api/studentLessons'
+import type { SentAnswer, StoredAnswer } from '../../api/studentLessons'
 import { setUiLanguage } from '../../i18n'
 import en from '../../i18n/en.json'
 import { UnsupportedImageError, prepareImage } from '../../media/prepareImage'
+import { createAnswerStore } from '../../pages/answerStore'
 import { AnswerFrame } from '../../ui/AnswerFrame'
 import type { AnyItemTypeEntry } from '../registry'
 import { photoAnswerEntry } from './entry'
@@ -464,6 +466,24 @@ test('[web-item-photo-answer/R3-S10] Polite announcements go through one live re
   expect(written.join(' ')).not.toMatch(/%/)
 })
 
+// The frame with the real store, which a page would render it from. The sends here store
+// nothing, so no read follows one.
+function Framed(
+  props: Omit<ComponentProps<typeof AnswerFrame>, 'record' | 'store'> & {
+    stored?: StoredAnswer
+  },
+) {
+  const [, setWrites] = useState(0)
+  const [store] = useState(() => {
+    const store = createAnswerStore(() => setWrites((count) => count + 1))
+    store.applyRead(props.stored ? [props.stored] : [], store.next())
+    return store
+  })
+  return (
+    <AnswerFrame {...props} record={store.get(props.itemId)} store={store} />
+  )
+}
+
 // The answer frame around the View, with a stubbed `send`.
 function frame(
   options: {
@@ -498,7 +518,7 @@ function frame(
         }
   render(
     <MemoryRouter>
-      <AnswerFrame
+      <Framed
         entry={photoAnswerEntry as unknown as AnyItemTypeEntry}
         itemId="i2"
         content={content(options.max ?? 3)}
@@ -506,7 +526,7 @@ function frame(
         stored={stored}
         send={send}
         remove={vi.fn(async () => {})}
-        reread={vi.fn(async () => [])}
+        reread={vi.fn(async () => undefined)}
         held={false}
         recheck={async () => 'there'}
         probe={async () => 'there'}
@@ -684,7 +704,7 @@ test('[web-item-photo-answer/R3-S6] A mark and its message leave at the next act
 test('[web-item-photo-answer/R3-S6] With no usable limit nothing can be marked: the frame shows its banner', async () => {
   render(
     <MemoryRouter>
-      <AnswerFrame
+      <Framed
         entry={photoAnswerEntry as unknown as AnyItemTypeEntry}
         itemId="i2"
         content={{ prompt: 'Photograph it.' }}
@@ -692,7 +712,7 @@ test('[web-item-photo-answer/R3-S6] With no usable limit nothing can be marked: 
         stored={undefined}
         send={vi.fn()}
         remove={vi.fn()}
-        reread={vi.fn(async () => [])}
+        reread={vi.fn(async () => undefined)}
         held={false}
         recheck={async () => 'there'}
         probe={async () => 'there'}
