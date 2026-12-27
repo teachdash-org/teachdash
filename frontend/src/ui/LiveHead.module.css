@@ -1,3 +1,9 @@
+/* No wider than the text column: from 59rem up to 64rem the head of `HomeworkLayout` spans the
+   panel's column too. */
+.head {
+  max-inline-size: var(--reading-width);
+}
+
 /* A banner keeps a block under it; an empty status region takes no space. */
 .head > [role='alert'],
 .head > [role='status'] > p {
