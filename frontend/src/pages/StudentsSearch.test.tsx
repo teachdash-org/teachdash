@@ -411,7 +411,8 @@ test.each([
     type('zzz')
 
     // then
-    await screen.findByText(text)
+    // 300 ms of typing pause come before the request.
+    await screen.findByText(text, undefined, { timeout: 3000 })
     const button = screen.getByRole('button', { name: clear })
     expect(button.className).toContain('secondary')
     expect(screen.queryByRole('table')).toBeNull()
@@ -2063,6 +2064,153 @@ test.each(['rows', 'a failure'])(
     await waitForFocus(searchBox)
   },
 )
+
+test.each(['rows', 'a failure'])(
+  '[web-teacher-students/R11-S20] Back that answers with %s: a focused "Try again" goes to the field',
+  async (outcome) => {
+    // given a failed Next with the focus on "Try again"
+    const gate = held()
+    const answer = searchable(people(45))
+    let back = false
+    let shrunk = false
+    backend((params) => {
+      if (shrunk) {
+        return params.get('page') === '0'
+          ? searchable(people(5))(params)
+          : json({ items: [], total: 5 })
+      }
+      if (params.get('page') === '1') return failure()
+      return back
+        ? gate.promise.then(() =>
+            outcome === 'rows' ? answer(params) : failure(),
+          )
+        : answer(params)
+    })
+    openAt()
+    await screen.findByText('Student 01')
+    press(pagerButton(0, 'next'))
+    await screen.findByText(en.students.loadFailed)
+    await waitForFocus(retryButton)
+    const retry = retryButton()
+
+    // when Back is pressed and its answer is held
+    back = true
+    await go(-1)
+
+    // then the button is gone and the field has the focus, also after the answer
+    expect(retry.isConnected).toBe(false)
+    await waitForFocus(searchBox)
+    await act(async () => gate.release())
+    await screen.findByText(
+      outcome === 'rows' ? 'Student 01' : en.students.loadFailed,
+    )
+    expect(document.activeElement).toBe(searchBox())
+
+    // and a pager that is gone later does not hand the focus to the old "Try again"
+    if (outcome === 'rows') {
+      shrunk = true
+      press(pagerButton(0, 'next'))
+      await waitFor(() => expect(rowNames()).toHaveLength(5))
+      expect(pagers()).toHaveLength(0)
+      expect(document.activeElement).toBe(searchBox())
+    }
+  },
+)
+
+test('[web-teacher-students/R11-S20] A "Try again" that leaves without the focus moves nothing', async () => {
+  // given a failed Next with the focus on "Add student"
+  const gate = held()
+  const answer = searchable(people(45))
+  let back = false
+  backend((params) => {
+    if (params.get('page') === '1') return failure()
+    return back ? gate.promise.then(() => answer(params)) : answer(params)
+  })
+  openAt()
+  await screen.findByText('Student 01')
+  press(pagerButton(0, 'next'))
+  await screen.findByText(en.students.loadFailed)
+  await waitForFocus(retryButton)
+  addButton().focus()
+
+  // when
+  back = true
+  await go(-1)
+  await act(async () => gate.release())
+
+  // then
+  await screen.findByText('Student 01')
+  expect(document.activeElement).toBe(addButton())
+})
+
+test('[web-teacher-students/R11-S20] A "Try again" that leaves as its row button takes the focus back keeps it there', async () => {
+  // given a failed refresh that keeps the rows, then a second link request held
+  const gate = held()
+  let failing = false
+  let holding = false
+  world(
+    people(3),
+    {
+      'POST teacher/students/100/reset-link': () =>
+        holding ? gate.promise.then(LINK) : LINK(),
+    },
+    (answer) => (params) => (failing ? failure() : answer(params)),
+  )
+  openAt()
+  await screen.findByText('Student 01')
+  failing = true
+  fireEvent.click(resetLink('Student 01'))
+  await screen.findByText(en.students.loadFailed)
+  await waitFor(() => expect(resetLink('Student 01').disabled).toBe(false))
+  holding = true
+  failing = false
+  fireEvent.click(resetLink('Student 01'))
+  const retry = retryButton()
+  retry.focus()
+  expect(document.activeElement).toBe(retry)
+
+  // when the answer and the start of the re-read render together
+  await act(async () => gate.release())
+
+  // then
+  await waitFor(() => expect(retry.isConnected).toBe(false))
+  await pause(20)
+  expect(document.activeElement).toBe(resetLink('Student 01'))
+})
+
+test('[web-teacher-students/R3-S20] A re-read that drops another row with the focus hands it to "Add student"', async () => {
+  // given a link request of one student, the list read after it held
+  const gate = held()
+  let linked = false
+  const state = world(
+    people(3),
+    {
+      'POST teacher/students/100/reset-link': () => {
+        linked = true
+        return LINK()
+      },
+    },
+    (answer) => (params) =>
+      linked ? gate.promise.then(() => answer(params)) : answer(params),
+  )
+  openAt()
+  await screen.findByText('Student 01')
+  resetLink('Student 01').focus()
+  fireEvent.click(resetLink('Student 01'))
+  await waitFor(() => expect(linkField('Student 01')).toBeTruthy())
+  // and the focus on a control of another row
+  const other = dictionary('Student 02')
+  other.focus()
+  expect(document.activeElement).toBe(other)
+
+  // when the list no longer has that student
+  state.all = state.all.filter((item) => item.id !== '101')
+  await act(async () => gate.release())
+
+  // then
+  await waitFor(() => expect(other.isConnected).toBe(false))
+  await waitForFocus(addButton)
+})
 
 test('[web-teacher-students/R11-S30] A corrected address and a pinned or searched row', async () => {
   // a pinned student outside the page, with the notice: the new address shows at once

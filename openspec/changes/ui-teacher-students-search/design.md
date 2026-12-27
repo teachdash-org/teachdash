@@ -27,8 +27,9 @@ rules (used by the vocabulary screens and the import list).
   the search field; a way for `drop` to lower `total`, only when the row is in `items` and never
   below 0 (K6). The held focus of the list area (`web-vocabulary` R3) stays on for every user but
   one with `retryTarget`, that is this page, whose own rules (R3-S14, R3-S20) it would fight; the
-  page itself hands a focused "Clear search" that leaves to the search field. A rename is not
-  needed. Alternatives:
+  page itself hands a focused "Clear search" or "Try again" that leaves to the search field, with
+  one ref callback that also fills and clears the hook's `retryButton`. A rename is not needed.
+  Alternatives:
   a new hook extracted from the admin page (about 450 lines moved, risk for its R6 and R2) or a
   copy inside `StudentsPage.tsx` (a third copy of the rules).
 - **Pin (D3, K2-K5, K8).** The shown list is the pinned students in the order added, then the
@@ -47,7 +48,9 @@ rules (used by the vocabulary screens and the import list).
   `<body>` goes to the search field (held-row focus stays off).
   The page also does this on every view change, with or without a late answer, when the new view's
   rows remove a focused row control, "Change email" included (browser Back). When the page's own
-  past-the-end replace takes a focused row control away, focus goes to "Add student" (R11-S26). It still places its link box or
+  past-the-end replace takes a focused row control away, focus goes to "Add student" (R11-S26),
+  and so it does when a plain re-read drops the row that held the focus; a control that leaves
+  while its row stays keeps its own rule (R3-S14). It still places its link box or
   notice on success, still reloads the list where it does today, and a 401 ends the session. "Send
   again" and dialog failures stay in their notice or dialog.
 - **Count and empty states.** The count is `total`. With a load error there is no "Loading…" and no
@@ -158,7 +161,7 @@ U+00A0 after a one-letter word.
   never `<body>`.
 - Status region announces each search, page, Back once. After "Clear search" focus the field; after
   removing the sole row focus "Add student"; after a successful "Try again" focus the h1 (D4). When a
-  re-read or Back removes a focused "Clear search", focus the field.
+  re-read or Back removes a focused "Clear search" or "Try again", focus the field.
 
 ### Components and tokens
 

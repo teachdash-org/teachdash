@@ -472,7 +472,7 @@ export function StudentsPage() {
     clearSearch,
     searchField,
     listArea,
-    retryButton,
+    retryButton: retryButtonRef,
     topPrevious,
     topNext,
     bottomPrevious,
@@ -519,28 +519,45 @@ export function StudentsPage() {
 
   // A focused row control that leaves with its rows hands the focus on: to the search field when
   // the rows of a new view took it (browser Back), to "Add student" when the page's own
-  // past-the-end replace did.
+  // past-the-end replace did, or a re-read that dropped the row. A control that left while its
+  // row stays ("Change email") has its own rule.
   useLayoutEffect(() => {
     if (stale) return
     const moved = viewMoved.current
     viewMoved.current = false
     const emptied = items === undefined && !loadError
-    if (!moved && !emptied) return
     const held = rowFocus.current
-    if (held && !held.isConnected && focusUnmoved(null)) {
+    if (!held || held.isConnected || !focusUnmoved(null)) return
+    // A row that left keeps its controls: only a control that left alone has no `tr`.
+    if (moved || emptied || held.closest('tr')) {
       ;(moved ? searchField : addStudent).current?.focus()
     }
   }, [items, loadError, stale, searchField])
 
-  // "Clear search" leaves when a re-read or Back brings rows or a load error: the focus it
-  // holds goes to the search field.
-  const clearButton = useCallback(
-    (button: HTMLButtonElement | null) => () => {
+  // "Clear search" and "Try again" leave when a re-read or Back changes what the list area
+  // shows: the focus one of them holds goes to the search field, unless something else took it
+  // in that commit.
+  const leaveToSearch = useCallback(
+    (button: HTMLButtonElement) => () => {
       if (document.activeElement === button) {
-        pendingFocus.set(() => searchField.current?.focus())
+        pendingFocus.set(() => {
+          if (focusUnmoved(null)) searchField.current?.focus()
+        })
       }
     },
     [pendingFocus, searchField],
+  )
+  // "Try again" is the hook's `retryButton` too.
+  const tryAgain = useCallback(
+    (button: HTMLButtonElement) => {
+      retryButtonRef.current = button
+      const leave = leaveToSearch(button)
+      return () => {
+        leave()
+        retryButtonRef.current = null
+      }
+    },
+    [leaveToSearch, retryButtonRef],
   )
 
   // The toggle was disabled while the panel loaded, which took focus away: give it back,
@@ -1006,7 +1023,11 @@ export function StudentsPage() {
         <>
           <Text wrap>{t('students.search.noMatch')}</Text>
           <ButtonRow flush>
-            <Button ref={clearButton} variant="secondary" onClick={clearSearch}>
+            <Button
+              ref={leaveToSearch}
+              variant="secondary"
+              onClick={clearSearch}
+            >
               {t('students.search.clear')}
             </Button>
           </ButtonRow>
@@ -1106,7 +1127,7 @@ export function StudentsPage() {
               message={t('students.loadFailed')}
               retryVariant="secondary"
               busy={retrying}
-              retryRef={retryButton}
+              retryRef={tryAgain}
               onRetry={retry}
             />
           ) : null}
