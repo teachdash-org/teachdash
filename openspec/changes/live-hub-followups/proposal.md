@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Nothing was asked of the engineer directly: the run is unattended, and gates and questions are delegated to the main agent. D1 to D10 and D13 to D15 are decided by the main agent on the engineer's delegation. D11, D12 and D16 are decided by the orchestrator under that delegation. D6 to D10 were taken after the research and close D1 to D4 where they say so. D13 was taken after the first artifacts, D14 and D15 after the first spec review.
+Nothing was asked of the engineer directly: the run is unattended, and gates and questions are delegated to the main agent. D1 to D10, D13 to D15 and D17 are decided by the main agent on the engineer's delegation. D11, D12 and D16 are decided by the orchestrator under that delegation. D6 to D10 were taken after the research and close D1 to D4 where they say so. D13 was taken after the first artifacts, D14 and D15 after the first spec review, D17 after the code gate review.
 
 - D1 (decided by the main agent on the engineer's delegation). One PR with `Closes #1056` if all fits the size limit; else PR A = (1) + (2) with `--part`, PR B = (3) with `Closes #1056`.
 - D2 (decided by the main agent on the engineer's delegation). Engineer must look. Overflow: the option that loses no information for the client and is easiest to undo. Leaning: close that one stream, the client reconnects and gets a fresh `state`; no larger limit, no event-specific coalescing; never block the publisher. If reconnect-and-resync loses something: `QUESTION` with options.
