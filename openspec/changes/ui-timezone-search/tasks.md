@@ -1,0 +1,29 @@
+# Tasks
+
+A frontend change: no "Failing tests" section and no tests gate. One slice; tests first, then code.
+
+Binding rule for every Vitest run (also `scripts/check-scenario-coverage.sh` and `scripts/full-build`, which start Vitest): never start it directly, nor through `scripts/frontend-files test` or `late`, unlocked. From the `frontend` folder:
+
+```
+python3 -c 'import fcntl,subprocess,sys; f=open("/tmp/teachdash-vitest.lock","a"); fcntl.flock(f,fcntl.LOCK_EX); sys.exit(subprocess.call(sys.argv[1:]))' npx --no-install vitest run <arguments>
+```
+
+Use the same python wrapper before the two scripts, with the script as the command. It waits for other clones; that is not a hang. Start no e2e run. Never read `.env`.
+
+## 1. Abbreviations and Enter in the time zone search (frontend)
+
+- [ ] 1.1 In `frontend/src/zoneText.test.ts` add the "[web-client/R2-S17]" tests on the stubbed list of the scenario: each abbreviation in en and ru, January and July, any case and spaces, "cet x" and "ce", "BST" and "CST" exclusions; a test that `Intl.DateTimeFormat` accepts every id of the table and that no id stands twice in one list. Verify: red before 1.4 for the right reason.
+- [ ] 1.2 In `frontend/src/pages/timeZoneField.test.tsx` add the component tests, titled with their IDs: R2-S17 ("CET" in "Add teacher", the count), R2-S9 (the region after a pick and after the next change), R2-S11 (the five forms: the keydown is prevented, "Asia/Tokyo" is chosen on release, no request), R2-S18 (en and ru, errors and "Saved." cleared, focus and text stay, the only match already chosen), R2-S19 (focus, value, no request, Enter in the select not prevented), R2-S20 (no match, empty, spaces, composing by `isComposing` and by `keyCode` 229, repeat, one action on release, blur before release). Verify: the tests of a new behaviour are red before 1.5.
+- [ ] 1.3 In `frontend/e2e/timeZone.spec.ts` change the R2-S11 helper so that it expects "Asia/Tokyo" (D11; every other assertion stays), and add "[web-client/R2-S20]": a held Enter (`keyboard.down` twice) with several matches moves the focus to the select and submits nothing. Written and not run; verify by reading it again and by `scripts/frontend-files check`.
+- [ ] 1.4 Add `frontend/src/zoneAbbreviations.ts` with the lists and the comment of design.md, and use it in `zoneMatcher` of `zoneText.ts`. Verify: the tests of 1.1 pass.
+- [ ] 1.5 Change `frontend/src/ui/TimeZoneSelect.tsx` as design.md "Enter" says, and add `timeZone.picked` to `frontend/src/i18n/en.json` and `ru.json` beside the other `timeZone` keys. Verify: the tests of 1.2 and the i18n tests pass.
+- [ ] 1.6 Search `frontend/e2e` and `frontend/src` for older tests and texts that expect the old behaviour of the zone search (Enter does nothing, the zone stays) and update them. Verify: the changed test files and `src/i18n/parity.test.ts`, `copyRules.test.ts` are green under the lock; `scripts/frontend-files check` and `format` on the changed files are clean.
+- [ ] 1.7 Prove that each new or changed Vitest test can fail: break the code it covers, see the right failure, restore. Include a removed table entry, the lookup made a substring test, no `preventDefault`, the action on keydown, no repeat or composing check, no disarm on blur. Verify: the report names each break and its failure.
+
+## Workflow follow-up
+
+- The final shot of the shot list.
+- `scripts/full-build` once, under the lock wrapper.
+- The reviews and the code gate.
+- Archive the change in the same PR.
+- Mark the PR ready for the final code owner review.
