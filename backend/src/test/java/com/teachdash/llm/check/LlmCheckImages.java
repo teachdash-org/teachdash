@@ -1,15 +1,24 @@
 package com.teachdash.llm.check;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.font.TextLayout;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.imageio.ImageIO;
 
@@ -22,6 +31,68 @@ final class LlmCheckImages {
 	private static final int LEFT = 80;
 	private static final int RIGHT = 660;
 
+	// What pages 10 to 20 print and their rules expect, fixed before a model answer was seen.
+	static final String WRITING_TASK = "Write about your weekend at the lake.";
+	static final List<String> WRITING_QUESTIONS = List.of(
+			"Where did you go?", "Who went with you?", "What did you like best?");
+	static final List<String> WRITING_PHRASES = List.of("at the weekend", "we decided to", "the best part was");
+	static final String WRITING_BOX = "Useful phrases";
+	static final String WRITING_EXAMPLE_LABEL = "Example";
+	static final String WRITING_EXAMPLE = "Last Saturday we took the early boat to the island.";
+
+	static final String DISCUSS_TASK = "Discuss these questions with your partner.";
+	static final List<String> DISCUSS_QUESTIONS = List.of(
+			"Which season do you like best?", "What do you usually do on a rainy day?");
+	static final String ALOUD_TASK = "Read the text aloud.";
+	static final String ALOUD_START = "The baker gets up before the birds";
+	static final String ALOUD_END = "while the first loaves rise";
+	private static final String ALOUD_SECOND = "He lights the oven, weighs the flour";
+	private static final String ALOUD_SECOND_END = "and hums an old song " + ALOUD_END;
+	static final List<String> ALOUD_SENTENCES = List.of(ALOUD_START, ALOUD_SECOND + " " + ALOUD_SECOND_END);
+
+	static final String LETTER_TASK = "Напишите письмо другу о вашем городе.";
+	static final List<String> LETTER_QUESTIONS = List.of("Что в нём красивого?", "Куда вы советуете сходить?");
+	static final String HOLIDAY_TASK = "Расскажите однокласснику о своём любимом празднике.";
+	static final List<String> HOLIDAY_QUESTIONS = List.of("Когда его отмечают?", "Что вы делаете в этот день?");
+
+	static final String TABLE_TASK = "Fill in the table about two animals in your own words.";
+	static final List<String> TABLE_HEADINGS = List.of("Where it lives", "What it eats", "Why you like it");
+	static final List<String> TABLE_ANIMALS = List.of("Hedgehog", "Heron");
+
+	static final String GARDEN_TASK = "Answer the questions in full sentences.";
+	static final List<String> GARDEN_QUESTIONS = List.of(
+			"What grows in your garden?", "Who looks after it?", "What would you plant next?");
+
+	static final String LIGHTHOUSE_START = "The lighthouse on Gull Rock has no keeper now";
+	static final String LIGHTHOUSE_END = "wait for her on the steps";
+	private static final String LIGHTHOUSE_FRIDAY = "Every Friday a woman";
+	private static final String LIGHTHOUSE_GLASS = "called Ines rows out to clean the glass";
+	private static final String LIGHTHOUSE_GULLS = "She says the gulls know her";
+	private static final String LIGHTHOUSE_BOAT = "boat and " + LIGHTHOUSE_END;
+	static final List<String> LIGHTHOUSE_SENTENCES = List.of(LIGHTHOUSE_START,
+			LIGHTHOUSE_FRIDAY + " " + LIGHTHOUSE_GLASS, LIGHTHOUSE_GULLS + " " + LIGHTHOUSE_BOAT);
+	static final String LIGHTHOUSE_TASK = "Answer the questions about the text.";
+	static final List<String> LIGHTHOUSE_QUESTIONS = List.of(
+			"Why does Ines row to the rock?", "How do the gulls greet her?", "Would you like her job? Why?");
+
+	static final String TOPIC_TASK = "Choose one of these topics and write about it.";
+	static final List<String> TOPICS = List.of("A meal you like", "A rainy afternoon", "Your street");
+	static final String QUESTION_TASK = "Choose one of these questions and talk about it.";
+	static final List<String> CHOSEN_QUESTIONS = List.of(
+			"What would you grow on a balcony?", "Where would you go by train?");
+
+	/**
+	 * A drawn page: the PNG, the printed strings in reading order without the exercise numbers, and the rectangles, in
+	 * pixels, of the lines and drawings that its rule wants inside a block.
+	 */
+	record Drawn(
+			byte[] png,
+			List<String> printed,
+			List<Rectangle> wanted) {
+	}
+
+	private final List<String> printed = new ArrayList<>();
+	private final List<Rectangle> wanted = new ArrayList<>();
 	private final BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 	private final Graphics2D graphics = image.createGraphics();
 
@@ -316,6 +387,363 @@ final class LlmCheckImages {
 				"",
 				"3. The lime trees grow near the station.        ___");
 		return page.saved(file);
+	}
+
+	/** A writing task with its questions, a box of phrases, an example, ruled lines and a small decoration. */
+	static Drawn writingTask(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "3", WRITING_TASK);
+		for (int i = 0; i < WRITING_QUESTIONS.size(); i++) {
+			page.line(LEFT, 225 + i * 50, (i + 1) + ". " + WRITING_QUESTIONS.get(i));
+		}
+		page.graphics.drawRect(LEFT, 400, 800, 150);
+		page.line(LEFT + 30, 450, WRITING_BOX);
+		page.line(LEFT + 30, 515, String.join("      ", WRITING_PHRASES));
+		page.line(LEFT, 630, WRITING_EXAMPLE_LABEL + ": " + WRITING_EXAMPLE);
+		page.ruled(LEFT, 720, 1000, 5);
+		page.smallBoat(880, 215);
+		return page.drawn(file);
+	}
+
+	/** A task to discuss two questions and a task to read a passage aloud. */
+	static Drawn speakingTasks(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "1", DISCUSS_TASK);
+		page.line(LEFT, 225, DISCUSS_QUESTIONS.get(0));
+		page.line(LEFT, 275, DISCUSS_QUESTIONS.get(1));
+		page.task(LEFT, 500, "2", ALOUD_TASK);
+		page.line(LEFT, 575, ALOUD_START + ". " + ALOUD_SECOND);
+		page.line(LEFT, 620, ALOUD_SECOND_END + ".");
+		return page.drawn(file);
+	}
+
+	/** A writing task and a speaking task in Russian. */
+	static Drawn russianOpenTasks(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "4.", LETTER_TASK);
+		page.line(LEFT, 225, LETTER_QUESTIONS.get(0));
+		page.line(LEFT, 275, LETTER_QUESTIONS.get(1));
+		page.task(LEFT, 500, "5.", HOLIDAY_TASK);
+		page.line(LEFT, 575, HOLIDAY_QUESTIONS.get(0));
+		page.line(LEFT, 625, HOLIDAY_QUESTIONS.get(1));
+		return page.drawn(file);
+	}
+
+	/** Two tasks that cannot be done without the framed drawings under them. */
+	static Drawn pictureTasks(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.wanted.add(page.task(LEFT, 150, "1", "Describe the photos to your partner."));
+		page.house(page.frame(LEFT, 200, 500, 360));
+		page.boat(page.frame(660, 200, 500, 360));
+		page.wanted.add(page.task(LEFT, 800, "2", "Write a story about the picture."));
+		page.kite(page.frame(LEFT, 850, 700, 500));
+		return page.drawn(file);
+	}
+
+	/** A table to fill in own words, with a ruled grid and empty cells. */
+	static Drawn tableTask(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "6", TABLE_TASK);
+		int[] columns = { LEFT, 290, 580, 870, 1160 };
+		int[] rows = { 220, 290, 390, 490 };
+		for (int x : columns) {
+			page.graphics.drawLine(x, rows[0], x, rows[rows.length - 1]);
+		}
+		for (int y : rows) {
+			page.graphics.drawLine(columns[0], y, columns[columns.length - 1], y);
+		}
+		for (int i = 0; i < TABLE_HEADINGS.size(); i++) {
+			page.line(columns[i + 1] + 20, 265, TABLE_HEADINGS.get(i));
+		}
+		for (int i = 0; i < TABLE_ANIMALS.size(); i++) {
+			page.line(columns[0] + 20, rows[i + 1] + 60, TABLE_ANIMALS.get(i));
+		}
+		return page.drawn(file);
+	}
+
+	/** Two columns: sentences with gaps on the left, open questions with ruled lines on the right. */
+	static Drawn gapsBesideQuestions(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "1", "Complete the sentences.");
+		page.line(LEFT, 225, "1. My uncle ______ (grow) beans.");
+		page.line(LEFT, 285, "2. We ______ (visit) him in June.");
+		page.line(LEFT, 345, "3. The goat ______ (eat) the paper.");
+		page.line(LEFT, 405, "4. I ______ (carry) the basket.");
+		int right = 630;
+		page.task(right, 150, "2", GARDEN_TASK, 26);
+		for (int i = 0; i < GARDEN_QUESTIONS.size(); i++) {
+			page.line(right, 225 + i * 180, GARDEN_QUESTIONS.get(i));
+			page.ruled(right, 280 + i * 180, 540, 2);
+		}
+		return page.drawn(file);
+	}
+
+	/** A passage and, under it, open questions about it. */
+	static Drawn passageWithQuestions(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.line(LEFT, 150, LIGHTHOUSE_START + ". " + LIGHTHOUSE_FRIDAY);
+		page.line(LEFT, 195, LIGHTHOUSE_GLASS + ". " + LIGHTHOUSE_GULLS);
+		page.line(LEFT, 240, LIGHTHOUSE_BOAT + ".");
+		page.task(LEFT, 420, "7", LIGHTHOUSE_TASK);
+		for (int i = 0; i < LIGHTHOUSE_QUESTIONS.size(); i++) {
+			page.line(LEFT, 495 + i * 50, LIGHTHOUSE_QUESTIONS.get(i));
+		}
+		return page.drawn(file);
+	}
+
+	/** A choice of topics to write about and a choice of questions to talk about. */
+	static Drawn choiceOfTopics(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "8", TOPIC_TASK);
+		page.line(LEFT, 225, "a) " + TOPICS.get(0));
+		page.line(LEFT, 275, "b) " + TOPICS.get(1));
+		page.line(LEFT, 325, "c) " + TOPICS.get(2));
+		page.task(LEFT, 550, "9", QUESTION_TASK);
+		page.line(LEFT, 625, "a) " + CHOSEN_QUESTIONS.get(0));
+		page.line(LEFT, 675, "b) " + CHOSEN_QUESTIONS.get(1));
+		return page.drawn(file);
+	}
+
+	/** Two tasks that need a recording and one that speaks about underlined words. */
+	static Drawn tasksThatStayImages(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.wanted.add(page.task(LEFT, 150, "1", "Listen and repeat."));
+		page.wanted.add(page.line(LEFT, 225, "ship      sheep      chip      cheap"));
+		page.wanted.add(page.task(LEFT, 450, "2", "Listen to Sam and answer in your own words."));
+		page.wanted.add(page.line(LEFT, 525, "Where does Sam work?"));
+		page.wanted.add(page.line(LEFT, 575, "What does he like about it?"));
+		page.wanted.add(page.task(LEFT, 800, "3",
+				"Write the sentences again with other words for the underlined ones."));
+		page.wanted.add(page.underlined(LEFT, 875, "The soup was ", "very nice", "."));
+		page.wanted.add(page.underlined(LEFT, 935, "Our walk was ", "very long", "."));
+		return page.drawn(file);
+	}
+
+	/** A test and a true or false exercise that each also ask to write or speak afterwards. */
+	static Drawn exercisesWithFollowUp(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.task(LEFT, 150, "1", "Choose the correct answer. Then write why.");
+		page.line(LEFT, 225, "1. Which one can you wear?");
+		page.line(LEFT, 275, "     a) a scarf     b) a spoon     c) a ladder");
+		page.task(LEFT, 500, "2", "True or false? Then tell your partner why.");
+		page.line(LEFT, 575, "1. A year has twelve months.");
+		page.line(700, 575, "___");
+		page.line(LEFT, 635, "2. Snow is warm.");
+		page.line(700, 635, "___");
+		return page.drawn(file);
+	}
+
+	/**
+	 * A drawing beside a gap exercise that a task above and a task below it need, so that a rectangle from either task
+	 * line to the drawing covers the exercise.
+	 */
+	static Drawn sharedPicture(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.wanted.add(page.task(LEFT, 200, "1", "Describe the market in the picture to your partner."));
+		page.task(LEFT, 600, "2", "Complete the sentences.");
+		page.line(LEFT, 675, "1. Ana ______ (sell) plums.");
+		page.line(LEFT, 735, "2. Her son ______ (count) the coins.");
+		page.line(LEFT, 795, "3. A dog ______ (sleep) under the table.");
+		page.market(page.frame(700, 500, 480, 400));
+		page.wanted.add(page.task(LEFT, 1250, "3", "Write what happens next in the picture."));
+		return page.drawn(file);
+	}
+
+	/** A task line with its exercise number, which is not among the printed words. The box around the line. */
+	private Rectangle task(int x, int y, String number, String text) {
+		return task(x, y, number, text, 28);
+	}
+
+	private Rectangle task(int x, int y, String number, String text, int size) {
+		graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+		printed.add(text);
+		return written(x, y, number + "  " + text);
+	}
+
+	private Rectangle line(int x, int y, String text) {
+		graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 27));
+		printed.add(text);
+		return written(x, y, text);
+	}
+
+	private Rectangle underlined(int x, int y, String before, String marked, String after) {
+		Rectangle box = line(x, y, before + marked + after);
+		FontMetrics metrics = graphics.getFontMetrics();
+		Rectangle underline = new Rectangle(
+				x + metrics.stringWidth(before), y + 4, metrics.stringWidth(marked), 2);
+		graphics.fill(underline);
+		return box.union(underline);
+	}
+
+	/** The line is drawn and the box around its ink returned: a rectangle tight round what is seen holds it. */
+	private Rectangle written(int x, int y, String text) {
+		graphics.drawString(text, x, y);
+		Rectangle box = new TextLayout(text, graphics.getFont(), graphics.getFontRenderContext())
+				.getPixelBounds(null, x, y);
+		if (box.x + box.width > WIDTH) {
+			throw new IllegalStateException("wider than the page: " + text);
+		}
+		return box;
+	}
+
+	/** Lines to write on, the first at {@code y}. */
+	private void ruled(int x, int y, int width, int count) {
+		for (int i = 0; i < count; i++) {
+			graphics.drawLine(x, y + i * 55, x + width, y + i * 55);
+		}
+	}
+
+	/** The frame of a drawing, which its rule wants inside a block. */
+	private Rectangle frame(int x, int y, int width, int height) {
+		Rectangle frame = new Rectangle(x, y, width, height);
+		graphics.setStroke(new BasicStroke(4));
+		graphics.drawRect(x, y, width, height);
+		wanted.add(frame);
+		return frame;
+	}
+
+	private void filled(Color color, Shape shape) {
+		graphics.setColor(color);
+		graphics.fill(shape);
+		graphics.setColor(Color.BLACK);
+		graphics.draw(shape);
+	}
+
+	private static Polygon polygon(int... points) {
+		Polygon polygon = new Polygon();
+		for (int i = 0; i < points.length; i += 2) {
+			polygon.addPoint(points[i], points[i + 1]);
+		}
+		return polygon;
+	}
+
+	private void house(Rectangle frame) {
+		int x = frame.x;
+		int y = frame.y;
+		filled(new Color(245, 215, 140), new Rectangle(x + 50, y + 170, 220, 150));
+		filled(new Color(190, 60, 50), polygon(x + 30, y + 170, x + 160, y + 60, x + 290, y + 170));
+		filled(new Color(130, 80, 40), new Rectangle(x + 135, y + 235, 55, 85));
+		filled(new Color(150, 205, 240), new Rectangle(x + 70, y + 200, 45, 45));
+		filled(new Color(150, 205, 240), new Rectangle(x + 210, y + 200, 45, 45));
+		filled(new Color(130, 80, 40), new Rectangle(x + 385, y + 220, 30, 100));
+		filled(new Color(80, 160, 70), new Ellipse2D.Double(x + 335, y + 90, 130, 150));
+		graphics.drawLine(x + 20, y + 320, x + 480, y + 320);
+	}
+
+	private void boat(Rectangle frame) {
+		int x = frame.x;
+		int y = frame.y;
+		filled(new Color(250, 200, 40), new Ellipse2D.Double(x + 370, y + 40, 80, 80));
+		for (int i = 0; i < 8; i++) {
+			double angle = i * Math.PI / 4;
+			graphics.drawLine((int) (x + 410 + 50 * Math.cos(angle)), (int) (y + 80 + 50 * Math.sin(angle)),
+					(int) (x + 410 + 70 * Math.cos(angle)), (int) (y + 80 + 70 * Math.sin(angle)));
+		}
+		graphics.drawLine(x + 220, y + 60, x + 220, y + 240);
+		filled(new Color(230, 230, 230), polygon(x + 230, y + 70, x + 330, y + 220, x + 230, y + 220));
+		filled(new Color(230, 230, 230), polygon(x + 210, y + 90, x + 130, y + 220, x + 210, y + 220));
+		filled(new Color(170, 90, 40), polygon(x + 100, y + 240, x + 360, y + 240, x + 310, y + 295, x + 150, y + 295));
+		graphics.setColor(new Color(30, 110, 200));
+		for (int row = 0; row < 2; row++) {
+			for (int i = 0; i < 9; i++) {
+				graphics.drawArc(x + 20 + i * 51, y + 290 + row * 28, 51, 24, 0, row == 0 ? -180 : 180);
+			}
+		}
+		graphics.setColor(Color.BLACK);
+	}
+
+	private void kite(Rectangle frame) {
+		int x = frame.x;
+		int y = frame.y;
+		graphics.drawLine(x + 30, y + 440, x + 670, y + 440);
+		// the child, its hand up with the string of the kite
+		filled(new Color(250, 210, 170), new Ellipse2D.Double(x + 150, y + 190, 70, 70));
+		graphics.fillOval(x + 170, y + 212, 7, 7);
+		graphics.fillOval(x + 195, y + 212, 7, 7);
+		graphics.drawArc(x + 170, y + 222, 32, 22, 200, 140);
+		filled(new Color(60, 110, 200), polygon(x + 185, y + 260, x + 140, y + 370, x + 230, y + 370));
+		graphics.drawLine(x + 165, y + 370, x + 150, y + 440);
+		graphics.drawLine(x + 205, y + 370, x + 220, y + 440);
+		graphics.drawLine(x + 172, y + 290, x + 110, y + 340);
+		graphics.drawLine(x + 198, y + 290, x + 270, y + 250);
+		graphics.drawLine(x + 270, y + 250, x + 470, y + 160);
+		filled(new Color(230, 70, 60), polygon(x + 470, y + 40, x + 550, y + 110, x + 470, y + 210, x + 400, y + 110));
+		graphics.drawLine(x + 470, y + 40, x + 470, y + 210);
+		graphics.drawLine(x + 400, y + 110, x + 550, y + 110);
+		graphics.drawLine(x + 470, y + 210, x + 530, y + 250);
+		graphics.drawLine(x + 530, y + 250, x + 540, y + 310);
+		filled(new Color(250, 200, 40),
+				polygon(x + 515, y + 235, x + 545, y + 265, x + 545, y + 235, x + 515, y + 265));
+		filled(new Color(250, 200, 40),
+				polygon(x + 525, y + 295, x + 555, y + 325, x + 555, y + 295, x + 525, y + 325));
+		dog(x + 390, y + 330);
+	}
+
+	/** A dog that looks to the right, about 190 wide and 110 high, its feet at {@code y + 110}. */
+	private void dog(int x, int y) {
+		Color fur = new Color(180, 125, 70);
+		for (int leg : new int[] { 30, 55, 105, 130 }) {
+			filled(fur, new Rectangle(x + leg, y + 65, 15, 45));
+		}
+		graphics.drawLine(x + 25, y + 50, x, y + 10);
+		filled(fur, new Ellipse2D.Double(x + 20, y + 35, 135, 55));
+		filled(fur, new Ellipse2D.Double(x + 125, y, 60, 60));
+		filled(fur, new Ellipse2D.Double(x + 170, y + 25, 38, 26));
+		filled(new Color(110, 70, 35), new Ellipse2D.Double(x + 130, y + 2, 20, 45));
+		graphics.fillOval(x + 163, y + 18, 8, 8);
+		graphics.fillOval(x + 198, y + 30, 11, 11);
+	}
+
+	private void smallBoat(int x, int y) {
+		filled(new Color(230, 230, 230), polygon(x + 68, y, x + 115, y + 60, x + 68, y + 60));
+		graphics.drawLine(x + 62, y, x + 62, y + 70);
+		filled(new Color(170, 90, 40), polygon(x, y + 70, x + 140, y + 70, x + 112, y + 100, x + 28, y + 100));
+		graphics.drawArc(x, y + 100, 46, 14, 0, -180);
+		graphics.drawArc(x + 46, y + 100, 46, 14, 0, -180);
+		graphics.drawArc(x + 92, y + 100, 46, 14, 0, -180);
+	}
+
+	/** A stall with fruit under an awning, the seller behind it, a buyer beside it and a dog. */
+	private void market(Rectangle frame) {
+		int x = frame.x;
+		int y = frame.y;
+		for (int i = 0; i < 6; i++) {
+			filled(i % 2 == 0 ? new Color(220, 60, 50) : Color.WHITE,
+					polygon(x + 30 + i * 45, y + 40, x + 75 + i * 45, y + 40, x + 75 + i * 45, y + 95,
+							x + 52 + i * 45, y + 110, x + 30 + i * 45, y + 95));
+		}
+		graphics.drawLine(x + 40, y + 100, x + 40, y + 355);
+		graphics.drawLine(x + 290, y + 100, x + 290, y + 355);
+		person(x + 165, y + 125, new Color(60, 140, 80));
+		filled(new Color(190, 140, 90), new Rectangle(x + 25, y + 240, 280, 30));
+		filled(new Color(150, 100, 60), new Rectangle(x + 45, y + 270, 240, 60));
+		Color[] fruit = { new Color(230, 40, 40), new Color(250, 150, 20), new Color(130, 60, 150) };
+		for (int heap = 0; heap < 3; heap++) {
+			int left = x + 40 + heap * 90;
+			for (int[] at : new int[][] { { 0, 0 }, { 24, 0 }, { 48, 0 }, { 12, -21 }, { 36, -21 }, { 24, -42 } }) {
+				filled(fruit[heap], new Ellipse2D.Double(left + at[0], y + 216 + at[1], 24, 24));
+			}
+		}
+		person(x + 390, y + 130, new Color(60, 110, 200));
+		graphics.drawLine(x + 375, y + 285, x + 370, y + 355);
+		graphics.drawLine(x + 405, y + 285, x + 410, y + 355);
+		graphics.drawLine(x + 15, y + 355, x + 465, y + 355);
+		dog(x + 90, y + 245);
+	}
+
+	/** A head, a body and two arms; the head at {@code y}, the body down to {@code y + 155}. */
+	private void person(int middle, int y, Color clothes) {
+		filled(new Color(250, 210, 170), new Ellipse2D.Double(middle - 28, y, 56, 56));
+		graphics.fillOval(middle - 13, y + 20, 6, 6);
+		graphics.fillOval(middle + 8, y + 20, 6, 6);
+		graphics.drawArc(middle - 13, y + 27, 27, 18, 200, 140);
+		filled(clothes, polygon(middle - 20, y + 58, middle + 20, y + 58, middle + 35, y + 155, middle - 35, y + 155));
+		graphics.drawLine(middle - 22, y + 75, middle - 60, y + 115);
+		graphics.drawLine(middle + 22, y + 75, middle + 60, y + 115);
+	}
+
+	private Drawn drawn(Path file) {
+		return new Drawn(saved(file), List.copyOf(printed), List.copyOf(wanted));
 	}
 
 	private void heading(int x, int y, String text) {

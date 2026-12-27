@@ -290,6 +290,19 @@ public class PageAnalyser {
 				of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. \
 				The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not \
 				a passage.
+				The types "free-text" and "voice-recording" are only for a task that fits no other exercise type: a task with \
+				blanks to fill, choices, pairs or statements to mark keeps the type of that exercise, also when it asks to \
+				speak or write about it afterwards. Answer lines and the empty cells of a table to fill in own words are not \
+				blanks, and choosing a topic, a question or a title to write or speak about is not such a choice and does not \
+				make a "test". A task to both speak and write is "free-text". The rectangle of a "free-text" or \
+				"voice-recording" task also includes its notes, tables, word list or box of phrases, example answer and model \
+				text. A passage that is only to be read aloud is not a reading passage in the sense above: it is part of the \
+				task and no "theory" block; when questions are also about it, it is a reading passage. Whatever type a writing \
+				or speaking task gets, its rectangle includes the pictures printed for it when it then covers no part of \
+				another block. A writing or speaking task that needs a printed photo, drawing, map, diagram, chart or graph \
+				has the type "unknown"; when its rectangle cannot include that picture, the picture is a block of type \
+				"unknown" of its own, listed once, also when two tasks need it, unless it lies behind the text of other \
+				blocks.
 				""".formatted(types);
 	}
 }
