@@ -2,7 +2,7 @@
 
 ## 1. Focus after a removed row (frontend)
 
-- [ ] 1.1 In `frontend/src/pages/VocabularyPage.test.tsx` add the tests "[web-vocabulary/R3-S18]" for each run of the scenario. Verify before 1.3: every run but the moved-focus one fails with the focus on `<body>`; the moved-focus run is proven by breaking the code (hold the focused element also outside `listArea`) after 1.3.
+- [ ] 1.1 In `frontend/src/pages/VocabularyPage.test.tsx` add the tests "[web-vocabulary/R3-S18]" for each run of the scenario. The "Clear search" run is its own test. In the moved-focus run the focus is on a row button when the list request is sent (Back), moves to the link after that, and then the answer without that row is released. Verify before 1.3: every run but the moved-focus one, "Clear search" included, fails with the focus on `<body>`; the moved-focus run is proven after 1.3 by breaking the code: call `holdRowFocus()` when `load` sends the request, before the `await`, and not at the answer.
 - [ ] 1.2 In the same file add a test "[web-vocabulary/R1-S18]" for the new AND line: the first load fails, "Try again" is pressed and held, the view changes, both loads fail, the new "Try again" has focus; a second run with the focus moved meanwhile. The code exists, so verify by breaking it: without the `focusRetry` assignment the first run fails, without the body check in its effect the second fails.
 - [ ] 1.3 In `frontend/src/pages/useVocabularyList.ts` change `holdRowFocus` and the comments as design.md says. Verify: the tests of 1.1 pass.
 - [ ] 1.4 In `frontend/src/pages/TeacherVocabularyPage.test.tsx` add one test "[web-vocabulary/R3-S18]" (the issue's steps). Verify by restoring the old condition: it fails.
