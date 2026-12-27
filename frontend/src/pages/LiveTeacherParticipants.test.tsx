@@ -17,7 +17,8 @@ import { unanswered } from '../test-unanswered'
 import { setWide } from '../test-viewport'
 
 // The participants of a running live lesson as they are added and removed (web-live-lesson
-// R18, R2). The add dialog's own scenarios are in LiveAddStudentsDialog.test.tsx.
+// R18, R2). The add dialog's own scenarios are in LiveAddStudentsDialog.test.tsx; those here
+// that add go through the dialog.
 
 const fetchMock = vi.fn()
 
@@ -467,7 +468,6 @@ test('[web-live-lesson/R18-S5] A state names a student the page does not list', 
   expect(mark('Вера Щукина')).toBe('Connected')
 })
 
-// The "Add students" assertion comes with the button (R17).
 test('[web-live-lesson/R18-S6] A removed student leaves the list', async () => {
   backend()
   await running()
@@ -488,6 +488,138 @@ test('[web-live-lesson/R18-S6] A removed student leaves the list', async () => {
   expect(
     within(panel()).getByText('No students in this live lesson.'),
   ).toBeTruthy()
+  expect(
+    within(panel()).getByRole('button', { name: 'Add students' }),
+  ).toBeTruthy()
+})
+
+const LIST = 'teacher/courses/c1/lessons/l1/students'
+const ADD = `${SESSION}/participants`
+// The add's routes: Вера is the one student to add, and the 200 lists all three.
+const addRoutes = (add: Route): Record<string, Route> => ({
+  [LIST]: json(
+    [ANNA, BORIS, VERA].map(({ studentId, name }) => ({
+      id: studentId,
+      name,
+      open: true,
+    })),
+  ),
+  [ADD]: add,
+})
+const ADDED = json(session([ANNA, BORIS, VERA]))
+
+// Adds Вера through the dialog, up to the request.
+async function addVera() {
+  fireEvent.click(screen.getByRole('button', { name: 'Add students' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Вера Щукина' }))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  })
+}
+
+test('[web-live-lesson/R18-S9] The answer of an own add and its events', async () => {
+  // Her event before the 200, and after it.
+  for (const early of [true, false]) {
+    const add = gate(ADDED)
+    backend(addRoutes(add.route))
+    await running()
+    await addVera()
+    if (early) await added('v')
+    await release(add, ADD)
+    if (!early) await added('v')
+    await waitFor(() => expect(mark('Вера Щукина')).toBe('Connected'))
+    expect(names()).toEqual(['Анна Петрова', 'Борис Ёлкин', 'Вера Щукина'])
+    reset()
+  }
+
+  // A presence read has marked her before the 200.
+  const add = gate(ADDED)
+  backend(addRoutes(add.route))
+  await running()
+  await addVera()
+  await added('v')
+  await waitFor(() => expect(mark('Вера Щукина')).toBe('Connected'))
+  await release(add, ADD)
+  expect(mark('Вера Щукина')).toBe('Connected')
+  expect(countLine()).toBe('Connected: 2 of 3')
+  reset()
+
+  // The connection is lost, and no event comes at all.
+  const silent = gate(ADDED)
+  backend(addRoutes(silent.route))
+  await running()
+  await addVera()
+  await act(async () => stream().drop())
+  await release(silent, ADD)
+  expect(names()).toEqual(['Анна Петрова', 'Борис Ёлкин', 'Вера Щукина'])
+  expect(mark('Вера Щукина')).toBeUndefined()
+  await waitFor(() => expect(calls(answersOf('v'))).toHaveLength(1))
+})
+
+test('[web-live-lesson/R18-S10] A late 200 restores no removed student', async () => {
+  const add = gate(ADDED)
+  backend(addRoutes(add.route))
+  await running()
+  await addVera()
+  await removed('v')
+  await release(add, ADD)
+  expect(listed('Вера Щукина')).toBe(false)
+  expect(names()).toEqual(['Анна Петрова', 'Борис Ёлкин'])
+  reset()
+
+  // The removal was not heard: a new `state` without her says it.
+  const late = gate(ADDED)
+  backend(addRoutes(late.route))
+  await running()
+  await addVera()
+  await act(async () => stream().drop())
+  await emitState()
+  await release(late, ADD)
+  expect(listed('Вера Щукина')).toBe(false)
+  expect(names()).toEqual(['Анна Петрова', 'Борис Ёлкин'])
+})
+
+test('[web-live-lesson/R18-S11] An older session read takes no name away', async () => {
+  const read = gate(json(session()))
+  backend({
+    ...addRoutes(ADDED),
+    [SESSION]: inTurn(json(session()), read.route),
+    // The 404 of an answers read makes the page read the session again.
+    [answersOf('b')]: missing,
+  })
+  await running()
+  await waitFor(() => expect(calls(SESSION)).toHaveLength(2))
+
+  await addVera()
+  await waitFor(() => expect(listed('Вера Щукина')).toBe(true))
+  await release(read, SESSION, 2)
+
+  expect(listed('Вера Щукина')).toBe(true)
+})
+
+test('an older session read leaves the answers of an added student to be read again', async () => {
+  // Борис's answers answer 404, and the session read that follows is pending while Вера is
+  // added and hers answer 404 too.
+  const read = gate(json(session([ANNA])))
+  backend({
+    [SESSION]: inTurn(json(session()), read.route),
+    [answersOf('b')]: missing,
+    [answersOf('v')]: inTurn(missing, json([])),
+  })
+  await running()
+  await waitFor(() => expect(calls(SESSION)).toHaveLength(2))
+
+  await added('v')
+  await waitFor(() => expect(calls(answersOf('v'))).toHaveLength(1))
+  await waitFor(() => expect(listed('Вера Щукина')).toBe(true))
+  await release(read, SESSION, 2)
+
+  const vera = () => within(row('Вера Щукина'))
+  await waitFor(() =>
+    expect(vera().getByRole('button', { name: /Try again/ })).toBeTruthy(),
+  )
+  fireEvent.click(vera().getByRole('button', { name: /Try again/ }))
+  await waitFor(() => expect(vera().getByText('Answered: 0 of 1')).toBeTruthy())
 })
 
 test('[web-live-lesson/R18-S7] The open student is removed', async () => {

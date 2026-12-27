@@ -82,6 +82,7 @@ export function LiveParticipants({
   participants,
   returnTo,
   returnOnlyIf,
+  onAdd,
   onOpen,
   onRetry,
 }: {
@@ -97,6 +98,8 @@ export function LiveParticipants({
   returnTo?: string
   // Read as the list comes back: false keeps the focus where it is.
   returnOnlyIf?: RefObject<boolean>
+  // "Add students"; the pressed button.
+  onAdd: (button: HTMLButtonElement) => void
   onOpen: (studentId: string, name: string) => void
   onRetry: (studentId: string) => void
 }) {
@@ -137,6 +140,17 @@ export function LiveParticipants({
       >
         {title}
       </h2>
+      <div className={styles.add}>
+        <ButtonRow flush startEdge>
+          <Button
+            variant="quiet"
+            icon="plus"
+            onClick={(event) => onAdd(event.currentTarget)}
+          >
+            {t('live.add.action')}
+          </Button>
+        </ButtonRow>
+      </div>
       {participants.length === 0 ? (
         <Text noMargin>{t('live.noStudents')}</Text>
       ) : (

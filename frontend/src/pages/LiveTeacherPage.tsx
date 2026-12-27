@@ -34,6 +34,7 @@ import { CourseItemTypesProvider } from '../items/wordlist/CourseItemTypesProvid
 import { useCourseItemTypes } from '../items/wordlist/termList'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
+import { LiveAddStudentsDialog } from './LiveAddStudentsDialog'
 import { countAnswers, nothingCounted, numberItems } from './liveAnswerCounts'
 import { LiveStudentAnswers } from './LiveStudentAnswers'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
@@ -72,6 +73,8 @@ function Live({ sessionId }: { sessionId: string }) {
   const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
+  // The "Add students" button while its dialog is open.
+  const [adding, setAdding] = useState<HTMLElement | null>(null)
   // The participant whose answers are open; the name outlives their place in the list. `kept`
   // is set when the session ended or they left while the panel held typed text.
   const [selected, setSelected] = useState<{
@@ -178,11 +181,14 @@ function Live({ sessionId }: { sessionId: string }) {
       }
       signal.throwIfAborted()
       // A read that started later has the last word.
-      if (seq === readSeq.current) setRead({ status: 'ready', session })
+      const applied = seq === readSeq.current
+      if (applied) setRead({ status: 'ready', session })
       if (session.endedAt !== null) {
         setEnded(true)
         return 'ended'
       }
+      // Not applied: it says nothing about who was added since it started.
+      if (!applied) throw new Error('A newer session read has started')
       return session.participants.map(({ studentId }) => studentId)
     },
     [sessionId],
@@ -337,6 +343,11 @@ function Live({ sessionId }: { sessionId: string }) {
         }))}
         returnTo={returnTo?.studentId}
         returnOnlyIf={returnTo?.left ? panelHadFocus : undefined}
+        onAdd={(button) => {
+          // Emptied, so that the same count is read again (R17-S23).
+          setAnswerNews('')
+          setAdding(button)
+        }}
         onOpen={(studentId, name) => {
           // Emptied, so that the same text is read again later.
           setAnswerNews('')
@@ -557,6 +568,32 @@ function Live({ sessionId }: { sessionId: string }) {
         lessonArea()
       )}
       {dialog}
+      {/* The page stops running: the dialog goes, and a late answer with it. */}
+      {adding && running && lesson ? (
+        <LiveAddStudentsDialog
+          sessionId={sessionId}
+          courseId={lesson.courseId}
+          lessonId={lesson.lessonId}
+          courseHref={`/teacher/courses/${encodeURIComponent(lesson.courseId)}`}
+          members={
+            new Set(
+              marks?.keys() ??
+                session.participants.map(({ studentId }) => studentId),
+            )
+          }
+          mark={members.mark}
+          applyAnswer={members.applyAnswer}
+          checkSession={checkSession}
+          onEnded={() => setEnded(true)}
+          onAdded={(count) => {
+            setAdding(null)
+            setAnswerNews(t('live.add.done', { count }))
+          }}
+          onCancel={() => setAdding(null)}
+          opener={adding}
+          fallbackFocus={title}
+        />
+      ) : null}
       {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
       {ending && running ? (
         <ConfirmCloseDialog
