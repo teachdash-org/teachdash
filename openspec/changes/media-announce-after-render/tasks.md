@@ -10,12 +10,12 @@ No e2e run.
 
 ## 1. Announcements after the render (frontend)
 
-- [ ] 1.1 Add the two held-render tests of design.md "Tests hold React's renders": "[web-item-photo-answer/R3-S10] ..." in `frontend/src/items/photo-answer/Upload.test.tsx` and "[web-item-voice-recording/R2-S7] ..." in `frontend/src/items/voice-recording/Recorder.test.tsx`. The existing R3-S10 test and the Playwright R2-S7 test stay. Verify before 1.2: both new tests are run on today's code and fail on the region log as design.md says; record both runs.
-- [ ] 1.2 In `frontend/src/items/voice-recording/useRecorder.ts` replace the announcement as design.md says for the voice hook. Verify: the new R2-S7 test passes; record the run.
-- [ ] 1.3 In `frontend/src/items/photo-answer/usePhotoList.ts` replace the announcement as design.md says for the photo hook. Verify: the new and the existing R3-S10 tests pass; record the run.
-- [ ] 1.4 Correct the two comments, no logic: the stale part of the comment above `flush` in `Upload.test.tsx`, and the header of `Recorder.test.tsx` (lines 9 to 13), which says the announcements of R2-S7 are Playwright tests only. Verify: the diff of the two places touches comment lines only.
-- [ ] 1.5 Search `frontend/e2e` and `frontend/src` for tests and texts that depend on the old timing of these announcements, and update them (none expected; no assertion gets weaker, and `flush` does not change). Verify: the report names what was searched and found.
-- [ ] 1.6 Check the slice. Verify: the lock command is green on `src/items/photo-answer/Upload.test.tsx`, `List.test.tsx`, `Frame.test.tsx` of the same folder and on `src/items/voice-recording/Recorder.test.tsx`, `Review.test.tsx`, `entry.test.tsx`; `scripts/frontend-files check` is green on the four changed files.
+- [x] 1.1 Add the two held-render tests of design.md "Tests hold React's renders": "[web-item-photo-answer/R3-S10] ..." in `frontend/src/items/photo-answer/Upload.test.tsx` and "[web-item-voice-recording/R2-S7] ..." in `frontend/src/items/voice-recording/Recorder.test.tsx`. The existing R3-S10 test and the Playwright R2-S7 test stay. Verify before 1.2: both new tests are run on today's code and fail on the region log as design.md says; record both runs.
+- [x] 1.2 In `frontend/src/items/voice-recording/useRecorder.ts` replace the announcement as design.md says for the voice hook. Verify: the new R2-S7 test passes; record the run.
+- [x] 1.3 In `frontend/src/items/photo-answer/usePhotoList.ts` replace the announcement as design.md says for the photo hook. Verify: the new and the existing R3-S10 tests pass; record the run.
+- [x] 1.4 Correct the two comments, no logic: the stale part of the comment above `flush` in `Upload.test.tsx`, and the header of `Recorder.test.tsx` (lines 9 to 13), which says the announcements of R2-S7 are Playwright tests only. Verify: the diff of the two places touches comment lines only.
+- [x] 1.5 Search `frontend/e2e` and `frontend/src` for tests and texts that depend on the old timing of these announcements, and update them (none expected; no assertion gets weaker, and `flush` does not change). Verify: the report names what was searched and found.
+- [x] 1.6 Check the slice. Verify: the lock command is green on `src/items/photo-answer/Upload.test.tsx`, `List.test.tsx`, `Frame.test.tsx` of the same folder and on `src/items/voice-recording/Recorder.test.tsx`, `Review.test.tsx`, `entry.test.tsx`; `scripts/frontend-files check` is green on the four changed files.
 
 ## Workflow follow-up
 
