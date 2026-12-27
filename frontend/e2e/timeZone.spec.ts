@@ -14,13 +14,8 @@ import { settle } from './layout'
 const email = () =>
   `zone-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
 
-// Types "tokyo" in the search of a filled form and presses Enter there. The browser
-// submits a form on Enter in an input by itself, so this is checked in a real one.
-async function enterInSearchSendsNothing(
-  page: Page,
-  form: Page | Locator,
-  filled: Locator,
-) {
+// Records the writing requests and the submits of the page from now on.
+async function watchSubmits(page: Page) {
   const sent: string[] = []
   page.on('request', (request) => {
     if (['POST', 'PATCH'].includes(request.method())) {
@@ -36,23 +31,36 @@ async function enterInSearchSendsNothing(
       true,
     )
   })
+  return async () => {
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { submitted?: boolean }).submitted ?? false,
+      ),
+    ).toBe(false)
+    expect(sent).toEqual([])
+  }
+}
+
+// Types "tokyo" in the search of a filled form and presses Enter there: it picks the only
+// match. The browser submits a form on Enter in an input by itself, so this is checked in a
+// real one.
+async function enterInSearchSendsNothing(
+  page: Page,
+  form: Page | Locator,
+  filled: Locator,
+) {
+  const expectNothingSent = await watchSubmits(page)
   const search = form.getByLabel(en.timeZone.search)
   const select = form.getByLabel(en.profile.timeZone)
-  const chosen = await select.inputValue()
   const value = await filled.inputValue()
   await search.fill('tokyo')
 
   await search.press('Enter')
 
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { submitted?: boolean }).submitted ?? false,
-    ),
-  ).toBe(false)
+  await expect(select).toHaveValue('Asia/Tokyo')
   await expect(search).toHaveValue('tokyo')
-  await expect(select).toHaveValue(chosen)
   await expect(filled).toHaveValue(value)
-  expect(sent).toEqual([])
+  await expectNothingSent()
 }
 
 test('[web-client/R2-S11] Enter in the search of the Add teacher dialog does not submit', async ({
@@ -135,6 +143,40 @@ test('[web-client/R2-S11] Enter in the search of the profile does not submit', a
 
   await enterInSearchSendsNothing(page, page, page.getByLabel(en.profile.name))
   await expect(page.getByText(en.profile.saved)).toHaveCount(0)
+})
+
+test('[web-client/R2-S20] A held Enter with several matches does not submit the join form', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const teacher = await createTeacherWithJoinLink(playwright, baseURL)
+  await page.goto(teacher.joinLinkPath)
+  await page.getByLabel(en.join.name).fill('Anna Student')
+  await page.getByLabel(en.join.email).fill(email())
+  await page.getByLabel(en.join.nativeLanguage).selectOption('en')
+  await page
+    .getByLabel(en.join.password, { exact: true })
+    .fill('student-pass-1')
+  await page.getByLabel(en.join.confirm, { exact: true }).fill('student-pass-1')
+  const expectNothingSent = await watchSubmits(page)
+  const search = page.getByLabel(en.timeZone.search)
+  const select = page.getByLabel(en.join.timeZone)
+  const chosen = await select.inputValue()
+  await search.fill('CET')
+
+  // The second `down` of a key that is down is a repeat.
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+
+  await expect(search).toBeFocused()
+  await expectNothingSent()
+
+  await page.keyboard.up('Enter')
+
+  await expect(select).toBeFocused()
+  await expect(select).toHaveValue(chosen)
+  await expectNothingSent()
 })
 
 test('[web-client/R2-S12] The zone found by search is stored by its IANA id', async ({

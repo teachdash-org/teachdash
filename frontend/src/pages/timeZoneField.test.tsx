@@ -634,3 +634,386 @@ test('[web-client/R2-S16] The search is disabled while the profile saves', async
   release()
   await waitFor(() => expect(search.disabled).toBe(false))
 })
+
+// The zone list of web-client/R2-S19 and R2-S20: "CET" has two matches, "tokyo" one.
+const KEYED = ['Europe/Paris', 'Africa/Tunis', 'Europe/Moscow', 'Asia/Tokyo']
+
+const selected = {
+  en: 'Selected: Japan Standard Time (UTC+09:00), Asia/Tokyo',
+  ru: 'Выбран часовой пояс: Япония, стандартное время (UTC+09:00), Asia/Tokyo',
+}
+
+// Real focus, so that `document.activeElement` and the blur of the search are those of a page.
+function searchFor(search: HTMLInputElement, value: string) {
+  act(() => search.focus())
+  fireEvent.change(search, { target: { value } })
+}
+
+const enterDown = (element: Element, init: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(element, { key: 'Enter', ...init })
+
+const enterUp = (element: Element) => fireEvent.keyUp(element, { key: 'Enter' })
+
+// Presses and releases Enter; false when the keydown's default was prevented.
+function enter(element: Element, init: KeyboardEventInit = {}) {
+  const down = enterDown(element, init)
+  enterUp(element)
+  return down
+}
+
+// The requests that would write something (the join page asks for its preview by POST).
+const written = () =>
+  fetchMock.mock.calls.filter(
+    (call) =>
+      !String(call[0]).includes('join-links/preview') &&
+      ['POST', 'PATCH'].includes(
+        (call[1] as RequestInit | undefined)?.method ?? '',
+      ),
+  )
+
+// The values of the form's controls, without the time zone field's own two.
+function otherValues(group: HTMLFieldSetElement) {
+  return Array.from(group.closest('form')!.elements)
+    .filter((element) => !group.contains(element))
+    .map((element) => (element as HTMLInputElement).value)
+}
+
+// A filled form with a time zone list of R2-S19 and the browser in Moscow.
+async function filledForm(form: FormName, zone = 'Europe/Moscow') {
+  clock(JANUARY)
+  zoneList(KEYED)
+  browserZone('Europe/Moscow')
+  const group = await openForm(form, { zone })
+  await fill(form)
+  return { group, ...parts(group) }
+}
+
+test.each([
+  ['en', en, '2\u00a0time zones'],
+  ['ru', ru, '2\u00a0часовых пояса'],
+] as const)(
+  '[web-client/R2-S17] "CET" in Add teacher counts the zones of the abbreviation in %s',
+  async (lang, text, count) => {
+    // given
+    clock(JANUARY)
+    zoneList(['Europe/Paris', 'Africa/Tunis', 'Europe/Moscow', 'Asia/Tokyo'])
+    browserZone('Europe/Moscow')
+    await setUiLanguage(lang)
+    const group = await openForm('createTeacher', { text })
+    const { search, select } = parts(group, text)
+
+    // when
+    type(search, 'CET')
+
+    // then
+    // the order of the two is R2-S8's, by name in the UI language
+    expect(values(select).sort()).toEqual([
+      'Africa/Tunis',
+      'Europe/Moscow',
+      'Europe/Paris',
+    ])
+    expect(within(group).getByRole('status').textContent).toBe(count)
+  },
+)
+
+test('[web-client/R2-S9] After Enter has picked a zone the region reads it, until the next change', async () => {
+  // given
+  const { group, search, select } = await filledForm('join')
+  searchFor(search, 'tokyo')
+  const region = within(group).getByRole('status')
+
+  // when
+  enter(search)
+
+  // then
+  expect(region.textContent).toBe(selected.en)
+
+  // when, then: a change of the search text brings back the count
+  fireEvent.change(search, { target: { value: 'toky' } })
+  expect(region.textContent).toBe('1\u00a0time zone')
+
+  // when, then: a change of the chosen zone, and back, does not bring "Selected" again
+  enter(search)
+  expect(region.textContent).toBe(selected.en)
+  fireEvent.change(select, { target: { value: 'Europe/Moscow' } })
+  expect(region.textContent).toBe('1\u00a0time zone')
+  fireEvent.change(select, { target: { value: 'Asia/Tokyo' } })
+  expect(region.textContent).toBe('1\u00a0time zone')
+
+  // when, then: an empty search empties the region
+  enter(search)
+  expect(region.textContent).toBe(selected.en)
+  fireEvent.change(search, { target: { value: '' } })
+  expect(region.textContent).toBe('')
+})
+
+test.each(FORMS)(
+  '[web-client/R2-S11] Enter in the search of %s picks the only match and sends nothing',
+  async (form) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, 'tokyo')
+    const before = otherValues(group)
+
+    // when
+    const down = enterDown(search)
+
+    // then nothing acts before the release, and the default is prevented
+    expect(down).toBe(false)
+    expect(select.value).toBe('Europe/Moscow')
+
+    // when
+    enterUp(search)
+
+    // then
+    expect(select.value).toBe('Asia/Tokyo')
+    expect(group.isConnected).toBe(true)
+    expect(otherValues(group)).toEqual(before)
+    expect(written()).toEqual([])
+  },
+)
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-client/R2-S18] Enter picks the only match and announces it in %s',
+  async (lang, text) => {
+    // given
+    clock(JANUARY)
+    zoneList(KEYED)
+    browserZone('Europe/Moscow')
+    await setUiLanguage(lang)
+    const group = await openForm('profile', { text })
+    const { search, select } = parts(group, text)
+    searchFor(search, 'tokyo')
+
+    // when
+    enter(search)
+
+    // then
+    const count = lang === 'en' ? '1\u00a0time zone' : '1\u00a0часовой пояс'
+    expect(select.value).toBe('Asia/Tokyo')
+    expect(document.activeElement).toBe(search)
+    expect(search.value).toBe('tokyo')
+    expect(
+      within(group).getByText((_, element) => element?.textContent === count, {
+        selector: 'p',
+      }),
+    ).toBeTruthy()
+    expect(within(group).getByRole('status').textContent).toBe(selected[lang])
+    expect(select.selectedOptions[0].textContent).toBe(
+      expected('Asia/Tokyo', lang, JANUARY),
+    )
+  },
+)
+
+// Makes the backend refuse the time zone of the next write of a form.
+function refuseTimeZone() {
+  const answer = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) =>
+    ['POST', 'PATCH'].includes(init.method!)
+      ? new Response(
+          JSON.stringify({
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'timeZone', code: 'INVALID_FORMAT' }],
+          }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        )
+      : answer(url, init),
+  )
+}
+
+const SAVE = { join: en.join.submit, profile: en.profile.save }
+
+test.each([
+  ['join', 'Europe/Moscow'],
+  ['profile', 'Europe/Moscow'],
+  ['join', 'Asia/Tokyo'],
+  ['profile', 'Asia/Tokyo'],
+] as const)(
+  '[web-client/R2-S18] Enter on %s with %s chosen clears the time zone error only when it picks',
+  async (form, chosen) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    fireEvent.change(select, { target: { value: chosen } })
+    searchFor(search, 'tokyo')
+    refuseTimeZone()
+    fireEvent.click(screen.getByRole('button', { name: SAVE[form] }))
+    await waitFor(() =>
+      expect(select.getAttribute('aria-invalid')).toBe('true'),
+    )
+    await waitFor(() => expect(search.disabled).toBe(false))
+    act(() => search.focus())
+
+    // when
+    enter(search)
+
+    // then
+    expect(select.value).toBe('Asia/Tokyo')
+    expect(select.getAttribute('aria-invalid')).toBe(
+      chosen === 'Asia/Tokyo' ? 'true' : null,
+    )
+    expect(within(group).getByRole('status').textContent).toBe(selected.en)
+  },
+)
+
+test.each(['Europe/Moscow', 'Asia/Tokyo'])(
+  '[web-client/R2-S18] Enter on /profile with %s chosen clears "Saved." only when it picks',
+  async (chosen) => {
+    // given
+    const { group, search, select } = await filledForm('profile', chosen)
+    searchFor(search, 'tokyo')
+    fireEvent.click(screen.getByRole('button', { name: en.profile.save }))
+    await screen.findByText(en.profile.saved)
+    await waitFor(() => expect(search.disabled).toBe(false))
+    act(() => search.focus())
+
+    // when
+    enter(search)
+
+    // then
+    expect(select.value).toBe('Asia/Tokyo')
+    expect(screen.queryByText(en.profile.saved) !== null).toBe(
+      chosen === 'Asia/Tokyo',
+    )
+    expect(within(group).getByRole('status').textContent).toBe(selected.en)
+  },
+)
+
+test.each(FORMS)(
+  '[web-client/R2-S19] Enter with several matches moves the focus of %s to the select',
+  async (form) => {
+    // given
+    const showPicker = vi.fn()
+    Object.defineProperty(HTMLSelectElement.prototype, 'showPicker', {
+      configurable: true,
+      value: showPicker,
+    })
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, 'CET')
+    const clicked = vi.spyOn(select, 'click')
+
+    // when
+    enter(search)
+
+    // then
+    expect(document.activeElement).toBe(select)
+    expect(select.value).toBe('Europe/Moscow')
+    expect(search.value).toBe('CET')
+    expect(within(group).getByRole('status').textContent).toBe(
+      '2\u00a0time zones',
+    )
+    expect(showPicker).not.toHaveBeenCalled()
+    expect(clicked).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
+
+    // when, then: an Enter in the select is left to the browser
+    expect(enterDown(select)).toBe(true)
+    expect(enterUp(select)).toBe(true)
+    Reflect.deleteProperty(HTMLSelectElement.prototype, 'showPicker')
+  },
+)
+
+test.each(
+  FORMS.flatMap((form) =>
+    (
+      [
+        ['a text without a match', 'zzzz', {}],
+        ['an empty input', '', {}],
+        ['spaces only', '   ', {}],
+        ['the end of a composition', 'tokyo', { isComposing: true }],
+        ['the end of a composition by key code', 'tokyo', { keyCode: 229 }],
+        ['a repeat without its first press', 'tokyo', { repeat: true }],
+      ] as const
+    ).map(([name, query, init]) => [form, name, query, init] as const),
+  ),
+)(
+  '[web-client/R2-S20] Enter in %s does nothing for %s',
+  async (form, _, query, init) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, query)
+    const region = within(group).getByRole('status')
+    const before = region.textContent
+
+    // when
+    const down = enter(search, init)
+
+    // then
+    expect(down).toBe(false)
+    expect(select.value).toBe('Europe/Moscow')
+    expect(document.activeElement).toBe(search)
+    expect(region.textContent).toBe(before)
+    expect(written()).toEqual([])
+  },
+)
+
+test.each(FORMS)(
+  '[web-client/R2-S20] An Enter released after the focus has left the search of %s does nothing',
+  async (form) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, 'tokyo')
+    const region = within(group).getByRole('status')
+
+    // when
+    enterDown(search)
+    act(() => select.focus())
+    enterUp(select)
+    act(() => search.focus())
+    enterUp(search)
+
+    // then
+    expect(select.value).toBe('Europe/Moscow')
+    expect(region.textContent).toBe('1\u00a0time zone')
+    expect(written()).toEqual([])
+  },
+)
+
+test.each(
+  FORMS.flatMap((form) =>
+    (['tokyo', 'CET'] as const).map((query) => [form, query] as const),
+  ),
+)(
+  '[web-client/R2-S20] A held Enter in %s with "%s" acts once, on release',
+  async (form, query) => {
+    // given
+    const { group, search, select } = await filledForm(form)
+    searchFor(search, query)
+    const region = within(group).getByRole('status')
+    const count = region.textContent
+
+    // when the key repeats
+    const downs = [
+      enterDown(search),
+      enterDown(search, { repeat: true }),
+      enterDown(search, { repeat: true }),
+    ]
+
+    // then nothing has happened yet
+    expect(downs).toEqual([false, false, false])
+    expect(select.value).toBe('Europe/Moscow')
+    expect(document.activeElement).toBe(search)
+    expect(region.textContent).toBe(count)
+
+    // when
+    enterUp(search)
+
+    // then
+    if (query === 'tokyo') {
+      expect(select.value).toBe('Asia/Tokyo')
+      expect(document.activeElement).toBe(search)
+      expect(region.textContent).toBe(selected.en)
+    } else {
+      expect(select.value).toBe('Europe/Moscow')
+      expect(document.activeElement).toBe(select)
+      expect(region.textContent).toBe(count)
+    }
+    expect(written()).toEqual([])
+  },
+)

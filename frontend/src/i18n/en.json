@@ -94,7 +94,8 @@
     "search": "Search zones",
     "noMatches": "No time zones match",
     "matches_one": "{{count, number}}\u00a0time zone",
-    "matches_other": "{{count, number}}\u00a0time zones"
+    "matches_other": "{{count, number}}\u00a0time zones",
+    "picked": "Selected: {{zone}}"
   },
   "languages": {
     "choose": "Choose a language",
