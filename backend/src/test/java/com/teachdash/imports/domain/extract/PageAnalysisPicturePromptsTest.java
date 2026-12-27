@@ -255,9 +255,9 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 				List.of(text, written)));
 		without.put("g",
 				blockText(teacher, page, en, FREE, List.of(entry(FREE, lowerT), above), List.of(text, written)));
-		// T away from the corner of the page: the places are counted from its own corner
+		// T is wide and away from the corner of the page: the places are fractions of its own sides, from its own corner
 		with.put("h", blockText(teacher, page, en, FREE,
-				List.of(entry(FREE, "0.25,0.375,0.5,0.5"), pictureBlock("0.35,0.525,0.2,0.1")), List.of(written)));
+				List.of(entry(FREE, "0.25,0.375,0.625,0.5"), pictureBlock("0.35,0.525,0.2,0.1")), List.of(written)));
 		llm.reset();
 		willAnswer(written);
 		Response free = a.client().post(a.path(), extractBody(en, FULL, FREE));
@@ -274,7 +274,7 @@ class PageAnalysisPicturePromptsTest extends PageAnalysisTestBase {
 		checks.add(() -> assertEquals(variant(FREE, placeOfA), with.get("a"), "a"));
 		checks.add(() -> assertEquals(variant(VOICE, place("0.55", "0.10", "0.45", "0.25") + ", " + placeOfA),
 				with.get("b"), "b"));
-		checks.add(() -> assertEquals(variant(FREE, place("0.20", "0.30", "0.40", "0.20")), with.get("h"), "h"));
+		checks.add(() -> assertEquals(variant(FREE, place("0.16", "0.30", "0.32", "0.20")), with.get("h"), "h"));
 		checks.add(() -> assertFalse(with.get("a").contains(REFUSES_WRITING), "a: refusal of the other type"));
 		checks.add(() -> assertFalse(with.get("b").contains(REFUSES_SPEAKING), "b: refusal of the other type"));
 		for (String label : List.of("c", "d", "e", "g")) {
