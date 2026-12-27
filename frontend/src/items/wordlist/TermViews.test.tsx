@@ -798,7 +798,7 @@ test('[web-item-wordlist/R4-S10] "Discard changes" while the course is not known
       name: en.items.discard.confirm,
     }),
   )
-  // the second row is a new one
+  // the saved rows are back, in a new Editor
   const field = await waitFor(() => textbox('Translation 2'))
 
   expect(field.tagName).toBe('TEXTAREA')

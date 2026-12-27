@@ -272,6 +272,26 @@ test('[web-item-wordlist/R1-S8] A payload that changes from outside replaces the
   expect(onChange).not.toHaveBeenCalled()
 })
 
+test('[web-item-wordlist/R4-S10] A payload that brings a line break while the course is not known gives its row the growing field', () => {
+  const editor = (words: Word[]) => (
+    <WordlistEditor
+      payload={{ words }}
+      onChange={onChange}
+      errors={{}}
+      lang="ru"
+      onBusy={() => {}}
+      registerCheck={() => {}}
+    />
+  )
+  const view = render(editor([word('Force', 'push')]))
+  expect(input('Translation 1').tagName).toBe('INPUT')
+
+  view.rerender(editor([word('Force', 'A push.\nUnit: newton.')]))
+
+  expect(input('Translation 1').tagName).toBe('TEXTAREA')
+  expect(input('Translation 1').value).toBe('A push.\nUnit: newton.')
+})
+
 // A list of terms (web-item-wordlist R4): the same Editor in a course with no target language.
 function Terms({ words }: { words: Word[] }) {
   const [payload, setPayload] = useState<WordlistPayload>({ words })

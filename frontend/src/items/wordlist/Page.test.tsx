@@ -888,29 +888,33 @@ test.each([
 test.each([
   {
     run: 'no target language',
+    ui: 'en',
     target: null,
-    group: 'Terms',
+    group: () => texts().items.wordlist.terms.rows,
     label: termInput,
     rows: /^Terms, Force - A push or a pull/,
-    offered: en.items.types.termList.full,
-    missing: en.items.types.wordlist.full,
+    offered: () => texts().items.types.termList.full,
+    missing: () => texts().items.types.wordlist.full,
     lang: 'ru',
     meaningLang: 'ru',
   },
   {
+    // the UI in `ru`, so that the kept `en` differs from the UI language
     run: 'the target language en',
+    ui: 'ru',
     target: 'en',
-    group: 'Words',
-    label: (n: number) => input(`Word ${n}`),
-    rows: /^Vocab, Force - A push or a pull/,
-    offered: en.items.types.wordlist.full,
-    missing: en.items.types.termList.full,
+    group: () => texts().items.wordlist.words,
+    label: (n: number) => input(`${texts().items.wordlist.word} ${n}`),
+    rows: /^Лексика, Force - A push or a pull/,
+    offered: () => texts().items.types.wordlist.full,
+    missing: () => texts().items.types.termList.full,
     lang: 'en',
     meaningLang: null,
   },
 ])(
   '[web-item-wordlist/R4-S11] A later failed course request keeps the known answer: $run',
   async ({
+    ui,
     target,
     group,
     label,
@@ -920,6 +924,7 @@ test.each([
     lang,
     meaningLang,
   }) => {
+    await i18next.changeLanguage(ui)
     const known = () =>
       json({
         id: 'c1',
@@ -928,7 +933,9 @@ test.each([
         targetLanguage: target,
       })
     const meaning = (n: number) =>
-      target ? input(`Translation ${n}`) : definition(n)
+      target
+        ? input(`${texts().items.wordlist.translation} ${n}`)
+        : definition(n)
     let courses = 0
     let lessons = 0
     let answer: (response: Response) => void = () => {}
@@ -945,8 +952,8 @@ test.each([
           : json([{ id: 'l1', title: 'Greetings', position: 1 }]),
     })
     open('?item=w1')
-    await screen.findByRole('group', { name: group })
-    const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+    await screen.findByRole('group', { name: group() })
+    const retry = screen.getByRole('button', { name: texts().ui.tryAgain })
     retry.focus()
     fireEvent.click(retry)
     const field = label(1)
@@ -956,7 +963,9 @@ test.each([
     // when the course request fails and the lessons answer
     await act(async () => answer(problem(500, 'INTERNAL_ERROR')))
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull(),
+      expect(
+        screen.queryByRole('button', { name: texts().ui.tryAgain }),
+      ).toBeNull(),
     )
 
     // then the same Editor, with its text and focus
@@ -965,7 +974,9 @@ test.each([
     expect(field.value).toBe('Forces')
     expect(document.activeElement).toBe(field)
     const row = within(
-      screen.getByRole('list', { name: 'Items in “Vocabulary”' }),
+      screen.getByRole('list', {
+        name: i18next.t('items.listLabel', { title: 'Vocabulary' }),
+      }),
     ).getByRole('button')
     expect(row.getAttribute('aria-label') ?? row.textContent).toMatch(rows)
     for (const n of [1, 2, 3]) {
@@ -974,16 +985,16 @@ test.each([
     }
     // with nothing unsaved "Add item" opens the picker at once
     fireEvent.change(field, { target: { value: 'Force' } })
-    fireEvent.click(screen.getByRole('button', { name: en.items.add }))
-    const list = screen.getByRole('list', { name: en.items.picker.label })
+    fireEvent.click(screen.getByRole('button', { name: texts().items.add }))
+    const list = screen.getByRole('list', { name: texts().items.picker.label })
     expect(
       within(list).getByRole('button', {
-        name: new RegExp(offered),
+        name: new RegExp(offered()),
       }),
     ).toBeTruthy()
     expect(
       within(list).queryByRole('button', {
-        name: new RegExp(missing),
+        name: new RegExp(missing()),
       }),
     ).toBeNull()
   },
