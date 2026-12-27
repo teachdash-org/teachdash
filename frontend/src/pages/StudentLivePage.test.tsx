@@ -3409,3 +3409,45 @@ test('[web-live-lesson/R6-S34] A "Reload" while a send that then fails is pendin
   await end()
   expect(noticeText()).toBe(unsentNotice())
 })
+
+test.each([
+  ['and "Reload" is pressed', true],
+  ['without "Reload"', false],
+])(
+  '[web-live-lesson/R6-S36] A reset seen while a send is pending is not undone by its end, %s',
+  async (_, pressReload) => {
+    const own = slowRead([sentEntry()])
+    const server = answersServer()
+    await running({
+      [ANSWERS]: server.route,
+      [PUT]: accepted,
+      [`${LESSON}/items/i2/answer`]: refused,
+    })
+    await bodiesRead(ANSWERS, 2)
+    type('Мой вечер', 'Вечером я')
+    press('Мой вечер', en.studentLesson.send)
+    const reload = await within(item('Мой вечер')).findByRole('button', {
+      name: en.studentLesson.reload,
+    })
+    vi.useFakeTimers()
+    await tick()
+    await sendWithHeldRead(server, own)
+    server.entries = []
+    await updated()
+    await reread()
+    if (pressReload) {
+      const before = field('Мой день')
+      await act(async () => void fireEvent.click(reload))
+      await tick()
+      expect(field('Мой день')).not.toBe(before)
+    }
+
+    await own.release()
+    await tick()
+
+    expect(disabled('Мой день')).toBe(false)
+    expectResetText()
+    await endLesson()
+    expect(noticeText()).toBe(unsentNotice())
+  },
+)

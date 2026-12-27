@@ -1013,3 +1013,79 @@ test('a send that ended before the mount is not shown again', () => {
 
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+test('a later save of another device applied before the 200 keeps the field unsent', async () => {
+  const request = deferred<SentAnswer>()
+  const later = {
+    ...storedAnswer(['bus']),
+    submittedAt: '2026-03-03T10:00:00Z',
+  }
+  const frame = setup({
+    send: () => request.promise,
+    reread: () => Promise.resolve([later]),
+  })
+  type('car')
+  await press('Check')
+  frame.update({ stored: later })
+
+  await act(async () => request.resolve(sent))
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a frame mounted during a send counts the drops since the send started', () => {
+  const frame = setup({
+    seed: (store) => {
+      store.applyRead([storedAnswer(['bus'])], store.next())
+      store.startSend('i1', ['car'])
+      store.applyRead([], store.next())
+      // A changed item shows no result, so only the baseline says what is saved.
+      store.applyRead(
+        [{ ...storedAnswer(['car']), itemChanged: true }],
+        store.next(),
+      )
+    },
+  })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a frame mounted during a send drops the reset photo and keeps the new one after a reset seen before its 200', async () => {
+  const [old, taken] = [
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71',
+    '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72',
+  ]
+  setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    seed: (store) => {
+      store.applyRead([storedAnswer({ mediaIds: [old] })], store.next())
+      const at = store.startSend('i1', { mediaIds: [old, taken] })!
+      store.applyRead([], store.next())
+      store.sendSaved('i1', at, sent)
+    },
+  })
+  await act(async () => {})
+
+  expect(screen.queryAllByRole('listitem')).toHaveLength(1)
+})
+
+test.each([
+  ['with no send', false],
+  ['during a send with no drop', true],
+])('a frame mounted %s takes the stored answer as saved', (_, pending) => {
+  const frame = setup({
+    seed: (store) => {
+      store.applyRead(
+        [{ ...storedAnswer(['car']), itemChanged: true }],
+        store.next(),
+      )
+      if (pending) store.startSend('i1', ['car'])
+    },
+  })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(false)
+})

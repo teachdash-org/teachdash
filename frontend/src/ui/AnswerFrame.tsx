@@ -164,8 +164,14 @@ export function AnswerFrame({
   const [value, setValue] = useState(() =>
     record?.sending ? record.sending.value : start,
   )
+  // A frame mounted during a send counts the drops since the send started (A26).
+  const [droppedDuringSend] = useState(
+    () => !!record?.sending && record.dropped !== record.sending.dropped,
+  )
   // The value that counts as saved.
-  const [baseline, setBaseline] = useState(start)
+  const [baseline, setBaseline] = useState(
+    droppedDuringSend ? undefined : start,
+  )
   // True while the `View` takes in a mount or new page data: what it reports then is its own
   // fit, not the student's change, so it is the baseline too.
   const takingIn = useRef(false)
@@ -195,8 +201,11 @@ export function AnswerFrame({
   const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
   // Bumped by a restart: the `View` starts from its empty value.
   const [viewKey, setViewKey] = useState(0)
-  // The answers a read found gone: a `View` that holds files drops theirs.
-  const [removed, setRemoved] = useState<readonly unknown[]>()
+  // The answers a read found gone: a `View` that holds files drops theirs. A mount does not
+  // add what it starts from, as the record holds that now.
+  const [removed, setRemoved] = useState<readonly unknown[] | undefined>(
+    droppedDuringSend ? record?.droppedAnswers : undefined,
+  )
   // Drops that are older than the mount are not news.
   const [seenDropped, setSeenDropped] = useState(record?.dropped ?? 0)
   const [lockFocus, setLockFocus] = useState(0)

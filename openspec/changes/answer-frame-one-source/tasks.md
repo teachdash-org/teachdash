@@ -62,7 +62,7 @@ minimal because of #1349.
   end from `ended`; add `[web-live-lesson/R6-S34]` to `StudentLivePage.test.tsx` and
   `[web-student-content/R4-S31]` to `StudentLessonPage.test.tsx`; verify both files and
   `ui/AnswerFrame.test.tsx`; add an `ui/AnswerFrame.test.tsx` case that with the own read held the item is no longer unsaved
-- [ ] 4.3 Keep a reset or later save at the end of a send (A26): add `[web-live-lesson/R6-S36]` to
+- [x] 4.3 Keep a reset or later save at the end of a send (A26): add `[web-live-lesson/R6-S36]` to
   `StudentLivePage.test.tsx` and verify R6-S27 and R6-S28 still pass
 - [ ] 4.4 Reset the field after a failed send on a homework that no longer takes answers (A25), with
   its own prop from `StudentHomeworkDoPage.tsx`; add `[web-homework/R14-S16]` to
