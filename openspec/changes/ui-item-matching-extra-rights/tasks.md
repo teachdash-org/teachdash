@@ -21,12 +21,12 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 
 ## 4. Existing tests that change (D11)
 
-- [ ] 4.1 Only these: `Editor.test.tsx` (hint of R1-S2, right limit of R2-S5), `Preview.test.tsx` (Tab stop of R3-S8), `frontend/e2e/itemMatching.spec.ts` (right limit of R2-S6, Tab stop of R3-S8). Every assertion is kept; dropping or weakening one is a stop. A fresh `reviewer` checks this test diff against the scenarios. Verify: the reviewer's report.
+- [x] 4.1 Only these: `Editor.test.tsx` (hint of R1-S2, right limit of R2-S5), `Preview.test.tsx` (Tab stop of R3-S8), `frontend/e2e/itemMatching.spec.ts` (right limit of R2-S6, Tab stop of R3-S8). Every assertion is kept; dropping or weakening one is a stop. A fresh `reviewer` checks this test diff against the scenarios. Verify: the reviewer's report.
 
 ## 5. Before the code gate
 
 - [x] 5.1 Capture the shots of design.md "UI design" at 1280x800, with the "before" crop, and go through the live-check items. Verify: the shots are delivered for the visual review and each live-check item has a result.
-- [ ] 5.2 The main agent runs `scripts/full-build` once, with the scenario coverage check, before the first code gate request. Verify: it succeeds.
+- [x] 5.2 The main agent runs `scripts/full-build` once, with the scenario coverage check, before the first code gate request. Verify: it succeeds. Result on `4efe3af54`: the first run was red on a loaded machine (`LiveStateApiTest` R7-S7, `HomeworkDialog.test.tsx` R2-S5, `LessonPageShowAllParts.test.tsx` R29-S4, none in this change); a second run on the same head, on a quieter machine, was green, and so was CI.
 
 ## Workflow follow-up
 
