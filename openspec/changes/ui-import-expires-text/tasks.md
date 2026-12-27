@@ -8,7 +8,7 @@
 
 ## 2. Checks before the code gate
 
-- [ ] 2.1 Take the remaining shots of the shot list in `design.md` "UI design". Verify: each line has its shot or its reason for none.
+- [x] 2.1 Take the remaining shots of the shot list in `design.md` "UI design". Verify: each line has its shot or its reason for none.
 - [ ] 2.2 (main agent) Run `scripts/full-build` once. Verify: exit code 0.
 
 ## Workflow follow-up
