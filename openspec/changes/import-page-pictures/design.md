@@ -157,6 +157,8 @@ Changed pages:
 
 Pages 1 to 12 and 14 to 19 keep their rules, which list their blocks or demand that all are extracted, so a picture fails them; page 10 has a small decoration. A safe fallback (a task as an image that shows its picture) counts as wrong in the table and is a named finding; a drafted task without its picture is a bug to fix.
 
+`build/llm-check/page-answers.txt` holds the blocks of every run of an import page, right or wrong, each with its rectangle, `answerSource`, title and content, so that a page that passed only by a fallback (`LAYOUT_INVALID` on page 24, an undrafted task on page 20) can be named.
+
 ### Constitution
 
 Pictures are stored in the teacher's own library and part, scoped by `teacher_id` as the images of failed blocks (§8). Logs hold numbers only (§5). English and Russian scenarios, no language in code (§9). No new external service (§10), no dependency (§7).
