@@ -99,8 +99,10 @@ export function Button({
         <>
           <span className={styles.face}>
             {Icon && <Icon />}
-            <span className={showBusyLabel ? styles.label : dimmedLabel}>
-              {showBusyLabel ? busyLabel : children}
+            <span className={styles.labels}>
+              <span className={showBusyLabel ? styles.label : dimmedLabel}>
+                {showBusyLabel ? busyLabel : children}
+              </span>
             </span>
           </span>
           <span className={styles.ghost} aria-hidden="true">

@@ -317,6 +317,15 @@ test('[web-client/R29-S10] a quiet row button with a busy label holds its icon a
   expect(parts().face.className).toContain('face')
   expect(parts().face.firstElementChild?.tagName).toBe('svg')
   expect(parts().face.textContent).toBe('New invite link')
+  // the shown label keeps the wrapper of the other row actions (web-teacher-students/R7-S1)
+  const shownLabel = () => {
+    const label = button.querySelector('svg + span > span')!
+    expect(label.parentElement?.parentElement).toBe(parts().face)
+    expect(label.parentElement?.className).toContain('labels')
+    expect(label.className).toContain('label')
+    return label.textContent
+  }
+  expect(shownLabel()).toBe('New invite link')
   expect(parts().face.querySelector('[data-label]')).toBeNull()
   expect(parts().ghost.getAttribute('aria-hidden')).toBe('true')
   expect(
@@ -334,6 +343,7 @@ test('[web-client/R29-S10] a quiet row button with a busy label holds its icon a
     button,
   )
   expect(parts().face.firstElementChild?.tagName).toBe('svg')
+  expect(shownLabel()).toBe('Creating invite link…')
   expect(parts().face.textContent).toBe('Creating invite link…')
   expect(parts().ghost.getAttribute('aria-hidden')).toBe('true')
   expect(parts().ghost.textContent).toBe('New invite link')
@@ -344,7 +354,21 @@ test('[web-client/R29-S10] a quiet row button with a busy label holds its icon a
       New invite link
     </Button>,
   )
-  expect(parts().face.querySelector('span')?.className).toContain('dimmed')
+  expect(button.querySelector('svg + span > span')?.className).toContain(
+    'dimmed',
+  )
+})
+
+test('[web-client/R29-S10] a faced button without an icon has no icon in its face and no icon-led class', () => {
+  render(
+    <Button variant="quiet" rowAction busyLabel="Creating invite link…">
+      New invite link
+    </Button>,
+  )
+  const button = screen.getByRole('button', { name: 'New invite link' })
+  expect(button.hasAttribute('data-faced')).toBe(true)
+  expect(button.querySelector('svg')).toBeNull()
+  expect(button.className).not.toContain('withIcon')
 })
 
 test('[web-client/R29-S10] other buttons have no face', () => {
@@ -463,11 +487,24 @@ test('[web-client/R29-S10] the hover and pressed fills are on the face, and the 
 
 test('[web-client/R29-S10] the face has the icon-led inset, the gap and the transition, and its icon keeps the colour and the dimming', () => {
   const face = body('.face')
-  expect(face).toContain(
+  const iconLed = body('.withIcon .face')
+  expect(iconLed).toContain(
     'padding-inline-start: calc(var(--space-group) - var(--button-icon-inset));',
   )
-  expect(face).toContain('padding-inline-end: var(--space-group);')
-  expect(face).toContain('gap: var(--space-inline);')
+  expect(iconLed).toContain('gap: var(--space-inline);')
+  // without an icon: the plain padding on both sides, in the face and in the ghost
+  expect(face).toContain('padding-inline: var(--space-group);')
+  expect(face).not.toMatch(/gap:|--button-icon-inset|--icon-size/)
+  const ghost = body('.ghost')
+  expect(ghost).toContain(
+    'padding-inline: calc(var(--space-group) + var(--border-width));',
+  )
+  expect(ghost).not.toMatch(/--button-icon-inset|--icon-size|--space-inline/)
+  expect(body('.withIcon .ghost')).toContain(
+    'var(--icon-size) + var(--space-inline)',
+  )
+  expect(body('.face > .labels')).toContain('align-self: baseline;')
+  expect(body('.withIcon .face > .labels')).toContain('margin-block-start:')
   const transition = /transition: [^;]+;/.exec(body('.button'))![0]
   expect(face).toContain(transition)
   expect(body('.face', '(prefers-reduced-motion: reduce)')).toBe(

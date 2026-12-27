@@ -72,13 +72,16 @@
   font-size: var(--text-small);
 }
 
-.rowAction > .labels {
+.rowAction > .labels,
+.face > .labels {
   align-self: baseline;
   justify-items: start;
 }
 
 /* The baseline keeps the label on the row's name; this moves it down to the icon's centre. */
-.withIcon.rowAction > .labels {
+.withIcon.rowAction > .labels,
+.withIcon .face > .labels,
+.withIcon .ghost > * {
   margin-block-start: calc(
     (var(--icon-size) - var(--text-small) * var(--line-height-tight)) / 2
   );
@@ -116,9 +119,7 @@
   grid-auto-flow: column;
   align-items: center;
   align-content: center;
-  gap: var(--space-inline);
-  padding-inline-start: calc(var(--space-group) - var(--button-icon-inset));
-  padding-inline-end: var(--space-group);
+  padding-inline: var(--space-group);
   border: var(--border-width) solid transparent;
   border-radius: var(--radius);
   transition:
@@ -134,30 +135,26 @@
   }
 }
 
-.face > .label {
-  grid-area: auto;
-  justify-self: start;
-  align-self: baseline;
-}
-
-/* The face's padding and border, plus the room of its icon and gap. */
+/* The face's padding and border. */
 .ghost {
   display: grid;
   align-items: center;
   justify-items: start;
   padding-block: var(--border-width);
-  padding-inline-start: calc(
-    var(--space-group) - var(--button-icon-inset) + var(--border-width) +
-      var(--icon-size) + var(--space-inline)
-  );
-  padding-inline-end: calc(var(--space-group) + var(--border-width));
+  padding-inline: calc(var(--space-group) + var(--border-width));
   visibility: hidden;
 }
 
-.withIcon .face > .label,
-.withIcon .ghost > * {
-  margin-block-start: calc(
-    (var(--icon-size) - var(--text-small) * var(--line-height-tight)) / 2
+/* An icon-led face has the icon-led start inset and the gap, and the ghost the icon's room. */
+.withIcon .face {
+  gap: var(--space-inline);
+  padding-inline-start: calc(var(--space-group) - var(--button-icon-inset));
+}
+
+.withIcon .ghost {
+  padding-inline-start: calc(
+    var(--space-group) - var(--button-icon-inset) + var(--border-width) +
+      var(--icon-size) + var(--space-inline)
   );
 }
 

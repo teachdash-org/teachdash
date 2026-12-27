@@ -17,7 +17,7 @@ No edit under `.agents/design/`, no edit of `StudentsPage.tsx`, no locale key.
 - [x] 1.3 The code of design.md D1-D5 in `frontend/src/ui/Button.tsx` and `Button.module.css`, the face with the `.button` transition and its reduced-motion rule included. Verify that 1.1 passes and that `ui/Button.test.tsx`, `styles/cssRules.test.ts`, `pages/AdminTeachersPage.test.tsx` and `pages/StudentsPage.test.tsx` pass unchanged; a needed change of an existing test is reported, not made.
 - [x] 1.4 Search `frontend/e2e` and `frontend/src` for older tests and texts that expect the ring or a fill on the whole of one of these row buttons, and report each one before changing it (proposal D8); no assertion gets weaker. Report `none` when there is none.
 - [x] 1.5 Run `scripts/frontend-files check` on the changed files and verify it passes.
-- [ ] 1.6 Fix round after the full build (proposal D14, D15): the shown label keeps its `labels` wrapper inside the face, and the face and the ghost keep the icon's room only in an icon-led button; the unit tests of 1.1 cover both. Verify that `pages/StudentsDictionaryLink.test.tsx` passes unchanged with the files of 1.3, and take the shots of 2.1 again.
+- [x] 1.6 Fix round after the full build (proposal D14, D15): the shown label keeps its `labels` wrapper inside the face, and the face and the ghost keep the icon's room only in an icon-led button; the unit tests of 1.1 cover both. Verify that `pages/StudentsDictionaryLink.test.tsx` passes unchanged with the files of 1.3, and take the shots of 2.1 again.
 
 ## 2. Final shots (`frontend-implementer`, by `.agents/zshots.md`, into `frontend/screenshots/ui-row-action-focus-ring/`)
 
