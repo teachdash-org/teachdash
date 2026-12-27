@@ -487,7 +487,15 @@
       "timeZone": "Time zone",
       "actions": "Actions"
     },
-    "empty": "No students yet. Use the button above to add the first one.",
+    "empty": "No students yet. Use “Add student” above to add the first one.",
+    "search": {
+      "label": "Search students by name or email",
+      "noMatch": "Nothing found.",
+      "clear": "Clear search",
+      "found_one": "{{count, number}} student found",
+      "found_other": "{{count, number}} students found",
+      "noMatchStatus": "Nothing found"
+    },
     "loadFailed": "The students could not be loaded.",
     "justAdded": "Just added",
     "inviteNotUsed": "Invite not used",

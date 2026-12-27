@@ -5,6 +5,7 @@ import {
   correctStudentEmail,
   issueResetLink,
   listStudents,
+  listStudentsPage,
 } from './teacherStudents'
 
 const fetchMock = vi.fn()
@@ -175,6 +176,34 @@ test('listStudents accepts a numeric id and no native language', async () => {
   expect(await listStudents()).toEqual([
     { ...ANNA, id: '10', nativeLanguage: undefined },
   ])
+})
+
+test('listStudentsPage sends the page, the size and the search, and returns the page', async () => {
+  answer({ items: [ANNA], total: 41 }, 200)
+  answerPage()
+
+  expect(
+    await listStudentsPage({ page: 2, size: 20, q: 'anna smith' }),
+  ).toEqual({ items: [ANNA], total: 41 })
+  await listStudentsPage({ page: 0, size: 20, q: '' })
+
+  expect(fetchMock.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+    '/api/teacher/students?page=2&size=20&q=anna+smith',
+    '/api/teacher/students?page=0&size=20',
+  ])
+})
+
+test.each<[string, unknown]>([
+  ['a bare array', [ANNA]],
+  ['no items', { total: 1 }],
+  ['no total', { items: [ANNA] }],
+  ['null', null],
+])('listStudentsPage rejects a body that is %s', async (_name, body) => {
+  answer(body, 200)
+
+  await expect(listStudentsPage({ page: 0, size: 20 })).rejects.toThrow(
+    'Response is not a page',
+  )
 })
 
 test('[web-teacher-students/R8-S4] correctStudentEmail posts the address to her id and returns mailedTo', async () => {

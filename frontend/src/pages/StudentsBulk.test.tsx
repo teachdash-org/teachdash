@@ -1535,8 +1535,9 @@ test('[web-teacher-students/R10-S6] Nothing added keeps the badges and the remov
   open()
   await screen.findByText(anna.name)
   world.answers.push(answered(mailed('21'), mailed('23')))
-  await addSeveral()
+  // the list read after the add already holds the two
   world.list = [anna, bob, carl, zoe]
+  await addSeveral()
   await remove('Carl')
   await expectListed(['Zoe*', 'Bob*', anna.name])
   world.answers.push(
