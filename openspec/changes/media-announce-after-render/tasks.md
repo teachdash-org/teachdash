@@ -16,10 +16,11 @@ No e2e run.
 - [x] 1.4 Correct the two comments, no logic: the stale part of the comment above `flush` in `Upload.test.tsx`, and the header of `Recorder.test.tsx` (lines 9 to 13), which says the announcements of R2-S7 are Playwright tests only. Verify: the diff of the two places touches comment lines only.
 - [x] 1.5 Search `frontend/e2e` and `frontend/src` for tests and texts that depend on the old timing of these announcements, and update them (none expected; no assertion gets weaker, and `flush` does not change). Verify: the report names what was searched and found.
 - [x] 1.6 Check the slice. Verify: the lock command is green on `src/items/photo-answer/Upload.test.tsx`, `List.test.tsx`, `Frame.test.tsx` of the same folder and on `src/items/voice-recording/Recorder.test.tsx`, `Review.test.tsx`, `entry.test.tsx`; `scripts/frontend-files check` is green on the four changed files.
+- [x] 1.7 Code gate finding F1 (D18): the voice write timer writes only when the region object is still its own, with a held-render test "[web-item-voice-recording/R2-S7] A write already due ..." in `Recorder.test.tsx`. Verify: the test is red without the guard and green with it; `Recorder.test.tsx`, `Review.test.tsx` and `entry.test.tsx` are green.
 
 ## Workflow follow-up
 
-- `scripts/full-build` once.
+- `scripts/full-build` once: ok in 15:17 on `913402f80` (2026-12-27), before the fix of 1.7; the proof of the fix is `ci-ok`.
 - The `code-gate-reviewer`, then the code gate (tests and code are reviewed together; no tests gate).
 - Archive the change in the same PR.
 - Mark the PR ready for the final code owner review.
