@@ -6,7 +6,7 @@ An admin typed "CET" in the time zone search and got no match, and Enter did not
 
 ## Clarifications
 
-Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D12 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
+Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D16 are each **decided by the main agent on the engineer's delegation**. The sources are `.agents/reports/ui-timezone-search/clarify.md`, `table.md` and `frontend-researcher-1.md`.
 
 ### Written decisions of the engineer (#1277)
 
@@ -49,14 +49,12 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
   - Option: call `onChange` with the same value.
   - Reason: a native select fires no change for the same value.
   - Undo: one condition.
-- **D8 Timing.** An Enter keydown in the search always has its default prevented; a key that ends an input method composition also never acts. A first, non-composing keydown arms the action, the release of Enter in the same input acts on the search as it is then, and losing focus disarms.
-  - Option: act on keydown and block Enter in the select (needs a prop on the shared `Select`).
-  - Reason: a held Enter whose focus moves on keydown repeats in the select and submits the form (probe in Chromium and WebKit); `/join` would create the account with the old zone.
+- **D8 Timing.** An Enter keydown in the search always has its default prevented; a key that ends an input method composition also never acts. A keydown that is not a repeat arms the action, or disarms it when it ends a composition (D16); the release of Enter in the same input acts on the search as it is then, and losing focus disarms.
+  - Option: act on keydown and block Enter in the select (at the time it needed a prop on the shared `Select`).
+  - Reason: at the time of the probe (Chromium and WebKit) a held Enter that moved the focus on keydown repeated in the select and submitted the form, so `/join` would create the account with the old zone. The shared `Select` now stops that submit too (D14), and acting on release still keeps the repeats of a held key out of the select and does not rest on another component's handler (D15).
   - Undo: move the call.
-- **D9 Enter pressed in the select. Engineer must look.** It is left alone.
-  - Option: prevent Enter in this select.
-  - Reason: E3 says "as today" under the scope line "Enter in the search"; today only the search input prevents Enter, and Enter in the closed select submits as in any native select. So a second, separate Enter after the focus moved to the list submits the form with the zone shown.
-  - Undo: a key handler on `Select`.
+- **D9 Enter pressed in the select. Engineer must look. Superseded** by #1121 (PR #1356, merged into `main` while this change was in review): the shared `Select` prevents the Enter `keypress`, so a second Enter in the list submits nothing, on any form (D14). Known price, by that change's own comment: Chromium on Linux and Windows no longer opens the list on Enter; Space does, and the arrow keys still change the value.
+  - Earlier choice (history): leave that Enter alone, as E3 says "as today" and Enter in a closed select submitted the form as in any native select. Option then: prevent Enter in this select.
 - **D10 No visible hint** that Enter works.
   - Option: a hint under the search.
   - Reason: E6 rules out a new look, and the search works without knowing it.
@@ -69,10 +67,22 @@ Unattended run. E1 to E6 are the engineer's written decisions in #1277. D1 to D1
   - Option: keep the three.
   - Reason: E5 says "the United Kingdom only", and they are not part of it. They are still found by name, id and offset, and "BST" then has one match, which Enter picks.
   - Undo: add three ids.
+- **D14 The behaviour of `main` for Enter in the select. Engineer must look.** Take it: the last clause of R2-S19 is "an Enter pressed afterwards in the select does not submit the form", and a test asserts it.
+  - Options: opt this one select out of the rule (contradicts #1121, "All forms, not only the answer: one rule, one place"); leave the clause out (loses a check).
+  - Reason: it follows the engineer's written decisions in #1121 and E3, and the clause gets stricter, not weaker.
+  - Undo: none on its own, it follows #1121.
+- **D15 Enter still acts on release** (D8, with its reason corrected).
+  - Option: act on the press now.
+  - Reason: `Select` stops the submit by itself, but acting on the press would send the repeats of a held key to the select, and the safety of this control would rest on another component's handler; it would change approved, tested behaviour for no gain.
+  - Undo: move the call.
+- **D16 A stale arm** (finding F2 of the first code review). One more R2-S20 test, and each press that is not a repeat sets the armed state. No spec change: R2-S20 already says it.
+  - Option: none other was weighed; the reviewer's fix is taken as written.
+  - Reason: without it a release with no press of its own could act on an earlier one.
+  - Undo: revert the line and the test.
 
 ## Research
 
-One angle, run by the main agent (unattended run). `frontend-researcher-1`: it can be built from existing components and tokens with one new i18n key; a held Enter that moves the focus on keydown submits the form, so the action runs on release; no visible hint. The abbreviation lists were then generated from tzdata 2026f and replace the researcher's shorter ones (D1). Not checked by anyone: Firefox, phone keyboards, screen readers, arrow keys on Windows and Linux.
+One angle, run by the main agent (unattended run). `frontend-researcher-1`: it can be built from existing components and tokens with one new i18n key; a held Enter that moves the focus on keydown submitted the form at that time (before #1121, D15), so the action runs on release; no visible hint. The abbreviation lists were then generated from tzdata 2026f and replace the researcher's shorter ones (D1). Not checked by anyone: Firefox, phone keyboards, screen readers, arrow keys on Windows and Linux.
 
 ## What Changes
 
@@ -97,5 +107,5 @@ Frontend only: `zoneText.ts`, a new `zoneAbbreviations.ts`, `ui/TimeZoneSelect.t
 
 - Search by country or city aliases.
 - A new look, or a visible hint about Enter.
-- Enter pressed in the select (D9).
+- A change of the shared `Select` or of Enter in the select: #1121 decides it (D9, D14).
 - Changing which zones are offered or how they are named.

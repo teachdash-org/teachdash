@@ -143,7 +143,7 @@ the matches and never submit.
 - **WHEN** the user presses and releases Enter in the search input
 - **THEN** the focus moves to the time zone select, and the chosen zone and the search text are unchanged
 - **AND** the client does not open the select's list, and nothing is sent
-- **AND** an Enter pressed afterwards in the select is left to the browser, as before: the client does not handle it
+- **AND** an Enter pressed afterwards in the select does not submit the form
 
 #### Scenario: web-client/R2-S20 Enter that does nothing, and a held Enter
 - **GIVEN** each of the five time zone forms with every required field filled, "Europe/Moscow" chosen and the zone list of R2-S19

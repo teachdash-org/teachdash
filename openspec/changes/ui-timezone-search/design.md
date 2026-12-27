@@ -40,33 +40,33 @@ GMT uses the list of BST (D3). "America/Rainy_River" and "America/Winnipeg" stan
 
 Rejected: adding the abbreviations to the texts of each zone for the substring test, which would match "ce" and "st" against the table.
 
-### Enter (D4 to D8)
+### Enter (D4 to D8, D14 to D16)
 
 All in `TimeZoneSelect`:
 
-- `keydown` of Enter in the search: `preventDefault` always. When the event is not a repeat, `isComposing` is false and `keyCode` is not 229, set an "armed" ref. WebKit can send the Enter that ends a composition after `compositionend`, hence `keyCode`.
+- `keydown` of Enter in the search: `preventDefault` always. Each press that is not a repeat sets an "armed" ref, true only when it does not end a composition: `if (!event.repeat) armed.current = !isComposing && keyCode !== 229`. So a composing Enter also drops an arm left by an earlier press whose release never arrived (D16). WebKit can send the Enter that ends a composition after `compositionend`, hence `keyCode`.
 - `keyup` of Enter in the same input, when armed: disarm and act on the search as it is now. `blur` of the input disarms.
 - Act: nothing for an empty or spaces-only query or no match. One match: call `onChange` when it differs from `value`, so each form clears what a choice in the select clears, and note the id as picked. Several: focus the select by the id the component already owns (`selectId`), which leaves the forms' `inputRef` as it is.
 - Announcement: the `LiveStatus` message is `timeZone.picked` with the option label while the picked id equals `value`, else the count text as today. The search's `onChange` and the select's `onChange` forget the picked id, so a later change never brings "Selected" back. The visible line keeps the count text.
 
-Rejected: acting on keydown, because a held Enter then repeats in the select and submits the form (D8); the same with a key handler on the shared `Select`; `showPicker()`, which not every engine has and which opens a list the user did not ask for; a guard in the form's submit, five callers instead of one control.
+Rejected: acting on keydown, because the repeats of a held Enter would then go to the select: the shared `Select` stops their submit since #1121, but the safety of this control would rest on another component's handler (D8, D15); `showPicker()`, which not every engine has and which opens a list the user did not ask for; a guard in the form's submit, five callers instead of one control.
 
 ### No overlap with PR #1333
 
-#1333, merged into `main` after this branch started, changes `web-client` R27-S8, R29 and R29-S10 and `Button`. This change shares no requirement and no source file with it, only `openspec/specs/web-client/spec.md`, in distant places.
+#1333, merged into `main` after this branch started, changes `web-client` R27-S8, R29 and R29-S10 and `Button`. This change shares no requirement and no source file with it, only `openspec/specs/web-client/spec.md`, in distant places. #1356 (#1121), also merged since, edits `ui/Select.tsx`, which this change uses and does not edit.
 
 ### Proof
 
 No Flyway migration, no new dependency.
 
-- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that states every family's exact members against "The lists", typed out in the test and not read from the module, "Europe/Belfast" included, and a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing, repeat and blur, focus, value and status text.
+- Vitest: the matcher and the table (`zoneText.test.ts`, with a test that states every family's exact members against "The lists", typed out in the test and not read from the module, "Europe/Belfast" included, and a test that `Intl` accepts every id and that no id stands twice in one list), and in component tests the keydown that is prevented, the action on keyup, composing (also after an earlier Enter), repeat and blur, focus, value and status text, and the Enter `keypress` that is prevented in the select (by the shared `Select`; the break removes its `onKeyPress`).
 - The expected zones of R2-S17 rest on the runtime's zone names in two places only: "Western European Time" (en, "EST" and "WEST" find "Atlantic/Canary") and «Омск» (ru, «МСК» finds "Asia/Omsk"). The other hits come from the table or an id. The tests use a stubbed list and a fixed clock, and run on the Node of `frontend/.nvmrc` as in CI; a renamed zone in a new ICU would fail them visibly, as it would R2-S6. The unit tests of the table check ids only, not zone names.
 - A browser only: jsdom has no implicit submission and moves no key between elements, so "does not submit" and the held key are shown by `e2e/timeZone.spec.ts` (written, run on `main` only) and the live check.
 
 ## Risks / Trade-offs
 
 - [With several matches and the chosen zone not among them, an arrow key on the closed select on Windows or Linux changes the value at once, and the old zone leaves the options until the search is cleared; inferred platform behaviour, not tested] → accepted: it is how the filtered select works today; live-check item.
-- [A second, separate Enter after the focus moved to the select submits the form] → D9, engineer must look.
+- [Enter in the select no longer opens its list in Chromium on Linux and Windows] → the accepted price of #1121 (D9); Space opens it and the arrow keys change the value.
 - [A browser with old or new zone data shows offsets for Canada that do not fit the typed abbreviation] → out of the client's control; D1 keeps both years.
 - [The table ages with zone laws] → the comment names the tzdata release; updating is manual.
 - [A second Enter on the same single match sets the same status text, which is not announced again] → accepted.
@@ -102,7 +102,7 @@ The same on all five forms.
 ### A11y
 
 - Focus order unchanged: search input, then select.
-- Keyboard: Enter in the search picks the only match (focus stays) or moves the focus to the select; the arrows there are native. No key handler on the select.
+- Keyboard: Enter in the search picks the only match (focus stays) or moves the focus to the select; the arrows there are native. This change adds no key handler to the select; the shared one of #1121 prevents the Enter `keypress`.
 - ARIA unchanged (`aria-controls`, `aria-describedby`). The existing `LiveStatus` region announces the pick (WCAG 4.1.3). Moving the focus is announced by the select itself, so nothing more is added.
 
 ### Components and tokens
@@ -120,7 +120,7 @@ No new look, component or token. Density and layout unchanged on all five forms,
 
 ### Live-check items
 
-- `/profile` (teacher, en): real Chrome and Safari, type "CET", Enter: ring on the select, then arrows and a second Enter. Reason: native picker behaviour is not a shot.
+- `/profile` (teacher, en): real Chrome and Safari, type "CET", Enter: ring on the select, then arrows and a second Enter, which sends nothing. Reason: native picker behaviour is not a shot.
 - `/profile` (teacher, en) on Windows or Linux, in Chrome and Firefox, "Asia/Tokyo" chosen: type "CET", Enter, then an arrow key: does the value change at once, and is the old zone gone from the options. Reason: platform behaviour, not a shot. Done only where such a machine is at hand.
 - `/join#token=…` (visitor, ru): type «МСК», Enter; hold Enter: no submission. Reason: browser-only, other locale.
 - `/profile` at 360 px and on a phone (teacher, ru): type "tokyo", press the keyboard's Enter/Search key: pick, hint visible with the keyboard open; several matches: whether the picker opens. Reason: device keyboard.
