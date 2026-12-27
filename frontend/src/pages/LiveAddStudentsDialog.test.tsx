@@ -268,6 +268,13 @@ const dialog = () => screen.getByRole('dialog', { name: ADD_NAME() })
 const noDialog = () => expect(screen.queryByRole('dialog')).toBeNull()
 const inDialog = () => within(dialog())
 const click = (element: Element) => act(async () => fireEvent.click(element))
+// Takes the focus off a control that a pending request has disabled, as a browser does; jsdom
+// keeps it there. Safari leaves it on the dialog itself.
+const dropFocus = () =>
+  act(() => {
+    dialog().tabIndex = -1
+    dialog().focus()
+  })
 // Presses as a keyboard does: the control has the focus.
 const press = (element: HTMLElement) => {
   act(() => element.focus())
@@ -792,6 +799,7 @@ test('[web-live-lesson/R17-S14] The lesson is closed for a ticked student', asyn
 
   await waitFor(() => expect(calls(LIST)).toHaveLength(2))
   expect(inDialog().queryByText('Loading…')).toBeNull()
+  dropFocus()
   await release(after, LIST, 2)
 
   expect(calls(SESSION)).toHaveLength(1)
@@ -909,6 +917,7 @@ test('[web-live-lesson/R17-S17] Too many students for the server', async () => {
 
   await press(submit())
   await waitFor(() => expect(calls(SESSION)).toHaveLength(2))
+  dropFocus()
   await release(read, SESSION, 2)
 
   expect(names()).toHaveLength(29)
@@ -950,11 +959,14 @@ test('[web-live-lesson/R17-S18] Another failure keeps the ticks', async () => {
     [(signal) => unanswered(signal), en.errors.timeout],
   ]
   for (const [answer, text] of cases) {
-    await running([ANNA, BORIS], { [ADD]: answer })
+    const add = gate(answer)
+    await running([ANNA, BORIS], { [ADD]: add.route })
     await opened()
     await tick(VERA)
 
     await press(submit())
+    dropFocus()
+    await add.release()
     await act(() => vi.advanceTimersByTimeAsync(30_100))
 
     expect(alerts()).toEqual([text])
