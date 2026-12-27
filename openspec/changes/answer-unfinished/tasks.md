@@ -4,7 +4,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage", `item_payload` nullable) and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18, S27 and S28. Verify: they compile and each new behaviour fails at its THEN step
+- [x] 1.1 Add `V59__unfinished_answers.sql` (design.md "Storage", `item_payload` nullable) and a test support class in `answers/support` that inserts and reads unfinished rows by SQL; write answers/R25-S1 to S18, S27 and S28. Verify: they compile and each new behaviour fails at its THEN step
 - [ ] 1.2 Submit and removers: answers/R2-S19 to S31, R15-S15 to S17, R16-S11, R25-S19 to S22, items/R11-S10, S11. Verify: as 1.1
 - [ ] 1.3 Reads: answers/R26-S1 to S6, homework/R4-S10, R7-S11. Add `unfinished` to the exact key sets (`homework/support/StudentHomeworkApiTest`, `HomeworkApiTest`) for homework/R4-S2, R4-S3 and R7-S1. R26-S3, homework/R4-S10 and R7-S11 each hold another student's row on the same items. Verify: as 1.1
 - [ ] 1.4 Send: homework/R10-S1 to S11 and S14 to S18. Verify: as 1.1
