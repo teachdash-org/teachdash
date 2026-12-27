@@ -1,0 +1,37 @@
+# Tasks
+
+Frontend only: no "Failing tests" section, no test review and no slice review. Each group lands its own tests, one per scenario, with "[<scenario ID>]" at the start of the test title, in the files of design.md "Tests"; tests and code are reviewed together at the code gate. A slice runs only its own Vitest files and `scripts/frontend-files` on its changed files. E2e specs are written, never run by this change. `LP/` is `frontend/src/items/labelPictures/`. Read design.md first.
+
+## 1. Projection, content type and the caption in the view
+
+- [ ] 1.1 `LP/project.ts`: the non-blank `caption` in the projection and `LabelPicturesContent`, never `otherAnswers`. Test: web-item-label-pictures/R8-S15 in `LP/Caption.test.tsx`; the existing R3-S1 test stays green.
+- [ ] 1.2 `LP/View.tsx` and `View.module.css`: `figure`/`figcaption` only with a caption, content `lang`, `PlainText`, `aria-describedby` from the input, select and drop button, error first; the state key unchanged. Tests: R8-S13 and R8-S14 in `LP/Caption.test.tsx`.
+
+## 2. The editor keeps both properties and edits the caption
+
+- [ ] 2.1 `LP/Editor.tsx`: `caption` and `otherAnswers` in the rows, `fieldsFrom`, `emit` and the check snapshot (answers left out outside `type`); the caption field with its error; the `type` group hint; the `type` label repeat rule in `LP/messages.ts`; the remove dialog's second body; the new keys of design.md "Copy" that these use, in `en.json` and `ru.json`; `MAX_CAPTION_LENGTH` in `LP/limits.ts`. Tests: R8-S1 (caption part), R8-S2, R8-S6, R8-S7, R8-S11, and the caption cases of R8-S10.
+- [ ] 2.2 Change the assertion at `LP/Editor.test.tsx:326` from `copy().hint` to `copy().hintType` (R1-S2); the number of assertions stays; a fresh `reviewer` checks the test diff.
+
+## 3. Further answers in the editor
+
+- [ ] 3.1 Extract the "Extra labels" list of `LP/Editor.tsx` into one component in `LP/` and use it for both; the existing extra-label tests (R2-S2 to R2-S5) stay green unchanged.
+- [ ] 3.2 The further answers per picture in `type` (add, remove, focus targets, limit 4, counter), the mode warning and note, the client checks, the server paths and messages in `LP/messages.ts`, the remaining keys of design.md "Copy". Tests: R8-S1 (answers part), R8-S3, R8-S4, R8-S5, R8-S8, R8-S9, R8-S10, R8-S12, R9-S1.
+
+## 4. The result list, Russian, phones and keyboard
+
+- [ ] 4.1 Move `listOf` to `items/resultUnits.ts` (used by gap fill and `LP/AnswerResult.tsx`); the right answer of a wrong row lists all accepted answers. Tests: R8-S16 in `LP/AcceptedAnswers.test.tsx`; the gap fill result tests stay green unchanged.
+- [ ] 4.2 Layout fixes for 360 px and the keyboard path of the new controls. Write (do not run) the Playwright tests R9-S2 and R9-S4 in `frontend/e2e/itemLabelPictures.spec.ts`, R8-S17 and R9-S3 in `frontend/e2e/itemLabelPicturesAnswer.spec.ts`.
+- [ ] 4.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (the hint, the right-answer line, the repeated-label refusal) and update them; report any existing test changed with its reason.
+- [ ] 4.4 `scripts/frontend-files check` and `format` on the changed files, and `scripts/check-scenario-coverage.sh --strict`.
+
+## 5. Shots and gates
+
+- [ ] 5.1 Capture the final shots of the agreed shot list (design.md "UI design"), with one capture method, and the "Before" crops.
+- [ ] 5.2 Write the live-check items block for the PR.
+- [ ] 5.3 `scripts/full-build` green once before the code gate request.
+
+## Workflow follow-up
+
+- Code review gate: the whole-PR review (`code-gate-reviewer`) and the visual review of the shots.
+- Archive the change in the same PR, before the final code owner review; at the sync, bring the Purpose of `openspec/specs/web-item-label-pictures/spec.md` up to date if it has become incomplete.
+- Mark the PR ready for the final code owner review.
