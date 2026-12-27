@@ -1089,3 +1089,64 @@ test.each([
   expect(gap().value).toBe('car')
   expect(frame.unsaved()).toBe(false)
 })
+
+const offline = () => Promise.reject(new Error('offline'))
+
+test('a failed send of a closed homework puts back the answer of an earlier send that no read holds', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({ send, reread: offline })
+  type('car')
+  await press('Check')
+  send.mockImplementation(offline)
+  type('bus')
+  frame.update({ takesNoAnswers: true })
+  await press('Check')
+
+  expect(gap().value).toBe('car')
+})
+
+test('a failed send of a closed homework takes the stored answer a later read brought', async () => {
+  const changed = (value: string) => ({
+    ...storedAnswer([value]),
+    itemChanged: true,
+  })
+  const frame = setup({
+    stored: changed('old'),
+    send: offline,
+    takesNoAnswers: true,
+  })
+  frame.update({ stored: changed('car') })
+  type('bus')
+  await press('Check')
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(false)
+})
+
+// The tiles of the photo `View`, not the sent photos of the result.
+const tiles = () =>
+  screen
+    .queryAllByRole('listitem')
+    .filter((item) => item.closest('[role="group"]') === null)
+
+test('a failed send of a closed homework brings the stored photos back', async () => {
+  setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({
+      mediaIds: [
+        '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71',
+        '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f72',
+      ],
+    }),
+    send: offline,
+    takesNoAnswers: true,
+  })
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remove photo/ })[0])
+  })
+  expect(tiles()).toHaveLength(1)
+  await press('Send')
+
+  expect(tiles()).toHaveLength(2)
+})

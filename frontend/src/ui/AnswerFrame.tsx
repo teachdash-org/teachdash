@@ -88,6 +88,7 @@ export function AnswerFrame({
   submitVariant,
   onUnsavedChange,
   focusAfterUnseenRemoval,
+  takesNoAnswers = false,
   read,
   messages,
 }: {
@@ -135,6 +136,8 @@ export function AnswerFrame({
   // Where focus goes when the read after a removal this frame did not see takes the focused
   // control away; the send button without it.
   focusAfterUnseenRemoval?: () => void
+  // The homework no longer takes answers: a failed send puts the stored answer back (A25).
+  takesNoAnswers?: boolean
   // A number that grows with each read the page applies: new page data.
   read?: number
   messages?: AnswerMessages
@@ -497,8 +500,22 @@ export function AnswerFrame({
     }
   }
 
+  // Field and baseline as a mount has them, with the files of the `View`: what was typed for a
+  // failed send is not stored and can no longer be sent (A25).
+  function showStored() {
+    const stored = record?.sent ? record.sent.value : record?.answer?.answer
+    setValue(stored)
+    setBaseline(stored)
+    setViewKey((count) => count + 1)
+  }
+
   // How a send ended, shown by the frame that is mounted then, also one that did not start it.
   function showEnd(end: SendEnd) {
+    // Nothing is said at the item and focus stays: the page's status line says why.
+    if (end.failure && takesNoAnswers) {
+      showStored()
+      return
+    }
     movesFocus.current = end.at === ownSend.current
     lastSend.current = { at: end.at, value: end.value }
     if (end.failure) {

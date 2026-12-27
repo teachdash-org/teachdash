@@ -612,6 +612,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             read={ready.read}
             readOnly={!editable(item)}
             hideLockLine={said}
+            takesNoAnswers={!takesAnswers(entry)}
             held={false}
             submitLabel={t('homeworkPage.save')}
             submitBusyLabel={t('homeworkPage.saving')}

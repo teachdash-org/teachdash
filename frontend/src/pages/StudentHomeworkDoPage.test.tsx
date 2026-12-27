@@ -3060,3 +3060,47 @@ test('the read after such a restart takes the focused "Answer again" and focus g
   expect(restartButtons()).toHaveLength(0)
   expect(document.activeElement).toBe(heading(1))
 })
+
+test.each([
+  ['409 HOMEWORK_LOCKED', locked],
+  ['500', failing],
+])(
+  '[web-homework/R14-S16] A save refused after the homework turned read-only, answered %s',
+  async (_, refusal) => {
+    const data = server({
+      items: [item({ answer: answer('i1') }), photoItem({ answer: null })],
+    })
+    const held = pending()
+    fakeMedia()
+    backend(data.read, {
+      [answerPath('11', 'i1')]: () => held.promise,
+      'student/homework/5/send': () => {
+        data.set({ status: 'on review' })
+        return noContent()
+      },
+    })
+    open()
+    await h1('Week 1')
+    type(1, 'dog')
+    press(saveButton(1))
+    await confirmSend()
+    await waitFor(() => expect(statusLine()).toBeTruthy())
+    await act(async () => {})
+
+    expect(box(1).value).toBe('dog')
+    expect(box(1).disabled).toBe(true)
+    expect(question(1).queryByRole('button', { name: 'Save' })).toBeNull()
+    const focused = document.activeElement
+
+    await act(async () => held.finish(refusal()))
+    await act(async () => {})
+
+    expect(box(1).value).toBe('cat')
+    expect(box(1).disabled).toBe(true)
+    expect(panelStates()).toEqual(['Answered', 'Not answered'])
+    expect(counts().join()).not.toContain('Not saved')
+    expect(within(main()).queryByRole('alert')).toBeNull()
+    expect(statusLine()).toBeTruthy()
+    expect(document.activeElement).toBe(focused)
+  },
+)
