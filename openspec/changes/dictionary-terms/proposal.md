@@ -36,6 +36,7 @@ Unattended run. Every point below is decided by the main agent on the engineer's
 - **D30** (decided by the main agent on the engineer's delegation). No behaviour change: a list stored with no language can only come from an API client until #1291, whose editor sends no language. The editor of today sends such a list back with a blank language and gets 400 until a language is chosen. Recorded in design and proposal.
 - **D31** (decided by the main agent on the engineer's delegation). `vocabulary` R13-S3 also proves the count of 4 on the answer path of a deleted course: after the batches and answers one term of the deleted "Maths" is deleted, and a `CHOOSE` answer there is 409 `NOT_ENOUGH_ENTRIES` with nothing counted, though the other deleted course has enough definitions.
 - **D32** (decided by the main agent on the engineer's delegation). `vocabulary` R13 says again that the `groupId` is stable.
+- **D33** (run decision on the engineer's delegation, tests phase). The migration is V60, not V59 (corrects D16): the open PR #1336 now adds a V59. Compare again right before the merge.
 
 ## Research
 

@@ -12,7 +12,7 @@
 
 ## Migration
 
-`V59__vocabulary_terms.sql`. The number is the next free one now (main is at V58, no open PR adds one); compare again before the code phase and right before the merge.
+`V60__vocabulary_terms.sql`. Main is at V58 and the open PR #1336 adds a V59 (D33); compare again before the code phase and right before the merge.
 
 ```sql
 alter table vocabulary_entries add column kind varchar(4) not null default 'word';
