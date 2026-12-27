@@ -656,8 +656,8 @@ test('[web-auth/R6-S6] A sending page whose query string changed is restored wit
     items: [
       {
         id: '10',
-        name: 'Anna Smith',
-        email: 'anna@example.com',
+        name: 'Boris Ivanov',
+        email: 'boris@example.com',
         timeZone: 'Europe/Berlin',
         active: true,
         nativeLanguage: 'en',
@@ -678,7 +678,8 @@ test('[web-auth/R6-S6] A sending page whose query string changed is restored wit
   await logIn()
 
   // then, once the restored page has its list
-  await screen.findByText('Anna Smith')
+  await screen.findByRole('heading', { name: en.rail.students })
+  await screen.findByText('Boris Ivanov')
   expect(window.location.pathname + window.location.search).toBe(
     '/teacher/students?page=2',
   )
