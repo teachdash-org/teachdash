@@ -127,6 +127,7 @@ Reused: `ui/Button`, `--space-group`, `--button-icon-inset`, `--icon-size`, `--s
 - `/admin`, admin, ru, 1280: Tab to «Новое приглашение», «Ссылка для сброса пароля», «Активировать снова»: ring even. Other locale.
 - `/admin`, admin, en and ru, 360: same ring; icons stay aligned under the name; no horizontal scroll. Phone width.
 - `/admin`, admin, en, 1280: activate by keyboard (Enter); busy label without movement; ring returns on the idle button afterwards. A transition, not a still.
+- `/admin`, admin, en, 1280, browser zoom 150 %: press "New invite link": the button and "Deactivate" beside it do not move when the busy label appears. Shots and Playwright emulation do not round borders to device pixels.
 - `/teacher/students`, teacher, ru, 1280 and 360: focus and busy unchanged; nothing shifts. Other locale and width.
 - `/admin`, Safari (keyboard): no leftover lopsided ring while busy. Browser not covered by shots.
 - `/admin`, admin, en, 1280: hold the mouse button down on "New invite link", then move off the button before releasing (no request starts): the pressed fill is on the face only. A held pointer state, no shot.
