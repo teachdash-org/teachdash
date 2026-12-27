@@ -34,7 +34,7 @@ Read design.md first. A slice runs only the tests it wrote or changed, plus the 
 
 - [x] 6.1 The send (design.md "Send"): student lock, skips, normalisation, core, cut, caught and uncaught exceptions. Verify: homework/R10-S1 to S18 and the existing `StudentHomeworkSend*` and `StudentHomeworkLog` classes pass
 - [x] 6.2 Fix round after the slice reviews. Code: the depth bound of a saved value (C3), one copy of the delete statement (C7), the type lookup of the send inside its catch (C8). Tests: answers/R25-S29, S30, R26-S4, R2-S30, S32, S33, R15-S16, homework/R10-S6, S18, S19, live-lesson/R5-S11, S15, S16, item-voice-recording/R2-S11 (C3 to C9). Verify: the changed classes pass, each new or changed test with a break that was run
-- [ ] 6.3 Fix round after the code gate review (C12): the sum of the digits of a saved value, one method for the content check of the stored answer. Test: answers/R25-S31. Verify: the new test with a break that was run, and the breaks of R25-S28, R2-S32 and homework/R10-S19 run again on the one method
+- [x] 6.3 Fix round after the code gate review (C12): the sum of the digits of a saved value, one method for the content check of the stored answer. Test: answers/R25-S31. Verify: the new test with a break that was run, and the breaks of R25-S28, R2-S32 and homework/R10-S19 run again on the one method
 
 ## 7. Proofs
 

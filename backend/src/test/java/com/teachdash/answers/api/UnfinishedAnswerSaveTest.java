@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -821,5 +822,40 @@ class UnfinishedAnswerSaveTest extends AnswerUnitApiTest {
 				() -> assertRow(open.student(), sort, "[[\"apple\"], \"pear\"]"),
 				() -> assertEquals(3, answers.size()),
 				() -> assertEquals(answers, wholeAnswerRows()));
+	}
+
+	@Test
+	@DisplayName("[answers/R25-S31] Many small numbers that are long when written out are refused together")
+	void manySmallNumbersThatAreLongWhenWrittenOutAreRefusedTogether() {
+		// given a student with an open lesson holding a gap-fill item
+		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
+		TestClient anna = loggedInAs("anna@example.com");
+		TestClient teacher = loggedInAs("a@example.com");
+
+		// when the student saves a list of 67 times 1e-980, and then a list of 66 times 1e-980
+		Response tooMany = save(anna, open, open.item(),
+				"[" + String.join(",", Collections.nCopies(67, "1e-980")) + "]");
+		List<Row> rowsAfterRefused = unfinished().all();
+		Response most = save(anna, open, open.item(), "[" + String.join(",", Collections.nCopies(66, "1e-980")) + "]");
+		Response ofStudent = anna.get(UnfinishedAnswers.studentReadPath(open.course(), open.lesson()));
+		Response ofTeacher = teacher
+				.get(UnfinishedAnswers.teacherReadPath(open.course(), open.student(), open.lesson()));
+
+		// then the first is 400 INVALID_FORMAT and leaves no row, the second is 204 and both read the equal value
+		List<Executable> checks = new ArrayList<>();
+		checks.add(() -> assertErrors(tooMany, List.of(error("answer", "INVALID_FORMAT"))));
+		checks.add(() -> assertEquals(List.of(), rowsAfterRefused, "rows after the refused save"));
+		checks.add(() -> assertSaved(most));
+		for (Response read : List.of(ofStudent, ofTeacher)) {
+			checks.add(() -> {
+				assertEquals(200, read.statusCode(), read.asString());
+				JsonNode answer = exact(read.asString()).get(0).get("answer");
+				assertEquals(66, answer.size(), read.asString());
+				for (JsonNode number : answer.values()) {
+					assertEquals(0, new BigDecimal("1e-980").compareTo(number.decimalValue()), read.asString());
+				}
+			});
+		}
+		assertAll(checks);
 	}
 }
