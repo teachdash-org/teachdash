@@ -214,12 +214,6 @@ export function AnswerFrame({
   const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
   // Bumped by a restart: the `View` starts from its empty value.
   const [viewKey, setViewKey] = useState(0)
-  // The answers the server held before: a `View` that holds files drops theirs. A mount from
-  // a send may hold some; any other one starts from what is stored.
-  const [removed, setRemoved] = useState<readonly unknown[] | undefined>(
-    taken ? record?.droppedAnswers : undefined,
-  )
-  const [seenLost, setSeenLost] = useState(record?.droppedAnswers.length ?? 0)
   // Drops that are older than the mount are not news.
   const [seenDropped, setSeenDropped] = useState(record?.dropped ?? 0)
   const [lockFocus, setLockFocus] = useState(0)
@@ -252,11 +246,6 @@ export function AnswerFrame({
     answer.itemChanged !== true &&
     sameAnswer(entry, value, answer.answer)
 
-  // A read found the answer gone or replaced: the files that went with it leave the `View`.
-  if (record && record.droppedAnswers.length !== seenLost) {
-    setSeenLost(record.droppedAnswers.length)
-    setRemoved([...record.droppedAnswers, baseline])
-  }
   // A read found the answer gone: nothing counts as saved, so what is left in the field is
   // unsent.
   if (record && record.dropped !== seenDropped) {
@@ -734,7 +723,6 @@ export function AnswerFrame({
     setRestartOpener(null)
     setBanner(null)
     setUnitErrors(undefined)
-    setRemoved(undefined)
     setValue(undefined)
     setBaseline(undefined)
     setViewKey((count) => count + 1)
@@ -793,7 +781,7 @@ export function AnswerFrame({
         errors={unitErrors}
         // Only a `View` with files reads it (`RemovedProps`).
         {...{
-          removed,
+          removed: record?.droppedAnswers,
           unstored,
           // What a read holds: a sent value may still name files a reset has deleted.
           kept: answer?.answer,

@@ -1876,3 +1876,20 @@ test('a read refused as older takes no photo from the field', async () => {
 
   expect(tiles()).toHaveLength(2)
 })
+
+test('a reset and the 200 of a new save in one render keep the recorder note', async () => {
+  stubRecorder()
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    stored: storedAnswer({ mediaId: MEDIA }),
+  })
+
+  await act(async () => {
+    const { store } = frame
+    store.applyRead([], store.next())
+    store.saved('i1', sent, { mediaId: OTHER }, store.next())
+  })
+
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
+})

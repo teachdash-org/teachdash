@@ -169,7 +169,7 @@ No row leaves an item busy: `sending` goes in a `finally`, and both requests hav
 | `partial` | AF | derived: `record.sending ? record.sending.earlier : record.sent`, so a resend keeps the earlier "details could not be loaded" block, busy, as today (A26) |
 | `busy`, the submit's `inFlight` | AF | `record.sending`; `inFlight` stays for "Try again" |
 | `detailsRead` | AF | layout effect on the details block going away |
-| `removed` | AF | `record.droppedAnswers` |
+| `removed` | AF | `record.droppedAnswers`, passed straight to the `View` |
 | `apply()` over the list | AF | `reread()` returns the item's record after applying |
 | `saves` | LP | `record.sent` and `record.told` |
 | `removedSaves`, prop `removedSave` | LP, AF | `record.dropped` |
@@ -197,21 +197,20 @@ What stays real state:
 
 Frame rules on the record:
 
-- `dropped` grew: today's `forget()` (files passed to the `View`, baseline undefined, refusal ended).
+- `dropped` grew: today's `forget()` (baseline undefined, refusal ended).
   It is a counter set in the store, so it works when React batches a `sent` and the read that removes
   it into one render. A `sent` that a later read lacks counts as an entry gone (case 3).
-- `droppedAnswers` grew: the frame passes them, with the baseline, to the `View` as a new
-  `removed`, with `kept` (the answer the last read holds; a sent value can still name files a
-  reset deleted) and `replaced`. Every file of `removed` that `kept` does not name leaves the
-  field; a newer unsent or uploading one stays. A read of the frame's own save therefore takes
-  only files the student removed. Two reads in one render lose nothing, as the list only grows.
+- Files: the frame passes `record.droppedAnswers` to the `View` as `removed`, with `kept` (the
+  answer the last read holds; a sent value can still name files a reset deleted) and `replaced`.
+  The array changes only when a value is added, and every file of `removed` that `kept` does not
+  name leaves the field; a newer unsent or uploading one stays. A read of the frame's own save
+  therefore takes only files the student removed. Two reads in one render lose nothing, as the
+  list only grows. The frame holds no copy, so a mount during or after a send gets the same.
 - Removed or replaced (A22): `replaced` is true when the record still holds an answer (`answer`
   or `sent`). The voice `View` then keeps the note "You already sent a recording" and still drops
   the deleted file; no new record field.
-- A mount during a send, or after a failed send that no frame showed, starts `removed` as
-  `droppedAnswers`, so the deleted files leave; with a reset since the send started the baseline
-  is unset. The value it starts from is not added to `removed`: a just sent photo would leave
-  with it.
+- A mount during a send, or after a failed send that no frame showed, has its baseline unset
+  when a reset came since the send started (A26).
 - `external` grew (A5): the stored answer becomes the baseline; the field is not written. The
   frame needs no fitted copy: the baseline is only compared by the body it sends. For an
   `itemChanged` answer the baseline is undefined. A save whose `submittedAt` is the one the own
