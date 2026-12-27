@@ -23,13 +23,13 @@ No Flyway migration, no new dependency, no new token, no new component.
 - `entry.tsx`: `project` only.
 - `../../i18n/en.json`, `ru.json`: the keys of "UI design", "Copy".
 
-The extras stay outside the "Pairs" fieldset: its rows stay with "Add pair", and the existing test helpers that read `ol > li` and the list messages do not pick up extras. Reused as they are: `TextInput`, `Button`, `IconButton`, `FieldErrors`, `isBlank`.
+The extras stay outside the "Pairs" fieldset: its rows stay with "Add pair", and the `Editor.test.tsx` helpers scoped to that group do not pick up extras. `rowsOf` in `frontend/e2e/itemMatching.spec.ts` reads `ol > li` of the whole pane, so it would: it stays unchanged, and the new Playwright cases scope pair rows to the "Pairs" group and extra rows to the extras' group. Reused as they are: `TextInput`, `Button`, `IconButton`, `FieldErrors`, `isBlank`.
 
 ### Payload rule
 
-Every `onChange` sends `pairs` and, when the extra list is not empty, `extraRights`. An empty list is sent as `[]` only if the loaded payload had `[]`, else the key is omitted. Reason: the dirty check is `!jsonEqual(draft, base)` and counts keys, so always sending `[]` would leave an undone edit "Unsaved changes" and change the body of R1-S10.
+Every `onChange` sends `pairs` and, when the extra list is not empty, `extraRights`. An empty list is sent as `[]` only if the last payload that the editor did not emit itself had `[]`, else the key is omitted (D13). Reason: the dirty check is `!jsonEqual(draft, base)` and counts keys, so always sending `[]` would leave an undone edit "Unsaved changes" and change the body of R1-S10.
 
-The "loaded `[]`" flag and the rows are read at mount and at each resync. The pane remounts the editor on each reset (`key={resets}` in `ui/EditorPane.tsx`). The resync of R1-S9 compares the derived pairs AND extras with the rows and keeps ids by position; without the extras, a changed payload would leave stale extras on screen and the next edit would save them.
+The "loaded `[]`" flag is read at mount and again from each incoming payload that is not the editor's own emission, which it knows by comparing that payload with the last one it emitted; a list reload that only adds or drops an empty list changes no row, so the flag does not wait for a resync. The rows are read at mount and at each resync. The pane remounts the editor on each reset (`key={resets}` in `ui/EditorPane.tsx`). The resync of R1-S9 compares the derived pairs AND extras with the rows and keeps ids by position; without the extras, a changed payload would leave stale extras on screen and the next edit would save them.
 
 A non-array `extraRights` reads as no extras, a non-string element as an empty string, as `pairsFrom` does. It is cleaned on the first edit only.
 
@@ -136,11 +136,11 @@ Tokens: no new, changed or deleted token. No new component, no new dependency.
 - Hierarchy: primary the pairs (unchanged); secondary the legend "Extra right items (optional)" (`--weight-strong`); tertiary hint and counter (`--text-small`, `--color-text-muted`).
 - Layout: sibling `fieldset` after "Pairs", `--space-block` below it; body `flex` column, `--space-group`; rows `ol`, input `flex:1` + compact `close` (`--space-button-gap`), offset below the label as `labelPictures` `.extraRemove`. Add row: quiet "Add extra item" (`plus`) + counter, wraps.
 - 360px: same column; input shrinks, `close` stays beside it; button and counter wrap; no side scroll.
-- Density: as the pairs rows. CSS copied into matching `Editor.module.css`.
+- Density: as the pairs rows. CSS copied into matching `Editor.module.css`; the hint also gets `max-inline-size: var(--hint-width)` (D14).
 - Empty: hint, Add row "0 of 10". At 10: Add disabled (`--opacity-disabled`). Error: field error look under the input; list message under the Add row. Loading/success: the pane's own, unchanged.
 
 **Editor, pairs block**
-- Only the hint text and the right message number change.
+- Only the hint text and the right message number change, and the hint gets `max-inline-size: var(--hint-width)` (D14).
 
 **"How students see it" and lesson preview**
 - No style change; more matches than items in "Matches", extras unmarked. Stacked under 28rem, side by side above.
@@ -151,12 +151,12 @@ Tokens: no new, changed or deleted token. No new component, no new dependency.
 ### Live-check items
 
 - Editor with 10 extras, one of 500 characters and one 500-letter word, `/teacher/courses/:c/lessons/:l?item=:id`, teacher, en and ru, 360 and 320: width not shot.
-- Same editor at 1600 with the tree (narrow two-column form): extras row and counter wrap; other width.
+- Same editor at 1600 with the tree (narrow two-column form): extras row and counter wrap, and in the "How students see it" box the 500-character match, paired, shows whole and wrapped: other width.
 - Student page, `/student/courses/:c/lessons/:l`, student, ru, 360 and 320: unanswered, paired with a 500-character match, checked wrong with a long "Right answer": width and locale not shot.
-- Lesson preview page (teacher), ru, 360: long matches stacked: width.
-- Teacher results page for that answer, 360: long "Your match" row: not changed look, overflow check.
-- Screen reader on a long paired item and on the extra inputs/remove names (en, ru): not visible in a shot.
-- Phone tooltip absent on the extras' `close`; Add focus scrolls clear of footer and tab bar at 360.
+- Lesson preview page, `/teacher/courses/:c/lessons/:l/preview`, teacher, ru, 360: a 500-character match among the extras, paired, shows stacked: width.
+- Teacher results page, `/teacher/courses/:c/students/:s/lessons/:l`, teacher, ru, 360: a checked answer paired with that match, long "Your match" row: not changed look, overflow check.
+- Screen reader, en and ru: the long paired item on `/student/courses/:c/lessons/:l` (student), and the extra inputs and Remove names on `/teacher/courses/:c/lessons/:l?item=:id` (teacher, 2 extras): not visible in a shot.
+- `/teacher/courses/:c/lessons/:l?item=:id`, teacher, en, a touch phone at 360, 9 extras: no tooltip on the extras' `close`; after "Add extra item" the new input is clear of footer and tab bar: needs a real device.
 
 ### Design rules in play
 
@@ -189,12 +189,15 @@ valid for this change only; on a conflict `design-code.md` wins
 
 ### Shot list (desktop 1280x800)
 
-1. Full: editor, 3 pairs + 2 extras, preview showing 5 matches, en.
-2. Full: student page, unanswered, 3 items, 5 matches, one of 500 characters.
-3. Full: lesson preview page with extras, one pair made.
-4. Crop: extras block empty ("0 of 10"); "before" crop of the area under "Add pair" today.
-5. Crop: extras block at 10 (Add disabled).
-6. Crop: extras errors (blank, repeat) + a right over 500 marked.
-7. Crop: paired 500-character match with its badge (side by side).
+1. Full: editor, 3 pairs + 2 extras, preview showing 5 matches, en. Reason: the block with 1-9 extras, the pairs block and the box with extras, in one view.
+2. Full: student page, unanswered, 3 items, 5 matches, one of 500 characters. Reason: the unused and long matches as a student meets them.
+3. Full: lesson preview page with extras, one pair made. Reason: the other surface fed by `project`.
+4. Crop: extras block empty ("0 of 10"); "before" crop of the area under "Add pair" today. Reason: the new empty state.
+5. Crop: extras block at 10 (Add disabled). Reason: the disabled state.
+6. Crop: extras errors (blank, repeat) + a right over 500 marked. Reason: the field error look in the block and the pairs block.
+7. Crop: paired 500-character match with its badge (side by side). Reason: wrapping and the badge's place.
+- Editor, pairs block (hint, right message): seen in shots 1 and 6.
+- no shot: list message under the Add row - R7-S8.
+- no shot: loading and success - the pane's own, unchanged.
 - no shot: ru strings - Vitest + live check; 360/320 - Playwright phone assertions + live check; focus moves - Vitest; hover/focus of items - unchanged (R3-S7); checked result with an extra - same look as R6-S2.
 - no "before" for student view or preview: the look does not change.

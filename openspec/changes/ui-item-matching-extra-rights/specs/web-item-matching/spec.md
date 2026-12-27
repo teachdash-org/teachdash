@@ -4,7 +4,7 @@
 
 ### Requirement: R7 Extra right items in the editor and the views
 
-The matching `Editor` SHALL let the teacher add and remove up to 10 extra right items, listed after the pairs, and SHALL keep them as `extraRights` through every edit. The check before Save and a backend 400 mark an extra at its input, or the list under its Add row. `project` SHALL offer the extras among the shuffled rights, so the student view and both previews show them unmarked. A student may choose an extra.
+The matching `Editor` SHALL let the teacher add and remove up to 10 extra right items, listed after the pairs, and SHALL keep them as `extraRights` through every edit. The check before Save and a backend 400 mark an extra at its input, or the list under its Add row. `project` SHALL offer the extras among the shuffled rights in both previews; the student view shows the backend's list; neither marks an extra. A student may choose an extra.
 
 #### Scenario: web-item-matching/R7-S1 The block of extra right items, its parts, names and empty state
 - **GIVEN** a selected matching item with two pairs and no `extraRights`, in a second run with `"extraRights": ["cycling", "  "]`, and in a third run a Russian course with `"extraRights": ["бег"]`, UI language `en` (a component test)
@@ -34,6 +34,7 @@ The matching `Editor` SHALL let the teacher add and remove up to 10 extra right 
 - **THEN** opening calls no `onChange` and the note reads "Saved" with "Discard" disabled
 - **AND** after the add the note reads "Unsaved changes", and after the removal the payload equals the saved one, the note reads "Saved" and "Discard" is disabled again
 - **AND** removing the stored extra "cycling" reads "Unsaved changes"
+- **AND** after a list reload changes a clean item's stored payload from no `extraRights` key to `[]`, and in a further run from `[]` to no key, an add and a removal read "Saved" again
 
 #### Scenario: web-item-matching/R7-S5 The extra rows follow the payload on Discard and Load saved version
 - **GIVEN** a saved item with `"extraRights": ["cycling"]` whose extra the teacher has removed and two new ones added and typed (a component test)
@@ -113,9 +114,9 @@ The controls and messages of the extra right items SHALL be in English and Russi
 - **AND** the hint, the message and the Add row with its counter wrap and none is clipped
 
 #### Scenario: web-item-matching/R8-S3 A long match is shown whole and wrapped, with its number
-- **GIVEN** an item with a match of 500 characters and one word of 500 letters without spaces among its extras, on the student page and the lesson preview page at 1280, 360 and 320 CSS px, with `en` and `ru` content and UI (a browser test)
+- **GIVEN** an item with a match of 500 characters and one word of 500 letters without spaces among its extras, on the student page, the lesson preview page and the editor's "How students see it" box at 1280, 360 and 320 CSS px, with `en` and `ru` content and UI (a browser test)
 - **WHEN** the page is shown and each long match is paired
-- **THEN** the whole text is shown on as many lines as it needs, with no clamp and no ellipsis, side by side at 1280 and stacked at 360 and 320
+- **THEN** the whole text is shown on as many lines as it needs, with no clamp and no ellipsis, side by side at 1280 and stacked at 360 and 320 on the two pages, and in the box as its own width decides (stacked under 28rem)
 - **AND** the pair number stays visible beside the first line, and the page has no horizontal scroll
 
 #### Scenario: web-item-matching/R8-S4 The Tab order runs through the extras

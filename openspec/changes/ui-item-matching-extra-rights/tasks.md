@@ -5,18 +5,18 @@ Frontend only: no backend work, no "Failing tests" section and no tests gate. Re
 ## 1. Payload, limits, check, mapper and `project`
 
 - [ ] 1.1 `limits.ts` (the two length limits and the count of 10), the hint of R1-S2 and the new `items.matching.hint` and `errors.extra.*` keys in `en.json` and `ru.json`, the right message with 500. Update the existing tests of R1-S2 and R2-S5 in `Editor.test.tsx` (task 4.1). Verify: `Editor.test.tsx` passes.
-- [ ] 1.2 `messages.ts`: the check and the mapper for the extras (design.md), the Editor's state, snapshot, resync and payload rule for `extraRights` with no block yet. Add unit cases for both in `messages.test.ts` without editing its existing ones; among them the repeat rule of web-item-matching/R2-S2 at the limit of each side. Verify: `messages.test.ts` and `Editor.test.tsx` pass.
+- [ ] 1.2 `messages.ts`: the check and the mapper for the extras (design.md), the Editor's state, snapshot, resync and payload rule for `extraRights` (the "loaded `[]`" flag follows each payload the editor did not emit, D13) with no block yet. Add unit cases for both in `messages.test.ts` without editing its existing ones; among them the repeat rule of web-item-matching/R2-S2 at the limit of each side. Verify: `messages.test.ts` and `Editor.test.tsx` pass.
 - [ ] 1.3 `entry.tsx` `project`: extras and the rotation. Tests: web-item-matching/R7-S10 in `entry.test.tsx`, R7-S11 (student page, editor preview, lesson preview) and R7-S12 in `StudentPage.test.tsx` or `Preview.test.tsx`. Verify: these files pass.
 
 ## 2. The editor block, CSS and i18n
 
-- [ ] 2.1 `Editor.tsx`, `Editor.module.css` and the `items.matching.extra.*` keys in `en.json` and `ru.json`: the block, Add, Remove, focus, counter and messages (design.md "UI design"). Tests in `Editor.test.tsx`: web-item-matching/R7-S1 to R7-S8, R8-S1 and R8-S5. Verify: the file passes.
+- [ ] 2.1 `Editor.tsx`, `Editor.module.css` and the `items.matching.extra.*` keys in `en.json` and `ru.json`: the block, Add, Remove, focus, counter and messages (design.md "UI design"); the extras' hint and the pairs hint get `max-inline-size: var(--hint-width)` (D14, no token change). Tests in `Editor.test.tsx`: web-item-matching/R7-S1 to R7-S8, R8-S1 and R8-S5. Verify: the file passes.
 - [ ] 2.2 `Preview.test.tsx`: add the "Add extra item" stop to the R3-S8 test (task 4.1) and add web-item-matching/R8-S4. Verify: the file passes.
 - [ ] 2.3 Search `frontend/e2e` and `frontend/src` for older tests and texts of the changed behaviour (payload `{pairs}` alone, the hint, the Tab order, the right limit of 100, controls of the matching editor) and update those the change makes false; name any edit beyond task 4.1. Verify: the search and its result are reported.
 
 ## 3. Playwright cases
 
-- [ ] 3.1 `frontend/e2e/itemMatching.spec.ts` (and `itemMatchingAnswer.spec.ts` for the student cases): web-item-matching/R7-S9 and R7-S13 against the real backend, R8-S2, R8-S3 and R8-S6. Written, not run. Verify: `scripts/frontend-files check` passes on the files.
+- [ ] 3.1 `frontend/e2e/itemMatching.spec.ts` (and `itemMatchingAnswer.spec.ts` for the student cases): web-item-matching/R7-S9 and R7-S13 against the real backend, R8-S2, R8-S3 (the editor's "How students see it" box included) and R8-S6. New cases scope pair rows to the "Pairs" group and extra rows to the extras' group; `rowsOf` stays unchanged. Written, not run. Verify: `scripts/frontend-files check` passes on the files.
 - [ ] 3.2 In `frontend/e2e/itemMatching.spec.ts` follow the two changes of task 4.1: R2-S6 (the right message with 500, the left with 100; today one `'100'` for both, near line 895) and the Tab order of R3-S8. Verify: `scripts/frontend-files check` passes on the file and every assertion is still there.
 
 ## 4. Existing tests that change (D11)

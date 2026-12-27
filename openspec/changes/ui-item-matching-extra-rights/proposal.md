@@ -24,7 +24,7 @@ Fixed by the archived backend change `item-matching-extra-rights`:
 - B4: The editor's message and hint for a right say 500, not 100.
 - B5: A change in the editor keeps `extraRights`.
 
-Each of D1-D12 was decided by the main agent on the engineer's delegation (27 Dec 2026). LOOK means "Engineer must look"; the others are routine.
+Each of D1-D14 was decided by the main agent on the engineer's delegation (27 Dec 2026). LOOK means "Engineer must look"; the others are routine.
 
 - D1: The extras are a sibling group after "Add pair" and its counter: label, hint, rows with a remove button, quiet "Add extra item", "n of 10", messages; the empty state is hint, button and "0 of 10". No reorder (the pattern of "Extra labels" of the picture labels). Not taken: inside the "Pairs" group, before "Add pair". Undo: move the block.
 - D2 (LOOK, user-facing wording): "Extra right items" / «Лишние правые элементы», matching "Right item"; keys and texts as in design.md "UI design", the two-limit hint included. Not taken: "Extra matches" / «Лишние соответствия»; the issue's "spare options". Undo: change the strings.
@@ -38,6 +38,8 @@ Each of D1-D12 was decided by the main agent on the engineer's delegation (27 De
 - D10: R2's text may name the extras while their cases live in R7. Scenario IDs of the modified requirements keep their numbers; new ones continue after the last `S<n>` on `main`.
 - D11 (LOOK, existing tests): `Editor.test.tsx` (hint of R1-S2, right limit of R2-S5), `Preview.test.tsx` (Tab stop of R3-S8) and `frontend/e2e/itemMatching.spec.ts` (right limit of R2-S6, Tab stop of R3-S8) follow the new number, text and stop. Every assertion is kept; dropping or weakening one is a stop. The code phase gets a fresh `reviewer` on the test diff.
 - D12: Shots at 1280x800 and the live-check items as design.md lists them.
+- D13: The "loaded `[]`" flag of D6 is refreshed from the last payload that the editor did not emit itself, so opening an item or undoing an edit is never dirty, a list reload included. Not taken: keep the flag from mount and resync only and record the limit. Undo: one condition.
+- D14: The hint of the extras and the pairs hint above it both get `max-inline-size: var(--hint-width)`, an existing token that `design-code.md` gives to the hint above an item editor's rows. Not taken: cap only the new hint (two hints of one editor with different widths). Undo: one CSS line.
 
 Research angles: one, the UI of the matching editor, views and tests (read in code, nothing run). Conclusion: only the editor (`Editor.tsx`, `limits.ts`, `messages.ts`, CSS, i18n) and `project` in `entry.tsx` change. The student `View` and its CSS already work with more matches than items, and long texts already wrap. No new dependency and no token change.
 
